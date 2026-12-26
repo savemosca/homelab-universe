@@ -1,7 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { fbm, hash } from '../../core/random.ts'
+import { waterMaterial } from './materials.ts'
+import type { World } from './worlds.ts'
+import { fbm, hash, seeded } from '../../core/random.ts'
 import { reducedMotion } from '../../core/store.ts'
 
 /** Sights of the sky. Each means one thing, so most planets have none. */
@@ -97,3 +99,87 @@ export function Accretion() {
   useFrame(({ clock }) => { if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
   return <mesh rotation={[-1.25, 0.22, 0]} material={material} raycast={() => null}><ringGeometry args={[1.12, 1.82, 96]} /></mesh>
 }
+
+let puff: THREE.BufferGeometry | undefined
+/** A few clouds that drift a little faster than the ground. Never enough to hide it. */
+export function Clouds({ id, color }: { id: string; color: string }) {
+  const mesh = useRef<THREE.InstancedMesh>(null), all = useRef<THREE.Group>(null)
+  puff ??= new THREE.IcosahedronGeometry(1, 1)
+  useEffect(() => {
+    const random = seeded(hash(id) % 9973 + 5), at = new THREE.Object3D()
+    for (let c = 0; c < 9; c++) {
+      const y = random() * 1.5 - 0.75, a = random() * Math.PI * 2, k = Math.sqrt(1 - y * y)
+      for (let i = 0; i < 4; i++) {
+        at.position.set(Math.cos(a + (i - 1.5) * 0.075) * k, y + (random() - 0.5) * 0.05, Math.sin(a + (i - 1.5) * 0.075) * k).setLength(1.135)
+        at.lookAt(0, 0, 0)
+        const s = 0.035 + random() * 0.035
+        at.scale.set(s * 1.3, s * 0.85, s * 0.4)
+        at.updateMatrix()
+        mesh.current?.setMatrixAt(c * 4 + i, at.matrix)
+      }
+    }
+    if (mesh.current) mesh.current.instanceMatrix.needsUpdate = true
+  }, [id])
+  useFrame((_, dt) => { if (all.current && !reducedMotion()) all.current.rotation.y += Math.min(dt, 0.1) * 0.035 })
+  return <group ref={all}><instancedMesh ref={mesh} args={[puff, undefined, 36]} raycast={() => null} frustumCulled={false}><meshStandardMaterial color={color} transparent opacity={0.72} roughness={1} flatShading depthWrite={false} /></instancedMesh></group>
+}
+
+/** The lamps of the lighthouses: each app with a page of its own, blinking in its own time. */
+export function Lamps({ places }: { places: THREE.Vector3[] }) {
+  const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uTime,uScale;varying float vL;void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
+      vL=.35+.65*pow(.5+.5*sin(uTime*(1.1+a*.7)+a*40.),6.);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(46.*uScale,uScale*length(modelMatrix[0].xyz)*300./-m.z);}`,
+    fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*smoothstep(1.,.6,r)+exp(-r*24.);gl_FragColor=vec4(vec3(1.,.93,.6)*g*vL*1.5,1.);}',
+  }), []))
+  const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places), [places]))
+  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
+  return places.length ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
+}
+
+let level: THREE.BufferGeometry | undefined
+const fish = (color: string) => {
+  const g = new THREE.SphereGeometry(0.05, 8, 5).scale(1.7, 0.6, 0.6)
+  const tail = new THREE.ConeGeometry(0.035, 0.05, 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.3).translate(-0.095, 0, 0)
+  return { body: g, tail, material: new THREE.MeshStandardMaterial({ color, roughness: 0.4, flatShading: true }) }
+}
+/** Water over all low ground. Up close, now and then, something jumps out of it. */
+export function Sea({ sea, deep, live, busy, dark }: { sea: NonNullable<World['sea']>; deep: THREE.Vector3[]; live: boolean; /** CPU of the machine: the sea is livelier when it works. */ busy: number; dark: boolean }) {
+  level ??= new THREE.IcosahedronGeometry(1, 24)
+  const material = useDispose(useMemo(() => waterMaterial(sea.color, sea.glow), [sea]))
+  const jumper = useMemo(() => fish(sea.leaps ?? '#ffffff'), [sea])
+  useEffect(() => () => { jumper.body.dispose(); jumper.tail.dispose(); jumper.material.dispose() }, [jumper])
+  const leap = useRef<THREE.Group>(null), run = useRef({ start: 0, next: 0, at: new THREE.Vector3(), way: new THREE.Vector3() }), shade = useRef(1)
+  useFrame(({ clock }, dt) => {
+    shade.current += ((dark ? 0.22 : 1) - shade.current) * Math.min(1, dt * 6)
+    material.color.set(sea.color).multiplyScalar(shade.current)
+    material.emissive.copy(material.color)
+    material.specular.setScalar(0.16 * shade.current)
+    if (reducedMotion()) { if (leap.current) leap.current.visible = false; return }
+    const now = clock.elapsedTime, r = run.current
+    material.userData.time.value = now
+    if (!leap.current) return
+    if (now > r.next && live && deep.length) {
+      r.start = now
+      r.next = now + (4 + Math.random() * 5) / (0.4 + busy * 3)
+      r.at.copy(deep[Math.floor(Math.random() * deep.length)])
+      r.way.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).cross(r.at).normalize()
+    }
+    const p = (now - r.start) / 1.3
+    leap.current.visible = p < 1 && live && !dark
+    if (p >= 1) return
+    const g = leap.current, up = Math.cos(p * Math.PI)
+    g.position.copy(r.at).addScaledVector(r.way, (p - 0.5) * 0.14).setLength(0.97 + Math.sin(p * Math.PI) * 0.12)
+    // It looks where it goes: up, along, and down again.
+    ahead.copy(r.way).addScaledVector(r.at, up * 1.2).normalize()
+    side.crossVectors(ahead, r.at).normalize()
+    g.quaternion.setFromRotationMatrix(frame.makeBasis(ahead, above.crossVectors(side, ahead), side))
+  })
+  return (
+    <>
+      <mesh geometry={level} material={material} raycast={() => null} />
+      {sea.leaps && <group ref={leap} visible={false}><mesh geometry={jumper.body} material={jumper.material} raycast={() => null} /><mesh geometry={jumper.tail} material={jumper.material} raycast={() => null} /></group>}
+    </>
+  )
+}
+const ahead = new THREE.Vector3(), above = new THREE.Vector3(), side = new THREE.Vector3(), frame = new THREE.Matrix4()

@@ -6,7 +6,8 @@ See where everything in a homelab runs, how much room it takes, and what happens
 
 The physical machine is a sun, and what runs on it goes round it inside the dashed line, the control plane
 closest and fastest. They wait while you point at one or visit it. Every node is a planet, and every
-app is a country on it. Each machine has a world of its own: ocean, desert, ice, rock, gas and more.
+app is a country on it. Each machine has a world of its own, with its own sea,
+rivers, plants and things to see: ocean, desert, ice, savanna, reef and more.
 
 | Sign | Means |
 | --- | --- |
@@ -26,6 +27,38 @@ app is a country on it. Each machine has a world of its own: ocean, desert, ice,
 
 Close to a planet the names of the largest apps stand still beside it, each tied to its country by a line that follows as the
 planet turns. Choose one and the planet turns it to the front and stops. Drag the planet to turn it yourself. Point at any country to read the others.
+
+Apps build on their land, and what they build tells what they are:
+
+| Building | Meaning |
+|---|---|
+| Lighthouse | has a page that people can open |
+| Stack of discs | a database |
+| Silos | its volumes, larger for more room |
+| Windmill | has scheduled jobs; it turns if one ran in the last ten minutes |
+| Twin towers | runs more than one copy |
+| Crane | younger than a week |
+| Road | joins apps on one planet that need each other or share files |
+
+What moves is work that was really seen: a **rocket** leaves when a scheduled job finishes, a **geyser** rises when an app suddenly
+uses much more CPU, and **carts** run on the roads, faster when both apps work harder.
+
+The sky has events of its own. Some mean something:
+
+| Rare sight | Meaning |
+|---|---|
+| Comet | a job that runs once a day or less has finished |
+| Nova | an app that was down is healthy again (amber), or a new app was born (blue) |
+| Light through three planets | their orbits have really brought them into line |
+| Arches of fire on the star | more frequent when the nodes work harder |
+| Storm over a country | the app is degraded |
+
+Others are only for those who stay a while: an old probe on its way out, a shooting star, and many of them on the nights of the
+real meteor showers. Add `?sky=comet` (or `nova`, `alignment`, `probe`, `shower`) to the address to see one now.
+
+All of this is in the app as well, behind the **Legend** button or the `L` key.
+
+A few things are not in the legend. They are yours to find.
 
 Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.

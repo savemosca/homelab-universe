@@ -48,6 +48,10 @@ export interface CityParts {
 /** The 3D half of a theme, loaded on demand: the shared city in its own look, or a world of its own. */
 export type ThemeScene = CityParts | { World: ComponentType }
 
+/** One thing that is seen, what it means, and a drawing of it: path, colour, and width if it is a line. */
+export interface Sign { name: string; text: string; art: [path: string, color: string, line?: number][] }
+export interface LegendGroup { title: string; signs: Sign[] }
+
 export interface Theme {
   id: string
   name: string
@@ -59,8 +63,8 @@ export interface Theme {
   vars: Record<`--${string}`, string>
   /** Needed by themes that use the city. */
   look?: Look
-  /** How to read the picture: an SVG path in a 40 by 24 box, and what it means. */
-  legend: [string, string][]
+  /** How to read the picture. */
+  legend: LegendGroup[]
   /** Shown once per session; must call onDone, and must cope with no data. */
   Intro: LazyExoticComponent<ComponentType<{ onDone: () => void }>>
   scene: () => Promise<{ default: ThemeScene }>

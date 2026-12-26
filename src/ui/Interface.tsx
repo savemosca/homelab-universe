@@ -1,3 +1,4 @@
+import { useSky } from '../core/sky.ts'
 import { pieces } from '../core/music.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Body } from '../../shared/universe.ts'
@@ -6,6 +7,7 @@ import { ago, bytes, cores, headline, needsAttention, percent, plural, statusLab
 import type { Impact } from '../core/impact.ts'
 import { bySize, restartedToday, useStore, type Filter } from '../core/store.ts'
 import { themeById, themes } from '../themes/index.ts'
+import type { LegendGroup } from '../themes/types.ts'
 import type { Theme } from '../themes/types.ts'
 
 const Arrow = () => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
@@ -31,12 +33,16 @@ export function Interface({ theme }: { theme: Theme }) {
   const panel = useStore((s) => s.panel)
 
   useEffect(() => {
+    let typed: string[] = []
     const onKey = (e: KeyboardEvent) => {
       const s = useStore.getState()
+      typed = [...typed, e.key].slice(-10)
+      if (typed.join() === 'ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight,b,a') useSky.getState().add({ kind: 'shower', text: 'Thirty lives. Use them well.' })
       const typing = e.target instanceof HTMLInputElement
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); s.set({ panel: 'search' }) }
       else if (e.key === 'Escape') s.up()
       else if (typing || s.panel || e.metaKey || e.ctrlKey || e.altKey) return
+      else if (e.key === 'l' || e.key === '?') s.set({ panel: 'legend' })
       else if (e.key === 'm') s.set({ music: !s.music })
       else if (e.key === 'ArrowRight') s.step(1)
       else if (e.key === 'ArrowLeft') s.step(-1)
@@ -58,7 +64,9 @@ export function Interface({ theme }: { theme: Theme }) {
         </div>
       </main>
       <Notices />
+      <SkyNote />
       {panel === 'search' && <Search />}
+      {panel === 'legend' && <Legend groups={theme.legend} />}
       {panel === 'themes' && <Themes current={theme.id} />}
     </div>
   )
@@ -88,6 +96,7 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
         )}
         <button className="chip" onClick={() => set({ music: !music })} aria-label="Music" aria-pressed={music}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={music ? 'M2 6h3l4-3.500v11L5 10H2zM11 5.500a3.500 3.500 0 0 1 0 5M12.800 3.500a6.300 6.300 0 0 1 0 9' : 'M2 6h3l4-3.500v11L5 10H2zM11.500 6l4 4M15.500 6l-4 4'} fill="none" stroke="currentColor" strokeWidth="1.5" /></svg></button>
         <button className="chip" onClick={() => set({ panel: 'search' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
+        <button className="chip" onClick={() => set({ panel: 'legend' })} aria-label="Legend"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.500 3.500h2M1.500 8h2M1.500 12.500h2M6.500 3.500h8M6.500 8h8M6.500 12.500h8" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Legend</span></button>
         <button className="chip" onClick={() => set({ panel: 'themes' })} aria-label="Appearance"><span className="wide">Appearance</span><i className="swatch" aria-hidden="true" /></button>
       </div>
     </header>
@@ -103,7 +112,6 @@ function Overview() {
   const { boards, host, purposes } = useStore((s) => s.view)
   const bodies = useStore((s) => s.bodies)
   const filter = useStore((s) => s.filter)
-  const themeId = useStore((s) => s.themeId)
   const blind = useStore((s) => s.connection === 'lost') || sources.some((s) => !s.ok)
   const { set, simulate } = useStore.getState()
   const all = [...bodies.values()]
@@ -123,9 +131,6 @@ function Overview() {
         {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers</dt></div>}
       </dl>
       <p>{trouble ? `${plural(trouble, 'thing')} to look at.` : blind ? 'Some sources are not answering, so this may be out of date.' : 'Everything monitored is healthy.'}</p>
-      <ul className="key" aria-label="How to read the picture">
-        {themeById(themeId).legend.map(([path, text]) => <li key={text}><svg viewBox="0 0 40 24" aria-hidden="true"><path d={path} /></svg>{text}</li>)}
-      </ul>
       <div className="purposes" role="group" aria-label="Highlight by purpose">
         {trouble > 0 && chip('attention', <><StatusDot status="degraded" /><span className="grow">Needs attention</span><small>{trouble}</small></>)}
         {purposes.map((p) => <span key={p.id} className="row">{chip({ purpose: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
@@ -290,6 +295,24 @@ function Switch({ label, note, on, set }: { label: string; note: string; on: boo
   return <button role="switch" aria-checked={on} className="option" onClick={() => set(!on)}><span className="grow">{label}<small>{note}</small></span><i className="switch" /></button>
 }
 
+function Legend({ groups }: { groups: LegendGroup[] }) {
+  return (
+    <Sheet title="Legend" wide>
+      {groups.map((g) => (
+        <section className="signs" key={g.title}>
+          <h3>{g.title}</h3>
+          <dl>{g.signs.map((s) => (
+            <div key={s.name}>
+              <svg viewBox="0 0 40 24" aria-hidden="true">{s.art.map(([d, color, line], i) => <path key={i} d={d} {...(line ? { fill: 'none', stroke: color, strokeWidth: line, strokeLinecap: 'round' } : { fill: color })} />)}</svg>
+              <dt>{s.name}</dt><dd>{s.text}</dd>
+            </div>
+          ))}</dl>
+        </section>
+      ))}
+    </Sheet>
+  )
+}
+
 function Themes({ current }: { current: string }) {
   const { crt, music, track, volume, set } = useStore()
   return (
@@ -346,7 +369,7 @@ function Search() {
         {results.map(({ body, place }, i) => (
           <li key={body.id} id={`result-${i}`}><button data-on={i === index} onClick={() => go(i)} onPointerMove={() => setIndex(i)}><Icon body={body} /><span className="grow">{body.name}<small>{place}</small></span><StatusDot status={body.status} /><small>{statusLabel[body.status]}</small></button></li>
         ))}
-        {!results.length && <li className="empty">Nothing matches “{query}”.</li>}
+        {!results.length && <li className="empty">{query.trim() === '42' ? 'That is the answer. What was the question?' : `Nothing matches “${query}”.`}</li>}
       </ul>
     </Sheet>
   )
@@ -355,6 +378,14 @@ function Search() {
 function Notices() {
   const notices = useStore((s) => s.notices)
   return <div className="notices" role="status">{notices.map((n) => <NoticeCard key={n.id} {...n} />)}</div>
+}
+
+/** A word on what passes in the sky, for those who wonder. */
+function SkyNote() {
+  const event = useSky((s) => s.event), overview = useStore((s) => !s.focus.boardId && !s.panel && s.phase === 'explore'), here = useStore((s) => s.themeId === 'planets')
+  if (!event || !here || (!overview && (event.kind === 'probe' || event.kind === 'alignment'))) return null
+  const { bodyId, text, id } = event
+  return bodyId ? <button className="sky-note" key={id + text} onClick={() => useStore.getState().visit(bodyId)}>{text}</button> : <p className="sky-note" key={id + text}>{text}</p>
 }
 
 function NoticeCard({ id, bodyId, status, text }: { id: number; bodyId: string; status: Body['status']; text: string }) {

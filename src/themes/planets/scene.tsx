@@ -2,6 +2,7 @@ import { Billboard } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../core/arrange.ts'
 import { bytes, cores, headline, needsAttention, percent } from '../../core/format.ts'
@@ -13,8 +14,12 @@ import { anchors, arrival, Cables, CameraRig, Label, useWide } from '../../scene
 import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
 import { airMaterial, cloudTexture, glowTexture, planetMaterial, starMaterial } from './materials.ts'
-import { buildPlanet, light, survey, type Country, type Land } from './planet.ts'
-import { Accretion, Aurora, Moons, Rings } from './sights.tsx'
+import { buildPlanet, light, survey, type Country, type Land, type Mover, type Road } from './planet.ts'
+import { Flares, Heavens } from './Heavens.tsx'
+import { Act, Carts, Sails } from './Life.tsx'
+import { recent, type Pulse } from '../../core/pulse.ts'
+import { landmarkKey } from './landmarks.ts'
+import { Accretion, Aurora, Clouds, Lamps, Sea, Moons, Rings } from './sights.tsx'
 import { worlds, worldsFor, type World as Kind } from './worlds.ts'
 
 const TAU = Math.PI * 2, LIME = '#c8ff1f', RED = '#ff4a2a', AMBER = '#ffb038'
@@ -46,6 +51,15 @@ function Sky() {
     const a = r() * TAU, u = r() * 2 - 1, d = 1500, k = Math.sqrt(1 - u * u)
     return [Math.cos(a) * k * d, u * d, Math.sin(a) * k * d, ['#ffffff', '#ffe2bd', '#bcd4ff', '#d3b8ff'][Math.floor(r() * 4)], 0.12 + r() ** 5 * 1.5]
   }, 4), []))
+  // Real stars twinkle, each in its own time, and are not all the same size.
+  const twinkle = useDispose(useMemo(() => new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform float uTime,uScale;varying vec3 vC;float h(vec3 p){return fract(sin(dot(p,vec3(12.98,78.23,37.71)))*43758.54);}
+      void main(){float a=h(position),b=h(position.zxy);float l=max(color.r,max(color.g,color.b));
+        vC=color*(1.-.45*step(.7,b)*(.5+.5*sin(uTime*(.8+a*2.6)+a*40.)));
+        gl_PointSize=uScale*(1.5+1.4*smoothstep(.5,1.6,l));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*smoothstep(.5,.25,r)*1.35,1.);}',
+  }), []))
   const clouds = useMemo(() => {
     const r = seeded(21)
     return Array.from({ length: 22 }, (_, i) => {
@@ -54,14 +68,16 @@ function Sky() {
     })
   }, [])
   // The sky follows the camera, so it stays at an infinite distance.
-  useFrame(({ camera }, dt) => {
+  useFrame(({ camera, clock, gl }, dt) => {
     if (!sky.current) return
+    if (!reducedMotion()) twinkle.uniforms.uTime.value = clock.elapsedTime
+    twinkle.uniforms.uScale.value = gl.getPixelRatio()
     sky.current.position.copy(camera.position)
     if (!reducedMotion()) sky.current.rotation.y += dt * 0.0015
   })
   return (
     <group ref={sky}>
-      <points geometry={stars} frustumCulled={false}><pointsMaterial vertexColors size={2} sizeAttenuation={false} transparent depthWrite={false} blending={THREE.AdditiveBlending} /></points>
+      <points geometry={stars} frustumCulled={false}><primitive object={twinkle} attach="material" /></points>
       {clouds.map((c, i) => <sprite key={i} position={c.position} scale={[c.size, c.size * 0.72, 1]}><spriteMaterial map={cloudTexture()} color={c.color} rotation={c.turn} opacity={c.opacity} transparent depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>)}
     </group>
   )
@@ -141,6 +157,7 @@ function Sun({ space }: { space: Space }) {
   return (
     <group ref={body}>
       <mesh geometry={smooth} material={material} scale={r} onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); useStore.getState().travel({ boardId: host.id }) } }} />
+      {!dead && <Flares radius={r} />}
       <sprite ref={halo} raycast={() => null}><spriteMaterial map={glowTexture()} color="#ff9a3c" transparent depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
       {!elsewhere && (
         // On the star itself: planets pass everywhere else.
@@ -216,9 +233,20 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
   const [hot, setHot] = useState<Tile>()
   const hidden = elsewhere && !wide
   // Readings change all the time: rebuild the ground only when the map does.
-  const shape = `${dead}/${land.id}/${list.map((c) => c.color).join()}`
+  const links = useStore((s) => s.universe!.links)
+  // Apps of one planet that need each other, or share their files, are joined by a road.
+  const roads = useMemo(() => {
+    const at = new Map(list.map((c, i) => [c.tile?.body.id, i])), seen = new Set<string>()
+    return links.flatMap((l): [number, number][] => {
+      const a = at.get(l.from), b = at.get(l.to), id = [a, b].sort().join()
+      if (l.kind === 'runs-on' || a === undefined || b === undefined || a === b || seen.has(id)) return []
+      seen.add(id)
+      return [[a, b]]
+    })
+  }, [links, list])
+  const shape = `${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${dead}/${land.id}/${list.map((c) => c.color).join()}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const geometry = useDispose(useMemo(() => buildPlanet(board, land, dead ? worlds.dead : world, dead), [board.id, shape, world]))
+  const geometry = useDispose(useMemo(() => buildPlanet(board, land, dead ? worlds.dead : world, dead, roads), [board.id, shape, world]))
   const material = useDispose(useMemo(() => planetMaterial.clone(), []))
   const filter = useStore((s) => s.filter), chosen = useStore((s) => s.focus.bodyId), universe = useStore((s) => s.universe)
   // Only names count: the list itself is new at every reading.
@@ -327,13 +355,19 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
   return (
     <group ref={group}>
       <group ref={globe}>
+        {/* A planet still slides a little under the pointer while it stops: a click opens what the tip names. */}
         <mesh
           geometry={geometry} material={material}
-          onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); const tile = under(e); travel(focused && tile ? { boardId: board.id, bodyId: tile.body.id } : { boardId: board.id }) } }}
+          onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); const tile = hot ?? under(e); travel(focused && tile ? { boardId: board.id, bodyId: tile.body.id } : { boardId: board.id }) } }}
           onPointerDown={grab}
           onPointerMove={(e) => { e.stopPropagation(); if (!spin.current.held) { setHot(under(e)); flow.held = true } }} onPointerOut={() => { setHot(undefined); flow.held = false }}
         />
         {!dead && !hidden && board.machine?.cpuRatio !== undefined && <Aurora load={board.machine.cpuRatio} />}
+        {!dead && world.sea && !hidden && <Sea key={world.sea.color} sea={world.sea} deep={geometry.userData.deep as THREE.Vector3[]} live={focused} busy={busy} dark={!all || !!gone} />}
+        {!dead && !hidden && (geometry.userData.sails as Mover[]).length > 0 && <Sails movers={geometry.userData.sails as Mover[]} list={list} lit={(n) => all || !!lit[n]} />}
+        {!dead && focused && (geometry.userData.roads as Road[]).length > 0 && <Carts roads={geometry.userData.roads as Road[]} list={list} lit={(n) => all || !!lit[n]} />}
+        {!dead && !hidden && <Lamps places={geometry.userData.beacons as THREE.Vector3[]} />}
+        {!dead && !hidden && world.clouds && <Clouds id={board.id} color={world.clouds} />}
         {hot && spot && !hidden && !plated && <group position={spot.at.clone().multiplyScalar(1.12)}><Tip tile={hot} /></group>}
       </group>
       <mesh geometry={smooth} material={air} scale={1.2} raycast={() => null} />
@@ -451,13 +485,22 @@ function Plates({ board, list, ground, chosen, hot, setHot }: { board: Board; li
 const tint = new THREE.Color()
 
 /** What happens at the place of an app: smoke, shooting stars, a change of state, and the flight to another planet. */
+const puff = new THREE.IcosahedronGeometry(1, 1)
+/** Lightning from the cloud to the ground: two flat zigzags, so that it is seen from every side. */
+const bolt = (() => {
+  const xy = [[0.006, 0], [-0.02, -0.055], [0.004, -0.055], [-0.012, -0.13], [0.026, -0.04], [0.002, -0.04], [0.022, 0]]
+  const shape = new THREE.ShapeGeometry(new THREE.Shape(xy.map(([x, y]) => new THREE.Vector2(x, y))))
+  return mergeGeometries([shape, shape.clone().rotateY(Math.PI / 2)])!
+})()
+
 function Site({ tile, country, board }: { tile: Tile; country: Country; board: string }) {
   const { body } = tile
   const here = useStore((s) => s.focus.boardId === board)
   const anywhere = useStore((s) => !!boardInFocus(s))
   const calmly = useStore((s) => !s.impact)
-  const group = useRef<THREE.Group>(null), ship = useRef<THREE.Mesh>(null), trouble = useRef<THREE.Group>(null), meteor = useRef<THREE.Mesh>(null), wavefront = useRef<THREE.Mesh>(null)
+  const group = useRef<THREE.Group>(null), ship = useRef<THREE.Mesh>(null), trouble = useRef<THREE.Group>(null), storm = useRef<THREE.Group>(null), meteor = useRef<THREE.Mesh>(null), wavefront = useRef<THREE.Mesh>(null)
   const seed = hash(tile.key)
+  const [act, setAct] = useState<{ kind: Pulse; at: number }>()
   const flight = useRef({ board, start: -10, from: new THREE.Vector3() }), last = useRef(new THREE.Vector3())
   const change = useRef({ status: body.status, at: -10 })
   const restarted = useMemo(() => restartedToday(body), [body])
@@ -502,6 +545,16 @@ function Site({ tile, country, board }: { tile: Tile; country: Country; board: s
       wavefront.current.scale.setScalar(0.05 + (1 - (1 - Math.min(1, q)) ** 3) * 0.6)
       ;(wavefront.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - q)
     }
+    // Work that has just been seen, for as long as it is news.
+    const beat = recent.get(body.id)
+    if (beat && beat.at !== act?.at && performance.now() - beat.at < 5000 && !calm && (here || !anywhere)) setAct(beat)
+    if (storm.current) {
+      const [flash, ...clouds] = storm.current.children as THREE.Mesh[], beat = (now * 0.9 + seed) % 5
+      // Two quick strokes, then dark for a while.
+      const lit = !calm && (beat < 0.08 || (beat > 0.16 && beat < 0.3))
+      flash.visible = lit
+      clouds.forEach((c, i) => { c.position.x = (i - 1.5) * 0.05 + (calm ? 0 : Math.sin(now * 0.3 + i * 2.1) * 0.012); (c.material as THREE.MeshStandardMaterial).emissiveIntensity = lit ? 0.9 : 0 })
+    }
     trouble.current?.children.forEach((m, i) => {
       const q = calm ? 0.4 : (now * 0.28 + i / 5) % 1
       m.position.set(Math.sin(i * 2.4) * 0.03, 0.04 + q * 0.36, Math.cos(i * 2.4) * 0.03)
@@ -518,7 +571,14 @@ function Site({ tile, country, board }: { tile: Tile; country: Country; board: s
     <group ref={group}>
       <mesh ref={ship} geometry={streak} visible={false} scale={[6, 3.2, 6]} raycast={() => null}><meshBasicMaterial color={tile.color} toneMapped={false} /></mesh>
       <mesh ref={wavefront} visible={false} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} raycast={() => null}><ringGeometry args={[0.9, 1, 48]} /><meshBasicMaterial color={statusColor[body.status]} transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
+      {body.status === 'degraded' && (calmly || here) && (
+        <group ref={storm} position={[0, 0.13, 0]}>
+          <mesh geometry={bolt} visible={false} raycast={() => null}><meshBasicMaterial color="#fff6c8" toneMapped={false} side={THREE.DoubleSide} /></mesh>
+          {[0.05, 0.075, 0.066, 0.045].map((r, i) => <mesh key={i} geometry={puff} position={[0, 0.02 + (i % 2) * 0.014, (i % 2) * 0.03 - 0.015]} scale={[r, r * 0.62, r]} raycast={() => null}><meshStandardMaterial color={i % 2 ? '#7d869c' : '#5d6680'} emissive="#aebcff" emissiveIntensity={0} flatShading roughness={1} /></mesh>)}
+        </group>
+      )}
       {body.status === 'down' && (calmly || here) && <group ref={trouble}>{[0, 1, 2, 3, 4].map((i) => <sprite key={i} raycast={() => null}><spriteMaterial map={cloudTexture()} color={i % 2 ? '#7a625a' : '#ff6a2a'} transparent depthWrite={false} /></sprite>)}</group>}
+      {act && calmly && <Act key={act.at} kind={act.kind} start={act.at} onEnd={() => { if (recent.get(body.id)?.at === act.at) recent.delete(body.id); setAct(undefined) }} />}
       {restarted && <mesh ref={meteor} geometry={streak} scale={0.55} visible={false} raycast={() => null}><meshBasicMaterial color="#ffc27a" toneMapped={false} /></mesh>}
     </group>
   )
@@ -560,6 +620,7 @@ function World() {
       <Pointer />
       <Orbits paused={near || view.host?.status === 'down'} />
       <Sky />
+      <Heavens space={space} overview={!near && !star} />
       {!near && space.orbits.map((o, i) => <Ellipse key={i} {...o} color="#9fb4ff" opacity={0.16} />)}
       {space.border && !near && <Ellipse {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
       {view.host && space.sun > 0 && <Sun space={space} />}

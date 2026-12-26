@@ -31,6 +31,23 @@ export const starMaterial = (color: string) =>
       }`,
   })
 
+/** Water that the ground is seen through, with small waves that catch the light. */
+export const waterMaterial = (color: string, glow = 0) => {
+  const time = { value: 0 }
+  const material = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.1 + glow, specular: '#cfe6ff', shininess: 38, transparent: true, opacity: 0.74 })
+  material.userData.time = time
+  material.onBeforeCompile = (s) => {
+    s.uniforms.uTime = time
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSea;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSea=position;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vSea;uniform float uTime;${snoise}
+      float waves(vec3 p){return n3(p*17.+vec3(uTime*.35,uTime*.2,0.))+.5*n3(p*39.-vec3(0.,uTime*.5,uTime*.3));}`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {float w=waves(vSea);vec3 g=vec3(waves(vSea+vec3(.012,0.,0.)),waves(vSea+vec3(0.,.012,0.)),waves(vSea+vec3(0.,0.,.012)))-w;normal=normalize(normal-g*.8);diffuseColor.rgb*=.82+.28*w;}`)
+  }
+  return material
+}
+
 export const airMaterial = () =>
   new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color() }, uPower: { value: 0.6 } },

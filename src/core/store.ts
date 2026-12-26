@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import type { Body, Status, Universe } from '../../shared/universe.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
 import { needsAttention, statusLabel } from './format.ts'
+import { beats, note } from './pulse.ts'
+import { news, useSky } from './sky.ts'
 import { impactOf, type Impact } from './impact.ts'
 import { groundAspect, layoutBoards, Settled, type Layout } from './layout.ts'
 
@@ -22,7 +24,7 @@ interface State {
   focus: Focus
   hovered?: string
   filter?: Filter
-  panel?: 'search' | 'themes'
+  panel?: 'search' | 'themes' | 'legend'
   notices: Notice[]
   themeId: string
   crt: boolean
@@ -131,6 +133,8 @@ export const useStore = create<State>((set, get) => ({
         : moved ? `moved to ${before.get(b.moons[0].nodeId!)?.name ?? 'another node'}` : undefined
       if (text) changes.push({ id: ++noticeId, bodyId: b.id, status: b.status, text: `${b.name}: ${text}` })
     }
+    if (previous) note(beats(previous, universe))
+    if (previous && !impact) for (const e of news(previous, universe)) useSky.getState().add(e)
     const next = derive(universe, impact?.source.id)
     set({ universe, ...next, connection: 'open', focus: valid(previous ? focus : parseHash(), next.view), notices: [...notices, ...changes].slice(-4) })
   },

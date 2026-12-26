@@ -1,5 +1,6 @@
 import { lazy } from 'react'
 import { Crt } from './crt/Crt.tsx'
+import * as legends from './legends.ts'
 import type { Theme } from './types.ts'
 
 export const themes: Theme[] = [
@@ -16,12 +17,7 @@ export const themes: Theme[] = [
       '--radius': '4px', '--glow': '0 0 34px #c8ff1f38', '--shade': '#020308',
       '--display': "'Figtree Variable', system-ui, sans-serif", '--mono': "'IBM Plex Mono', ui-monospace, monospace",
     },
-    legend: [
-      ['M8 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0z', 'Planet: a machine, sized by its memory'],
-      ['M6 5l8-3 9 2 5 7-4 8-9 3-8-3-3-7z', 'Country: an app, coloured by purpose'],
-      ['M2 8q5-5 10 0t10 0 10 0v5q-5 5-10 0t-10 0-10 0z', 'Empty ground, and gap in the ring: free memory'],
-      ['M10 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0z M28 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0z', 'Moon: a GPU. Lights at the poles: busy CPU'],
-    ],
+    legend: legends.planets,
     Intro: lazy(() => import('./planets/Intro.tsx')),
     scene: () => import('./planets/scene.tsx'),
     Screen: Crt,
@@ -45,11 +41,7 @@ export const themes: Theme[] = [
       cable: '#c8ff1f', water: '#0d3550', rock: '#3d3f63', shore: '#7a7568', grass: '#2f7a55', tree: '#3f9a68', road: '#151c2e',
       window: '#ffcf7a', ink: '#fbf8f0', light: 1.7,
     },
-    legend: [
-      ['M1 3h21v18H1z M25 12h9v9h-9z', 'Building size: memory'],
-      ['M4 2h11v20H4z M21 15h11v7H21z', 'Height and lit windows: CPU'],
-      ['M12 4l7 16H5z M28 8l6 12H22z', 'Green land: free memory'],
-    ],
+    legend: legends.island,
     Intro: lazy(() => import('./night-desk/Intro.tsx')),
     scene: () => import('./night-desk/scene.tsx'),
     Screen: Crt,
@@ -72,11 +64,7 @@ export const themes: Theme[] = [
       overhead: '#cddaea', faded: '#e6edf5', dead: '#c9ced6', down: '#e4481f', degraded: '#f0a02c', healthy: '#1c9a5c', dormant: '#b7c4d4',
       cable: '#e4481f', water: '#e9eff5', rock: '#dfe8f2', shore: '#dfe8f2', grass: '#d5ecdc', tree: '#1c9a5c', road: '#e9eff5', window: '#ffffff', ink: '#0c1c38', flat: '#1d4fa0', light: 0,
     },
-    legend: [
-      ['M1 3h21v18H1z M25 12h9v9h-9z', 'Building size: memory'],
-      ['M4 2h11v20H4z M21 15h11v7H21z', 'Height and lit windows: CPU'],
-      ['M12 4l7 16H5z M28 8l6 12H22z', 'Green land: free memory'],
-    ],
+    legend: legends.drawing,
     Intro: lazy(() => import('./blueprint/Intro.tsx')),
     scene: () => import('./blueprint/scene.tsx'),
   },

@@ -1,3 +1,4 @@
+import { useSky } from './sky.ts'
 import { useStore } from './store.ts'
 
 /** calm: the whole picture; near: one machine; dark: a simulated failure. */
@@ -177,6 +178,18 @@ export class Score {
     }
   }
 
+  /** Something rare passes in the sky: a few high notes of the chord, far away. */
+  shimmer() {
+    const list = this.piece.chords[this.mood], notes = list[Math.max(0, this.bar - 1) % list.length][1], t = this.ctx.currentTime + 0.05
+    for (let i = 0; i < 7; i++) {
+      const at = t + i * 0.17, { osc, gain } = this.tone('sine', at, at + 2.6, (i / 6 - 0.5) * 1.4, this.echo)
+      osc.frequency.value = hz(notes[i % notes.length] + 24 + (i > 3 ? 12 : 0))
+      gain.setValueAtTime(0, at)
+      gain.linearRampToValueAtTime(0.03, at + 0.02)
+      gain.exponentialRampToValueAtTime(0.0003, at + 2.5)
+    }
+  }
+
   /** A machine loses power. */
   fall() {
     const t = this.ctx.currentTime + 0.02
@@ -240,11 +253,12 @@ export function playMusic(): () => void {
     if (ctx && now.track !== before.track) { change(ctx.currentTime - since > 200 ? 10 : 2.5); if (now.music) tick() }
     if (ctx && now.music && now.impact && now.impact.source.id !== before.impact?.source.id) score.fall()
   })
+  const heard = useSky.subscribe((now, before) => { if (ctx && now.event && now.event.id !== before.event?.id && useStore.getState().music) score.shimmer() })
   addEventListener('pointerdown', begin)
   addEventListener('keydown', begin)
   document.addEventListener('visibilitychange', apply)
   return () => {
-    off(); clearInterval(timer)
+    off(); heard(); clearInterval(timer)
     removeEventListener('pointerdown', begin); removeEventListener('keydown', begin); document.removeEventListener('visibilitychange', apply)
     void ctx?.close()
   }

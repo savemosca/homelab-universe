@@ -4,7 +4,8 @@ import type { Board, Tile } from '../../core/arrange.ts'
 import type { Layout, Rect } from '../../core/layout.ts'
 import { fbm, hash, seeded } from '../../core/random.ts'
 import { grid, settle, type Claim } from './territory.ts'
-import type { World } from './worlds.ts'
+import { landmarksOf, type Landmark } from './landmarks.ts'
+import { afloat, type Egg, type Plant, type Wild, type World } from './worlds.ts'
 
 export interface Country {
   key: string
@@ -15,6 +16,10 @@ export interface Country {
   /** A place well inside it. */
   at: THREE.Vector3
 }
+/** A windmill, whose sails are drawn apart because they turn. */
+export interface Mover { country: number; matrix: THREE.Matrix4 }
+/** A road between two countries, from one centre to the other. */
+export interface Road { from: number; to: number; points: THREE.Vector3[] }
 /** The countries of a planet, and which of them holds each face: its index, or -1 for empty ground. */
 export interface Land { countries: Country[]; owner: Int16Array; id: string }
 
@@ -73,9 +78,9 @@ function paint(g: THREE.BufferGeometry, color: THREE.ColorRepresentation) {
   return flat
 }
 
-type Prop = 'pine' | 'tree' | 'house' | 'dome' | 'crystal' | 'spike' | 'tower' | 'mushroom' | 'rock'
-const scenery: Prop[][] = [['tree', 'house', 'tree'], ['pine', 'house', 'pine'], ['crystal', 'dome', 'mushroom'], ['tree', 'dome', 'house'], ['mushroom', 'house', 'tree'], ['pine', 'tower', 'tree']]
-const leaf = ['#2f8f4a', '#1f7a4c', '#8df0e0', '#5aa83a', '#ff7f9f', '#3c8a5c']
+type Prop = Landmark | Wild | Plant | Egg | 'fir' | 'house' | 'dome' | 'tower'
+/** What people build, by purpose. What grows between it belongs to the planet. */
+const homes: Prop[] = ['house', 'dome', 'tower']
 
 /** Each stands on y = 0 and is about 1 tall. */
 function prop(kind: Prop, green: string, roof: THREE.Color, random: () => number): THREE.BufferGeometry[] {
@@ -87,6 +92,55 @@ function prop(kind: Prop, green: string, roof: THREE.Color, random: () => number
     case 'dome': return [paint(new THREE.SphereGeometry(0.36, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), '#eef4f7'), paint(up(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 4), 0.45), roof)]
     case 'crystal': return [0, 1].map((i) => paint(new THREE.OctahedronGeometry(0.2, 0).scale(0.7, 2.6 - i * 0.8, 0.7).rotateZ(i * 0.5 - 0.2).translate(i * 0.22, 0.4, 0), i ? roof : green))
     case 'mushroom': return [paint(up(new THREE.CylinderGeometry(0.08, 0.11, 0.42, 6), 0.21), '#fff4e4'), paint(up(new THREE.SphereGeometry(0.32, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.8, 1), 0.4), roof)]
+    case 'lighthouse': return [paint(up(new THREE.CylinderGeometry(0.13, 0.22, 0.95, 8), 0.47), '#f6f1e4'), paint(up(new THREE.CylinderGeometry(0.17, 0.185, 0.2, 8), 0.5), roof), paint(up(new THREE.CylinderGeometry(0.11, 0.11, 0.16, 8), 1.03), '#fff3a0'), paint(up(new THREE.ConeGeometry(0.19, 0.2, 8), 1.2), roof)]
+    case 'database': return [0, 1, 2].flatMap((i) => [paint(up(new THREE.CylinderGeometry(0.4, 0.4, 0.24, 12), 0.14 + i * 0.31), '#dfe7ef'), paint(up(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 12), 0.3 + i * 0.31), roof)])
+    case 'silo': return [paint(up(new THREE.CylinderGeometry(0.26, 0.26, 0.72, 10), 0.36), '#c3ccd4'), paint(up(new THREE.SphereGeometry(0.26, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0.72), '#eef3f6'), paint(up(new THREE.CylinderGeometry(0.275, 0.275, 0.08, 10), 0.42), roof)]
+    case 'windmill': return [paint(up(new THREE.CylinderGeometry(0.13, 0.25, 0.85, 6), 0.42), '#efe4cc'), paint(up(new THREE.ConeGeometry(0.2, 0.22, 6), 0.95), roof), paint(new THREE.BoxGeometry(0.06, 0.06, 0.2).translate(0, 0.8, 0.18), '#6b4a30')]
+    case 'twins': return [-0.22, 0.22].flatMap((x) => [paint(new THREE.BoxGeometry(0.26, 1.15, 0.26).translate(x, 0.57, 0), '#dce6ee'), paint(new THREE.BoxGeometry(0.28, 0.06, 0.28).translate(x, 0.85, 0), roof)]).concat(paint(new THREE.BoxGeometry(0.3, 0.07, 0.12).translate(0, 0.6, 0), '#9fb2c2'))
+    case 'crane': return [paint(up(new THREE.BoxGeometry(0.09, 1.25, 0.09), 0.62), '#ffc21a'), paint(new THREE.BoxGeometry(1.05, 0.07, 0.07).translate(0.25, 1.2, 0), '#ffc21a'), paint(new THREE.BoxGeometry(0.16, 0.16, 0.14).translate(-0.24, 1.12, 0), '#4a4f58'), paint(new THREE.BoxGeometry(0.015, 0.45, 0.015).translate(0.62, 0.95, 0), '#d5d9de'), paint(new THREE.BoxGeometry(0.4, 0.3, 0.32).translate(0.5, 0.15, 0), '#b9a78c')]
+    case 'palm': return [paint(new THREE.CylinderGeometry(0.32, 0.5, 0.14, 8), '#ecd9a2'), paint(up(new THREE.CylinderGeometry(0.03, 0.06, 0.62, 5).rotateZ(-0.16), 0.34), '#8a6238'), ...[0, 1, 2, 3, 4].map((i) => paint(new THREE.ConeGeometry(0.08, 0.42, 3).rotateZ(-Math.PI / 2 - 0.35).translate(0.2, 0, 0).rotateY((i / 5) * Math.PI * 2).translate(0.05, 0.64, 0), '#3f9a4c'))]
+    case 'boat': return [paint(new THREE.CylinderGeometry(0.16, 0.09, 0.16, 6).scale(2.3, 1, 1).translate(0, 0.08, 0), '#7a4b2c'), paint(new THREE.CylinderGeometry(0.015, 0.015, 0.75, 4).translate(0, 0.48, 0), '#e8dcc4'), paint(new THREE.ConeGeometry(0.3, 0.6, 3).scale(1, 1, 0.08).translate(0.1, 0.52, 0), '#ffffff')]
+    case 'pyramid': return [paint(up(new THREE.ConeGeometry(0.62, 0.72, 4), 0.34), '#e2b368'), paint(up(new THREE.ConeGeometry(0.15, 0.175, 4), 0.63), '#fff0b8')]
+    case 'cactus': return [paint(up(new THREE.CylinderGeometry(0.08, 0.09, 0.8, 6), 0.4), '#4c8a4a'), paint(new THREE.CylinderGeometry(0.05, 0.05, 0.34, 5).translate(0.2, 0.55, 0), '#5a9a55'), paint(new THREE.BoxGeometry(0.2, 0.07, 0.07).translate(0.1, 0.4, 0), '#5a9a55'), paint(new THREE.CylinderGeometry(0.05, 0.05, 0.26, 5).translate(-0.19, 0.42, 0), '#5a9a55'), paint(new THREE.BoxGeometry(0.2, 0.07, 0.07).translate(-0.1, 0.32, 0), '#5a9a55')]
+    case 'iceberg': return [paint(new THREE.OctahedronGeometry(0.46, 0).scale(1, 1.3, 0.8).translate(0, 0.18, 0), '#f4fcff'), paint(new THREE.OctahedronGeometry(0.28, 0).scale(1, 1.2, 1).translate(0.36, 0.05, 0.16), '#a8def2')]
+    case 'observatory': return [paint(up(new THREE.CylinderGeometry(0.4, 0.44, 0.3, 12), 0.15), '#d9dde0'), paint(up(new THREE.SphereGeometry(0.4, 12, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0.3), '#f7f9fa'), paint(new THREE.BoxGeometry(0.12, 0.5, 0.12).rotateZ(-0.7).translate(0.26, 0.66, 0), '#3a3f47')]
+    case 'airship': return [paint(new THREE.SphereGeometry(0.34, 10, 6).scale(1.9, 1, 1).translate(0, 1.35, 0), '#f3e3cf'), paint(new THREE.BoxGeometry(0.36, 0.13, 0.15).translate(0, 0.96, 0), '#6b4638'), paint(new THREE.BoxGeometry(0.2, 0.42, 0.03).translate(-0.62, 1.35, 0), '#c25a4a')]
+    case 'shard': return [paint(new THREE.OctahedronGeometry(0.3, 0).scale(0.8, 1.9, 0.8).translate(0, 0.95, 0), '#d9b2ff'), paint(new THREE.OctahedronGeometry(0.13, 0).scale(0.8, 1.7, 0.8).translate(0.36, 0.72, 0.1), '#a274ff'), paint(new THREE.OctahedronGeometry(0.1, 0).scale(0.8, 1.7, 0.8).translate(-0.3, 1.15, 0.1), '#f0dcff')]
+    case 'toadstool': return [paint(up(new THREE.CylinderGeometry(0.1, 0.17, 0.72, 7), 0.36), '#f1ead2'), paint(up(new THREE.SphereGeometry(0.5, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.72, 1), 0.66), '#d8528c'), ...[0, 1, 2].map((i) => paint(new THREE.SphereGeometry(0.075, 6, 4).translate(Math.cos(i * 2.1) * 0.3, 0.93, Math.sin(i * 2.1) * 0.3), '#fff2f7'))]
+    case 'ship': return [paint(new THREE.CylinderGeometry(0.2, 0.13, 0.22, 6).scale(3, 1, 1).translate(0, 0.1, 0), '#b8453a'), paint(new THREE.BoxGeometry(0.9, 0.05, 0.3).translate(0, 0.22, 0), '#f4efe2'), paint(new THREE.BoxGeometry(0.26, 0.28, 0.24).translate(-0.3, 0.37, 0), '#ffffff'), paint(new THREE.CylinderGeometry(0.05, 0.05, 0.2, 6).translate(-0.3, 0.58, 0), '#e0a030'), ...[0, 1, 2].map((i) => paint(new THREE.BoxGeometry(0.17, 0.15, 0.22).translate(0.02 + i * 0.19, 0.31, 0), ['#3f86c8', '#e8b23c', '#4a9a6a'][i]))]
+    case 'buoy': return [paint(up(new THREE.CylinderGeometry(0.3, 0.36, 0.24, 8), 0.12), '#e4482e'), paint(up(new THREE.ConeGeometry(0.2, 0.6, 6), 0.52), '#fff4e4'), paint(up(new THREE.SphereGeometry(0.1, 6, 4), 0.88), '#e4482e')]
+    case 'whale': return [paint(new THREE.SphereGeometry(0.36, 10, 6).scale(1.7, 0.62, 0.8).translate(0, 0.04, 0), '#3f5f7c'), paint(new THREE.CylinderGeometry(0.04, 0.14, 0.4, 6).rotateZ(-0.5).translate(-0.62, 0.2, 0), '#3f5f7c'), paint(new THREE.SphereGeometry(0.17, 6, 4).scale(0.5, 0.25, 1.9).translate(-0.74, 0.4, 0), '#4f7392'), ...[-0.4, 0, 0.4].map((a) => paint(new THREE.ConeGeometry(0.035, 0.4, 4).rotateX(Math.PI).translate(0, 0.2, 0).rotateZ(a).translate(0.24, 0.26, 0), '#e8f7ff'))]
+    case 'coral': return [0, 1, 2, 3].map((i) => paint(new THREE.CylinderGeometry(0.05, 0.1, 0.55 + (i % 2) * 0.22, 5).translate(0, 0.3, 0).rotateZ((i % 2 ? 1 : -1) * (0.25 + i * 0.12)).rotateY(i * 1.7), i % 2 ? '#ffb27a' : green === '#ffffff' ? '#ff6f91' : green))
+    case 'hut': return [...[[-0.2, -0.16], [0.2, -0.16], [-0.2, 0.16], [0.2, 0.16]].map(([x, z]) => paint(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 4).translate(x, 0.12, z), '#6b4a30')), paint(new THREE.BoxGeometry(0.72, 0.05, 0.56).translate(0.06, 0.32, 0), '#b98a56'), paint(new THREE.BoxGeometry(0.42, 0.28, 0.36).translate(-0.04, 0.48, 0), '#f0dcb4'), paint(new THREE.ConeGeometry(0.44, 0.36, 4).rotateY(Math.PI / 4).translate(-0.04, 0.78, 0), '#c79a4e')]
+    case 'lily': return [[0, 0, 0.34], [0.52, 0.2, 0.22], [-0.2, 0.5, 0.26]].flatMap(([x, z, r], i) => [paint(new THREE.CylinderGeometry(r, r, 0.05, 8, 1, false, i, 5.5).translate(x, 0.04, z), '#5fae4c'), ...(i ? [] : [paint(new THREE.ConeGeometry(0.15, 0.2, 6).rotateX(Math.PI).translate(x, 0.17, z), '#ffb0d4')])])
+    case 'raft': return [paint(new THREE.BoxGeometry(0.9, 0.09, 0.5).translate(0, 0.05, 0), '#a8763f'), paint(new THREE.CylinderGeometry(0.02, 0.02, 0.6, 4).translate(0, 0.35, 0), '#6b4a30'), paint(new THREE.ConeGeometry(0.3, 0.22, 6).translate(0, 0.66, 0), '#f05a4a')]
+    case 'reed': return [0, 1, 2, 3].map((i) => paint(new THREE.CylinderGeometry(0.018, 0.03, 0.6 + i * 0.12, 4).translate(Math.cos(i * 1.9) * 0.14, 0.35, Math.sin(i * 1.9) * 0.14), i % 2 ? '#7a5a30' : green))
+    case 'igloo': return [paint(new THREE.SphereGeometry(0.44, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), '#f7fcff'), paint(new THREE.CylinderGeometry(0.19, 0.19, 0.3, 8).rotateZ(Math.PI / 2).translate(0.46, 0.1, 0), '#e2f1f8'), paint(new THREE.CylinderGeometry(0.13, 0.13, 0.02, 8).rotateZ(Math.PI / 2).translate(0.62, 0.1, 0), '#24465c')]
+    case 'penguin': return [paint(new THREE.SphereGeometry(0.3, 8, 6).scale(0.85, 1.5, 0.85).translate(0, 0.44, 0), '#26313c'), paint(new THREE.SphereGeometry(0.25, 8, 6).scale(0.7, 1.45, 0.85).translate(0.1, 0.4, 0), '#ffffff'), paint(new THREE.ConeGeometry(0.07, 0.2, 5).rotateZ(-Math.PI / 2).translate(0.32, 0.72, 0), '#ff9a2e')]
+    case 'tent': return [paint(up(new THREE.ConeGeometry(0.52, 0.62, 5), 0.31), '#e8583e'), paint(up(new THREE.ConeGeometry(0.2, 0.24, 5), 0.52), '#fff0cf'), paint(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 4).translate(0, 0.72, 0), '#6b4a30')]
+    case 'menhir': return [paint(new THREE.BoxGeometry(0.2, 0.75, 0.24).translate(-0.27, 0.37, 0), '#c49a68'), paint(new THREE.BoxGeometry(0.2, 0.75, 0.24).translate(0.27, 0.37, 0), '#b98d5a'), paint(new THREE.BoxGeometry(0.88, 0.17, 0.3).translate(0, 0.83, 0), '#d2ab78')]
+    case 'rover': return [paint(new THREE.BoxGeometry(0.66, 0.2, 0.42).translate(0, 0.28, 0), '#e8e2d4'), paint(new THREE.BoxGeometry(0.56, 0.03, 0.6).translate(-0.1, 0.42, 0), '#2f5fa8'), paint(new THREE.CylinderGeometry(0.025, 0.025, 0.4, 4).translate(0.24, 0.56, 0), '#c4c8cc'), paint(new THREE.BoxGeometry(0.16, 0.12, 0.2).translate(0.26, 0.78, 0), '#ffffff'), ...[-0.24, 0.24].flatMap((x) => [-0.24, 0.24].map((z) => paint(new THREE.CylinderGeometry(0.13, 0.13, 0.09, 8).rotateX(Math.PI / 2).translate(x, 0.13, z), '#3a3c42')))]
+    case 'flag': return [paint(up(new THREE.CylinderGeometry(0.02, 0.02, 1, 4), 0.5), '#e8ecef'), paint(new THREE.BoxGeometry(0.5, 0.3, 0.02).translate(0.26, 0.84, 0), '#ff8a3c')]
+    case 'balloon': return [paint(new THREE.SphereGeometry(0.4, 10, 7).scale(1, 1.15, 1).translate(0, 1.3, 0), random() < 0.5 ? '#ff7a5c' : '#5cb8d8'), paint(new THREE.CylinderGeometry(0.41, 0.41, 0.12, 10).translate(0, 1.3, 0), '#fff2d8'), paint(new THREE.ConeGeometry(0.24, 0.3, 8).rotateX(Math.PI).translate(0, 0.82, 0), '#fff2d8'), paint(new THREE.BoxGeometry(0.16, 0.13, 0.16).translate(0, 0.56, 0), '#8a5c38')]
+    case 'jelly': return [paint(new THREE.SphereGeometry(0.34, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.95, 0), '#ff9ff0'), ...[0, 1, 2, 3].map((i) => paint(new THREE.CylinderGeometry(0.02, 0.008, 0.55, 4).translate(Math.cos(i * 1.57) * 0.18, 0.68, Math.sin(i * 1.57) * 0.18), '#d9b8ff'))]
+    case 'arch': return [paint(new THREE.TorusGeometry(0.42, 0.13, 5, 9, Math.PI).translate(0, 0.02, 0), '#9a78e0')]
+    case 'acacia': return [paint(up(new THREE.CylinderGeometry(0.035, 0.07, 0.6, 5), 0.3), '#7a5535'), paint(up(new THREE.CylinderGeometry(0.5, 0.36, 0.14, 7), 0.66), green), paint(new THREE.CylinderGeometry(0.28, 0.2, 0.1, 7).translate(0.16, 0.79, 0.05), green)]
+    case 'baobab': return [paint(up(new THREE.CylinderGeometry(0.19, 0.27, 0.7, 8), 0.35), '#a87f58'), ...[0, 1, 2, 3, 4].map((i) => paint(new THREE.IcosahedronGeometry(0.19, 0).translate(Math.cos(i * 1.26) * 0.32, 0.86, Math.sin(i * 1.26) * 0.32), '#7d9a3a'))]
+    case 'giraffe': return [paint(new THREE.BoxGeometry(0.42, 0.22, 0.2).translate(0, 0.5, 0), '#e8ae4a'), paint(new THREE.BoxGeometry(0.1, 0.6, 0.1).rotateZ(-0.3).translate(0.28, 0.82, 0), '#e8ae4a'), paint(new THREE.BoxGeometry(0.22, 0.1, 0.11).translate(0.42, 1.12, 0), '#c4833a'), ...[-0.15, 0.15].flatMap((x) => [-0.07, 0.07].map((z) => paint(new THREE.BoxGeometry(0.05, 0.42, 0.05).translate(x, 0.2, z), '#c4833a')))]
+    case 'cabin': return [paint(up(new THREE.BoxGeometry(0.6, 0.36, 0.46), 0.18), '#8a5a34'), paint(new THREE.CylinderGeometry(0.42, 0.42, 0.7, 3).scale(1, 1, 0.75).rotateX(Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0.5, 0), '#c4443a'), paint(new THREE.BoxGeometry(0.1, 0.32, 0.1).translate(0.18, 0.8, 0.1), '#8c9298')]
+    case 'blossom': return [paint(up(new THREE.CylinderGeometry(0.05, 0.09, 0.45, 5), 0.22), '#5f4038'), ...[0, 1, 2].map((i) => paint(new THREE.IcosahedronGeometry(0.26, 0).translate(Math.cos(i * 2.1) * 0.17, 0.62 + i * 0.07, Math.sin(i * 2.1) * 0.17), green))]
+    case 'torii': return [...[-0.3, 0.3].map((x) => paint(new THREE.CylinderGeometry(0.05, 0.06, 0.8, 6).translate(x, 0.4, 0), '#e0402e')), paint(new THREE.BoxGeometry(0.72, 0.07, 0.08).translate(0, 0.62, 0), '#e0402e'), paint(new THREE.BoxGeometry(1, 0.1, 0.14).translate(0, 0.83, 0), '#33262a')]
+    case 'pagoda': return [0, 1, 2].flatMap((i) => [paint(up(new THREE.BoxGeometry(0.42 - i * 0.09, 0.26, 0.42 - i * 0.09), 0.13 + i * 0.36), '#f7ead2'), paint(up(new THREE.ConeGeometry(0.52 - i * 0.1, 0.17, 4).rotateY(Math.PI / 4), 0.33 + i * 0.36), '#b8382e')])
+    case 'snowman': return [[0.28, 0.24], [0.2, 0.64], [0.14, 0.92]].map(([r, y]) => paint(up(new THREE.IcosahedronGeometry(r, 1), y), '#ffffff')).concat(paint(up(new THREE.CylinderGeometry(0.11, 0.16, 0.16, 8), 1.08), '#2c3440'), paint(new THREE.ConeGeometry(0.035, 0.2, 5).rotateZ(-Math.PI / 2).translate(0.2, 0.92, 0), '#ff8a2e'))
+    case 'duck': return [paint(new THREE.SphereGeometry(0.34, 9, 6).scale(1.2, 0.8, 0.95).translate(0, 0.18, 0), '#ffd21f'), paint(new THREE.SphereGeometry(0.22, 8, 6).translate(0.22, 0.56, 0), '#ffd21f'), paint(new THREE.ConeGeometry(0.09, 0.2, 5).rotateZ(-Math.PI / 2).translate(0.5, 0.54, 0), '#ff7a1f')]
+    case 'relic': return [paint(new THREE.BoxGeometry(0.6, 0.52, 0.5).rotateZ(0.22).translate(0, 0.24, 0), '#d8cdb0'), paint(new THREE.BoxGeometry(0.44, 0.34, 0.02).rotateZ(0.22).translate(-0.01, 0.27, 0.26), '#14210c'), paint(new THREE.BoxGeometry(0.1, 0.035, 0.02).rotateZ(0.22).translate(-0.12, 0.34, 0.275), '#c8ff1f')]
+    // One, four, nine: the squares of the first three numbers.
+    case 'monolith': return [paint(up(new THREE.BoxGeometry(0.44, 0.99, 0.11), 0.49), '#050507')]
+    case 'teapot': return [paint(new THREE.SphereGeometry(0.3, 9, 6).scale(1.1, 0.9, 1.1).translate(0, 0.95, 0), '#f6f2ea'), paint(new THREE.CylinderGeometry(0.03, 0.08, 0.32, 5).rotateZ(-0.9).translate(0.42, 1.02, 0), '#f6f2ea'), paint(new THREE.TorusGeometry(0.14, 0.035, 5, 8, Math.PI).rotateZ(Math.PI / 2).translate(-0.3, 0.97, 0), '#f6f2ea'), paint(new THREE.SphereGeometry(0.06, 6, 4).translate(0, 1.26, 0), '#4a7fd0')]
+    case 'sword': return [paint(new THREE.IcosahedronGeometry(0.36, 0).scale(1.1, 0.7, 0.9).translate(0, 0.14, 0), '#8c9298'), paint(new THREE.BoxGeometry(0.08, 0.6, 0.025).translate(0, 0.6, 0), '#eef4fa'), paint(new THREE.BoxGeometry(0.32, 0.055, 0.06).translate(0, 0.88, 0), '#e8b830'), paint(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 5).translate(0, 1, 0), '#7a3a2a')]
+    case 'moai': return [paint(new THREE.BoxGeometry(0.36, 0.8, 0.34).translate(0, 0.4, 0), '#77756e'), paint(new THREE.BoxGeometry(0.4, 0.12, 0.42).translate(0, 0.72, 0.02), '#66645d'), paint(new THREE.BoxGeometry(0.1, 0.3, 0.14).translate(0, 0.52, 0.2), '#85837b'), paint(new THREE.BoxGeometry(0.22, 0.05, 0.05).translate(0, 0.27, 0.18), '#55534d')]
+    case 'cat': return [paint(new THREE.SphereGeometry(0.28, 8, 6).scale(0.85, 1.2, 0.95).translate(0, 0.32, 0), '#22242a'), paint(new THREE.SphereGeometry(0.2, 8, 6).translate(0, 0.74, 0.05), '#22242a'), ...[-0.11, 0.11].flatMap((x) => [paint(new THREE.ConeGeometry(0.075, 0.17, 4).translate(x, 0.95, 0.03), '#22242a'), paint(new THREE.SphereGeometry(0.035, 5, 4).translate(x * 0.75, 0.77, 0.23), '#c8ff1f')]), paint(new THREE.CylinderGeometry(0.035, 0.045, 0.5, 5).rotateZ(1.1).translate(-0.34, 0.16, -0.1), '#22242a')]
+    case 'fir': return [paint(up(new THREE.ConeGeometry(0.42, 0.5, 7), 0.34), '#1f7a4c'), paint(up(new THREE.ConeGeometry(0.32, 0.45, 7), 0.62), '#1f7a4c'), paint(up(new THREE.ConeGeometry(0.2, 0.38, 7), 0.9), '#1f7a4c'), paint(up(new THREE.OctahedronGeometry(0.11, 0), 1.14), '#ffe36a'), ...Array.from({ length: 9 }, (_, i) => paint(new THREE.SphereGeometry(0.045, 5, 4).translate(Math.cos(i * 2.4) * (0.36 - i * 0.03), 0.2 + i * 0.09, Math.sin(i * 2.4) * (0.36 - i * 0.03)), ['#ff5a4d', '#ffd24a', '#6fb8ff'][i % 3]))]
     case 'rock': return [paint(new THREE.IcosahedronGeometry(0.4, 0).scale(1, 0.6 + random() * 0.5, 0.8).translate(0, 0.12, 0), green)]
     case 'spike': return [paint(up(new THREE.ConeGeometry(0.2, 0.9, 5), 0.42).rotateZ((random() - 0.5) * 0.5), green)]
     case 'tower': {
@@ -96,14 +150,19 @@ function prop(kind: Prop, green: string, roof: THREE.Color, random: () => number
   }
 }
 
+/** From a week before Christmas to Epiphany every planet has a tree. */
+export const festive = (d: Date) => (d.getMonth() === 11 && d.getDate() >= 18) || (d.getMonth() === 0 && d.getDate() <= 6)
+
 const v0 = new THREE.Color()
 
 /** Ground, empty or not, and everything that stands on it, in one mesh. The radius is about 1. */
-export function buildPlanet(board: Board, { countries: list, owner }: Land, world: World, dead: boolean): THREE.BufferGeometry {
+export function buildPlanet(board: Board, { countries: list, owner }: Land, world: World, dead: boolean, roads: [number, number][] = []): THREE.BufferGeometry {
   const seed = hash(board.id) % 9973, random = seeded(seed), { shape, corner, around, middle, near } = grid()
   const g = shape.clone(), p = g.getAttribute('position'), colors = new Float32Array(p.count * 3)
   const v = new THREE.Vector3(), c = new THREE.Color(), purposes = list.map((x) => (x.tile || dead ? new THREE.Color(x.color) : new THREE.Color(x.color).lerp(v0.set(world.air), 0.5).offsetHSL(0, 0, -0.1)))
   const low = new THREE.Color(world.low), high = new THREE.Color(world.high), bare = world.surface(seed)
+  const sea = dead ? undefined : world.sea, beach = new THREE.Color(sea?.beach), bed = new THREE.Color(sea?.color)
+  const purposeOf = (o: number) => list[o].tile?.body.systemId
   // Steps from the coast: mountains stand inland.
   const inland = new Uint8Array(owner.length)
   let edge = middle.flatMap((_, f) => (owner[f] >= 0 && near[f].some((o) => owner[o] < 0) ? [f] : []))
@@ -118,17 +177,34 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
     if (heights[id]) continue
     const faces = around[id]
     v.fromBufferAttribute(p, i)
-    heights[id] = faces.every((f) => owner[f] >= 0) ? Math.max(relief(v, Math.min(...faces.map((f) => inland[f] || 9))), bare(v)[0]) : bare(v)[0]
+    const held = owner[faces[0]] >= 0 && faces.every((f) => owner[f] >= 0)
+    if (!held) { heights[id] = bare(v)[0]; continue }
+    const from = Math.min(...faces.map((f) => inland[f] || 9)), land = relief(v, from)
+    if (!sea) { heights[id] = Math.max(land, bare(v)[0]); continue }
+    // A river between two purposes, and lakes well inside large countries.
+    const river = faces.some((f) => purposeOf(owner[f]) !== purposeOf(owner[faces[0]]))
+    const lake = from > 3 && fbm(v.x * 5 + 9, v.y * 5, v.z * 5, seed + 40) > 0.63 && v.angleTo(list[owner[faces[0]]].at) > 0.13
+    heights[id] = river || lake ? 0.986 : land
   }
+  const height = (f: number) => (heights[corner[f * 3]] + heights[corner[f * 3 + 1]] + heights[corner[f * 3 + 2]]) / 3
+  const wet = (f: number) => !!sea && height(f) < 0.994
+  // Colour is purpose, so neighbours often share it. No two that touch get the same shade of it.
+  const touching = list.map(() => new Set<number>()), tone: number[] = []
+  owner.forEach((o, f) => { if (o >= 0) for (const n of near[f]) if (owner[n] >= 0 && owner[n] !== o) touching[o].add(owner[n]) })
+  const tones = [0, 0.13, -0.1, 0.065, -0.05]
+  list.forEach((_, i) => { tone[i] = tones.find((t) => ![...touching[i]].some((n) => tone[n] === t)) ?? 0 })
   for (let f = 0; f < owner.length; f++) {
     const o = owner[f], d = middle[f], shade = (hash(`${f}`) % 100) / 100 - 0.5
     if (o >= 0) {
-      c.copy(purposes[o]).offsetHSL(0, 0, ((hash(list[o].key) % 100) / 100 - 0.5) * 0.17 + shade * 0.045 + peak(d, inland[f] || 9) * 0.07)
+      c.copy(purposes[o]).offsetHSL(0, 0, tone[o] + shade * 0.045 + peak(d, inland[f] || 9) * 0.07)
       // A dark line where two countries meet, since neighbours often share a colour.
-      if (near[f].some((n) => owner[n] > o)) c.multiplyScalar(0.55)
+      if (wet(f)) c.lerp(bed, 0.75)
+      else if (near[f].some((n) => owner[n] > o)) c.multiplyScalar(0.42)
     } else {
-      const shore = world.water && near[f].some((n) => owner[n] >= 0 || near[n].some((m) => owner[m] >= 0))
-      c.copy(low).lerp(high, THREE.MathUtils.clamp(bare(d)[1] + (shore ? 0.7 : 0), 0, 1)).offsetHSL(0, 0, shade * 0.025)
+      c.copy(low).lerp(high, THREE.MathUtils.clamp(bare(d)[1], 0, 1))
+      // Sand, or whatever grows there, just above the water.
+      if (sea && height(f) >= 0.994 && height(f) < 1.007) c.lerp(beach, 0.85)
+      c.offsetHSL(0, 0, shade * 0.025)
     }
     for (let i = f * 3; i < f * 3 + 3; i++) {
       v.fromBufferAttribute(p, i).multiplyScalar(heights[corner[i]])
@@ -146,35 +222,93 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   const up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), spin = new THREE.Quaternion(), roof = new THREE.Color()
   const stand = (f: number, kind: Prop, green: string, size: number) => {
     // On the ground as it was built, which may be a slope.
-    v.set(0, 0, 0)
-    for (let i = f * 3; i < f * 3 + 3; i++) v.x += heights[corner[i]] / 3
+    v.x = wet(f) ? 1.002 : height(f)
     q.setFromUnitVectors(up, middle[f]).multiply(spin.setFromAxisAngle(up, random() * 6.28))
-    m.compose(middle[f].clone().multiplyScalar(v.x - 0.006), q, new THREE.Vector3(size, size * 1.15, size))
+    m.compose(middle[f].clone().multiplyScalar(v.x - (wet(f) ? 0 : 0.006)), q, new THREE.Vector3(size, size * 1.15, size))
     for (const s of prop(kind, green, roof, random)) {
       parts.push(s.applyMatrix4(m))
       for (let k = s.getAttribute('position').count; k--;) owners.push(owner[f])
     }
   }
+  /** From one place to another, always to the face that comes closest. */
+  const path = (from: THREE.Vector3, to: THREE.Vector3) => {
+    let f = middle.reduce((best, m, i) => (m.dot(from) > middle[best].dot(from) ? i : best), 0)
+    const line = [f]
+    for (let k = 0; k < 220; k++) {
+      const next = near[f].reduce((a, b) => (middle[b].dot(to) > middle[a].dot(to) ? b : a))
+      if (middle[next].dot(to) <= middle[f].dot(to)) break
+      line.push((f = next))
+    }
+    // Every third step: faces zigzag, roads do not.
+    return line.filter((_, k) => k % 3 === 0 || k === line.length - 1)
+  }
+  const lift = (f: number) => middle[f].clone().multiplyScalar(Math.max(1, ...[0, 1, 2].map((k) => heights[corner[f * 3 + k]])) + 0.012)
   const faces: number[][] = list.map(() => []), empty: number[] = []
-  owner.forEach((o, f) => { if (o < 0) empty.push(f); else if (near[f].every((n) => owner[n] === o)) faces[o].push(f) })
+  owner.forEach((o, f) => { if (o < 0) empty.push(f); else if (!wet(f) && near[f].every((n) => owner[n] === o)) faces[o].push(f) })
+  const water = middle.flatMap((_, f) => (wet(f) && near[f].every(wet) ? [f] : [])), dry = empty.filter((f) => !wet(f)), busy: THREE.Vector3[] = []
+  const beacons: THREE.Vector3[] = [], sails: Mover[] = [], ways: Road[] = []
+  // First what is seen from afar as well: landmarks, roads, and the sights of an empty land.
   list.forEach((x, i) => {
-    const kinds: Prop[] = dead ? ['spike'] : !x.tile ? ['tower'] : x.tile.body.status === 'dormant' ? ['pine', 'spike'] : scenery[hash(x.tile.body.systemId) % scenery.length]
-    const green = dead ? '#1c1416' : x.tile?.body.status === 'dormant' ? '#eef8ff' : leaf[hash(x.tile?.body.systemId ?? '') % leaf.length]
-    roof.copy(purposes[i]).offsetHSL(0.04, 0.1, -0.14)
-    for (let n = Math.min(x.tile ? 5 : 12, Math.round(x.share * (x.tile ? 80 : 60))); n-- && faces[i].length;) {
-      const f = faces[i][Math.floor(random() * faces[i].length)]
-      // The middle stays free, for the line to the name.
-      if (middle[f].angleTo(x.at) > 0.08) stand(f, kinds[Math.floor(random() * kinds.length)], green, 0.052 + random() * 0.03)
+    if (!x.tile || dead) return
+    roof.copy(purposes[i]).offsetHSL(0.03, 0.15, -0.08)
+    const room = Math.sqrt(x.share), near0 = [...faces[i]].sort((a, b) => middle[a].angleTo(x.at) - middle[b].angleTo(x.at)), taken = [x.at]
+    for (const { kind, size } of landmarksOf(x.tile).slice(0, Math.max(1, Math.round(room * 26)))) {
+      const s = Math.min(0.15, 0.06 + room * 0.42) * size, f = near0.find((f) => taken.every((t) => t.angleTo(middle[f]) > s * 1.05))
+      if (f === undefined) break
+      taken.push(middle[f])
+      stand(f, kind, '#ffffff', s)
+      if (kind === 'windmill') sails.push({ country: i, matrix: m.clone() })
+      if (kind === 'lighthouse') beacons.push(middle[f].clone().multiplyScalar(heights[corner[f * 3]] + s * 1.18))
     }
   })
-  if (world.wild && !dead) {
-    const [kind, color, count] = world.wild
+  for (const [from, to] of roads) if (!dead) {
+    const line = path(list[from].at, list[to].at)
+    if (line.length > 1) ways.push({ from, to, points: line.map(lift) })
+    const xyz: number[] = []
+    for (let k = 0; k < line.length - 1; k++) {
+      const a = lift(line[k]), b = lift(line[k + 1]), side = a.clone().cross(b.clone().sub(a)).normalize().multiplyScalar(0.0085)
+      const quad = [a.clone().sub(side), b.clone().sub(side), b.clone().add(side), a.clone().sub(side), b.clone().add(side), a.clone().add(side)]
+      for (const q of quad) xyz.push(q.x, q.y, q.z)
+    }
+    if (!xyz.length) continue
+    const road = paint(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3)), '#fff0c2')
+    parts.push(road)
+    for (let k = xyz.length / 3; k--;) owners.push(from)
+  }
+  if (!dead) for (const [kind, count, size] of world.sights) {
+    const float = afloat.has(kind), room = float ? water : dry, seen = Math.sqrt(room.length / owner.length)
+    for (let n = Math.ceil(count * seen * 2.1), tries = n * 6; n > 0 && tries-- && room.length;) {
+      const f = room[Math.floor(random() * room.length)]
+      if (busy.some((b) => b.angleTo(middle[f]) < size * 1.3)) continue
+      busy.push(middle[f])
+      stand(f, kind, '#ffffff', size * (1.05 + random() * 0.5))
+      n--
+    }
+  }
+  if (!dead) for (const [kind, size] of [[world.egg, 0.085], [festive(new Date()) ? 'fir' : undefined, 0.13]] as const) {
+    if (!kind) continue
+    const room = (afloat.has(kind) ? water : dry).filter((f) => busy.every((b) => b.angleTo(middle[f]) > 0.16)), f = room[Math.floor(random() * room.length)]
+    if (f !== undefined) { busy.push(middle[f]); stand(f, kind, '#ffffff', size) }
+  }
+  const far = parts.reduce((n, x) => n + x.getAttribute('position').count, 0)
+  list.forEach((x, i) => {
+    const asleep = x.tile?.body.status === 'dormant', home = homes[hash(x.tile?.body.systemId ?? '') % homes.length]
+    const kinds: [Prop, string][] = dead ? world.plants : !x.tile ? [['tower', '']] : asleep ? [['pine', '#eef8ff'], ['spike', '#eef8ff']] : [...world.plants, ...world.plants, [home, '']]
+    roof.copy(purposes[i]).offsetHSL(0.04, 0.1, -0.14)
+    for (let n = Math.min(x.tile ? 14 : 16, Math.round(x.share * (x.tile ? 170 : 80))); n-- && faces[i].length;) {
+      const f = faces[i][Math.floor(random() * faces[i].length)]
+      // The middle stays free, for the line to the name.
+      if (middle[f].angleTo(x.at) > 0.08) stand(f, ...kinds[Math.floor(random() * kinds.length)], 0.052 + random() * 0.03)
+    }
+  })
+  if (!dead && dry.length) for (let n = Math.round((world.wild * dry.length) / owner.length * 3); n--;) {
+    const [kind, color] = world.plants[Math.floor(random() * world.plants.length)]
     roof.set(color)
-    for (let n = Math.round((count * empty.length) / owner.length * 2); n--;) stand(empty[Math.floor(random() * empty.length)], kind, color, 0.04 + random() ** 2 * 0.07)
+    stand(dry[Math.floor(random() * dry.length)], kind, color, 0.04 + random() ** 2 * 0.06)
   }
   const merged = mergeGeometries(parts)!
   for (const x of parts) x.dispose()
-  merged.userData = { bare: p.count, owners, base: (merged.getAttribute('color').array as Float32Array).slice() }
+  merged.userData = { bare: far, beacons, sails, roads: ways, deep: water.map((f) => middle[f]), owners, base: (merged.getAttribute('color').array as Float32Array).slice() }
   return merged
 }
 
