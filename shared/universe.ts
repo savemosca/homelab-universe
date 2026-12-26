@@ -26,6 +26,7 @@ export interface Moon {
 export interface Volume {
   name: string
   capacityBytes?: number
+  usedBytes?: number
   /** Where the bytes are: a share path, or the storage class. */
   source?: string
   /** True when more than one body mounts the same claim. */
@@ -66,6 +67,18 @@ export interface Body {
   memoryCapacityBytes?: number
   /** Of a node: memory reserved by all its pods together. */
   reservedBytes?: number
+  /** 0..1: how busy the GPU of a node is. */
+  gpuRatio?: number
+  /** A node that takes no new apps, by order of somebody. */
+  cordoned?: boolean
+  /** Network traffic that leaves an app, per second. */
+  sendingBytes?: number
+  /** Tag of the image it runs. */
+  version?: string
+  /** The newest copy of a virtual machine. `good`: recent, and the latest run did not fail. */
+  backup?: { at?: string; failed: boolean; good: boolean }
+  /** ISO timestamp: when the certificate of its address runs out. */
+  certificateUntil?: string
   /** A node that ordinary apps cannot move to. */
   tainted?: boolean
   /** Runs one copy on every node (a DaemonSet), so it never moves. */
@@ -128,4 +141,10 @@ export interface Universe {
   systems: System[]
   links: Link[]
   sources: SourceState[]
+  /** The mains, as the UPS sees it. Ratios are 0..1. */
+  power?: { battery: boolean; low: boolean; charge?: number; load?: number; minutes?: number }
+  /** Attacks seen since the guard started, and addresses it keeps out: by its own judgement, and known to all. */
+  shield?: { alerts: number; banned: number; known: number; bodyId?: string }
+  /** Whole days without a break in the readings, up to 100. */
+  streakDays?: number
 }

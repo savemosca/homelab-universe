@@ -2,7 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { flow, whereAt, type Space } from '../../core/space.ts'
-import { aligned, lasts, showerOn, useSky, type SkyKind } from '../../core/sky.ts'
+import { aligned, birthdays, lasts, showerOn, useSky, type SkyKind } from '../../core/sky.ts'
 import { reducedMotion, useStore } from '../../core/store.ts'
 import { glowTexture } from './materials.ts'
 
@@ -209,14 +209,33 @@ export function Flares({ radius }: { radius: number }) {
   return <group ref={all}><mesh ref={arch} geometry={plane} material={material} visible={false} raycast={() => null} /></group>
 }
 
-/** For a look at any of them: add `?sky=comet` (or nova, alignment, probe, shower) to the address. */
+/** A constellation that grows by a star for every ten days without a break in the readings, and is whole at a hundred. */
+const CROWN = [[-1, 0.05], [-0.86, 0.55], [-0.55, 0.2], [-0.3, 0.75], [0, 0.3], [0.3, 0.8], [0.55, 0.2], [0.86, 0.6], [1, 0.05], [0, -0.35]]
+function Crown() {
+  const stars = useStore((s) => Math.min(10, Math.floor((s.universe?.streakDays ?? 0) / 10))), group = useRef<THREE.Group>(null)
+  const lines = useMemo(() => new THREE.Line(new THREE.BufferGeometry().setFromPoints(CROWN.slice(0, stars).map(([x, y]) => new THREE.Vector3(x, y, 0))), new THREE.LineBasicMaterial({ color: '#8fa8d8', transparent: true, opacity: 0.35, depthWrite: false })), [stars])
+  useEffect(() => () => { lines.geometry.dispose(); lines.material.dispose() }, [lines])
+  useFrame(({ camera }) => {
+    if (!group.current) return
+    towards(-0.2, 0.8, camera, v)
+    group.current.position.copy(v).multiplyScalar(FAR); group.current.quaternion.copy(camera.quaternion)
+  })
+  return stars > 0 ? (
+    <group ref={group} scale={62}>
+      {CROWN.slice(0, stars).map(([x, y], i) => <sprite key={i} position={[x, y, 0]} scale={i % 3 ? 0.11 : 0.16} raycast={() => null}><spriteMaterial map={glowTexture()} color="#fff1c4" transparent depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>)}
+      <primitive object={lines} />
+    </group>
+  ) : null
+}
+
+/** For a look at any of them: add `?sky=comet` (or nova, alignment, probe, shower, ward, cargo) to the address. */
 const asked = new URLSearchParams(location.search).get('sky') as SkyKind | null
 
 export function Heavens({ space, overview }: { space: Space; overview: boolean }) {
   const event = useSky((s) => s.event), { add, end } = useSky.getState()
   const names = useStore((s) => s.view.boards), calm = useStore((s) => s.phase !== 'intro' && !s.impact)
   const sky = useRef<THREE.Group>(null), clock = useThree((s) => s.clock)
-  const start = useRef(0), id = useRef(0), next = useRef({ probe: -1, line: -1, ask: 4 })
+  const start = useRef(0), id = useRef(0), next = useRef({ probe: -1, line: -1, ask: 4, party: 40 })
   if (event && id.current !== event.id) { id.current = event.id; start.current = clock.elapsedTime }
   const age = () => clock.elapsedTime - start.current
   // Another theme shows none of this: do not keep it for later.
@@ -236,9 +255,16 @@ export function Heavens({ space, overview }: { space: Space; overview: boolean }
     if (asked && n.ask && now > n.ask) {
       n.ask = 0
       if (asked === 'alignment') { const ids = lined(true); if (ids) line(ids) }
-      else if (asked in lasts) add({ kind: asked, color: '#ffd9a0', text: { comet: 'Comet', nova: 'Nova', probe: 'A probe on its way out', shower: 'Shooting stars', note: 'Hello' }[asked] })
+      else if (asked in lasts) add({ kind: asked, color: '#ffd9a0', text: { comet: 'Comet', nova: 'Nova', probe: 'A probe on its way out', shower: 'Shooting stars', note: 'Hello', ward: '3 attacks turned away', cargo: 'A new version arrives' }[asked],
+        bodyId: asked === 'ward' ? useStore.getState().universe?.shield?.bodyId : asked === 'cargo' ? (names.find((b) => b.id === useStore.getState().focus.boardId) ?? names.find((b) => b.kind === 'node' && b.tiles.length))?.tiles[0]?.body.id : undefined, count: 3 })
     }
     if (event || !overview) return
+    if (n.party && now > n.party) {
+      n.party = 0
+      const u = useStore.getState().universe
+      for (const { body, years } of u ? birthdays(u, new Date()).slice(0, 2) : []) add({ kind: 'nova', color: '#ff9ade', bodyId: body.id, text: `${body.name} is ${years} ${years === 1 ? 'year' : 'years'} old today` })
+      return
+    }
     if (now > n.probe) { n.probe = now + 900 + Math.random() * 900; add({ kind: 'probe', text: 'A probe on its way out' }) }
     else if (now > n.line) { n.line = now + 1; const ids = lined(); if (ids) { n.line = now + 480; line(ids) } }
   })
@@ -247,6 +273,7 @@ export function Heavens({ space, overview }: { space: Space; overview: boolean }
     <>
       <group ref={sky}>
         <Galaxies />
+        <Crown />
         <Meteors key={String(event?.kind === 'shower')} often={event?.kind === 'shower' ? 0.9 : shower ? 7 : 75} />
         {event?.kind === 'comet' && <Comet key={event.id} age={age} />}
         {event?.kind === 'nova' && <Nova key={event.id} age={age} color={event.color ?? '#ffd9a0'} />}

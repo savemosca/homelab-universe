@@ -107,6 +107,7 @@ function nodeBody(node: V1Node, system: string, usage?: Usage): Body {
   body.memoryRatio = ratio(usage?.memory, allocatable?.memory)
   body.memoryCapacityBytes = quantity(allocatable?.memory)
   body.tainted = !!node.spec?.taints?.some(t => t.effect !== 'PreferNoSchedule') || !!node.spec?.unschedulable
+  if (node.spec?.unschedulable) body.cordoned = true
   const facts = {
     IP: addresses?.find(a => a.type === 'InternalIP')?.address ?? addresses?.[0]?.address,
     Kubelet: nodeInfo?.kubeletVersion, OS: nodeInfo?.osImage ?? nodeInfo?.operatingSystem,
@@ -154,6 +155,9 @@ function admits(node: V1Node, spec: V1PodSpec): boolean {
   // Whole devices, such as a GPU, that only some nodes offer.
   return spec.containers.every(c => Object.keys(c.resources?.limits ?? {}).every(r => !r.includes('/') || (quantity(node.status?.allocatable?.[r]) ?? 0) > 0))
 }
+
+/** registry:5000/name:tag@sha256:… */
+const tag = (image?: string) => image?.split('@')[0].split('/').at(-1)?.split(':')[1]
 
 function setHealth(body: Body, desired: number, ready: number, pods: V1Pod[]) {
   body.replicas = { desired, ready }
@@ -259,6 +263,7 @@ export function mapKubernetes(lists: Lists, config: Config) {
     const template = r.spec?.template
     const pods = (podsIn.get(ns(r)) ?? []).filter(p => p.status?.phase !== 'Succeeded'
       && matches(r.spec?.selector, p.metadata?.labels) && owns(kind, r, p))
+    body.version = tag(template?.spec?.containers[0]?.image)
     if (kind === 'DaemonSet') body.perNode = true
     else if (template?.spec) {
       const allowed = (lists.nodes ?? []).filter(n => admits(n, template.spec!)).map(n => 'node/' + name(n))

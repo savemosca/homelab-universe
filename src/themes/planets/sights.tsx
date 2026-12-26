@@ -177,14 +177,14 @@ export function Clouds({ id, color }: { id: string; color: string }) {
 }
 
 /** The lamps of the lighthouses: each app with a page of its own, blinking in its own time. */
-export function Lamps({ places }: { places: THREE.Vector3[] }) {
+export function Lamps({ places, late }: { places: THREE.Vector3[]; /** Which of them have a certificate about to run out. */ late: boolean[] }) {
   const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform float uTime,uScale;varying float vL;void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
+    vertexShader: `attribute float late;uniform float uTime,uScale;varying float vL;varying vec3 vC;void main(){vC=mix(vec3(1.,.93,.6),vec3(1.,.3,.05)*1.6,late);float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
       vL=.35+.65*pow(.5+.5*sin(uTime*(1.1+a*.7)+a*40.),6.);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(46.*uScale,uScale*length(modelMatrix[0].xyz)*300./-m.z);}`,
-    fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*(1.-smoothstep(.6,1.,r))+exp(-r*24.);gl_FragColor=vec4(vec3(1.,.93,.6)*g*vL*1.5,1.);\n#include <colorspace_fragment>\n}',
+    fragmentShader: 'varying float vL;varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*(1.-smoothstep(.6,1.,r))+exp(-r*24.);gl_FragColor=vec4(vC*g*vL*1.5,1.);\n#include <colorspace_fragment>\n}',
   }), []))
-  const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places), [places]))
+  const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places).setAttribute('late', new THREE.Float32BufferAttribute(places.map((_, i) => Number(!!late[i])), 1)), [places, late.join()])) // eslint-disable-line react-hooks/exhaustive-deps
   useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
   return places.length ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
@@ -196,17 +196,21 @@ const fish = (color: string) => {
   return { body: g, tail, material: new THREE.MeshStandardMaterial({ color, roughness: 0.4, flatShading: true }) }
 }
 /** Water over all low ground. Up close, now and then, something jumps out of it. */
-export function Sea({ sea, deep, live, busy, dark }: { sea: NonNullable<World['sea']>; deep: THREE.Vector3[]; live: boolean; /** CPU of the machine: the sea is livelier when it works. */ busy: number; dark: boolean }) {
+export function Sea({ sea, deep, live, busy, full, dark }: { sea: NonNullable<World['sea']>; deep: THREE.Vector3[]; live: boolean; /** CPU of the machine: the sea is livelier when it works. */ busy: number; /** The fullest disk here, 0 to 1. */ full: number; dark: boolean }) {
   const steps = detail.light ? 12 : 24
   level[steps] ??= new THREE.IcosahedronGeometry(1, steps)
   const material = useDispose(useMemo(() => waterMaterial(sea.color, sea.glow), [sea]))
   const jumper = useMemo(() => fish(sea.leaps ?? '#ffffff'), [sea])
   useEffect(() => () => { jumper.body.dispose(); jumper.tail.dispose(); jumper.material.dispose() }, [jumper])
+  const water = useRef<THREE.Mesh>(null), tide = useRef(0)
   const leap = useRef<THREE.Group>(null), run = useRef({ start: 0, next: 0, at: new THREE.Vector3(), way: new THREE.Vector3() }), shade = useRef(1)
   useFrame(({ clock }, dt) => {
     shade.current += ((dark ? 0.22 : 1) - shade.current) * Math.min(1, dt * 6)
     material.color.set(sea.color).multiplyScalar(shade.current)
     material.emissive.copy(material.color)
+    // Below four fifths nothing moves; above nine tenths the coast is under water.
+    tide.current += (THREE.MathUtils.smoothstep(full, 0.8, 0.97) * 0.016 - tide.current) * Math.min(1, dt)
+    water.current?.scale.setScalar(1 + tide.current)
     material.specular.setScalar(0.16 * shade.current)
     if (reducedMotion()) { if (leap.current) leap.current.visible = false; return }
     const now = clock.elapsedTime, r = run.current
@@ -230,7 +234,7 @@ export function Sea({ sea, deep, live, busy, dark }: { sea: NonNullable<World['s
   })
   return (
     <>
-      <mesh geometry={level[steps]} material={material} raycast={() => null} />
+      <mesh ref={water} geometry={level[steps]} material={material} raycast={() => null} />
       {sea.leaps && <group ref={leap} visible={false}><mesh geometry={jumper.body} material={jumper.material} raycast={() => null} /><mesh geometry={jumper.tail} material={jumper.material} raycast={() => null} /></group>}
     </>
   )

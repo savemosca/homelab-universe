@@ -3,7 +3,7 @@ import { pieces } from '../core/music.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Body } from '../../shared/universe.ts'
 import type { Board } from '../core/arrange.ts'
-import { ago, aside, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
+import { ago, aside, bytes, cores, daysLeft, expiring, fullness, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Effect, Impact } from '../core/impact.ts'
 import { lenses } from '../core/lens.ts'
 import { BodyPicture } from './Icon.tsx'
@@ -269,7 +269,7 @@ function Meter({ label, ratio, note, quiet }: { label: string; ratio: number; no
 }
 
 function Overview() {
-  const { title, sources } = useStore((s) => s.universe)!
+  const { title, sources, power, streakDays } = useStore((s) => s.universe)!
   const { boards, host, groups } = useStore((s) => s.view), lens = useStore((s) => s.lens)
   const bodies = useStore((s) => s.bodies)
   const filter = useStore((s) => s.filter)
@@ -284,6 +284,7 @@ function Overview() {
   const running = all.filter((b) => b.kind === 'app' && !b.perNode && b.moons.length > 0).length
   const trouble = all.filter(needsAttention).length
   const restarted = all.filter(restartedToday).length
+  const stale = all.filter((b) => b.backup && !b.backup.good).length
   const same = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter)
   const chip = (f: Filter, children: React.ReactNode) => <button aria-pressed={same(f)} onClick={() => set({ filter: same(f) ? undefined : f })}>{children}</button>
   return (
@@ -293,15 +294,18 @@ function Overview() {
         <div><dd>{running}</dd><dt>apps running{host && ` on ${host.name}`}</dt></div>
         {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers{promised !== undefined && promised < free && `, ${bytes(promised)} not reserved`}</dt></div>}
       </dl>
+      {power?.battery && <p><span data-warn>The mains are out.</span> Running on battery{power.charge !== undefined && `, ${percent(power.charge)} left`}.</p>}
       <p>{trouble ? `${plural(trouble, 'thing')} to look at.` : blind ? 'Some sources are not answering, so this may be out of date.' : 'Everything monitored is healthy.'}</p>
       <div className="lenses" role="radiogroup" aria-label="Colour by">{lenses.map((l) => <button key={l.id} role="radio" aria-checked={l.id === lens} title={l.text} onClick={() => colourBy(l.id)}>{l.name}</button>)}</div>
       {lens !== 'purpose' && <p className="fine">{lenses.find((l) => l.id === lens)!.text}</p>}
       <div className="purposes" role="group" aria-label="Highlight a group">
         {trouble > 0 && chip('attention', <><StatusDot status="degraded" /><span className="grow">Needs attention</span><small>{trouble}</small></>)}
         {groups.map((p) => <span key={p.id} className="row">{chip({ group: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
+        {stale > 0 && chip('unsaved', <><i className="paint hollow" /><span className="grow">Backup old or failed</span><small className="n">{stale}</small></>)}
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
       <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button></div>
+      {!!streakDays && <p className="fine">{plural(streakDays, 'whole day')} without a break in the readings{streakDays >= 100 && ', or more'}.</p>}
       <button className="version" onClick={() => set({ panel: 'about' })}>Version {about.version}</button>
     </>
   )
@@ -323,6 +327,7 @@ const carried = (inside: Board[]) => {
 }
 
 function HostPanel({ host }: { host: Body }) {
+  const power = useStore((s) => s.universe?.power)
   const boards = useStore((s) => s.view.boards).filter((b) => b.inside), { travel } = useStore.getState()
   return (
     <>
@@ -330,6 +335,7 @@ function HostPanel({ host }: { host: Body }) {
       <p>{host.status === 'down' ? host.statusReason : `One physical machine. It carries ${carried(boards)}, and they stop when it stops.`}</p>
       {host.memoryCapacityBytes && host.memoryBytes !== undefined && host.status !== 'down' && <Meter label="Memory" ratio={host.memoryBytes / host.memoryCapacityBytes} note={`${bytes(Math.max(0, host.memoryCapacityBytes - host.memoryBytes))} free`} />}
       {host.cpuRatio !== undefined && host.status !== 'down' && <Meter label="CPU" ratio={host.cpuRatio} />}
+      {power && <Facts rows={[['Power', <span key="p" data-warn={power.battery || undefined}>{power.battery ? `on battery${power.minutes ? `, about ${plural(power.minutes, 'minute')} left` : ''}` : 'from the mains'}</span>], ...(power.charge !== undefined ? [['Battery', percent(power.charge)] as [string, string]] : []), ...(power.load !== undefined ? [['UPS load', percent(power.load)] as [string, string]] : [])]} />}
       <div className="actions"><WhatIf body={host} />{host.url && <a className="button ghost" href={host.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>
       <ul className="list">
         {boards.map((b) => (
@@ -357,6 +363,8 @@ function BoardPanel({ board }: { board: Board }) {
       {free !== undefined && machine?.status !== 'down' && <Meter label="Memory" ratio={1 - free / board.capacity!} note={`${bytes(free)} free`} />}
       {machine?.reservedBytes !== undefined && machine.status !== 'down' && <Meter label="Reserved" ratio={machine.reservedBytes / board.capacity!} note={`${bytes(Math.max(0, board.capacity! - machine.reservedBytes))} left to give`} quiet />}
       {machine?.cpuRatio !== undefined && machine.status !== 'down' && <Meter label="CPU" ratio={machine.cpuRatio} />}
+      {machine?.gpuRatio !== undefined && machine.status !== 'down' && <Meter label="GPU" ratio={machine.gpuRatio} quiet />}
+      {machine?.cordoned && <p><span data-warn>Closed to new apps</span> by order of somebody (cordoned).</p>}
       {machine && <div className="actions"><WhatIf body={machine} />{machine.url && <a className="button ghost" href={machine.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>}
       <ul className="list">
         {list.map(({ key, body, bytes: used, color }) => (
@@ -377,6 +385,7 @@ const Facts = ({ rows }: { rows: [string, React.ReactNode][] }) => <dl className
 const Place = ({ body }: { body: Body }) => <button className="place" onClick={() => useStore.getState().visit(body.id)}><StatusDot status={body.status} />{body.name}</button>
 
 function BodyPanel({ body }: { body: Body }) {
+  const guard = useStore((s) => s.universe?.shield)
   const links = useStore((s) => s.universe!.links)
   const bodies = useStore((s) => s.bodies)
   const to = (id: string, kind: 'runs-on' | 'depends-on') => links.filter((l) => l.from === id && l.kind === kind)
@@ -412,9 +421,14 @@ function BodyPanel({ body }: { body: Body }) {
         {row('Calls', calls.map((m) => <Place key={m.id} body={m} />), calls.length)}
         {row('Uplink', uplink.map((m) => <Place key={m.id} body={m} />), uplink.length)}
         {row('Used by', users.slice(0, 30).map((m) => <Place key={m.id} body={m} />), users.length)}
+        {row('Keeps out', guard && `${guard.banned} by its own judgement, ${guard.known.toLocaleString('en')} known attackers`, guard?.bodyId === body.id)}
         {row('Network', networks.map((m) => <Place key={m.id} body={m} />), networks.length)}
-        {row('Address', body.url && <>{new URL(body.url).host}{body.reach === 'internet' && <span>, open to the internet</span>}</>, body.url)}
+        {row('Address', body.url && `${new URL(body.url).host}${body.reach === 'internet' ? ', open to the internet' : ''}`, body.url)}
         {row('Reached through', body.via && [get(body.via)].flat().map((m) => <Place key={m.id} body={m} />), body.via)}
+        {row('Certificate', <span data-warn={expiring(body) || undefined}>{(daysLeft(body) ?? 0) < 0 ? 'has run out' : `valid for ${plural(daysLeft(body) ?? 0, 'day')} more`}</span>, body.certificateUntil)}
+        {row('Backup', body.backup && <span data-warn={!body.backup.good || undefined}>{body.backup.at ? `latest copy ${ago(body.backup.at)}` : 'no copy yet'}{body.backup.failed && ', the latest run failed'}</span>, body.backup)}
+        {row('Version', body.version, body.version)}
+        {row('Sends', `${bytes(body.sendingBytes)}/s`, (body.sendingBytes ?? 0) > 1e5)}
         {row('Replicas', `${body.replicas?.ready} of ${body.replicas?.desired} ready`, body.moons.length)}
         {row('Namespace', body.namespace, body.namespace)}
         {row('Created', ago(body.createdAt), body.createdAt)}
@@ -423,7 +437,7 @@ function BodyPanel({ body }: { body: Body }) {
       {body.moons.length > 0 && <section><h3>{plural(body.moons.length, 'pod')}</h3><ul className="rows">{body.moons.map((m) => (
         <li key={m.id}><StatusDot status={m.status} /><span className="grow">{m.name}<small>on {bodies.get(m.nodeId ?? '')?.name ?? 'no node yet'}{m.restarts > 0 && `, ${plural(m.restarts, 'restart')}${m.lastRestart ? `, last ${ago(m.lastRestart)}` : ''}`}</small></span><small>{m.memoryBytes !== undefined && bytes(m.memoryBytes)}</small></li>
       ))}</ul></section>}
-      {body.volumes.length > 0 && <section><h3>Storage</h3><ul className="rows">{body.volumes.map((v) => <li key={v.name}><span className="grow">{v.name}<small>{v.source?.startsWith('//') ? v.source : v.source && `disk, class ${v.source}`}{v.shared && ', shared'}</small></span><small>{bytes(v.capacityBytes)}</small></li>)}</ul></section>}
+      {body.volumes.length > 0 && <section><h3>Storage</h3><ul className="rows">{body.volumes.map((v) => <li key={v.name}><span className="grow">{v.name}<small>{v.source?.startsWith('//') ? v.source : v.source && `disk, class ${v.source}`}{v.shared && ', shared'}</small></span><small data-warn={fullness(v) > 0.9 || undefined}>{v.usedBytes !== undefined && `${percent(fullness(v))} of `}{bytes(v.capacityBytes)}</small></li>)}</ul></section>}
       {body.schedules.length > 0 && <section><h3>Scheduled jobs</h3><ul className="rows">{body.schedules.map((s) => <li key={s.name}><span className="grow">{s.name}<small>{s.cron}</small></span><small>{s.suspended ? 'suspended' : `worked ${ago(s.lastSuccess)}`}</small></li>)}</ul></section>}
     </>
   )

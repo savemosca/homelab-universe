@@ -135,6 +135,9 @@ take turns, starting from a random one at every visit; pick one under Appearance
   reads Secrets. Names, icons and descriptions come from the `gethomepage.dev/*` annotations when present.
 - **UniFi** (optional), read only: gateway, switches and access points with what each is plugged into, and for every network its clients and traffic.
   Clients are counted, never named.
+- **Metrics** (optional), read only, from Prometheus or VictoriaMetrics: UPS, attacks turned away, GPU, volumes, traffic of apps.
+- **Veeam** (optional), read only: the newest copy of each virtual machine, and whether the latest run failed.
+- **Certificates** (optional): the last day of the certificate of each address.
 - **vSphere** (optional), read only: the list of virtual machines with size, power state, address and system. The account comes from
   OpenBao or Vault and is never written in the config.
 - **Inventory**: machines, devices and networks written in the config, with an optional TCP check. Without a check a

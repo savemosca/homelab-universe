@@ -103,9 +103,23 @@ export function demo(now = Date.now()): Universe {
   // A scanner hangs on one node.
   the('media/scan-desk').hosts = the('media/scan-desk').moons.map(m => m.nodeId!)
   for (const id of ['media/lantern-cinema', 'media/lightbox', 'tools/link-shelf']) the(id).reach = 'internet'
+  // One of everything there is to see.
+  Object.assign(the('node/willow'), { gpuRatio: 0.35 + 0.3 * Math.sin(now / 40000) })
+  the('node/willow').facts.push({ label: 'GPUs', value: '1' })
+  the('node/maple').cordoned = true
+  the('orbit/cold-store').backup = { at: ago(9 * 86400), failed: true, good: false }
+  the('media/lantern-cinema').sendingBytes = 9e6
+  for (const v of the('media/lantern-cinema').volumes) v.usedBytes = v.capacityBytes! * 0.94
+  for (const b of yard) if (b.url) b.certificateUntil = ago(-(b.id === 'media/lightbox' ? 6 : 61) * 86400)
+  for (const b of yard) if (b.kind === 'app') b.version = '1.' + (b.name.length % 7)
+  // A power cut of one minute in every ten, an attack every two minutes, and a release every five.
+  const minute = Math.floor(now / 60000), guard = the('ops/alarm-bell')
+  the('tools/notebook').version = '2.' + Math.floor(minute / 5) % 40
   const host = yard.find(b => b.kind === 'device')
   // Every node and virtual machine shares one physical box.
   if (host) for (const b of yard) if (b.kind === 'node' || b.kind === 'vm') links.push({ from: b.id, to: host.id, kind: 'runs-on' })
-  return { title: 'Firefly Homelab', mode: 'demo', generatedAt: ago(0), systems, links,
+  return { title: 'Firefly Homelab', mode: 'demo', generatedAt: ago(0), systems, links, streakDays: 47,
+    power: { battery: minute % 10 === 9, low: false, charge: minute % 10 === 9 ? 0.86 : 1, load: 0.31, minutes: 38 },
+    shield: { alerts: Math.floor(minute / 2) * 2, banned: 22, known: 15154, bodyId: guard.id },
     sources: [{ id: 'demo', name: 'Simulated inventory', ok: true }] }
 }

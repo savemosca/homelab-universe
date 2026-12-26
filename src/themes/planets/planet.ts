@@ -255,7 +255,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   owner.forEach((o, f) => { if (o < 0) empty.push(f); else if (firm(f) && near[f].every((n) => owner[n] === o)) faces[o].push(f) })
   const water = middle.flatMap((_, f) => (wet(f) && near[f].every(wet) ? [f] : [])), dry = world.gaseous ? [] : empty.filter(firm), sky = empty.filter((f) => !wet(f)), busy: THREE.Vector3[] = []
   const roomFor = (kind: string) => (afloat.has(kind) ? water : airborne.has(kind) ? sky : dry)
-  const beacons: THREE.Vector3[] = [], sails: Mover[] = [], ways: Road[] = []
+  const beacons: THREE.Vector3[] = [], keepers: number[] = [], sails: Mover[] = [], ways: Road[] = []
   // First what is seen from afar as well: landmarks, roads, and the sights of an empty land.
   list.forEach((x, i) => {
     if (!x.tile || dead) return
@@ -267,7 +267,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
       taken.push(middle[f])
       stand(f, kind, '#ffffff', s)
       if (kind === 'windmill') sails.push({ country: i, matrix: m.clone() })
-      if (kind === 'lighthouse') beacons.push(middle[f].clone().multiplyScalar(heights[corner[f * 3]] + s * 1.18))
+      if (kind === 'lighthouse') keepers.push(i), beacons.push(middle[f].clone().multiplyScalar(heights[corner[f * 3]] + s * 1.18))
     }
   })
   for (const [from, to] of roads) if (!dead) {
@@ -319,7 +319,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   }
   const merged = mergeGeometries(parts)!
   for (const x of parts) x.dispose()
-  merged.userData = { stood, bare: far, beacons, sails, roads: ways, deep: water.map((f) => middle[f]), owners: Int16Array.from(owners), base: (merged.getAttribute('color').array as Float32Array).slice() }
+  merged.userData = { stood, bare: far, beacons, keepers, sails, roads: ways, deep: water.map((f) => middle[f]), owners: Int16Array.from(owners), base: (merged.getAttribute('color').array as Float32Array).slice() }
   return merged
 }
 

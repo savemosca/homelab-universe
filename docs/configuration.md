@@ -60,6 +60,31 @@ and the `IP` facts of machines in the config. Only the match is kept, never a va
 that is only there has to be written in `links`. A dependency that was found is shown as **Calls**, and its loss makes an app *degraded*. One from
 `links` is shown as **Needs**, makes it *down*, and wins over the other.
 
+## Metrics, backups and certificates
+
+All three are optional, and only read.
+
+```yaml
+metrics: { url: http://victoria-metrics.monitoring.svc:8428 }
+veeam: { url: https://veeam.example.lan, secret: secret/veeam/reader, maxAgeHours: 48 }
+certificates: true
+```
+
+`metrics` is a Prometheus or VictoriaMetrics without a login. What it does not know is left out of the picture:
+
+- `network_ups_tools_*` (NUT exporter): the power, on the star.
+- `cs_alerts` and `cs_active_decisions` (CrowdSec): attacks turned away, on the planet of the app named `crowdsec`.
+- `nvidia_smi_utilization_gpu_ratio`: the volcano. With more than one GPU node it is not known whose it is, and nothing is shown.
+- `kubelet_volume_stats_*`: how full each volume is.
+- `container_network_transmit_bytes_total`: what each app sends.
+- `kube_node_spec_unschedulable`: days without a break in the readings, seen every five minutes.
+
+`veeam` reads backup objects and restore points of Veeam Backup & Replication 13 every ten minutes, and logs out again. A machine is matched by its
+name in vCenter. A copy older than `maxAgeHours`, or whose latest run failed, counts as no protection. Credentials work as for vSphere: `secret` or `credentialsDir`.
+Refused credentials are not tried again until they change.
+
+`certificates` opens a TLS connection to each `https` address once an hour and reads the last day of its certificate.
+
 ## vSphere and OpenBao
 
 `vsphere` lists every virtual machine known to vCenter 7 or later, over its REST API, at every refresh. `system` receives

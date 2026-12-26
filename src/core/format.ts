@@ -1,4 +1,4 @@
-import type { Body, Status, System, Traffic } from '../../shared/universe.ts'
+import type { Volume, Body, Status, System, Traffic } from '../../shared/universe.ts'
 
 export function bytes(n: number | undefined): string {
   if (n === undefined) return 'n/a'
@@ -55,3 +55,12 @@ export function systemSummary(s: System): string {
   for (const b of s.bodies) counts.set(b.kind, (counts.get(b.kind) ?? 0) + 1)
   return [...counts].map(([k, n]) => plural(n, kindLabel[k])).join(', ')
 }
+
+/** 0 to 1. A disk nobody measures counts as empty. */
+export const fullness = (v: Volume) => (v.usedBytes !== undefined && v.capacityBytes ? Math.min(1, v.usedBytes / v.capacityBytes) : 0)
+
+const DAY = 864e5
+/** Days until the certificate of its address runs out; negative when it has. */
+export const daysLeft = (b: Body, now = Date.now()) => (b.certificateUntil ? Math.floor((Date.parse(b.certificateUntil) - now) / DAY) : undefined)
+/** Two weeks: whatever renews certificates should have done it by then. */
+export const expiring = (b: Body) => (daysLeft(b) ?? 99) < 14

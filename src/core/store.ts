@@ -16,7 +16,7 @@ export interface Notice { id: number; bodyId: string; status: Status; text: stri
 /** A tour under way. `turn` counts its steps. */
 export interface Tour { mode: TourMode; at: number; count: number; turn: number; paused: boolean; /** Why it is here. */ note?: string }
 /** A group of the chosen lens, or one of the fixed questions. */
-export type Filter = { group: string } | 'attention' | 'restarted'
+export type Filter = { group: string } | 'attention' | 'restarted' | 'unsaved'
 
 interface State {
   universe?: Universe
@@ -80,7 +80,7 @@ interface State {
 export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && Date.now() - Date.parse(m.lastRestart) < 864e5)
 
 export const matches = (b: Body, f: Filter) =>
-  f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : useStore.getState().view.groupOf.get(b.id) === f.group
+  f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : f === 'unsaved' ? !!b.backup && !b.backup.good : useStore.getState().view.groupOf.get(b.id) === f.group
 
 let known: { universe?: Universe; id?: string; ids: Set<string> } = { ids: new Set() }
 /** What a body needs and what needs it; machines it runs on are not included. */

@@ -5,6 +5,9 @@ import { inventory } from './collectors/inventory.ts'
 import { kubernetesCollector } from './collectors/kubernetes.ts'
 import { fileSecrets, mergeMachines, vsphereCollector, type Machine } from './collectors/vsphere.ts'
 import { fileKey, mergeUnifi, unifiCollector, type Unifi } from './collectors/unifi.ts'
+import { certificates } from './collectors/certificates.ts'
+import { mergeMetrics, metricsCollector, type Readings } from './collectors/metrics.ts'
+import { mergeBackups, veeamCollector } from './collectors/veeam.ts'
 import { openbao } from './openbao.ts'
 import { Catalogue, PRODUCTS } from './catalogue.ts'
 import { Icons } from './icons.ts'
@@ -62,9 +65,20 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     return { id: 'unifi', name: 'UniFi', ok: !error, message: error?.message }
   }
 
+  const measure = config?.metrics && metricsCollector(config.metrics)
+  let readings: Readings = {}
+  async function metrics(): Promise<SourceState> {
+    const source = { id: 'metrics', name: 'Metrics' }
+    // Old numbers would tell of a battery or an attack that is over.
+    try { readings = await measure!(); return { ...source, ok: true } } catch (error) { readings = {}; return { ...source, ok: false, message: describe(error) } }
+  }
+
+  const copies = config?.veeam && veeamCollector(config.veeam, config.veeam.credentialsDir ? fileSecrets : openbao(config.openbao!))
+  const certify = config?.certificates ? certificates() : undefined
+
   async function build(): Promise<Universe> {
     if (!config) return demo()
-    const [bodies, state, vsphere, unifi] = await Promise.all([inventory(config), config.kubernetes?.enabled ? cluster() : undefined, list && hypervisor(), ask && network()])
+    const [bodies, state, vsphere, unifi, numbers, saved] = await Promise.all([inventory(config), config.kubernetes?.enabled ? cluster() : undefined, list && hypervisor(), ask && network(), measure && metrics(), copies?.()])
     const sources: SourceState[] = []
     if (bodies.length) sources.push({ id: 'inventory', name: 'Inventory', ok: true })
     if (state) sources.push(state)
@@ -96,6 +110,13 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
         extra.push(...found.links)
       }
     }
+    if (numbers) sources.push(numbers)
+    if (saved && config.veeam) {
+      sources.push({ id: 'veeam', name: 'Veeam', ok: !saved.error, message: saved.error?.message })
+      mergeBackups(bodies, saved.list, config.veeam.maxAgeHours)
+    }
+    const whole = mergeMetrics(bodies, readings)
+    void certify?.(bodies)
     const systems = config.systems.map(({ id, name, tagline, color }) => ({
       id, name, tagline, color, bodies: bodies.filter(b => b.systemId === id),
     })).filter(s => s.bodies.length)
@@ -103,7 +124,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     const said = new Set(config.links.map(l => `${l.from} ${l.to}`))
     const links = [...[...last?.data.links ?? [], ...extra].filter(l => !(l.found && said.has(`${l.from} ${l.to}`))), ...config.links].filter(l => ids.has(l.from) && ids.has(l.to))
     icons.publish(bodies)
-    return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources }
+    return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources, ...whole }
   }
 
   function refresh() {

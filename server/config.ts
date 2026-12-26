@@ -48,6 +48,17 @@ const schema = z.strictObject({
     /** Or a folder with the file `api_key`. */
     credentialsDir: text.optional(),
   }).refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
+  /** Prometheus or VictoriaMetrics, read without a login. */
+  metrics: z.strictObject({ url: z.url({ protocol: /^https?$/ }) }).optional(),
+  veeam: z.strictObject({
+    url: z.url({ protocol: /^https$/ }), maxAgeHours: z.number().positive().default(48),
+    /** Secret with `username` and `password`, written as mount/path. */
+    secret: text.regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'Expected mount/path').optional(),
+    /** Or a folder with the files `username` and `password`. */
+    credentialsDir: text.optional(),
+  }).refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
+  /** Looks at the certificate of each address, once an hour. */
+  certificates: z.boolean().default(false),
   openbao: z.strictObject({
     url: z.url({ protocol: /^https$/ }), keychain: text.optional(), tokenFile: text.optional(),
   }).refine(o => !o.keychain !== !o.tokenFile, 'Expected either keychain or tokenFile').optional(),
@@ -58,7 +69,8 @@ const schema = z.strictObject({
   links: z.array(z.strictObject({
     from: id, to: id, kind: z.enum(['runs-on', 'shares-storage', 'depends-on']), label: text.optional(),
   })).default([]),
-}).superRefine(({ systems, kubernetes: k, vsphere, unifi, openbao }, ctx) => {
+}).superRefine(({ systems, kubernetes: k, vsphere, unifi, veeam, openbao }, ctx) => {
+  if (veeam?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'veeam takes its credentials from openbao' })
   if (vsphere?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'vsphere takes its credentials from openbao' })
   if (unifi?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'unifi takes its key from openbao' })
   if (unifi && !systems.some(s => s.id === unifi.system))

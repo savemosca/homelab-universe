@@ -58,7 +58,7 @@ export const fileSecrets: SecretStore = {
   async renew() {},
   async read(folder) {
     const [username, password] = await Promise.all(['username', 'password'].map(f => readFile(join(folder, f), 'utf8').then(t => t.trim())))
-      .catch(() => { throw new Error('no vCenter credentials in the folder') })
+      .catch(() => { throw new Error('no credentials in the folder') })
     return { data: { username, password }, version: createHash('sha256').update(`${username}\n${password}`).digest('hex') }
   },
 }
