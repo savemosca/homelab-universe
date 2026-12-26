@@ -72,7 +72,7 @@ function CameraRig({ layout }: { layout: Layout }) {
         ? fit(r * 0.86) * (narrow ? 1.1 : 1)
         : Math.max(layout.half[0] / tan / aspect, (layout.half[1] * Math.sin(lift)) / tan) * 1.1 + layout.half[1] * Math.cos(lift) * 0.7
       void c.setLookAt(x + Math.sin(turn) * d * Math.cos(lift), y + d * Math.sin(lift), z + Math.cos(turn) * d * Math.cos(lift), x, y, z, smooth)
-      void c.setFocalOffset(narrow ? 0 : system ? -r * 0.24 : -layout.half[0] * 0.08, narrow ? r * 0.24 : system ? r * 0.06 : -r * 0.08, 0, smooth)
+      void c.setFocalOffset(narrow ? 0 : system ? -r * 0.24 : -layout.half[0] * 0.08, narrow ? r * 0.24 : system ? r * 0.06 : r * 0.1, 0, smooth)
     }
     c.minDistance = focus.bodyId ? 3 : 8
     c.maxDistance = layout.radius * 5
