@@ -127,7 +127,7 @@ export const isPhone = (width: number, height: number) => width < 760 && height 
 /** What is left of the panel when it is folded, as in ui.css. */
 const FOLDED = 132
 /** Room taken by the panel: on the left, or at the bottom on a phone. In pixels. */
-export const panelSize = (width: number, height: number) => (detail.bare ? { x: 0, y: CAPTION } : isPhone(width, height) ? { x: 0, y: detail.folded ? FOLDED : height * 0.44 } : { x: Math.min(430, width * 0.34), y: 0 })
+export const panelSize = (width: number, height: number) => (detail.bare ? { x: 0, y: CAPTION } : isPhone(width, height) ? { x: 0, y: detail.folded ? FOLDED : height * 0.44 } : { x: Math.min(430, width * 0.34), y: detail.past ? 96 : 0 })
 
 /** Shape of the ground that fills the free part of the window, in steps so that a small resize changes nothing. */
 export function groundAspect(width: number, height: number): number {

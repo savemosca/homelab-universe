@@ -1,3 +1,4 @@
+import { time } from './clock.ts'
 import type { Body, Universe } from '../../shared/universe.ts'
 
 /** Work that was seen to happen between two readings: a scheduled job that finished, or a sudden burst of CPU. */
@@ -31,4 +32,4 @@ export function note(list: Beat[], now = performance.now()) {
 }
 
 /** A job is at work, or was in the last ten minutes. */
-export const working = (b: Body, now = Date.now()) => b.schedules.some((s) => !s.suspended && [s.lastRun, s.lastSuccess].some((t) => t && now - Date.parse(t) < 6e5))
+export const working = (b: Body, now = time()) => b.schedules.some((s) => !s.suspended && [s.lastRun, s.lastSuccess].some((t) => t && now - Date.parse(t) < 6e5))

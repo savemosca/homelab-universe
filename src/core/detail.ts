@@ -5,4 +5,6 @@ export const detail = {
   bare: false,
   /** On a phone, the panel is down and leaves the window to the scene. */
   folded: false,
+  /** Looking back: the bar of the last day lies along the bottom. */
+  past: false,
 }

@@ -85,6 +85,11 @@ Refused credentials are not tried again until they change.
 
 `certificates` opens a TLS connection to each `https` address once an hour and reads the last day of its certificate.
 
+## The last 24 hours
+
+The server keeps one of its own readings every five minutes, and one at once when something changes, for a day. About 10 MB for a homelab of
+150 apps. Set the environment variable `HISTORY_DIR` to a folder that outlives the container; without it the day is kept in memory and starts again with the server.
+
 ## vSphere and OpenBao
 
 `vsphere` lists every virtual machine known to vCenter 7 or later, over its REST API, at every refresh. `system` receives

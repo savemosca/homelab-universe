@@ -7,6 +7,8 @@ import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import { configFile, loadConfig } from './config.ts'
 import type { Config } from './config.ts'
+import { EVERY, History, KEEP, unpack } from './history.ts'
+import { demo } from './demo.ts'
 import { catalogue, snapshots } from './snapshot.ts'
 import type { Universe } from '../shared/universe.ts'
 
@@ -47,9 +49,19 @@ export function summary({ systems, sources }: Universe) {
   }
 }
 
+/** A day for the demo, with one bad moment in it. */
+async function invent(history: History, now = Date.now()) {
+  for (let t = now - KEEP + EVERY; t <= now; t += EVERY) {
+    const u = demo(t), hours = (now - t) / 3600000
+    if (hours > 9 && hours < 10.2) for (const b of u.systems.flatMap(s => s.bodies)) if (b.id === 'home/room-sensors') { b.status = 'down'; b.statusReason = '0 of 1 replicas ready' }
+    await history.add(u, t)
+  }
+}
+
 export async function buildServer(config?: Config) {
   const app = Fastify({ exposeHeadRoutes: false, routerOptions: { maxParamLength: 1024 } })
   let store = snapshots(config)
+  const history = new History(config && process.env.HISTORY_DIR)
   const clients = new Map<ServerResponse, Gzip | undefined>()
   const event = (value: Universe) => `event: universe\ndata: ${JSON.stringify(value)}\n\n`
   function send(stream: ServerResponse, zip: Gzip | undefined, text: string) {
@@ -71,6 +83,16 @@ export async function buildServer(config?: Config) {
   })
   app.get('/api/universe', async (_, reply) => reply.header('Cache-Control', 'no-store').send(store.current))
   app.get('/api/summary', async (_, reply) => reply.header('Cache-Control', 'no-store').send(summary(store.current)))
+  app.get('/api/history', async (_, reply) => {
+    if (!config && !history.marks.length) await invent(history)
+    return reply.header('Cache-Control', 'no-store').send(history.marks)
+  })
+  app.get<{ Params: { at: string } }>('/api/history/:at', async (request, reply) => {
+    const data = await history.get(Number(request.params.at))
+    if (!data) return reply.code(404).send()
+    reply.header('Cache-Control', 'private, max-age=86400').header('Vary', 'Accept-Encoding').type('application/json')
+    return /\bgzip\b/.test(String(request.headers['accept-encoding'] ?? '')) ? reply.header('Content-Encoding', 'gzip').send(data) : reply.send(await unpack(data))
+  })
   app.get('/api/health', async () => ({ ok: true, mode: store.current.mode }))
   app.get<{ Params: { id: string } }>('/api/icon/:id', async (request, reply) => {
     const image = await store.icons.get(request.params.id)
@@ -106,7 +128,10 @@ export async function buildServer(config?: Config) {
       return reply.sendFile('index.html')
     })
   }
-  const publish = (snapshot: Universe) => broadcast(event(snapshot))
+  const publish = (snapshot: Universe) => {
+    broadcast(event(snapshot))
+    if (config) void history.add(snapshot)
+  }
   // In turn: a slow start of an older config must not end after a newer one.
   let turn: Promise<unknown> = Promise.resolve()
   app.decorate('replaceConfig', (next: Config) => {
@@ -124,6 +149,8 @@ export async function buildServer(config?: Config) {
   }
   let heartbeat: NodeJS.Timeout
   app.addHook('onReady', async () => {
+    // The past may take a moment to read, and the present does not wait for it.
+    if (config) void history.load()
     await store.start(publish)
     heartbeat = setInterval(() => broadcast(': heartbeat\n\n'), 20000)
   })

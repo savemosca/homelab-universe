@@ -89,6 +89,7 @@ CPU, green land is free memory. **Blueprint** is the same city as an engineering
 - **What if it stops?** On a node, the planet goes dark and its apps fly to the nodes that may run them and have memory left to reserve;
   the others end on a red planet of their own. The answer tells apart what stops, what restarts elsewhere, what goes on with fewer copies, what loses its address and what misses something it calls.
   Behind a switch, machines go on but are cut off. It only simulates; nothing is touched.
+- **Last 24 hours**: a line to drag, or to play, that brings back the whole map as it was, with a mark at each change.
 - **Four ways to colour it**: by purpose, by where the data is, by who can open it, and by what happens to each app if its machine stops.
 - When a pod really moves, its app flies to the new node.
 

@@ -1,3 +1,4 @@
+import { time } from './clock.ts'
 import type { Volume, Body, Status, System, Traffic } from '../../shared/universe.ts'
 
 export function bytes(n: number | undefined): string {
@@ -15,7 +16,7 @@ export function cores(n: number | undefined): string {
 
 export const percent = (n: number | undefined) => (n === undefined ? 'n/a' : `${Math.round(n * 100)}%`)
 
-export function ago(iso: string | undefined, now = Date.now()): string {
+export function ago(iso: string | undefined, now = time()): string {
   if (!iso) return 'never'
   const s = Math.max(0, (now - Date.parse(iso)) / 1000)
   if (s < 60) return 'just now'
@@ -61,6 +62,6 @@ export const fullness = (v: Volume) => (v.usedBytes !== undefined && v.capacityB
 
 const DAY = 864e5
 /** Days until the certificate of its address runs out; negative when it has. */
-export const daysLeft = (b: Body, now = Date.now()) => (b.certificateUntil ? Math.floor((Date.parse(b.certificateUntil) - now) / DAY) : undefined)
+export const daysLeft = (b: Body, now = time()) => (b.certificateUntil ? Math.floor((Date.parse(b.certificateUntil) - now) / DAY) : undefined)
 /** Two weeks: whatever renews certificates should have done it by then. */
 export const expiring = (b: Body) => (daysLeft(b) ?? 99) < 14

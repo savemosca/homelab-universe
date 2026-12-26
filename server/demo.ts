@@ -112,9 +112,9 @@ export function demo(now = Date.now()): Universe {
   for (const v of the('media/lantern-cinema').volumes) v.usedBytes = v.capacityBytes! * 0.94
   for (const b of yard) if (b.url) b.certificateUntil = ago(-(b.id === 'media/lightbox' ? 6 : 61) * 86400)
   for (const b of yard) if (b.kind === 'app') b.version = '1.' + (b.name.length % 7)
-  // A power cut of one minute in every ten, an attack every two minutes, and a release every five.
+  // A power cut of one minute in every ten, an attack every two minutes, and a release every hour.
   const minute = Math.floor(now / 60000), guard = the('ops/alarm-bell')
-  the('tools/notebook').version = '2.' + Math.floor(minute / 5) % 40
+  the('tools/notebook').version = '2.' + Math.floor(minute / 60) % 40
   const host = yard.find(b => b.kind === 'device')
   // Every node and virtual machine shares one physical box.
   if (host) for (const b of yard) if (b.kind === 'node' || b.kind === 'vm') links.push({ from: b.id, to: host.id, kind: 'runs-on' })

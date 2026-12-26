@@ -1,3 +1,4 @@
+import { time } from '../../core/clock.ts'
 import type { Tile } from '../../core/arrange.ts'
 import { hash } from '../../core/random.ts'
 
@@ -8,7 +9,7 @@ const DAY = 864e5, GB = 1024 ** 3
 const databases = /(^|[-_ ])(postgres(ql)?|mariadb|mysql|mongo(db)?|redis|valkey|clickhouse|influx(db)?|etcd|sql)([-_ ]|$)/i
 
 /** What an app builds on its land tells what it is. In order of importance: a small country has room for the first only. */
-export function landmarksOf({ body, pods }: Tile, now = Date.now()): Sight[] {
+export function landmarksOf({ body, pods }: Tile, now = time()): Sight[] {
   if (body.status === 'dormant') return []
   const out: Sight[] = []
   if (databases.test(body.id.split('/').pop()!) || databases.test(body.name)) out.push({ kind: 'database', size: 1 })

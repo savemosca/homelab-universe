@@ -6,6 +6,7 @@ import type { Board } from '../core/arrange.ts'
 import { ago, aside, bytes, cores, daysLeft, expiring, fullness, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Effect, Impact } from '../core/impact.ts'
 import { lenses } from '../core/lens.ts'
+import { PastBar } from './Past.tsx'
 import { BodyPicture } from './Icon.tsx'
 import { beside, bySize, isBare, restartedToday, useStore, type Filter } from '../core/store.ts'
 import { stay, toursOf, type TourMode } from '../core/tour.ts'
@@ -32,6 +33,7 @@ export function Interface({ theme }: { theme: Theme }) {
   const body = useStore((s) => (s.focus.bodyId ? s.bodies.get(s.focus.bodyId) : undefined))
   const impact = useStore((s) => s.impact)
   const panel = useStore((s) => s.panel), folded = useStore((s) => s.folded)
+  const past = useStore((s) => !!s.past)
   const tour = useStore((s) => s.tour), bare = useStore(isBare)
 
   useEffect(() => {
@@ -88,7 +90,7 @@ export function Interface({ theme }: { theme: Theme }) {
     return <main className="waiting"><h1>{connection === 'lost' ? 'The server is not answering' : 'Reading the homelab'}</h1><p>{connection === 'lost' ? 'Trying again on its own.' : 'The first reading takes a few seconds.'}</p></main>
   }
   return (
-    <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'} data-bare={bare} data-folded={folded}>
+    <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'} data-bare={bare} data-folded={folded} data-past={past}>
       {bare && <Caption />}
       {!bare && <TopBar board={board} body={body} />}
       {!bare && <main className="panel">
@@ -101,6 +103,7 @@ export function Interface({ theme }: { theme: Theme }) {
       </main>}
       {!bare && <Notices />}
       {!bare && <SkyNote />}
+      {past && !tour && <PastBar />}
       {tour && <TourBar />}
       {panel === 'search' && <Search />}
       {panel === 'legend' && <Legend groups={theme.legend} />}
@@ -178,6 +181,11 @@ const alone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)
 
 const asked = new URLSearchParams(location.search).get('tour') as TourMode | null
 let begun = false
+
+function LookBack() {
+  const past = useStore((s) => !!s.past), [empty, setEmpty] = useState(false)
+  return past ? null : <button className="button ghost" onClick={() => void useStore.getState().lookBack().then((ok) => setEmpty(!ok))}>{empty ? 'Nothing kept yet' : 'Last 24 hours'}</button>
+}
 
 function TourBar() {
   const tour = useStore((s) => s.tour)!, focus = useStore((s) => s.focus), busy = useStore((s) => !!s.panel)
@@ -304,7 +312,7 @@ function Overview() {
         {stale > 0 && chip('unsaved', <><i className="paint hollow" /><span className="grow">Backup old or failed</span><small className="n">{stale}</small></>)}
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
-      <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button></div>
+      <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button><LookBack /></div>
       {!!streakDays && <p className="fine">{plural(streakDays, 'whole day')} without a break in the readings{streakDays >= 100 && ', or more'}.</p>}
       <button className="version" onClick={() => set({ panel: 'about' })}>Version {about.version}</button>
     </>
@@ -507,6 +515,7 @@ const moves = matchMedia('(hover: none)').matches ? [
   ['/', 'Finds anything by name, address or status.'],
   ['T, then Space', 'Starts a tour; pauses it.'],
   ['F and M', 'Full screen; music.'],
+  ['Last 24 hours', 'In the overview. Goes back over the last day; marks on the line are changes, red when something went down.'],
 ]
 
 const marks = [['worker', 'Does the work in the background'], ['api', 'Answers other programs'], ['schedule', 'Starts work at set times'], ['webhook', 'Is called when something happens'], ['metrics', 'Measures'], ['alert', 'Warns'], ['setup', 'Prepares the rest'], ['control', 'Steers the rest'], ['agent', 'Runs on every machine'], ['server', 'The server behind it'], ['auth', 'Checks who comes in'], ['search', 'Indexes and finds'], ['sync', 'Passes data on'], ['clean', 'Tidies up'], ['sandbox', 'Closed off, to try things']]

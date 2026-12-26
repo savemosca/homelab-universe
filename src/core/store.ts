@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import type { Body, Status, Universe } from '../../shared/universe.ts'
+import type { Mark } from '../../shared/changes.ts'
+import { clock, time } from './clock.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
 import { needsAttention, statusLabel } from './format.ts'
 import { detail } from './detail.ts'
@@ -15,6 +17,8 @@ export interface Focus { boardId?: string; bodyId?: string }
 export interface Notice { id: number; bodyId: string; status: Status; text: string }
 /** A tour under way. `turn` counts its steps. */
 export interface Tour { mode: TourMode; at: number; count: number; turn: number; paused: boolean; /** Why it is here. */ note?: string }
+/** Looking back over the last day. `index` is the reading asked for; `busy` until it is on screen. */
+export interface Past { marks: Mark[]; index: number; busy: boolean; failed: boolean }
 /** A group of the chosen lens, or one of the fixed questions. */
 export type Filter = { group: string } | 'attention' | 'restarted' | 'unsaved'
 
@@ -35,6 +39,7 @@ interface State {
   filter?: Filter
   panel?: 'search' | 'themes' | 'legend' | 'tour' | 'about'
   tour?: Tour
+  past?: Past
   notices: Notice[]
   themeId: string
   crt: boolean
@@ -73,11 +78,15 @@ interface State {
   tourStep(by: 1 | -1): void
   step(by: 1 | -1): void
   colourBy(lens: LensId): void
+  /** Opens the last day, at its end. False when nothing was kept yet. */
+  lookBack(): Promise<boolean>
+  lookAt(index: number): void
+  toPresent(): void
   set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
-export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && Date.now() - Date.parse(m.lastRestart) < 864e5)
+export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && time() - Date.parse(m.lastRestart) < 864e5)
 
 export const matches = (b: Body, f: Filter) =>
   f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : f === 'unsaved' ? !!b.backup && !b.backup.good : useStore.getState().view.groupOf.get(b.id) === f.group
@@ -150,6 +159,36 @@ export function beside({ view: { boards }, focus }: { view: Arrangement; focus: 
 const stopsNow = ({ view, universe, bodies }: State, mode: TourMode) =>
   universe ? stopsOf(mode, view, universe, (id) => { const b = bodies.get(id); return !!b && restartedToday(b) }) : []
 
+/** The latest reading, while the past is on screen. */
+let present: Universe | undefined
+const readings = new Map<number, Universe>()
+let loading = false
+/** Loads one reading at a time; when it arrives, goes on with the one asked for last. */
+async function showPast() {
+  if (loading) return
+  loading = true
+  try {
+    for (;;) {
+      const past = useStore.getState().past
+      if (!past) return
+      const { at } = past.marks[past.index]
+      const u = readings.get(at) ?? await fetch(`/api/history/${at}`).then((r) => (r.ok ? r.json() as Promise<Universe> : undefined), () => undefined)
+      const now = useStore.getState().past
+      if (!now) return
+      if (u) {
+        readings.set(at, u)
+        if (readings.size > 60) readings.delete(readings.keys().next().value!)
+        clock.past = at
+        const { lens, focus } = useStore.getState()
+        frozen = undefined
+        const next = derive(u, undefined, lens)
+        useStore.setState({ universe: u, ...next, focus: valid(focus, next.view) })
+      }
+      if (now.marks[now.index].at === at) return useStore.setState({ past: { ...now, busy: false, failed: !u } })
+    }
+  } finally { loading = false }
+}
+
 let noticeId = 0
 const query = new URLSearchParams(location.search)
 /** Every visit begins at the desk, also after a reload; but not when the page has reloaded itself. */
@@ -186,6 +225,8 @@ export const useStore = create<State>((set, get) => ({
   light: (detail.light = wantsLight(firstChoice())),
 
   receive(universe) {
+    // The present waits while somebody looks back.
+    if (get().past) return void (present = universe)
     const { focus, notices, universe: previous, impact } = get()
     const before = new Map(previous?.systems.flatMap((s) => s.bodies.map((b) => [b.id, b] as const)))
     const changes: Notice[] = []
@@ -226,12 +267,41 @@ export const useStore = create<State>((set, get) => ({
     const { universe, impact } = get()
     set({ lens, filter: undefined, ...(universe && derive(universe, impact?.source.id, lens)) })
   },
+  async lookBack() {
+    const marks = await fetch('/api/history', { cache: 'no-store' }).then((r) => (r.ok ? r.json() as Promise<Mark[]> : []), () => [])
+    const { universe, impact, simulate, past } = get()
+    if (past || !universe || marks.length < 2) return !!past
+    if (impact) simulate()
+    present = universe
+    set({ past: { marks, index: marks.length - 1, busy: false, failed: false }, tour: undefined, panel: undefined, notices: [] })
+    return true
+  },
+  lookAt(index) {
+    const { past } = get()
+    if (!past || index === past.index) return
+    set({ past: { ...past, index, failed: false, busy: true } })
+    void showPast()
+  },
+  toPresent() {
+    if (!get().past) return
+    clock.past = 0
+    readings.clear()
+    set({ past: undefined })
+    const { impact, lens, focus } = get()
+    if (!present) return
+    // Without news: what happened meanwhile was not seen to happen.
+    if (impact) frozen = undefined
+    const next = derive(present, undefined, lens)
+    set({ universe: present, ...next, focus: valid(focus, next.view) })
+    present = undefined
+  },
   up() {
-    const { focus, travel, panel, impact, simulate, filter, tour } = get()
+    const { focus, travel, panel, impact, simulate, filter, tour, past, toPresent } = get()
     if (tour && !panel) set({ tour: undefined })
     else if (panel) set({ panel: undefined })
     else if (filter) set({ filter: undefined })
     else if (!focus.boardId && impact) simulate()
+    else if (!focus.boardId && past) toPresent()
     else travel(focus.bodyId ? { boardId: focus.boardId } : {})
   },
   tooMuch() {
@@ -245,6 +315,7 @@ export const useStore = create<State>((set, get) => ({
     if (next) get().travel(next.focus)
   },
   startTour(mode) {
+    get().toPresent()
     const { impact, simulate, travel, focus } = get()
     if (impact) simulate()
     // The place it left from stays in the history.
@@ -293,9 +364,9 @@ window.addEventListener('popstate', () => useStore.setState({ recentre: useStore
 /** The interface is out of the way: a tour runs in clean view. */
 export const isBare = (s: { clean: boolean; tour?: Tour }) => s.clean && !!s.tour
 /** Changes whenever the scene gets more or less of the window. */
-export const roomLeft = (s: { clean: boolean; tour?: Tour; folded: boolean }) => (isBare(s) ? 'all' : s.folded ? 'most' : 'some')
+export const roomLeft = (s: { clean: boolean; tour?: Tour; folded: boolean; past?: Past }) => (isBare(s) ? 'all' : s.past ? 'less' : s.folded ? 'most' : 'some')
 // First of all subscribers, so that whatever is drawn next already has the new room.
-useStore.subscribe((now) => { if (detail.bare !== isBare(now) || detail.folded !== now.folded) { detail.bare = isBare(now); detail.folded = now.folded; reshape() } })
+useStore.subscribe((now) => { if (detail.bare !== isBare(now) || detail.folded !== now.folded || detail.past !== !!now.past) { detail.bare = isBare(now); detail.past = !!now.past; detail.folded = now.folded; reshape() } })
 // A window of another shape gets the islands arranged for it.
 addEventListener('resize', reshape)
 function reshape() {
