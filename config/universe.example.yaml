@@ -1,6 +1,8 @@
 # Copy to config/universe.local.yaml and replace the example addresses.
 title: My homelab
 refreshSeconds: 15
+# Icons load from cdn.jsdelivr.net only. Name any other host you trust.
+# iconHosts: [assets.example.com]
 
 # Remove this section for inventory only. Enable after setting up list access.
 kubernetes:

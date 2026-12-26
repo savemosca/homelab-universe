@@ -39,7 +39,7 @@ export const kindLabel: Record<Body['kind'], string> = {
 }
 
 export function headline(b: Body): string {
-  if (b.status === 'dormant') return 'Asleep, scaled to zero'
+  if (b.status === 'dormant') return b.replicas?.desired === 0 && !b.schedules.length ? 'Asleep, scaled to zero' : 'Asleep'
   if (b.kind === 'node' && b.memoryRatio !== undefined) return `${percent(b.memoryRatio)} memory, ${percent(b.cpuRatio)} CPU`
   if (b.memoryBytes !== undefined) return `${bytes(b.memoryBytes)} of memory`
   return statusLabel[b.status]

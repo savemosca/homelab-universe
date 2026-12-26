@@ -21,6 +21,7 @@ export function App() {
   const intro = useStore((s) => s.phase === 'intro')
   const set = useStore((s) => s.set)
   const theme = themeById(themeId)
+  const [failed, setFailed] = useState(false)
   const [scene, setScene] = useState<{ id: string; parts: ThemeScene }>()
 
   useEffect(connect, [])
@@ -29,14 +30,16 @@ export function App() {
     root.style.colorScheme = theme.scheme
     for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v)
     let live = true
-    void theme.scene().then((m) => { if (live) setScene({ id: theme.id, parts: m.default }) })
+    setFailed(false)
+    void theme.scene().then((m) => { if (live) setScene({ id: theme.id, parts: m.default }) }, () => { if (live) setFailed(true) })
     return () => { live = false }
   }, [theme])
   const done = useCallback(() => set({ phase: 'explore' }), [set])
 
   return (
     <>
-      {scene && <SceneBoundary key={scene.id}><Scene theme={scene.parts} /></SceneBoundary>}
+      {failed && <p className="no-scene">The 3D view of this theme did not load. <button className="button" onClick={() => location.reload()}>Reload</button></p>}
+      {!failed && scene && <SceneBoundary key={scene.id}><Scene theme={scene.parts} /></SceneBoundary>}
       {intro ? <Suspense fallback={<div className="curtain" />}><theme.Intro onDone={done} /></Suspense> : <Interface theme={theme} />}
     </>
   )

@@ -14,6 +14,7 @@ afterEach(() => {
 
 const yaml = `
 title: Test
+iconHosts: [example.com]
 systems:
   - { id: empty, name: Empty, tagline: Empty, color: "#ffffff" }
   - id: lab
@@ -52,9 +53,9 @@ test('never selects ambient kubectl context outside a cluster', () => {
 
 test('icon sources, normalization and literal host guard', () => {
   for (const host of ['127.1', '2130706433', 'localhost.', 'sub.LOCALHOST', '[::1]', '192.0.2.1'])
-    expect(allowedIcon('https://' + host + '/icon')).toBe(false)
-  expect(allowedIcon('http://example.com/a')).toBe(false)
-  expect(allowedIcon('https://example.com/a')).toBe(true)
+    expect(allowedIcon('https://' + host + '/icon', [host, new URL('https://' + host).hostname])).toBe(false)
+  expect(allowedIcon('http://example.com/a', ['example.com'])).toBe(false)
+  expect(allowedIcon('https://example.com/a', ['example.com'])).toBe(true)
   expect(iconUrl('foo.svg')).toEqual(iconUrl('foo.png'))
   expect(iconUrl('foo')).toEqual(iconUrl('foo.png'))
   expect(iconUrl('mdi-test')).toBeUndefined()
@@ -66,7 +67,7 @@ test('icon cache only serves current IDs and caches rejected images', async () =
     .mockResolvedValueOnce(new Response(new Uint8Array(1024 ** 2 + 1), { headers: { 'Content-Type': 'image/png' } }))
     .mockResolvedValueOnce(new Response('ok', { headers: { 'Content-Type': 'image/png' } }))
   vi.stubGlobal('fetch', mock)
-  const icons = new Icons()
+  const icons = new Icons(['example.com'])
   const body = demo().systems[1].bodies[0]
   expect(icons.get('https://example.com')).toBeUndefined()
   for (const path of ['bad', 'large', 'ok']) {

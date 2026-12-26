@@ -8,7 +8,7 @@ Set `title` and an ordered `systems` list. `refreshSeconds` defaults to 15. A re
 
 - Each system needs a unique `id`, `name`, `tagline` and quoted hex `color` such as `"#66baff"`. Assign each Kubernetes namespace to at most one system with `namespaces`.
 - Optional `bodies` need a globally unique `id`, `name` and `kind` (`vm`, `network`, `device`, `app` or `node`). Use letters, digits, dots, underscores and hyphens in IDs. Reserve `namespace/name` and `node/name` for discovered bodies.
-- Optional fields include `description`, HTTP(S) `url`, `icon`, scalar label/value pairs in `facts`, `cpuCores` and `memoryGb` (GiB). A `probe` with `host` and TCP `port` checks connectivity within two seconds. Unprobed bodies have unknown status.
+- Optional fields include `description`, HTTP(S) `url`, `icon`, scalar label/value pairs in `facts`, `cpuCores` and `memoryGb` (GiB). A `probe` with `host` and TCP `port` checks connectivity within two seconds, and tries twice before reporting a failure. Port 22 is refused: sshd locks out addresses that keep connecting without a login. Unprobed bodies have unknown status.
 - Optional `links` take body IDs in `from` and `to`, a `kind` of `depends-on`, `runs-on` or `shares-storage`, and an optional `label`. Both ends must be present to display the link.
 
 ## Kubernetes
@@ -29,7 +29,7 @@ Grant only cluster-wide **list** access to these resources.
 
 No Secret access is needed. A required failure retains the last good cluster data and reports its age. Missing optional lists appear in the source message.
 
-HTTPRoutes supply the first hostname and `gethomepage.dev/name`, `gethomepage.dev/description` and `gethomepage.dev/icon` via backend Service selectors. Icons accept dashboard-icons slugs, optionally ending in .png or .svg, or `sh-foo.png` for selfh.st. Both use jsDelivr. Missing icons use the workload name. The proxy ignores mdi-/si- names and only downloads HTTPS images from DNS names, without redirects. Restrict outbound access and trust route authors and configuration writers.
+HTTPRoutes supply the first hostname and `gethomepage.dev/name`, `gethomepage.dev/description` and `gethomepage.dev/icon` via backend Service selectors. Icons accept dashboard-icons slugs, optionally ending in .png or .svg, or `sh-foo.png` for selfh.st. Both use jsDelivr. Missing icons use the workload name. The proxy ignores mdi-/si- names and only downloads HTTPS images from `cdn.jsdelivr.net` and the hosts listed in `iconHosts`, without redirects. Restrict outbound access and trust route authors and configuration writers.
 
 ## Running
 

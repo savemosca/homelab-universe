@@ -94,7 +94,8 @@ function TopBar({ system }: { system?: System }) {
 }
 
 function UniverseCaption() {
-  const { title, systems } = useStore((s) => s.universe)!
+  const { title, systems, sources } = useStore((s) => s.universe)!
+  const blind = useStore((s) => s.connection === 'lost') || sources.some((s) => !s.ok)
   const { step, set } = useStore.getState()
   const bodies = systems.flatMap((s) => s.bodies)
   const trouble = bodies.filter(needsAttention).length
@@ -102,7 +103,7 @@ function UniverseCaption() {
   return (
     <>
       <h1>{title}</h1>
-      <p>{plural(systems.length, 'system')} and {plural(bodies.length, 'world')}. {trouble ? attention(trouble) : 'Everything monitored is healthy'}{asleep ? `, ${asleep} asleep` : ''}.</p>
+      <p>{plural(systems.length, 'system')} and {plural(bodies.length, 'world')}. {trouble ? attention(trouble) : blind ? 'Some sources are not answering, so this may be out of date' : 'Everything monitored is healthy'}{asleep ? `, ${asleep} asleep` : ''}.</p>
       <div className="actions">
         <button className="button" onClick={() => step(1)}>Start the tour <Arrow /></button>
         <button className="button ghost" onClick={() => set({ phase: 'intro' })}>Replay intro</button>

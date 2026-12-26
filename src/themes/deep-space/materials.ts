@@ -94,6 +94,8 @@ export function flagTexture(name: string, icon: string | undefined): THREE.Canva
   const t = new THREE.CanvasTexture(canvas)
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 4
+  // Disposing a texture still in use is safe: three uploads it again.
+  if (flags.size >= 400) { const [oldest, old] = flags.entries().next().value!; old.dispose(); flags.delete(oldest) }
   flags.set(key, t)
   if (icon) {
     const img = new Image()

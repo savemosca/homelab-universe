@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { mapKubernetes, type Lists } from './collectors/kubernetes-map.ts'
+import { parseConfig } from './config.ts'
+import { allowedIcon } from './icons.ts'
+
+const config = parseConfig(`
+title: t
+kubernetes: { kubeconfig: /x, nodesSystem: s, defaultSystem: s }
+systems: [{ id: s, name: s, tagline: "", color: "#ffffff" }]`)
+const workload = (name: string, app = name) => ({
+  metadata: { name, namespace: 'n' }, spec: { replicas: 1, selector: { matchLabels: { app } }, template: { metadata: { labels: { app } } } }, status: { readyReplicas: 1 },
+})
+const map = (lists: unknown) => mapKubernetes(lists as Lists, config).bodies
+const pod = (name: string, app: string, kind: string, owner: string) => ({
+  metadata: { name, namespace: 'n', labels: { app, 'pod-template-hash': 'h1' }, ownerReferences: [{ kind, name: owner, controller: true }] }, status: { phase: 'Running' },
+})
+const cron = (name: string, status = {}) => ({ metadata: { name, namespace: 'n' }, spec: { schedule: '* * * * *' }, status })
+
+describe('mapping edge cases', () => {
+  it('keeps workloads of different kinds that share a name, each with its own pods', () => {
+    const bodies = map({ deployments: [workload('db')], statefulSets: [workload('db')], pods: [pod('a', 'db', 'ReplicaSet', 'db-h1'), pod('b', 'db', 'StatefulSet', 'db')] })
+    expect(bodies.map((b) => [b.id, b.moons.map((m) => m.name)])).toEqual([['n/db', ['a']], ['n/db.statefulset', ['b']]])
+  })
+  it('attaches a CronJob to the longest whole name', () => {
+    const bodies = map({ deployments: [workload('api'), workload('api-worker')], cronJobs: [cron('api-worker-backup'), cron('apiary')] })
+    expect(bodies.find((b) => b.id === 'n/api-worker')!.schedules).toHaveLength(1)
+    expect(bodies.find((b) => b.id === 'n/api')!.schedules).toHaveLength(0)
+    expect(bodies.some((b) => b.id === 'n/apiary')).toBe(true)
+  })
+  it('does not call a running job a failed one', () => {
+    const times = { lastScheduleTime: new Date(2e12), lastSuccessfulTime: new Date(1e12) }
+    expect(map({ cronJobs: [cron('x', { ...times, active: [{}] })] })[0].status).toBe('healthy')
+    expect(map({ cronJobs: [cron('x', times)] })[0].status).toBe('degraded')
+  })
+})
+
+it('fetches icons from trusted hosts only', () => {
+  expect(allowedIcon('https://cdn.jsdelivr.net/a.png')).toBe(true)
+  expect(allowedIcon('https://internal.example.com/a.png')).toBe(false)
+  expect(allowedIcon('https://internal.example.com/a.png', ['internal.example.com'])).toBe(true)
+})
+it('refuses to probe SSH', () => {
+  expect(() => parseConfig(`
+title: t
+systems: [{ id: s, name: s, tagline: "", color: "#ffffff", bodies: [{ id: a, name: a, kind: vm, probe: { host: h, port: 22 } }] }]`)).toThrow(/SSH/)
+})

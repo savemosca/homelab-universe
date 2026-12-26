@@ -14,7 +14,7 @@ function describe(error: unknown): string {
 }
 
 export function snapshots(config?: Config, collect = config && kubernetesCollector(config)) {
-  const icons = new Icons()
+  const icons = new Icons(config?.iconHosts)
   let last: { time: number; data: Cluster } | undefined
   let pending: Promise<Universe> | undefined
   let current: Universe

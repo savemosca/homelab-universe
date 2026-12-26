@@ -11,12 +11,14 @@ export function iconUrl(icon: string): string | undefined {
     : cdn + 'homarr-labs/dashboard-icons/png/' + slug + '.png'
 }
 
-export function allowedIcon(value: string) {
+/** Route annotations are written by app authors, so they may only name hosts the owner trusts. */
+export function allowedIcon(value: string, extraHosts: string[] = []) {
   if (!URL.canParse(value)) return false
   const url = new URL(value)
   const host = url.hostname.replace(/\.+$/, '')
   return url.protocol === 'https:' && !url.username && !url.password && !!host &&
-    !host.startsWith('[') && !isIP(host) && host !== 'localhost' && !host.endsWith('.localhost')
+    !host.startsWith('[') && !isIP(host) && host !== 'localhost' && !host.endsWith('.localhost') &&
+    ['cdn.jsdelivr.net', ...extraHosts].includes(host)
 }
 
 type Image = { type: string; data: Buffer }
@@ -44,10 +46,13 @@ export class Icons {
   private upstream = new Map<string, string>()
   private cache = new Map<string, { expires: number; image: Promise<Image | undefined> }>()
 
+  private hosts: string[]
+  constructor(hosts: string[] = []) { this.hosts = hosts }
+
   publish(bodies: Body[]) {
     this.upstream.clear()
     for (const body of bodies) {
-      if (body.icon && allowedIcon(body.icon)) {
+      if (body.icon && allowedIcon(body.icon, this.hosts)) {
         this.upstream.set(body.id, body.icon)
         body.icon = '/api/icon/' + encodeURIComponent(body.id)
       } else delete body.icon

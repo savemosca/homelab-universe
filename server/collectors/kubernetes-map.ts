@@ -65,6 +65,14 @@ function matches(selector?: V1LabelSelector, labels: Record<string, string> = {}
     })
 }
 
+/** Selectors may overlap; the owner reference says whose pod it is. */
+function owns(kind: string, workload: Resource, pod: V1Pod) {
+  const owner = pod.metadata?.ownerReferences?.find(o => o.controller)
+  if (!owner) return true
+  if (kind !== 'Deployment') return owner.kind === kind && owner.name === name(workload)
+  return owner.kind === 'ReplicaSet' && owner.name === name(workload) + '-' + pod.metadata?.labels?.['pod-template-hash']
+}
+
 function base(r: Resource, systemId: string): Body {
   return {
     id: key(r), name: tidy(name(r)), systemId, kind: 'app', namespace: ns(r),
@@ -185,18 +193,26 @@ export function mapKubernetes(lists: Lists, config: Config) {
   const mounts = new Map<string, { id: string; volume: Volume }>()
   const links: Link[] = []
   const apps: App[] = []
-  const workloads = [
-    ...[...lists.deployments ?? [], ...lists.statefulSets ?? []].map(r =>
-      ({ r, desired: r.spec?.replicas ?? 1, ready: r.status?.readyReplicas ?? 0 })),
-    ...(lists.daemonSets ?? []).map(r =>
-      ({ r, desired: r.status?.desiredNumberScheduled ?? 0, ready: r.status?.numberReady ?? 0 })),
+  const scaled = [
+    ...(lists.deployments ?? []).map(r => ({ r, kind: 'Deployment' })),
+    ...(lists.statefulSets ?? []).map(r => ({ r, kind: 'StatefulSet' })),
   ]
-  for (const { r, desired, ready } of workloads) {
+  const workloads = [
+    ...scaled.map(({ r, kind }) =>
+      ({ r, kind, desired: r.spec?.replicas ?? 1, ready: r.status?.readyReplicas ?? 0 })),
+    ...(lists.daemonSets ?? []).map(r =>
+      ({ r, kind: 'DaemonSet', desired: r.status?.desiredNumberScheduled ?? 0, ready: r.status?.numberReady ?? 0 })),
+  ]
+  const used = new Set<string>()
+  for (const { r, kind, desired, ready } of workloads) {
     if (ignored(r)) continue
     const body = base(r, system(r))
+    // A Deployment and a StatefulSet may share a name.
+    if (used.has(body.id)) body.id += '.' + kind.toLowerCase()
+    used.add(body.id)
     const template = r.spec?.template
     const pods = (lists.pods ?? []).filter(p => ns(p) === ns(r) && p.status?.phase !== 'Succeeded'
-      && matches(r.spec?.selector, p.metadata?.labels))
+      && matches(r.spec?.selector, p.metadata?.labels) && owns(kind, r, p))
     body.moons = pods.map(p => moon(p, metrics.get(key(p))))
     body.restarts = sum(body.moons.map(m => m.restarts)) ?? 0
     body.cpuCores = sum(body.moons.map(m => m.cpuCores))
@@ -228,7 +244,7 @@ export function mapKubernetes(lists: Lists, config: Config) {
       name: name(job), cron: job.spec!.schedule, suspended: job.spec?.suspend ?? false,
       lastRun: iso(job.status?.lastScheduleTime), lastSuccess: iso(job.status?.lastSuccessfulTime),
     }
-    const parent = apps.find(a => a.body.namespace === ns(job) && name(job).startsWith(a.workload))
+    const parent = apps.find(a => a.body.namespace === ns(job) && (name(job) + '-').startsWith(a.workload + '-'))
     if (parent) {
       parent.body.schedules.push(schedule)
       continue
@@ -239,7 +255,7 @@ export function mapKubernetes(lists: Lists, config: Config) {
     if (schedule.suspended) {
       body.status = 'dormant'
       body.statusReason = 'The schedule is suspended.'
-    } else if (schedule.lastRun && (!schedule.lastSuccess || schedule.lastSuccess < schedule.lastRun)) {
+    } else if (!job.status?.active?.length && schedule.lastRun && (!schedule.lastSuccess || schedule.lastSuccess < schedule.lastRun)) {
       body.status = 'degraded'
       body.statusReason = 'The latest scheduled run has not reported success.'
     }

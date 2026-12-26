@@ -18,6 +18,7 @@ const body = z.strictObject({
 const schema = z.strictObject({
   title: text,
   refreshSeconds: z.number().positive().max(2147483).default(15),
+  iconHosts: z.array(text.toLowerCase()).default([]),
   kubernetes: z.strictObject({
     enabled: z.boolean().default(true),
     kubeconfig: text.transform(path => path === '~' ? homedir() :
