@@ -1,0 +1,43 @@
+import { Component, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { connect, useStore } from './core/store.ts'
+import { Scene } from './scene/Scene.tsx'
+import { themeById } from './themes/index.ts'
+import type { ThemeScene } from './themes/types.ts'
+import { Interface } from './ui/Interface.tsx'
+
+/** Without WebGL the homelab is still there: search, captions and details are plain HTML. */
+class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError = () => ({ failed: true })
+  render() {
+    return this.state.failed
+      ? <p className="no-scene">This browser could not start the 3D view. Search and details still work.</p>
+      : this.props.children
+  }
+}
+
+export function App() {
+  const themeId = useStore((s) => s.themeId)
+  const intro = useStore((s) => s.phase === 'intro')
+  const set = useStore((s) => s.set)
+  const theme = themeById(themeId)
+  const [scene, setScene] = useState<{ id: string; parts: ThemeScene }>()
+
+  useEffect(connect, [])
+  useEffect(() => {
+    const root = document.documentElement
+    root.style.colorScheme = theme.scheme
+    for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v)
+    let live = true
+    void theme.scene().then((m) => { if (live) setScene({ id: theme.id, parts: m.default }) })
+    return () => { live = false }
+  }, [theme])
+  const done = useCallback(() => set({ phase: 'explore' }), [set])
+
+  return (
+    <>
+      {scene && <SceneBoundary key={scene.id}><Scene theme={scene.parts} /></SceneBoundary>}
+      {intro ? <Suspense fallback={<div className="curtain" />}><theme.Intro onDone={done} /></Suspense> : <Interface theme={theme} />}
+    </>
+  )
+}

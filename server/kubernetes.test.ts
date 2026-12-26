@@ -1,0 +1,109 @@
+import { expect, test } from 'vitest'
+import { parseConfig } from './config.ts'
+import { mapKubernetes, quantity } from './collectors/kubernetes-map.ts'
+import type { Lists } from './collectors/kubernetes-map.ts'
+
+const config = parseConfig(`
+title: Lab
+systems:
+  - { id: core, name: Core, tagline: Core, color: "#000000" }
+  - { id: apps, name: Apps, tagline: Apps, color: "#ffffff", namespaces: [lab] }
+kubernetes:
+  kubeconfig: /not-used
+  nodesSystem: core
+  defaultSystem: core
+  ignoreNamespaces: [skip]
+  ignoreWorkloads: [lab/ignored]
+`)
+
+const meta = (name: string, namespace = 'lab') => ({ name, namespace })
+function workload(name: string, desired = 1, ready = desired, namespace = 'lab') {
+  const labels = { app: name }
+  return {
+    metadata: meta(name, namespace), status: { readyReplicas: ready, replicas: desired },
+    spec: { replicas: desired, selector: { matchLabels: labels }, serviceName: name,
+      template: { metadata: { labels }, spec: { containers: [], volumes: [
+        { name: 'data', persistentVolumeClaim: { claimName: 'archive' } },
+      ] } } },
+  }
+}
+function route(name: string, title: string) {
+  return {
+    metadata: { ...meta(name), annotations: {
+      'gethomepage.dev/name': title, 'gethomepage.dev/icon': 'sh-web.png', 'gethomepage.dev/description': 'A player',
+    } },
+    spec: { hostnames: [name + '.example.lan', 'other.example.lan'],
+      rules: [{ backendRefs: [{ name: 'web' }, { name: 'admin' }] }] },
+  }
+}
+
+test('quantity units and invalid values', () => {
+  for (const [q, value] of Object.entries({
+    '1n': 1e-9, '20u': 2e-5, '300m': 0.3, '1Ki': 1024, '2Mi': 2097152, '3Gi': 3 * 2 ** 30,
+    '2.5': 2.5, '3k': 3000, '4M': 4e6, '0.5G': 5e8, '3e-4': 0.0003, '1E+6': 1e6,
+  })) expect(quantity(q)).toBeCloseTo(value, 12)
+  for (const q of ['', 'NaN', '1GiB', '1e500', undefined]) expect(quantity(q)).toBeUndefined()
+})
+
+test('filters workloads, derives replica health, and connects each shared claim as a star', () => {
+  const { bodies, links } = mapKubernetes({
+    deployments: [workload('a', 0), workload('b', 3, 1), workload('c', 1, 0), workload('ignored'),
+      workload('other', 1, 1, 'other'), workload('skip', 1, 1, 'skip')],
+    statefulSets: [workload('db')],
+    daemonSets: [{ ...workload('agent'), status: { desiredNumberScheduled: 3, numberReady: 3, currentNumberScheduled: 3, numberMisscheduled: 0 } }] as Lists['daemonSets'],
+    claims: [{ metadata: meta('archive'), status: { capacity: { storage: '1Gi' } } }],
+  }, config)
+  expect(bodies.map(b => b.status)).toEqual(['dormant', 'degraded', 'down', 'healthy', 'healthy', 'healthy'])
+  expect(bodies.at(-1)?.replicas).toEqual({ desired: 3, ready: 3 })
+  expect(bodies[3].systemId).toBe('core')
+  expect(bodies[3].volumes[0].shared).toBe(false)
+  expect(bodies[0].volumes[0]).toMatchObject({ shared: true, capacityBytes: 2 ** 30 })
+  expect(links.map(l => [l.from, l.to])).toEqual(['b', 'c', 'db', 'agent'].map(s => ['lab/a', 'lab/' + s]))
+})
+
+test('one route decorates one app, exact route name wins even without running pods', () => {
+  const { bodies } = mapKubernetes({
+    deployments: [workload('admin'), workload('player', 0)],
+    services: ['admin', 'web'].map(s => ({ metadata: meta(s), spec: { selector: { app: s === 'web' ? 'player' : s } } })),
+    routes: [route('mirror', 'Wrong'), route('player', 'Cinema'), route('alias', 'Wrong')],
+  }, config)
+  expect(bodies[0]).toMatchObject({ name: 'Admin', icon: expect.stringContaining('/dashboard-icons/png/admin.png') })
+  expect(bodies[1]).toMatchObject({ name: 'Cinema', description: 'A player', url: 'https://player.example.lan',
+    icon: 'https://cdn.jsdelivr.net/gh/selfhst/icons/png/web.png' })
+})
+
+test('selector, failing containers, metrics sums, node facts and deduplication', () => {
+  const host = 'lab-control-plane-jmgm4'
+  const pod = (name: string, phase = 'Running') => ({
+    metadata: { ...meta(name), labels: { app: 'web' } }, spec: { nodeName: host, containers: [] },
+    status: { phase, containerStatuses: [{ ready: false, restartCount: 2, state: { waiting: { reason: 'CrashLoopBackOff' } } }] },
+  })
+  const { bodies: [node, app], links } = mapKubernetes({
+    deployments: [workload('web', 2)],
+    pods: [pod('one'), pod('two'), pod('done', 'Succeeded'), { metadata: meta('unrelated') }],
+    podMetrics: ['one', 'two'].map(n => ({ metadata: meta(n),
+      containers: [{ usage: { cpu: '20m', memory: '1Mi' } }, { usage: { cpu: '10m', memory: '2Mi' } }] })),
+    nodes: [{ metadata: { name: host, labels: { 'node-role.kubernetes.io/control-plane': '' } },
+      status: { conditions: [{ type: 'Ready', status: 'True' }], addresses: [{ type: 'InternalIP', address: '192.0.2.3' }],
+        allocatable: { cpu: '2', memory: '4Gi', 'nvidia.com/gpu': '1' } } }],
+    nodeMetrics: [{ metadata: { name: host }, usage: { cpu: '500m', memory: '5Gi' } }],
+  } as Lists, config)
+  expect(app).toMatchObject({ systemId: 'apps', restarts: 4, status: 'degraded', memoryBytes: 6 * 2 ** 20 })
+  expect(app.statusReason).toContain('CrashLoopBackOff')
+  expect(app.cpuCores).toBeCloseTo(0.06)
+  expect(app.moons).toHaveLength(2)
+  expect(node).toMatchObject({ systemId: 'core', name: 'control-plane jmgm4', cpuRatio: 0.25, memoryRatio: 1 })
+  expect(node.facts.map(f => f.value)).toEqual(expect.arrayContaining(['192.0.2.3', '1', 'control-plane']))
+  expect(links).toEqual([{ from: app.id, to: node.id, kind: 'runs-on' }])
+})
+
+test('longest schedule prefix wins and standalone schedules track successful runs', () => {
+  const cronJobs = ['web-api-sync', 'nightly', 'paused', 'done'].map(name => ({
+    metadata: meta(name), spec: { schedule: '0 * * * *', suspend: name === 'paused' },
+    status: { lastScheduleTime: new Date(5000), lastSuccessfulTime: new Date(name === 'done' ? 6000 : 4000) },
+  })) as Lists['cronJobs']
+  const { bodies } = mapKubernetes({ deployments: [workload('web'), workload('web-api')], cronJobs }, config)
+  expect(bodies[0].schedules).toHaveLength(0)
+  expect(bodies[1].schedules[0].name).toBe('web-api-sync')
+  expect(bodies.slice(2).map(b => b.status)).toEqual(['degraded', 'dormant', 'healthy'])
+})

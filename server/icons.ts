@@ -1,0 +1,71 @@
+import { isIP } from 'node:net'
+import type { Body } from '../shared/universe.ts'
+
+export function iconUrl(icon: string): string | undefined {
+  if (/^https?:\/\//i.test(icon)) return icon
+  if (/^(mdi|si)-/.test(icon)) return
+  const slug = icon.replace(/\.(png|svg)$/i, '')
+  if (!/^[\w.-]+$/.test(slug)) return
+  const cdn = 'https://cdn.jsdelivr.net/gh/'
+  return slug.startsWith('sh-') ? cdn + 'selfhst/icons/png/' + slug.slice(3) + '.png'
+    : cdn + 'homarr-labs/dashboard-icons/png/' + slug + '.png'
+}
+
+export function allowedIcon(value: string) {
+  if (!URL.canParse(value)) return false
+  const url = new URL(value)
+  const host = url.hostname.replace(/\.+$/, '')
+  return url.protocol === 'https:' && !url.username && !url.password && !!host &&
+    !host.startsWith('[') && !isIP(host) && host !== 'localhost' && !host.endsWith('.localhost')
+}
+
+type Image = { type: string; data: Buffer }
+
+async function download(url: string): Promise<Image | undefined> {
+  const limit = 1024 * 1024
+  const response = await fetch(url, { signal: AbortSignal.timeout(5000), redirect: 'error' })
+  const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
+  if (!response.ok || !response.body || !type || !/^image\/[\w.+-]+$/.test(type)
+    || Number(response.headers.get('content-length')) > limit) {
+    await response.body?.cancel()
+    return
+  }
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for await (const chunk of response.body) {
+    size += chunk.length
+    if (size > limit) return
+    chunks.push(chunk)
+  }
+  if (size) return { type, data: Buffer.concat(chunks) }
+}
+
+export class Icons {
+  private upstream = new Map<string, string>()
+  private cache = new Map<string, { expires: number; image: Promise<Image | undefined> }>()
+
+  publish(bodies: Body[]) {
+    this.upstream.clear()
+    for (const body of bodies) {
+      if (body.icon && allowedIcon(body.icon)) {
+        this.upstream.set(body.id, body.icon)
+        body.icon = '/api/icon/' + encodeURIComponent(body.id)
+      } else delete body.icon
+    }
+  }
+
+  get(id: string) {
+    const url = this.upstream.get(id)
+    if (!url) return
+    const cached = this.cache.get(url)
+    if (cached && cached.expires > Date.now()) return cached.image
+    this.cache.delete(url)
+    if (this.cache.size >= 256) this.cache.delete(this.cache.keys().next().value!)
+    const entry = { expires: Date.now() + 3600000, image: download(url).catch(() => undefined) }
+    this.cache.set(url, entry)
+    void entry.image.then(image => {
+      if (!image) entry.expires = Date.now() + 60000
+    })
+    return entry.image
+  }
+}

@@ -1,0 +1,36 @@
+# Configuring Homelab Universe
+
+Copy [the example](../config/universe.example.yaml) to `config/universe.local.yaml` and restart the API after edits. Paths are relative to the process working directory. `DEMO=1` forces the simulated universe. Otherwise an explicit `UNIVERSE_CONFIG` selects one file. Without it, the API tries `config/universe.local.yaml`, then `config/universe.yaml`, then demo. Invalid files and missing explicit files stop startup.
+
+## Inventory
+
+Set `title` and an ordered `systems` list. `refreshSeconds` defaults to 15. A refresh still running at the next tick skips that tick. Empty systems are hidden.
+
+- Each system needs a unique `id`, `name`, `tagline` and quoted hex `color` such as `"#66baff"`. Assign each Kubernetes namespace to at most one system with `namespaces`.
+- Optional `bodies` need a globally unique `id`, `name` and `kind` (`vm`, `network`, `device`, `app` or `node`). Use letters, digits, dots, underscores and hyphens in IDs. Reserve `namespace/name` and `node/name` for discovered bodies.
+- Optional fields include `description`, HTTP(S) `url`, `icon`, scalar label/value pairs in `facts`, `cpuCores` and `memoryGb` (GiB). A `probe` with `host` and TCP `port` checks connectivity within two seconds. Unprobed bodies have unknown status.
+- Optional `links` take body IDs in `from` and `to`, a `kind` of `depends-on`, `runs-on` or `shares-storage`, and an optional `label`. Both ends must be present to display the link.
+
+## Kubernetes
+
+Omit `kubernetes` for inventory only. Set `enabled: true` to activate the example. The section defaults to enabled and requires `nodesSystem` and `defaultSystem` referencing systems for nodes and unmapped namespaces. Filter discovery with `ignoreNamespaces` and `ignoreWorkloads` (entries like `media/player`).
+
+Outside Kubernetes, specify a trusted `kubeconfig` path (`~/` expands) and optionally its `context`. Otherwise the selected file's current context applies. There is no implicit kubectl config lookup. With `KUBERNETES_SERVICE_HOST` set, omit both fields to use the mounted ServiceAccount.
+
+Grant only cluster-wide **list** access to these resources.
+
+| API group | Required | Optional |
+| --- | --- | --- |
+| core | pods, nodes, persistentvolumeclaims, services | |
+| apps | deployments, statefulsets, daemonsets | |
+| batch | | cronjobs |
+| gateway.networking.k8s.io | | httproutes |
+| metrics.k8s.io | | pods, nodes |
+
+No Secret access is needed. A required failure retains the last good cluster data and reports its age. Missing optional lists appear in the source message.
+
+HTTPRoutes supply the first hostname and `gethomepage.dev/name`, `gethomepage.dev/description` and `gethomepage.dev/icon` via backend Service selectors. Icons accept dashboard-icons slugs, optionally ending in .png or .svg, or `sh-foo.png` for selfh.st. Both use jsDelivr. Missing icons use the workload name. The proxy ignores mdi-/si- names and only downloads HTTPS images from DNS names, without redirects. Restrict outbound access and trust route authors and configuration writers.
+
+## Running
+
+Use `npm run dev` for development or `npm run build` then `npm start` to serve the built UI. The API defaults to `HOST=127.0.0.1` and `PORT=8420`. Protect it with an authenticated reverse proxy before exposing inventory. Disable proxy buffering for `/api/events`. The health endpoint reports process readiness. Check `sources` in `/api/universe` for collector health.

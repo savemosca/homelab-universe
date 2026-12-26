@@ -1,0 +1,249 @@
+import type {
+  V1Deployment, V1StatefulSet, V1DaemonSet, V1Pod, V1Node, V1Service, V1CronJob,
+  V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta,
+} from '@kubernetes/client-node'
+import type { Body, Link, Moon, Schedule, Volume } from '../../shared/universe.ts'
+import type { Config } from '../config.ts'
+import { iconUrl } from '../icons.ts'
+
+type Resource = { metadata?: V1ObjectMeta }
+type Usage = { cpu?: string; memory?: string }
+type Backend = { name: string; namespace?: string; kind?: string; group?: string }
+type Route = Resource & { spec?: { hostnames?: string[]; rules?: { backendRefs?: Backend[] }[] } }
+export interface Lists {
+  deployments?: V1Deployment[]
+  statefulSets?: V1StatefulSet[]
+  daemonSets?: V1DaemonSet[]
+  pods?: V1Pod[]
+  nodes?: V1Node[]
+  services?: V1Service[]
+  claims?: V1PersistentVolumeClaim[]
+  cronJobs?: V1CronJob[]
+  routes?: Route[]
+  podMetrics?: (Resource & { containers: { usage: Usage }[] })[]
+  nodeMetrics?: (Resource & { usage: Usage })[]
+}
+
+const scales = new Map<string, number>([['', 1], ['n', 1e-9], ['u', 1e-6], ['m', 1e-3]])
+for (const [i, unit] of [...'KMGTPE'].entries()) {
+  scales.set(unit.toLowerCase() === 'k' ? 'k' : unit, 1000 ** (i + 1))
+  scales.set(unit + 'i', 1024 ** (i + 1))
+}
+
+export function quantity(value?: string | number): number | undefined {
+  const match = String(value).match(/^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)([a-zA-Z]*)$/)
+  if (!match) return
+  const result = Number(match[1]) * (scales.get(match[2]) ?? NaN)
+  if (Number.isFinite(result)) return result
+}
+
+const name = (r: Resource) => r.metadata!.name!
+const ns = (r: Resource) => r.metadata?.namespace ?? 'default'
+const key = (r: Resource) => ns(r) + '/' + name(r)
+const iso = (date?: Date) => date ? new Date(date).toISOString() : undefined
+const tidy = (s: string) => s.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+
+function sum(values: (number | undefined)[]) {
+  const known = values.filter(v => v !== undefined)
+  if (known.length) return known.reduce((a, b) => a + b, 0)
+}
+
+function matches(selector?: V1LabelSelector, labels: Record<string, string> = {}) {
+  const entries = Object.entries(selector?.matchLabels ?? {})
+  const expressions = selector?.matchExpressions ?? []
+  return !!(entries.length || expressions.length) &&
+    entries.every(([k, v]) => labels[k] === v) &&
+    expressions.every(({ key, operator, values }) => {
+      const exists = Object.hasOwn(labels, key)
+      switch (operator) {
+        case 'Exists': return exists
+        case 'DoesNotExist': return !exists
+        case 'In': return exists && values?.includes(labels[key])
+        case 'NotIn': return !exists || !values?.includes(labels[key])
+        default: return false
+      }
+    })
+}
+
+function base(r: Resource, systemId: string): Body {
+  return {
+    id: key(r), name: tidy(name(r)), systemId, kind: 'app', namespace: ns(r),
+    createdAt: iso(r.metadata?.creationTimestamp), status: 'healthy', restarts: 0,
+    moons: [], volumes: [], schedules: [], facts: [],
+  }
+}
+
+function nodeBody(node: V1Node, system: string, usage?: Usage): Body {
+  const labels = node.metadata?.labels ?? {}
+  const roles = Object.keys(labels).filter(k => k.startsWith('node-role.kubernetes.io/')).map(k => k.split('/')[1])
+  const role = roles.includes('control-plane') ? 'control-plane' : roles[0] ?? 'worker'
+  const { addresses, nodeInfo, allocatable, capacity, conditions } = node.status ?? {}
+  const ready = conditions?.find(c => c.type === 'Ready')
+  const ratio = (used?: string, total?: string) => {
+    const n = quantity(used), d = quantity(total)
+    if (n !== undefined && d && d > 0) return Math.max(0, Math.min(1, n / d))
+  }
+  const body = base(node, system)
+  delete body.namespace
+  body.kind = 'node'
+  body.id = 'node/' + name(node)
+  body.name = role + ' ' + name(node).split('.')[0].split('-').at(-1)
+  if (ready?.status !== 'True') {
+    body.status = 'down'
+    body.statusReason = 'The node is not reporting Ready.'
+  }
+  body.cpuCores = quantity(usage?.cpu)
+  body.memoryBytes = quantity(usage?.memory)
+  body.cpuRatio = ratio(usage?.cpu, allocatable?.cpu)
+  body.memoryRatio = ratio(usage?.memory, allocatable?.memory)
+  const facts = {
+    IP: addresses?.find(a => a.type === 'InternalIP')?.address ?? addresses?.[0]?.address,
+    Kubelet: nodeInfo?.kubeletVersion, OS: nodeInfo?.osImage ?? nodeInfo?.operatingSystem,
+    GPUs: capacity?.['nvidia.com/gpu'] ?? allocatable?.['nvidia.com/gpu'], Roles: roles.join(', ') || role,
+  }
+  for (const [label, value] of Object.entries(facts))
+    if (value != null) body.facts.push({ label, value: String(value) })
+  return body
+}
+
+function moon(pod: V1Pod, metrics?: Usage[]): Moon {
+  const containers = [...pod.status?.initContainerStatuses ?? [], ...pod.status?.containerStatuses ?? []]
+  const ready = pod.status?.conditions?.find(c => c.type === 'Ready')
+  const healthy = ready ? ready.status === 'True' : !!pod.status?.containerStatuses?.every(c => c.ready)
+  return {
+    id: pod.metadata?.uid ?? key(pod), name: name(pod),
+    status: pod.status?.phase === 'Failed' ? 'down' : healthy ? 'healthy' : 'degraded',
+    nodeId: pod.spec?.nodeName ? 'node/' + pod.spec.nodeName : undefined,
+    restarts: containers.reduce((n, c) => n + (c.restartCount ?? 0), 0),
+    lastRestart: containers.map(c => iso(c.lastState?.terminated?.finishedAt)).filter(t => t !== undefined).sort().at(-1),
+    cpuCores: sum(metrics?.map(u => quantity(u.cpu)) ?? []),
+    memoryBytes: sum(metrics?.map(u => quantity(u.memory)) ?? []),
+  }
+}
+
+function setHealth(body: Body, desired: number, ready: number, pods: V1Pod[]) {
+  body.replicas = { desired, ready }
+  if (!desired) {
+    body.status = 'dormant'
+    body.statusReason = 'The workload is scaled to zero.'
+    return
+  }
+  for (const pod of pods) {
+    const containers = [...pod.status?.initContainerStatuses ?? [], ...pod.status?.containerStatuses ?? []]
+    const problem = containers.map(c => c.state?.waiting?.reason)
+      .find(reason => reason && !['ContainerCreating', 'PodInitializing'].includes(reason))
+    if (problem) {
+      body.status = 'degraded'
+      body.statusReason = `Pod ${name(pod)} is waiting because of ${problem}.`
+      return
+    }
+  }
+  if (ready < desired) {
+    body.status = ready ? 'degraded' : 'down'
+    body.statusReason = `${ready} of ${desired} replicas are ready.`
+  }
+}
+
+type App = { body: Body; labels?: Record<string, string>; workload: string; route?: Route }
+
+function assignRoutes(apps: App[], routes: Route[], services: V1Service[]) {
+  const selectors = new Map(services.map(s => [key(s), s.spec?.selector]))
+  for (const route of routes) {
+    const candidates = new Set<App>()
+    for (const rule of route.spec?.rules ?? []) {
+      for (const ref of rule.backendRefs ?? []) {
+        if (ref.group || (ref.kind && ref.kind !== 'Service')) continue
+        const namespace = ref.namespace ?? ns(route)
+        const matchLabels = selectors.get(namespace + '/' + ref.name)
+        for (const app of apps)
+          if (app.body.namespace === namespace && matches({ matchLabels }, app.labels)) candidates.add(app)
+      }
+    }
+    const app = [...candidates].find(a => a.workload === name(route)) ?? candidates.values().next().value
+    if (app && (!app.route || name(route) === app.workload)) app.route = route
+  }
+  for (const { body, workload, route } of apps) {
+    const annotations = route?.metadata?.annotations
+    body.name = annotations?.['gethomepage.dev/name'] || body.name
+    body.description = annotations?.['gethomepage.dev/description']
+    body.icon = iconUrl(annotations?.['gethomepage.dev/icon'] || workload)
+    const host = route?.spec?.hostnames?.[0]
+    if (host) body.url = 'https://' + host
+  }
+}
+
+export function mapKubernetes(lists: Lists, config: Config) {
+  const k = config.kubernetes!
+  const systems = new Map(config.systems.flatMap(s => s.namespaces.map(n => [n, s.id] as const)))
+  const system = (r: Resource) => systems.get(ns(r)) ?? k.defaultSystem
+  const ignored = (r: Resource) => k.ignoreNamespaces.includes(ns(r)) || k.ignoreWorkloads.includes(key(r))
+  const nodeMetrics = new Map(lists.nodeMetrics?.map(m => [name(m), m.usage]))
+  const bodies = (lists.nodes ?? []).map(n => nodeBody(n, k.nodesSystem, nodeMetrics.get(name(n))))
+  const nodes = new Set(bodies.map(b => b.id))
+  const metrics = new Map(lists.podMetrics?.map(m => [key(m), m.containers.map(c => c.usage)]))
+  const claims = new Map(lists.claims?.map(c => [key(c), quantity(c.status?.capacity?.storage)]))
+  const mounts = new Map<string, { id: string; volume: Volume }>()
+  const links: Link[] = []
+  const apps: App[] = []
+  const workloads = [
+    ...[...lists.deployments ?? [], ...lists.statefulSets ?? []].map(r =>
+      ({ r, desired: r.spec?.replicas ?? 1, ready: r.status?.readyReplicas ?? 0 })),
+    ...(lists.daemonSets ?? []).map(r =>
+      ({ r, desired: r.status?.desiredNumberScheduled ?? 0, ready: r.status?.numberReady ?? 0 })),
+  ]
+  for (const { r, desired, ready } of workloads) {
+    if (ignored(r)) continue
+    const body = base(r, system(r))
+    const template = r.spec?.template
+    const pods = (lists.pods ?? []).filter(p => ns(p) === ns(r) && p.status?.phase !== 'Succeeded'
+      && matches(r.spec?.selector, p.metadata?.labels))
+    body.moons = pods.map(p => moon(p, metrics.get(key(p))))
+    body.restarts = sum(body.moons.map(m => m.restarts)) ?? 0
+    body.cpuCores = sum(body.moons.map(m => m.cpuCores))
+    body.memoryBytes = sum(body.moons.map(m => m.memoryBytes))
+    setHealth(body, desired, ready, pods)
+    for (const to of new Set(body.moons.map(m => m.nodeId)))
+      if (to && nodes.has(to)) links.push({ from: body.id, to, kind: 'runs-on' })
+
+    for (const v of template?.spec?.volumes ?? []) {
+      const claim = v.persistentVolumeClaim?.claimName
+      if (!claim || body.volumes.some(vol => vol.name === claim)) continue
+      const id = ns(r) + '/' + claim
+      const first = mounts.get(id)
+      const volume = { name: claim, capacityBytes: claims.get(id), shared: !!first }
+      body.volumes.push(volume)
+      if (first) {
+        first.volume.shared = true
+        links.push({ from: first.id, to: body.id, kind: 'shares-storage', label: claim })
+      } else mounts.set(id, { id: body.id, volume })
+    }
+    bodies.push(body)
+    apps.push({ body, labels: template?.metadata?.labels, workload: name(r) })
+  }
+  assignRoutes(apps, lists.routes ?? [], lists.services ?? [])
+  apps.sort((a, b) => b.workload.length - a.workload.length)
+  for (const job of lists.cronJobs ?? []) {
+    if (ignored(job)) continue
+    const schedule: Schedule = {
+      name: name(job), cron: job.spec!.schedule, suspended: job.spec?.suspend ?? false,
+      lastRun: iso(job.status?.lastScheduleTime), lastSuccess: iso(job.status?.lastSuccessfulTime),
+    }
+    const parent = apps.find(a => a.body.namespace === ns(job) && name(job).startsWith(a.workload))
+    if (parent) {
+      parent.body.schedules.push(schedule)
+      continue
+    }
+    const body = base(job, system(job))
+    body.replicas = { desired: 0, ready: 0 }
+    body.schedules.push(schedule)
+    if (schedule.suspended) {
+      body.status = 'dormant'
+      body.statusReason = 'The schedule is suspended.'
+    } else if (schedule.lastRun && (!schedule.lastSuccess || schedule.lastSuccess < schedule.lastRun)) {
+      body.status = 'degraded'
+      body.statusReason = 'The latest scheduled run has not reported success.'
+    }
+    bodies.push(body)
+  }
+  return { bodies, links }
+}

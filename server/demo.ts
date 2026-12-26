@@ -1,0 +1,84 @@
+import type { Body, BodyKind, Link, System, Universe } from '../shared/universe.ts'
+
+const groups = [
+  ['orbit', 'Orbital Yard', 'Compute and network', '#61cafa',
+    'Juniper,Elm,Maple,Willow,Cedar,Gatehouse,Switchboard,Cold Store,Weather Vane'],
+  ['media', 'Lantern', 'The family archive', '#f7ac69',
+    'Lantern Cinema,Lightbox,Soundstage,Reel Index,Waveform,Subtitles,Transcoder,Reading Room,Scan Desk'],
+  ['home', 'Hearth', 'Rooms and routines', '#72d6a5',
+    'Hearth Control,Doorbell,Room Sensors,Greenhouse,Event Bus,Workshop,Energy Ledger,Night Lights,Water Meter'],
+  ['tools', 'Workbench', 'Projects and experiments', '#ab96ff',
+    'Forge,Build Runner,Notebook,Parcel Registry,Paper Trail,Sketchpad,Timekeeper,Link Shelf,Preview'],
+  ['ops', 'Lookout', 'Reliability and backups', '#f084a4',
+    'Watchtower,Signal Logs,Pulse,Trace Desk,Alarm Bell,Certificate Keeper,Name Service,Vault Mirror,Nightly Backup'],
+] as const
+
+export function demo(now = Date.now()): Universe {
+  const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString()
+  const links: Link[] = []
+  const systems: System[] = groups.map(([id, name, tagline, color, names], group) => {
+    const bodies = names.split(',').map((title, i): Body => {
+      const slug = title.toLowerCase().replaceAll(' ', '-')
+      const kind: BodyKind = group ? 'app' : i < 5 ? 'node' : i < 7 ? 'network' : i === 7 ? 'vm' : 'device'
+      const body: Body = {
+        id: kind === 'node' ? 'node/' + slug : id + '/' + slug, systemId: id,
+        name: title, kind, status: 'healthy', restarts: 0, moons: [], schedules: [], volumes: [],
+        createdAt: ago((i + 11 * group + 14) * 86400), facts: [],
+      }
+      const drift = Math.sin(now / 31000 + i + group) * 0.045
+      if (!group) {
+        body.facts.push({ label: 'IP', value: '192.0.2.' + (10 + i) })
+        if (kind === 'node') {
+          body.cpuRatio = 0.17 + i * 0.15 + drift
+          body.memoryRatio = 0.32 + i * 0.13
+          body.cpuCores = body.cpuRatio * 16
+          body.memoryBytes = Math.round(body.memoryRatio * 64 * 2 ** 30)
+          body.facts.push({ label: 'Role', value: i ? 'Worker' : 'Control plane' }, { label: 'OS', value: 'Talos Linux' })
+        }
+        if (i === 8) body.status = 'unknown'
+        return body
+      }
+      body.namespace = id
+      body.url = `https://${slug}.example.lan`
+      const busy = slug === 'transcoder'
+      const desired = slug === 'preview' ? 0 : busy ? 4 : i % 4 === 0 ? 3 : 1
+      const ready = slug === 'greenhouse' ? 0 : slug === 'forge' ? 2 : desired
+      body.replicas = { desired, ready }
+      if (!desired) {
+        body.status = 'dormant'
+        body.statusReason = 'Preview environments are scaled to zero.'
+      } else if (ready < desired) {
+        body.status = ready ? 'degraded' : 'down'
+        body.statusReason = ready ? 'One replica is in CrashLoopBackOff.' : 'The greenhouse controller failed its readiness check.'
+      }
+      for (let j = 0; j < desired; j++) {
+        const nodeId = 'node/' + ['elm', 'maple', 'willow', 'cedar'][(i + group + j) % 4]
+        body.moons.push({
+          id: body.id + '-' + j, name: slug + '-' + j, nodeId,
+          status: j < ready ? 'healthy' : 'down', restarts: j < ready ? i % 3 : 17,
+          cpuCores: (busy ? 4.7 : 0.08 + i * 0.023) + drift, memoryBytes: (busy ? 4096 : 72 + 33 * i) * 2 ** 20,
+        })
+        links.push({ from: body.id, to: nodeId, kind: 'runs-on' })
+      }
+      body.cpuCores = body.moons.reduce((n, m) => n + m.cpuCores!, 0)
+      body.memoryBytes = body.moons.reduce((n, m) => n + m.memoryBytes!, 0)
+      body.restarts = body.moons.reduce((n, m) => n + m.restarts, 0)
+      if (group === 1 && [0, 3, 6].includes(i)) {
+        body.volumes.push({ name: 'reels', capacityBytes: 8 * 2 ** 40, shared: true })
+        if (i) links.push({ from: 'media/lantern-cinema', to: body.id, kind: 'shares-storage', label: 'reels' })
+      } else if (i === 1) body.volumes.push({ name: slug + '-data', capacityBytes: 32 * 2 ** 30, shared: false })
+      if (i === 1 || slug === 'nightly-backup') {
+        const run = new Date(now)
+        run.setUTCHours(2, 15, 0, 0)
+        if (+run + 90000 > now) run.setUTCDate(run.getUTCDate() - 1)
+        body.schedules.push({ name: slug + '-sync', cron: '15 2 * * *', suspended: false,
+          lastRun: run.toISOString(), lastSuccess: new Date(+run + 90000).toISOString() })
+      }
+      return body
+    })
+    return { id, name, tagline, color, bodies }
+  })
+  links.push({ from: 'tools/build-runner', to: 'tools/forge', kind: 'depends-on' })
+  return { title: 'Firefly Homelab', mode: 'demo', generatedAt: ago(0), systems, links,
+    sources: [{ id: 'demo', name: 'Simulated inventory', ok: true }] }
+}

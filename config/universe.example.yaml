@@ -1,0 +1,48 @@
+# Copy to config/universe.local.yaml and replace the example addresses.
+title: My homelab
+refreshSeconds: 15
+
+# Remove this section for inventory only. Enable after setting up list access.
+kubernetes:
+  enabled: false
+  kubeconfig: ~/.kube/homelab.yaml  # Omit for an in-cluster ServiceAccount.
+  # context: lab
+  nodesSystem: infrastructure
+  defaultSystem: services
+  ignoreNamespaces: [kube-public]
+  ignoreWorkloads: [media/test-player]
+
+systems:
+  - id: infrastructure
+    name: Infrastructure
+    tagline: Hardware and networking
+    color: "#66baff"
+    bodies:
+      - id: router
+        name: Gateway
+        kind: network
+        description: Home router
+        url: https://router.example.lan
+        facts:
+          LAN: 192.0.2.0/24
+        # probe: { host: 192.0.2.1, port: 443 }
+      - id: archive
+        name: Archive
+        kind: vm
+        cpuCores: 4
+        memoryGb: 8
+        facts: { Storage: 4 TiB }
+        # icon: https://assets.example.com/archive.png
+  - id: media
+    name: Media
+    tagline: Streaming and photos
+    color: "#e9ab67"
+    namespaces: [media, photos]
+  - id: services
+    name: Services
+    tagline: Other workloads
+    color: "#73d9a2"
+
+links:
+  - { from: archive, to: router, kind: depends-on, label: Network }
+  # - { from: media/player, to: archive, kind: depends-on }
