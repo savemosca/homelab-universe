@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import type { Body, Status, Universe } from '../../shared/universe.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
 import { needsAttention, statusLabel } from './format.ts'
+import { detail } from './detail.ts'
+import { firstChoice, wantsLight, type Quality } from './quality.ts'
 import { beats, note } from './pulse.ts'
 import { sameStop, stopsOf, toursOf, type TourMode } from './tour.ts'
 import { news, useSky } from './sky.ts'
@@ -27,11 +29,14 @@ interface State {
   focus: Focus
   hovered?: string
   filter?: Filter
-  panel?: 'search' | 'themes' | 'legend' | 'tour'
+  panel?: 'search' | 'themes' | 'legend' | 'tour' | 'about'
   tour?: Tour
   notices: Notice[]
   themeId: string
   crt: boolean
+  quality: Quality
+  /** What `quality` comes to on this device. */
+  light: boolean
   music: boolean
   /** The piece that plays. */
   track: string
@@ -49,13 +54,15 @@ interface State {
   /** Pretend that a body stops; no argument ends it. */
   simulate(bodyId?: string): void
   up(): void
+  /** This device cannot keep up: draw less, unless told not to. */
+  tooMuch(): void
   startTour(mode: TourMode): void
   endTour(): void
   pauseTour(paused: boolean): void
   /** To the next or previous stop. */
   tourStep(by: 1 | -1): void
   step(by: 1 | -1): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'quality' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -75,7 +82,7 @@ export function relatedTo(universe: Universe | undefined, id: string | undefined
   return known.ids
 }
 
-export const bySize = (b: Board) => [...b.tiles].sort((x, y) => y.bytes - x.bytes || x.body.name.localeCompare(y.body.name))
+export const bySize = (b: Board) => [...b.tiles].sort((x, y) => y.bytes - x.bytes || (y.weight ?? 0) - (x.weight ?? 0) || x.body.name.localeCompare(y.body.name))
 
 const parseHash = (): Focus => {
   const [boardId, bodyId] = location.hash.replace(/^#\/?/, '').split('/').map((p) => {
@@ -148,6 +155,8 @@ export const useStore = create<State>((set, get) => ({
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
+  quality: firstChoice(),
+  light: (detail.light = wantsLight(firstChoice())),
 
   receive(universe) {
     const { focus, notices, universe: previous, impact } = get()
@@ -194,6 +203,12 @@ export const useStore = create<State>((set, get) => ({
     else if (!focus.boardId && impact) simulate()
     else travel(focus.bodyId ? { boardId: focus.boardId } : {})
   },
+  tooMuch() {
+    if (get().quality !== 'auto' || get().light) return
+    localStorage.setItem('slow', '1')
+    detail.light = true
+    set({ light: true })
+  },
   step(by) {
     const next = beside(get(), by)
     if (next) get().travel(next.focus)
@@ -226,6 +241,13 @@ export const useStore = create<State>((set, get) => ({
   },
   set(partial) {
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
+    if (partial.quality) {
+      localStorage.setItem('quality', partial.quality)
+      // Asked again, it measures again.
+      localStorage.removeItem('slow')
+      detail.light = wantsLight(partial.quality)
+      set({ light: detail.light })
+    }
     if (partial.music !== undefined) localStorage.setItem('music', partial.music ? 'on' : 'off')
     if (partial.track) localStorage.setItem('track', partial.track)
     if (partial.volume !== undefined) localStorage.setItem('volume', String(partial.volume))
@@ -256,9 +278,13 @@ async function renew() {
 
 export function connect(): () => void {
   let events: EventSource, again: ReturnType<typeof setTimeout> | undefined, lost = false
+  // Taking in a reading costs a moment, which would be seen on the way from one place to another.
+  let waiting: Universe | undefined, since = 0
+  const take = () => { if (waiting && (!useStore.getState().moving || Date.now() - since > 6000)) { const u = waiting; waiting = undefined; useStore.getState().receive(u) } }
+  const landed = useStore.subscribe((now, before) => { if (before.moving && !now.moving) setTimeout(take, 400) })
   const open = () => {
     events = new EventSource('/api/events')
-    events.addEventListener('universe', (e) => useStore.getState().receive(JSON.parse((e as MessageEvent<string>).data)))
+    events.addEventListener('universe', (e) => { since = waiting ? since : Date.now(); waiting = JSON.parse((e as MessageEvent<string>).data); take() })
     events.onerror = () => {
       lost = true
       useStore.getState().set({ connection: 'lost' })
@@ -272,7 +298,7 @@ export function connect(): () => void {
     }
   }
   open()
-  return () => { clearTimeout(again); events.close() }
+  return () => { landed(); clearTimeout(again); events.close() }
 }
 
 const still = matchMedia('(prefers-reduced-motion: reduce)')

@@ -36,6 +36,15 @@ const schema = z.strictObject({
     /** Or a folder with the files `username` and `password`. */
     credentialsDir: text.optional(),
   }).refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
+  unifi: z.strictObject({
+    url: z.url({ protocol: /^https$/ }), site: text.default('default'), system: id,
+    /** Body that stands for the gateway, if the config has one. */
+    gateway: id.optional(),
+    /** Secret with `api_key`, written as mount/path. */
+    secret: text.regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'Expected mount/path').optional(),
+    /** Or a folder with the file `api_key`. */
+    credentialsDir: text.optional(),
+  }).refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
   openbao: z.strictObject({
     url: z.url({ protocol: /^https$/ }), keychain: text.optional(), tokenFile: text.optional(),
   }).refine(o => !o.keychain !== !o.tokenFile, 'Expected either keychain or tokenFile').optional(),
@@ -46,8 +55,11 @@ const schema = z.strictObject({
   links: z.array(z.strictObject({
     from: id, to: id, kind: z.enum(['runs-on', 'shares-storage', 'depends-on']), label: text.optional(),
   })).default([]),
-}).superRefine(({ systems, kubernetes: k, vsphere, openbao }, ctx) => {
+}).superRefine(({ systems, kubernetes: k, vsphere, unifi, openbao }, ctx) => {
   if (vsphere?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'vsphere takes its credentials from openbao' })
+  if (unifi?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'unifi takes its key from openbao' })
+  if (unifi && !systems.some(s => s.id === unifi.system))
+    ctx.addIssue({ code: 'custom', path: ['unifi', 'system'], message: 'Unknown system ID' })
   if (vsphere && !systems.some(s => s.id === vsphere.system))
     ctx.addIssue({ code: 'custom', path: ['vsphere', 'system'], message: 'Unknown system ID' })
   function unique(values: string[], field: string) {

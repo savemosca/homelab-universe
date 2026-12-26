@@ -40,7 +40,9 @@ export function impactOf(universe: Universe, id: string): Impact | undefined {
       const from = bodies.get(l.from), to = bodies.get(l.to)
       if (!from || !to || !down(to.id)) continue
       if (l.kind === 'runs-on' && from.kind !== 'app') hit(from, { status: 'down', reason: `It runs on ${to.name}.` })
-      if (l.kind === 'depends-on') hit(from, { status: 'down', reason: l.label === 'Storage' ? `Its data is on ${to.name}.` : `It depends on ${to.name}.` })
+      // It calls the other, but nobody said that it cannot do without.
+      if (l.found) hit(from, { status: 'degraded', reason: `It calls ${to.name}.` })
+      else if (l.kind === 'depends-on') hit(from, { status: 'down', reason: l.label === 'Storage' ? `Its data is on ${to.name}.` : l.label === 'Uplink' ? `It is connected through ${to.name}.` : `It depends on ${to.name}.` })
     }
     for (const b of bodies.values()) {
       const lost = b.moons.filter((m) => m.nodeId && down(m.nodeId))

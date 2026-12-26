@@ -19,7 +19,9 @@ const glow = (fragment: string) => new THREE.ShaderMaterial({
     float sq(float x){return x*x;}
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-    void main(){vec3 c=vec3(0.);${fragment}gl_FragColor=vec4(max(vec3(0.),c)*uPower,1.);}`,
+    void main(){vec3 c=vec3(0.);${fragment}gl_FragColor=vec4(max(vec3(0.),c)*uPower,1.);
+#include <colorspace_fragment>
+}`,
   transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
 })
 function useGlow(fragment: string) {

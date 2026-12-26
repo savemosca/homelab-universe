@@ -180,7 +180,7 @@ export function layoutBoards({ boards }: Arrangement, settled: Settled, aspect =
     const area: Rect = { ...full, w: full.w * ratio, x: full.x - (full.w * (1 - ratio)) / 2 }
     const sized = b.kind === 'node' || b.kind === 'host' || b.kind === 'stranded'
     // A floor keeps the smallest apps big enough to point at.
-    const weigh = (list: Board['tiles']) => list.map((t) => ({ key: t.key, weight: sized ? settled.get(`${b.id}/${t.key}`, Math.max(t.bytes, b.kind === 'host' ? GB : 0.075 * GB), 0.35) : 1 }))
+    const weigh = (list: Board['tiles']) => list.map((t) => ({ key: t.key, weight: sized ? settled.get(`${b.id}/${t.key}`, Math.max(t.bytes, b.kind === 'host' ? GB : 0.075 * GB), 0.35) : t.weight ? settled.get(`${b.id}/${t.key}`, t.weight, 0.3) : 1 }))
     if (b.overhead) {
       const share = settled.get(`${b.id}/overhead`, b.overhead / Math.max(1, b.used ?? 1), 0.22)
       const w = Math.min(area.w * 0.9, area.w * share)

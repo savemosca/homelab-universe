@@ -25,6 +25,8 @@ export function App() {
   const theme = themeById(themeId)
   const screen = crt && !!theme.Screen
   useEffect(() => { document.documentElement.toggleAttribute('data-crt', screen) }, [screen])
+  const light = useStore((s) => s.light)
+  useEffect(() => { document.documentElement.toggleAttribute('data-light', light) }, [light])
   const [failed, setFailed] = useState(false)
   const [scene, setScene] = useState<{ id: string; parts: ThemeScene }>()
 

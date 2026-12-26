@@ -3,13 +3,17 @@ import { pieces } from '../core/music.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Body } from '../../shared/universe.ts'
 import type { Board } from '../core/arrange.ts'
-import { ago, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
+import { ago, aside, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Impact } from '../core/impact.ts'
 import { beside, bySize, restartedToday, useStore, type Filter } from '../core/store.ts'
 import { stay, toursOf, type TourMode } from '../core/tour.ts'
 import { themeById, themes } from '../themes/index.ts'
 import type { LegendGroup } from '../themes/types.ts'
 import type { Theme } from '../themes/types.ts'
+
+/** Written into the page when it is built, see vite.config.ts. */
+declare const __ABOUT__: { version: string; commit: string; built: string }
+const about = __ABOUT__
 
 const Arrow = () => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
 
@@ -101,6 +105,7 @@ export function Interface({ theme }: { theme: Theme }) {
       {panel === 'search' && <Search />}
       {panel === 'legend' && <Legend groups={theme.legend} />}
       {panel === 'tour' && <TourMenu />}
+      {panel === 'about' && <About />}
       {panel === 'themes' && <Themes current={theme.id} />}
     </div>
   )
@@ -250,6 +255,7 @@ function Overview() {
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
       <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button></div>
+      <button className="version" onClick={() => set({ panel: 'about' })}>Version {about.version}</button>
     </>
   )
 }
@@ -303,7 +309,7 @@ function BoardPanel({ board }: { board: Board }) {
         {list.map(({ key, body, bytes: used, color }) => (
           <li key={key}><button onClick={() => travel({ boardId: board.id, bodyId: body.id })}>
             <Icon body={body} /><span className="grow">{body.name}{used > 0 && <i className="bar"><u style={{ width: percent(used / biggest), background: color }} /></i>}</span>
-            {needsAttention(body) && <StatusDot status={body.status} />}<small>{used > 0 ? bytes(used) : body.facts[0]?.value ?? statusLabel[body.status]}</small>
+            {needsAttention(body) && <StatusDot status={body.status} />}<small>{used > 0 ? bytes(used) : aside(body) ?? statusLabel[body.status]}</small>
           </button></li>
         ))}
       </ul>
@@ -313,7 +319,7 @@ function BoardPanel({ board }: { board: Board }) {
   )
 }
 
-const Facts = ({ rows }: { rows: [string, string][] }) => <dl className="facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+const Facts = ({ rows }: { rows: [string, React.ReactNode][] }) => <dl className="facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
 
 const Place = ({ body }: { body: Body }) => <button className="place" onClick={() => useStore.getState().visit(body.id)}><StatusDot status={body.status} />{body.name}</button>
 
@@ -327,7 +333,8 @@ function BodyPanel({ body }: { body: Body }) {
   const needs = to(body.id, 'depends-on')
   const storage = needs.filter((l) => l.label === 'Storage').flatMap((l) => get(l.to))
   const networks = needs.flatMap((l) => get(l.to)).filter((b) => b.kind === 'network')
-  const others = needs.filter((l) => l.label !== 'Storage').flatMap((l) => get(l.to)).filter((b) => b.kind !== 'network')
+  const calls = needs.filter((l) => l.found).flatMap((l) => get(l.to)), uplink = needs.filter((l) => l.label === 'Uplink').flatMap((l) => get(l.to))
+  const others = needs.filter((l) => l.label !== 'Storage' && l.label !== 'Uplink' && !l.found).flatMap((l) => get(l.to)).filter((b) => b.kind !== 'network')
   const users = [...new Set(links.filter((l) => l.to === body.id && l.kind !== 'shares-storage').flatMap((l) => get(l.from)))]
   const sharing = [...new Set(links.filter((l) => l.kind === 'shares-storage' && (l.to === body.id || l.from === body.id)).flatMap((l) => get(l.from === body.id ? l.to : l.from)))]
   const disk = body.volumes.some((v) => !v.source?.startsWith('//'))
@@ -349,6 +356,8 @@ function BodyPanel({ body }: { body: Body }) {
         {row('Data on', <>{storage.map((m) => <Place key={m.id} body={m} />)}{disk && <span>{storage.length > 0 && 'and '}its own disk{under[0] && ` on ${under[0].name}`}</span>}</>, storage.length || body.volumes.length)}
         {row('Same data as', sharing.map((m) => <Place key={m.id} body={m} />), sharing.length)}
         {row('Needs', others.map((m) => <Place key={m.id} body={m} />), others.length)}
+        {row('Calls', calls.map((m) => <Place key={m.id} body={m} />), calls.length)}
+        {row('Uplink', uplink.map((m) => <Place key={m.id} body={m} />), uplink.length)}
         {row('Used by', users.slice(0, 30).map((m) => <Place key={m.id} body={m} />), users.length)}
         {row('Network', networks.map((m) => <Place key={m.id} body={m} />), networks.length)}
         {row('Address', body.url && new URL(body.url).host, body.url)}
@@ -437,8 +446,36 @@ function Legend({ groups }: { groups: LegendGroup[] }) {
   )
 }
 
+const REPO = 'https://github.com/savemosca/homelab-universe'
+const Out = ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>
+
+function About() {
+  const { mode, generatedAt, sources } = useStore((s) => s.universe!)
+  const light = useStore((s) => s.light), open = useStore((s) => s.connection === 'open')
+  const built = new Date(about.built).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  return (
+    <Sheet title="About">
+      <p className="lead">Homelab universe is a live map of a homelab: what runs, where it runs, and what stops when a machine does. It only reads, and changes nothing.</p>
+      <Facts rows={[
+        ['Version', <><Out to={`${REPO}/releases/tag/v${about.version}`}>{about.version}</Out>{about.commit && <span className="quiet">commit <Out to={`${REPO}/commit/${about.commit}`}>{about.commit}</Out></span>}</>],
+        ['Built', built],
+        ['Author', <Out to="https://github.com/savemosca">savemosca</Out>],
+        ['Source', <Out to={REPO}>{REPO.slice(8)}</Out>],
+        ['Licence', 'Private project, all rights reserved'],
+      ]} />
+      <h3>Data</h3>
+      <ul className="rows">{sources.map((s) => <li key={s.id}><StatusDot status={s.ok ? 'healthy' : 'down'} /><span className="grow">{s.name}{s.message && <small>{s.message}</small>}</span><small>{s.ok ? 'answering' : 'not answering'}</small></li>)}</ul>
+      <p className="fine">{mode === 'demo' ? 'These are invented data.' : open ? `Last reading at ${new Date(generatedAt).toLocaleTimeString('en-GB')}.` : 'The server is not answering.'} Detail is {light ? 'light' : 'full'}.</p>
+      <h3>Made with</h3>
+      <p className="fine">
+        <Out to="https://threejs.org">three.js</Out>, <Out to="https://r3f.docs.pmnd.rs">React Three Fiber</Out>, <Out to="https://react.dev">React</Out> and <Out to="https://fastify.dev">Fastify</Out>. Icons from <Out to="https://dashboardicons.com">Dashboard Icons</Out>, <Out to="https://selfh.st/icons/">selfh.st</Out>, <Out to="https://simpleicons.org">Simple Icons</Out> and <Out to="https://pictogrammers.com/library/mdi/">Material Design Icons</Out>; logos belong to their owners. Type: Figtree and IBM Plex Mono, SIL Open Font License. The music is played by the page itself, note by note.
+      </p>
+    </Sheet>
+  )
+}
+
 function Themes({ current }: { current: string }) {
-  const { crt, music, track, volume, set } = useStore()
+  const { crt, quality, light, music, track, volume, set } = useStore()
   return (
     <Sheet title="Appearance" wide>
       <div className="themes" role="group" aria-label="Theme">{themes.map((t) => (
@@ -449,9 +486,13 @@ function Themes({ current }: { current: string }) {
       ))}</div>
       <div className="options">
         {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
+        <div className="option"><span className="grow">Detail<small>{quality === 'light' ? 'For tablets and older machines' : quality === 'full' ? 'Everything, always' : light ? 'Light here, to keep it smooth' : 'Full here; light where it would not be smooth'}</small></span>
+          <span className="tracks" role="group" aria-label="Detail">{([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']] as const).map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => set({ quality: id })}>{name}</button>)}</span>
+        </div>
         <Switch label="Music" note="Changes with what you look at" on={music} set={(on) => set({ music: on })} />
         {music && <div className="option tracks" role="group" aria-label="Piece">{pieces.map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</div>}
         {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}
+        <button className="option" onClick={() => set({ panel: 'about' })}><span className="grow">About<small>Version {about.version}</small></span><Arrow /></button>
         <button className="option" onClick={() => set({ panel: undefined, phase: 'intro' })}><span className="grow">Replay the intro</span><Arrow /></button>
       </div>
     </Sheet>

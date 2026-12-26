@@ -70,9 +70,14 @@ export interface Body {
   moons: Moon[]
   volumes: Volume[]
   schedules: Schedule[]
+  /** Who is connected to a network or a network device. */
+  traffic?: Traffic
   /** Extra label/value pairs, shown as they are. */
   facts: { label: string; value: string }[]
 }
+
+/** `bytesPerSecond` counts both ways together. */
+export interface Traffic { clients: number; wireless: number; bytesPerSecond: number }
 
 export interface System {
   id: string
@@ -90,6 +95,8 @@ export interface Link {
   to: string
   kind: LinkKind
   label?: string
+  /** Seen in the settings of an app, not declared by anybody: it calls the other, but may work without it. */
+  found?: boolean
 }
 
 /** Health of one collector, so the UI can say what is missing and why. */

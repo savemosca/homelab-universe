@@ -13,7 +13,7 @@ export const planets: LegendGroup[] = [
     { name: 'Spin and polar lights', text: 'How busy the CPU is.', art: [[disc(20, 13, 8), blue], ['M12 6q4-5 8-2t8-2', '#7fe8a4', 2.2]] },
     { name: 'Craft in orbit', text: 'More apps, more craft. More CPU, more speed.', art: [[disc(20, 12, 6), blue], ['M4 15l7-2M29 8l7-2', white, 2]] },
     { name: 'Moon', text: 'A GPU.', art: [[disc(16, 13, 7), blue], [disc(31, 7, 3.5), '#d9d5ca']] },
-    { name: 'Bands around Networks', text: 'One for each network.', art: [[disc(20, 12, 6), '#4aa8e0'], ['M4 15a17 5 -14 1 0 32-7', white, 1.8]] },
+    { name: 'Bands around Networks', text: 'One for each network. The light on it runs faster with more traffic.', art: [[disc(20, 12, 6), '#4aa8e0'], ['M4 15a17 5 -14 1 0 32-7', white, 1.8]] },
   ] },
   { title: 'Land', signs: [
     { name: 'Country', text: 'An app, as large as the memory it uses. Its colour is its purpose, as in the list on the main page; neighbours of one purpose differ in shade, with a dark cut between them. Point at one to see how far it goes.', art: [['M7 6l8-3 9 2 5 6-4 8-9 3-8-3-3-7z', gold], ['M26 5l7 3 1 8-6 4-4-1 4-8z', violet]] },
@@ -21,6 +21,7 @@ export const planets: LegendGroup[] = [
     { name: 'Water', text: 'Scenery: seas on free ground, lakes in large countries, and rivers between apps of different purpose.', art: [['M3 9q4-4 8.500 0t8.500 0 8.500 0 8.500 0M3 16q4-4 8.500 0t8.500 0 8.500 0 8.500 0', blue, 2.4]] },
     { name: 'Grey land with towers', text: 'Memory used by the system and by the agents on every node.', art: [['M3 17h34v4H3z', grey], ['M9 6h5v11H9zM18 9h5v8h-5zM27 4h5v13h-5z', white]] },
     { name: 'Road', text: 'Joins two apps on this machine that need each other or share files.', art: [['M4 19q8 0 14-7t18-7', '#f5dfa5', 3]] },
+    { name: 'Small lights', text: 'On networks and their devices, one for each client: white on a cable, blue and flickering without one.', art: [[disc(9, 14, 3), '#fff0c2'], [disc(20, 8, 3), '#7cc8ff'], [disc(31, 15, 3), '#fff0c2']] },
     { name: 'Arcs of light', text: 'What the chosen app needs, and what needs it.', art: [['M5 20q15-32 30 0', lime, 1.8], [disc(5, 20, 2.4), lime], [disc(35, 20, 2.4), lime]] },
   ] },
   { title: 'Buildings', signs: [
@@ -35,7 +36,7 @@ export const planets: LegendGroup[] = [
     { name: 'Turning windmill', text: 'One of its jobs has run in the last ten minutes.', art: [['M12 2l16 16M28 2L12 18', white, 2.2], ['M30 6a12 12 0 0 1 0 9', lime, 1.6]] },
     { name: 'Rocket', text: 'A scheduled job has just finished.', art: [['M17 9q3-8 6 0v7h-6z', white], ['M17 12l-3 5h3zM23 12l3 5h-3z', red], ['M18 17h4l-2 6z', gold]] },
     { name: 'Geyser', text: 'The app has suddenly started to use much more CPU.', art: [['M20 22V8', '#bfe9ff', 3], ['M20 8q-6-6-9 3M20 8q6-6 9 3', '#bfe9ff', 2]] },
-    { name: 'Carts', text: 'They run between apps that need each other, faster when both work harder.', art: [['M2 18h36', '#f5dfa5', 2.4], ['M9 10h7v5H9z', white], ['M25 10h7v5h-7z', orange]] },
+    { name: 'Carts', text: 'They run between apps that need each other, faster when both work harder. Between network devices, faster with more traffic.', art: [['M2 18h36', '#f5dfa5', 2.4], ['M9 10h7v5H9z', white], ['M25 10h7v5h-7z', orange]] },
     { name: 'Sea life', text: 'Jumps more often when the machine is busy.', art: [['M12 14q8-12 17-3l5-3-1 8-5-2q-8 4-16-2z', '#8fb0c8']] },
   ] },
   { title: 'State', signs: [

@@ -1,4 +1,4 @@
-import type { Body, Status, System } from '../../shared/universe.ts'
+import type { Body, Status, System, Traffic } from '../../shared/universe.ts'
 
 export function bytes(n: number | undefined): string {
   if (n === undefined) return 'n/a'
@@ -38,9 +38,14 @@ export const kindLabel: Record<Body['kind'], string> = {
   app: 'app', node: 'node', vm: 'virtual machine', network: 'network', device: 'device',
 }
 
+export const clients = (t: Traffic) => (t.clients ? `${plural(t.clients, 'client')}${t.wireless && t.wireless < t.clients ? `, ${t.wireless} wireless` : ''}` : 'No clients')
+/** One short fact beside a name. */
+export const aside = (b: Body) => (!b.traffic ? b.facts[0]?.value : b.traffic.clients ? plural(b.traffic.clients, 'client') : b.traffic.bytesPerSecond ? `${bytes(b.traffic.bytesPerSecond)}/s` : 'no clients')
+
 export function headline(b: Body): string {
   if (b.status === 'dormant') return b.replicas?.desired === 0 && !b.schedules.length ? 'Asleep, scaled to zero' : 'Asleep'
   if (b.kind === 'node' && b.memoryRatio !== undefined) return `${percent(b.memoryRatio)} memory, ${percent(b.cpuRatio)} CPU`
+  if (b.traffic && !needsAttention(b)) return [(b.traffic.clients || !b.traffic.bytesPerSecond) && clients(b.traffic), b.traffic.bytesPerSecond && `${bytes(b.traffic.bytesPerSecond)}/s`].filter(Boolean).join(', ')
   if (b.memoryBytes !== undefined) return `${bytes(b.memoryBytes)} of memory`
   return statusLabel[b.status]
 }

@@ -3,8 +3,10 @@ import { useEffect, useMemo } from 'react'
 import { reducedMotion, useStore } from '../../core/store.ts'
 import { glass, Tube } from './signal.ts'
 
-/** Glow, and the old tube the picture is shown on. */
-export function Effects({ bloom = 0.8, threshold = 0.7 }: { bloom?: number; threshold?: number }) {
+/** Glow, and the old tube the picture is shown on. Without them the picture goes straight to the window. */
+export const Effects = (props: { bloom?: number; threshold?: number }) => (useStore((s) => s.light) ? null : <Glass {...props} />)
+
+function Glass({ bloom = 0.8, threshold = 0.7 }: { bloom?: number; threshold?: number }) {
   const crt = useStore((s) => s.crt)
   const tube = useMemo(() => new Tube(), [])
   useEffect(() => () => tube.dispose(), [tube])

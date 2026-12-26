@@ -1,7 +1,7 @@
 import type {
   V1Deployment, V1StatefulSet, V1DaemonSet, V1Pod, V1Node, V1Service, V1CronJob,
-  V1PersistentVolume, V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta,
-} from '@kubernetes/client-node'
+  V1PersistentVolume, V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta, V1PodTemplateSpec } from '@kubernetes/client-node'
+import { discover } from './discover.ts'
 import type { Body, Link, Moon, Schedule, Volume } from '../../shared/universe.ts'
 import type { Config } from '../config.ts'
 import { iconUrl } from '../icons.ts'
@@ -155,7 +155,7 @@ function setHealth(body: Body, desired: number, ready: number, pods: V1Pod[]) {
   }
 }
 
-type App = { body: Body; labels?: Record<string, string>; workload: string; route?: Route }
+type App = { body: Body; labels?: Record<string, string>; workload: string; route?: Route; template?: V1PodTemplateSpec }
 
 const resolved = (r: Route) => (r.status?.parents ?? []).some(p => p.conditions?.some(c => c.type === 'ResolvedRefs' && c.status === 'True'))
 
@@ -253,9 +253,13 @@ export function mapKubernetes(lists: Lists, config: Config) {
       } else mounts.set(id, { id: body.id, volume })
     }
     bodies.push(body)
-    apps.push({ body, labels: template?.metadata?.labels, workload: name(r) })
+    apps.push({ body, labels: template?.metadata?.labels, workload: name(r), template })
   }
   assignRoutes(apps, lists.routes ?? [], lists.services ?? [])
+  // Machines of the config, by address.
+  const places = new Map(config.systems.flatMap(s => s.bodies.flatMap(b => (b.kind !== 'network' && b.facts?.IP ? [[String(b.facts.IP), b.id] as const] : []))))
+  const speakers = apps.map(({ body, labels, route, template }) => ({ id: body.id, namespace: body.namespace ?? '', labels, template, host: route?.spec?.hostnames?.[0]?.toLowerCase() }))
+  for (const l of discover(speakers, lists.services ?? [], places)) if (!links.some(o => o.kind === 'depends-on' && o.from === l.from && o.to === l.to)) links.push(l)
   apps.sort((a, b) => b.workload.length - a.workload.length)
   for (const job of lists.cronJobs ?? []) {
     if (ignored(job)) continue

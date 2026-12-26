@@ -2,7 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { coresOf, working, type Pulse } from '../../core/pulse.ts'
+import { coresOf, flowing, working, type Pulse } from '../../core/pulse.ts'
 import { reducedMotion } from '../../core/store.ts'
 import { cloudTexture, glowTexture } from './materials.ts'
 import type { Country, Mover, Road } from './planet.ts'
@@ -45,7 +45,7 @@ export function Sails({ movers, list, lit }: { movers: Mover[]; list: Country[];
 export function Carts({ roads, list, lit }: { roads: Road[]; list: Country[]; lit: (country: number) => boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null), way = useRef<number[]>([])
   const long = useMemo(() => roads.map((r) => r.points.slice(1).reduce((n, p, i) => n + p.distanceTo(r.points[i]), 0)), [roads])
-  const speed = useMemo(() => roads.map((r) => 0.035 + Math.min(0.2, 0.4 * [r.from, r.to].reduce((n, c) => n + (list[c]?.tile ? coresOf(list[c].tile!.body) : 0), 0))), [roads, list])
+  const speed = useMemo(() => roads.map((r) => 0.035 + (list[r.from]?.tile?.body.traffic ? 0.22 * flowing(list[r.from].tile!.body) : 0) + Math.min(0.2, 0.4 * [r.from, r.to].reduce((n, c) => n + (list[c]?.tile ? coresOf(list[c].tile!.body) : 0), 0))), [roads, list])
   usePaint(mesh, roads.length * 2, (i) => tint.set(i % 2 ? '#ff7a4a' : '#ffffff').multiplyScalar(lit(roads[i >> 1].from) || lit(roads[i >> 1].to) ? 1 : 0.2))
   useFrame((_, dt) => {
     if (!mesh.current) return

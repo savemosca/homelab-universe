@@ -79,6 +79,17 @@ export function demo(now = Date.now()): Universe {
     return { id, name, tagline, color, bodies }
   })
   links.push({ from: 'tools/build-runner', to: 'tools/forge', kind: 'depends-on' })
+  // The gateway, what hangs from it, and who is connected where.
+  const wires: [string, string, string | undefined, number, number, number][] = [
+    ['gateway', 'Drawbridge', undefined, 1, 0, 4.2e6], ['trunk', 'Trunk Switch', 'gateway', 14, 0, 3.6e6], ['attic', 'Attic Switch', 'trunk', 6, 0, 2.4e5],
+    ['porch-ap', 'Porch Antenna', 'trunk', 9, 9, 9e4], ['studio-ap', 'Studio Antenna', 'attic', 5, 5, 6.1e5]]
+  for (const [slug, name, up, clients, wireless, bytesPerSecond] of wires) {
+    systems[0].bodies.push({ id: 'orbit/' + slug, systemId: 'orbit', kind: 'device', name, status: 'healthy', restarts: 0, moons: [], volumes: [], schedules: [], createdAt: ago(40 * 86400),
+      facts: [{ label: 'IP', value: '192.0.2.' + (40 + wires.findIndex(w => w[0] === slug)) }], traffic: { clients, wireless, bytesPerSecond: Math.round(bytesPerSecond * (1 + 0.4 * Math.sin(now / 47000 + clients))) } })
+    if (up) links.push({ from: 'orbit/' + slug, to: 'orbit/' + up, kind: 'depends-on', label: 'Uplink' })
+  }
+  systems[0].bodies.filter(b => b.kind === 'network').forEach((b, i) => { b.traffic = { clients: 21 - i * 8, wireless: 14 - i * 14 || 0, bytesPerSecond: 3.1e6 / (1 + i * 9) } })
+  links.push({ from: 'home/hearth-control', to: 'home/event-bus', kind: 'depends-on', found: true }, { from: 'ops/watchtower', to: 'ops/pulse', kind: 'depends-on', found: true })
   const yard = systems.flatMap(s => s.bodies)
   for (const node of yard.filter(b => b.kind === 'node')) {
     const pods = yard.flatMap(b => b.moons).filter(m => m.nodeId === node.id)

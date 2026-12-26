@@ -4,6 +4,7 @@ import { demo } from './demo.ts'
 import { inventory } from './collectors/inventory.ts'
 import { kubernetesCollector } from './collectors/kubernetes.ts'
 import { fileSecrets, mergeMachines, vsphereCollector, type Machine } from './collectors/vsphere.ts'
+import { fileKey, mergeUnifi, unifiCollector, type Unifi } from './collectors/unifi.ts'
 import { openbao } from './openbao.ts'
 import { Catalogue } from './catalogue.ts'
 import { Icons } from './icons.ts'
@@ -53,9 +54,17 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     }
   }
 
+  const ask = config?.unifi && unifiCollector(config.unifi, config.unifi.credentialsDir ? fileKey : openbao(config.openbao!))
+  let wires: Unifi | undefined
+  async function network(): Promise<SourceState> {
+    const { data, error } = await ask!()
+    wires = data
+    return { id: 'unifi', name: 'UniFi', ok: !error, message: error?.message }
+  }
+
   async function build(): Promise<Universe> {
     if (!config) return demo()
-    const [bodies, state, vsphere] = await Promise.all([inventory(config), config.kubernetes?.enabled ? cluster() : undefined, list && hypervisor()])
+    const [bodies, state, vsphere, unifi] = await Promise.all([inventory(config), config.kubernetes?.enabled ? cluster() : undefined, list && hypervisor(), ask && network()])
     const sources: SourceState[] = []
     if (bodies.length) sources.push({ id: 'inventory', name: 'Inventory', ok: true })
     if (state) sources.push(state)
@@ -79,10 +88,20 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
       for (const b of found.bodies) if (!ids.has(b.id)) { ids.add(b.id); bodies.push(b) }
       extra.push(...found.links)
     }
+    if (unifi && config.unifi) {
+      sources.push(unifi)
+      if (wires) {
+        const found = mergeUnifi(bodies, wires, config.unifi)
+        for (const b of found.bodies) if (!ids.has(b.id)) { ids.add(b.id); bodies.push(b) }
+        extra.push(...found.links)
+      }
+    }
     const systems = config.systems.map(({ id, name, tagline, color }) => ({
       id, name, tagline, color, bodies: bodies.filter(b => b.systemId === id),
     })).filter(s => s.bodies.length)
-    const links = [...last?.data.links ?? [], ...extra, ...config.links].filter(l => ids.has(l.from) && ids.has(l.to))
+    // What the config says about two bodies wins over what was found.
+    const said = new Set(config.links.map(l => `${l.from} ${l.to}`))
+    const links = [...[...last?.data.links ?? [], ...extra].filter(l => !(l.found && said.has(`${l.from} ${l.to}`))), ...config.links].filter(l => ids.has(l.from) && ids.has(l.to))
     icons.publish(bodies)
     return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources }
   }

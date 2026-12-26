@@ -2,9 +2,17 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { waterMaterial } from './materials.ts'
+import type { Body } from '../../../shared/universe.ts'
 import type { World } from './worlds.ts'
+import { detail } from '../../core/detail.ts'
+import { flowing } from '../../core/pulse.ts'
+import type { Country } from './planet.ts'
+import { grid } from './territory.ts'
 import { fbm, hash, seeded } from '../../core/random.ts'
 import { reducedMotion } from '../../core/store.ts'
+
+/** More networks than this share the last bands. */
+const BANDS = 32
 
 /** Sights of the sky. Each means one thing, so most planets have none. */
 
@@ -43,24 +51,32 @@ export function Moons({ id, count }: { id: string; count: number }) {
   return <group ref={all} rotation={[0.42, 0, -0.18]}>{Array.from({ length: n }, (_, i) => <mesh key={i} geometry={moon()} scale={0.105 - i * 0.014} raycast={() => null}><meshStandardMaterial vertexColors roughness={0.95} /></mesh>)}</group>
 }
 
-/** Rings like those of Saturn, with a band for each network. */
-export function Rings({ count }: { count: number }) {
+/** Rings like those of Saturn, with a band for each network. The light on a band runs faster with more traffic. */
+export function Rings({ list }: { list: Body[] }) {
+  const count = Math.min(BANDS, list.length), run = useMemo(() => new Float32Array(BANDS), []), flow = useMemo(() => new Float32Array(BANDS), [])
   const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
-    uniforms: { uBands: { value: 1 }, uTime: { value: 0 } },
+    uniforms: { uBands: { value: 1 }, uRun: { value: run }, uFlow: { value: flow } },
     vertexShader: vertex,
-    fragmentShader: `uniform float uBands,uTime;varying vec3 vP;
+    fragmentShader: `uniform float uBands,uRun[${BANDS}],uFlow[${BANDS}];varying vec3 vP;
       void main(){float r=length(vP.xy),x=(r-1.24)/.3;if(x<0.||x>1.)discard;float b=x*uBands,i=floor(b),f=fract(b);
         float h=fract(sin(i*12.9898)*43758.5453);float band=smoothstep(.02,.16,f)*(1.-smoothstep(.8,.98,f));
         // From afar a band is thinner than a pixel. They blend into one ring then, or their number would seem to change.
         float blur=smoothstep(.18,.5,fwidth(b));band=mix(band,.8*smoothstep(0.,.06,x)*(1.-smoothstep(.94,1.,x)),blur);h=mix(h,.5,blur);
-        float a=atan(vP.y,vP.x)/6.28318;float run=pow(max(0.,sin((a+h-uTime*(.02+h*.03))*6.28318)),40.);
+        float a=atan(vP.y,vP.x)/6.28318;int k=int(clamp(i,0.,uBands-1.));float run=pow(max(0.,sin((a+h-uRun[k])*6.28318)),40.)*(.35+1.1*uFlow[k]);
         vec3 c=mix(vec3(.28,.55,.78),vec3(.93,.84,.68),h);
         gl_FragColor=vec4(c*(.75+h*.35)+run*.7,band*(.42+h*.4));
         #include <colorspace_fragment>
       }`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
-  }), []))
-  useFrame(({ clock }) => { material.uniforms.uBands.value = Math.max(1, count); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
+  }), [run, flow]))
+  useFrame((_, dt) => {
+    material.uniforms.uBands.value = Math.max(1, count)
+    for (let i = 0; i < count; i++) {
+      flow[i] = flowing(list[i])
+      // Added up, so that a change of pace is not a jump.
+      if (!reducedMotion()) run[i] = (run[i] + Math.min(dt, 0.1) * (0.012 + flow[i] * 0.16)) % 1
+    }
+  })
   return <mesh rotation={[-1.18, 0.3, 0]} material={material} raycast={() => null}><ringGeometry args={[1.24, 1.54, 128]} /></mesh>
 }
 
@@ -74,7 +90,9 @@ export function Aurora({ load }: { load: number }) {
         float y=abs(d.y),band=smoothstep(w-.07,w,y)*(1.-smoothstep(w,w+.14,y));
         float rays=.55+.45*sin(a*38.+sin(a*5.+uTime)*4.);
         vec3 c=mix(vec3(.2,1.,.6),vec3(.75,.35,1.),smoothstep(w,w+.12,y));
-        gl_FragColor=vec4(c*band*rays*uLoad*1.5,1.);}`,
+        gl_FragColor=vec4(c*band*rays*uLoad*1.5,1.);
+#include <colorspace_fragment>
+}`,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   }), []))
   useFrame(({ clock }, dt) => {
@@ -95,11 +113,43 @@ export function Accretion() {
         float s=.6+.4*sin(a*3.+r*16.-uTime*2.2)*sin(a*2.-r*7.-uTime*1.3);
         vec3 c=mix(vec3(1.,.86,.6),vec3(.95,.16,.04),smoothstep(0.,.75,x));
         float glow=smoothstep(0.,.05,x)*pow(max(0.,1.-x),1.6);
-        gl_FragColor=vec4(c*s*glow*1.9,1.);}`,
+        gl_FragColor=vec4(c*s*glow*1.9,1.);
+#include <colorspace_fragment>
+}`,
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
   }), []))
   useFrame(({ clock }) => { if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
   return <mesh rotation={[-1.25, 0.22, 0]} material={material} raycast={() => null}><ringGeometry args={[1.12, 1.82, 96]} /></mesh>
+}
+
+/** A light for everyone who is connected: white and steady on a cable, blue and flickering without one. */
+export function Clients({ list, owner, geometry }: { list: Country[]; owner: Int16Array; geometry: THREE.BufferGeometry }) {
+  const numbers = list.map((c) => { const t = c.tile?.body.traffic; return t ? `${Math.min(60, t.clients)}/${t.wireless}` : '' }).join()
+  const points = useDispose(useMemo(() => {
+    const at = geometry.getAttribute('position'), { middle } = grid(), position: number[] = [], air: number[] = [], v = new THREE.Vector3(), w = new THREE.Vector3()
+    const land = list.map((): number[] => [])
+    owner.forEach((o, f) => { if (o >= 0) land[o].push(f) })
+    numbers.split(',').forEach((text, i) => {
+      const [all, wireless] = text.split('/').map(Number), random = seeded(hash(list[i].key) % 9973), room = land[i].filter((f) => middle[f].angleTo(list[i].at) > 0.05)
+      for (let n = 0; n < (all || 0) && room.length; n++) {
+        const [f] = room.splice(Math.floor(random() * room.length), 1)
+        v.set(0, 0, 0)
+        for (let k = 0; k < 3; k++) v.add(w.fromBufferAttribute(at, f * 3 + k))
+        v.divideScalar(3).multiplyScalar(1.012)
+        position.push(v.x, v.y, v.z)
+        air.push(Number(n < wireless))
+      }
+    })
+    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3)).setAttribute('air', new THREE.Float32BufferAttribute(air, 1))
+  }, [numbers, owner, geometry])) // eslint-disable-line react-hooks/exhaustive-deps
+  const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
+    uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float air;uniform float uTime,uScale;varying vec3 vC;void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
+      vC=mix(vec3(1.,.9,.68),vec3(.45,.8,1.)*(.55+.45*sin(uTime*(2.+a*3.)+a*40.)),air);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(26.*uScale,uScale*length(modelMatrix[0].xyz)*150./-m.z);}`,
+    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vC*(exp(-r*4.)*(1.-smoothstep(.6,1.,r))*.8+exp(-r*r*30.))*1.4,1.);\n#include <colorspace_fragment>\n}',
+  }), []))
+  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
+  return points.getAttribute('position').count ? <points geometry={points} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
 
 let puff: THREE.BufferGeometry | undefined
@@ -132,14 +182,14 @@ export function Lamps({ places }: { places: THREE.Vector3[] }) {
     uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `uniform float uTime,uScale;varying float vL;void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
       vL=.35+.65*pow(.5+.5*sin(uTime*(1.1+a*.7)+a*40.),6.);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(46.*uScale,uScale*length(modelMatrix[0].xyz)*300./-m.z);}`,
-    fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*(1.-smoothstep(.6,1.,r))+exp(-r*24.);gl_FragColor=vec4(vec3(1.,.93,.6)*g*vL*1.5,1.);}',
+    fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*(1.-smoothstep(.6,1.,r))+exp(-r*24.);gl_FragColor=vec4(vec3(1.,.93,.6)*g*vL*1.5,1.);\n#include <colorspace_fragment>\n}',
   }), []))
   const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places), [places]))
   useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
   return places.length ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
 
-let level: THREE.BufferGeometry | undefined
+const level: Record<number, THREE.BufferGeometry> = {}
 const fish = (color: string) => {
   const g = new THREE.SphereGeometry(0.05, 8, 5).scale(1.7, 0.6, 0.6)
   const tail = new THREE.ConeGeometry(0.035, 0.05, 4).rotateZ(-Math.PI / 2).scale(1, 1, 0.3).translate(-0.095, 0, 0)
@@ -147,7 +197,8 @@ const fish = (color: string) => {
 }
 /** Water over all low ground. Up close, now and then, something jumps out of it. */
 export function Sea({ sea, deep, live, busy, dark }: { sea: NonNullable<World['sea']>; deep: THREE.Vector3[]; live: boolean; /** CPU of the machine: the sea is livelier when it works. */ busy: number; dark: boolean }) {
-  level ??= new THREE.IcosahedronGeometry(1, 24)
+  const steps = detail.light ? 12 : 24
+  level[steps] ??= new THREE.IcosahedronGeometry(1, steps)
   const material = useDispose(useMemo(() => waterMaterial(sea.color, sea.glow), [sea]))
   const jumper = useMemo(() => fish(sea.leaps ?? '#ffffff'), [sea])
   useEffect(() => () => { jumper.body.dispose(); jumper.tail.dispose(); jumper.material.dispose() }, [jumper])
@@ -179,7 +230,7 @@ export function Sea({ sea, deep, live, busy, dark }: { sea: NonNullable<World['s
   })
   return (
     <>
-      <mesh geometry={level} material={material} raycast={() => null} />
+      <mesh geometry={level[steps]} material={material} raycast={() => null} />
       {sea.leaps && <group ref={leap} visible={false}><mesh geometry={jumper.body} material={jumper.material} raycast={() => null} /><mesh geometry={jumper.tail} material={jumper.material} raycast={() => null} /></group>}
     </>
   )

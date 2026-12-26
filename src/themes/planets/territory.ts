@@ -1,11 +1,12 @@
 import * as THREE from 'three'
+import { detail } from '../../core/detail.ts'
 import { fbm, hash, seeded } from '../../core/random.ts'
 
-const DETAIL = 26
+const DETAIL = { full: 26, light: 16 }
 
 /** The faces every planet is made of, and which of them touch. */
-function makeGrid() {
-  const shape = new THREE.IcosahedronGeometry(1, DETAIL).deleteAttribute('uv') as THREE.BufferGeometry
+function makeGrid(steps: number) {
+  const shape = new THREE.IcosahedronGeometry(1, steps).deleteAttribute('uv') as THREE.BufferGeometry
   const p = shape.getAttribute('position'), n = p.count / 3
   const ids = new Map<string, number>(), corner = new Int32Array(p.count), around: number[][] = []
   const middle: THREE.Vector3[] = [], size = new Float64Array(n), v = new THREE.Vector3(), w = new THREE.Vector3()
@@ -33,8 +34,8 @@ function makeGrid() {
   })
   return { shape, corner, around, middle, near, size: size.map((s) => s / whole) }
 }
-let made: ReturnType<typeof makeGrid> | undefined
-export const grid = () => (made ??= makeGrid())
+const made: Partial<Record<keyof typeof DETAIL, ReturnType<typeof makeGrid>>> = {}
+export const grid = () => { const k = detail.light ? 'light' : 'full'; return (made[k] ??= makeGrid(DETAIL[k])) }
 
 /** Something that needs a share of the surface, next to others of its group. */
 export interface Claim { key: string; group: string; share: number }

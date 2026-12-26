@@ -18,6 +18,7 @@ kubernetes:
 
 # Lists every virtual machine, with an account kept in OpenBao or Vault.
 # openbao: { url: https://openbao.example.lan, keychain: openbao-token }
+# unifi: { url: https://unifi.example.lan, system: compute, secret: secret/unifi/reader }
 # vsphere: { url: https://vcenter.example.lan, system: compute, runsOn: hypervisor, secret: secret/vsphere/reader }
 
 systems:

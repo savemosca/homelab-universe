@@ -38,6 +38,28 @@ Use `npm run dev` for development or `npm run build` then `npm start` to serve t
 
 Changes to the config file are picked up while the server runs. A file with a mistake is reported and the previous config stays.
 
+## UniFi
+
+`unifi` reads the devices, clients and networks of a UniFi gateway once a minute, with an API key of a **View Only** administrator.
+
+```yaml
+unifi: { url: https://unifi.example.lan, system: network, gateway: gateway, secret: secret/unifi/reader }
+```
+
+- `system` receives the switches, the access points, and every network that the config does not name. A network in the config is
+  matched by its `VLAN` fact and `gateway` is the ID of the body that stands for the gateway; both are completed, not repeated.
+- Each device depends on the one it is plugged into, so a simulated failure takes down what is behind it.
+- Clients are counted, never listed: their names and addresses do not leave the server.
+- The key `api_key` comes from `secret` in OpenBao (see below) or from a file of that name in `credentialsDir`. The certificate must be valid.
+- `site` is `default` unless you have several.
+
+## Dependencies between apps
+
+Apps that call each other are found in the settings of their containers (`env`, `args`, `command`): names of Services, host names of routes,
+and the `IP` facts of machines in the config. Only the match is kept, never a value. ConfigMaps and Secrets are not read, so an address
+that is only there has to be written in `links`. A dependency that was found is shown as **Calls**, and its loss makes an app *degraded*. One from
+`links` is shown as **Needs**, makes it *down*, and wins over the other.
+
 ## vSphere and OpenBao
 
 `vsphere` lists every virtual machine known to vCenter 7 or later, over its REST API, at every refresh. `system` receives

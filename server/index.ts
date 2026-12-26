@@ -35,6 +35,18 @@ declare module 'fastify' {
   }
 }
 
+/** A few numbers for a card on another dashboard, counted as the main page counts them. */
+export function summary({ systems, sources }: Universe) {
+  const all = systems.flatMap(s => s.bodies), nodes = all.filter(b => b.kind === 'node' && !b.tainted && b.memoryCapacityBytes)
+  const trouble = all.filter(b => b.status === 'down' || b.status === 'degraded').length + sources.filter(s => !s.ok).length
+  return {
+    apps: all.filter(b => b.kind === 'app' && !b.perNode && b.moons.length > 0).length,
+    status: trouble ? `${trouble} to look at` : 'All healthy',
+    freeMemoryBytes: Math.round(nodes.reduce((n, b) => n + Math.max(0, b.memoryCapacityBytes! - (b.memoryBytes ?? 0)), 0)),
+    clients: all.filter(b => b.kind === 'network').reduce((n, b) => n + (b.traffic?.clients ?? 0), 0),
+  }
+}
+
 export async function buildServer(config?: Config) {
   const app = Fastify({ exposeHeadRoutes: false, routerOptions: { maxParamLength: 1024 } })
   let store = snapshots(config)
@@ -58,6 +70,7 @@ export async function buildServer(config?: Config) {
     if (request.method !== 'GET') return reply.code(405).header('Allow', 'GET').send()
   })
   app.get('/api/universe', async (_, reply) => reply.header('Cache-Control', 'no-store').send(store.current))
+  app.get('/api/summary', async (_, reply) => reply.header('Cache-Control', 'no-store').send(summary(store.current)))
   app.get('/api/health', async () => ({ ok: true, mode: store.current.mode }))
   app.get<{ Params: { id: string } }>('/api/icon/:id', async (request, reply) => {
     const image = await store.icons.get(request.params.id)

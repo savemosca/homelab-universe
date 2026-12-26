@@ -5,8 +5,9 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../core/arrange.ts'
-import { bytes, cores, headline, needsAttention, percent } from '../../core/format.ts'
+import { aside, bytes, cores, headline, needsAttention, percent } from '../../core/format.ts'
 import { groundAspect, panelSize } from '../../core/layout.ts'
+import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../core/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
 import { boardInFocus, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
@@ -20,7 +21,7 @@ import { Flares, Heavens } from './Heavens.tsx'
 import { Act, Carts, Sails } from './Life.tsx'
 import { recent, type Pulse } from '../../core/pulse.ts'
 import { landmarkKey } from './landmarks.ts'
-import { Accretion, Aurora, Clouds, Lamps, Sea, Moons, Rings } from './sights.tsx'
+import { Accretion, Aurora, Clients, Clouds, Lamps, Sea, Moons, Rings } from './sights.tsx'
 import { worlds, worldsFor, type World as Kind } from './worlds.ts'
 
 const TAU = Math.PI * 2, LIME = '#c8ff1f', RED = '#ff4a2a', AMBER = '#ffb038'
@@ -48,7 +49,7 @@ function points(count: number, at: (r: () => number) => [number, number, number,
 
 function Sky() {
   const sky = useRef<THREE.Group>(null)
-  const stars = useDispose(useMemo(() => points(6000, (r) => {
+  const stars = useDispose(useMemo(() => points(detail.light ? 2500 : 6000, (r) => {
     const a = r() * TAU, u = r() * 2 - 1, d = 1500, k = Math.sqrt(1 - u * u)
     return [Math.cos(a) * k * d, u * d, Math.sin(a) * k * d, ['#ffffff', '#ffe2bd', '#bcd4ff', '#d3b8ff'][Math.floor(r() * 4)], 0.12 + r() ** 5 * 1.5]
   }, 4), []))
@@ -59,12 +60,13 @@ function Sky() {
       void main(){float a=h(position),b=h(position.zxy);float l=max(color.r,max(color.g,color.b));
         vC=color*(1.-.45*step(.7,b)*(.5+.5*sin(uTime*(.8+a*2.6)+a*40.)));
         gl_PointSize=uScale*(1.5+1.4*smoothstep(.5,1.6,l));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*(1.-smoothstep(.25,.5,r))*1.35,1.);}',
+    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*(1.-smoothstep(.25,.5,r))*1.35,1.);\n#include <colorspace_fragment>\n}',
   }), []))
   const clouds = useMemo(() => {
-    const r = seeded(21)
-    return Array.from({ length: 22 }, (_, i) => {
-      const a = (i / 22) * TAU + r() * 0.4, d = 1150, y = -900 + r() * 1100
+    // Each covers much of the window: they are the dearest thing in the sky.
+    const r = seeded(21), count = detail.light ? 9 : 22
+    return Array.from({ length: count }, (_, i) => {
+      const a = (i / count) * TAU + r() * 0.4, d = 1150, y = -900 + r() * 1100
       return { position: [Math.cos(a) * d, y, Math.sin(a) * d] as [number, number, number], color: ['#1b1fff', '#3a12c9', '#0e5f58', '#7a1240', '#1436e0'][Math.floor(r() * 5)], size: 420 + r() * 560, turn: r() * TAU, opacity: 0.12 + r() * 0.16 }
     })
   }, [])
@@ -230,8 +232,19 @@ interface Ground { position: THREE.Vector3; turn: THREE.Quaternion; scale: numbe
 const grounds = new Map<string, Ground>()
 const X = new THREE.Vector3(1, 0, 0)
 
-function Planet({ board, at, land, world, order }: { board: Board; at: Place; land: Land; world: Kind; order: number }) {
-  const list = land.countries
+/** Drawing a new map takes a moment. When a reading changes several, they take turns instead of stopping the picture together. */
+function useTurn(newest: Land, order: number): Land {
+  const [land, setLand] = useState(newest)
+  useEffect(() => {
+    if (land.id === newest.id) return
+    const id = setTimeout(() => setLand(newest), 120 * (order + 1))
+    return () => clearTimeout(id)
+  }, [newest, land.id, order])
+  return land.id === newest.id ? newest : land
+}
+
+function Planet({ board, at, land: newest, world, order }: { board: Board; at: Place; land: Land; world: Kind; order: number }) {
+  const land = useTurn(newest, order), list = land.countries
   const { travel } = useStore.getState()
   const focused = useStore((s) => s.focus.boardId === board.id)
   const elsewhere = useStore((s) => (boardInFocus(s) ?? board.id) !== board.id)
@@ -393,12 +406,13 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
         {!dead && (geometry.userData.sails as Mover[]).length > 0 && <Sails movers={geometry.userData.sails as Mover[]} list={list} lit={(n) => all || !!lit[n]} />}
         {!dead && whole && (geometry.userData.roads as Road[]).length > 0 && <Carts roads={geometry.userData.roads as Road[]} list={list} lit={(n) => all || !!lit[n]} />}
         {!dead && <Lamps places={geometry.userData.beacons as THREE.Vector3[]} />}
+        {!dead && board.tiles.some((t) => t.body.traffic) && <Clients list={list} owner={land.owner} geometry={geometry} />}
         {!dead && world.clouds && <Clouds id={board.id} color={world.clouds} />}
         {hot && spot && !hidden && !plated && <group position={spot.at.clone().multiplyScalar(1.12)}><Tip tile={hot} /></group>}
       </group>
       <mesh geometry={smooth} material={air} scale={1.2} raycast={() => null} />
       {gpus > 0 && !dead && <Moons id={board.id} count={gpus} />}
-      {board.id === 'networks' && <Rings count={board.tiles.length} />}
+      {board.id === 'networks' && <Rings list={board.tiles.map((t) => t.body)} />}
       {stranded && <Accretion />}
       {ratio !== undefined && <MemoryRing ratio={ratio} dead={dead} />}
       {board.machine?.cpuRatio !== undefined && !dead && <Satellites board={board} />}
@@ -422,7 +436,7 @@ const goal = new THREE.Vector3(), local = new THREE.Vector3(), inverse = new THR
 
 const Tip = ({ tile: { body, pods, bytes: used } }: { tile: Tile }) => (
   <Label center zIndexRange={[30, 30]}>
-    <span className="tip" data-status={body.status}><b>{body.name}</b><small>{body.status === 'healthy' && pods.length ? `${bytes(used)}, ${cores(pods.reduce((n, m) => n + (m.cpuCores ?? 0), 0))}` : body.statusReason ?? headline(body)}</small></span>
+    <span className="tip" data-status={body.status}><b>{body.name}</b><small>{body.status === 'healthy' && pods.length ? `${bytes(used)}, ${cores(pods.reduce((n, m) => n + (m.cpuCores ?? 0), 0))}` : body.status === 'healthy' ? headline(body) : body.statusReason ?? headline(body)}</small></span>
   </Label>
 )
 
@@ -502,7 +516,7 @@ function Plates({ away, board, list, ground, chosen, hot, setHot }: { away: bool
               onClick={() => travel({ boardId: board.id, bodyId: body.id })} onPointerEnter={() => setHot(tile)} onPointerLeave={() => setHot(undefined)}
             >
               {body.icon ? <img src={body.icon} alt="" onError={(e) => { e.currentTarget.style.display = 'none' }} /> : <i style={{ background: tile.color }} />}
-              <span>{body.name}<small>{body.status === 'down' || body.status === 'degraded' ? body.status : tile.bytes ? bytes(tile.bytes) : body.facts[0]?.value}</small></span>
+              <span>{body.name}<small>{body.status === 'down' || body.status === 'degraded' ? body.status : tile.bytes ? bytes(tile.bytes) : aside(body)}</small></span>
             </button>
           </Label>
         )
@@ -636,6 +650,15 @@ function Orbits({ paused }: { paused: boolean }) {
   return null
 }
 
+/** Prepares every kind of surface at the start: otherwise each stops the picture for a moment when it first comes into view. */
+function Warm() {
+  const { gl, scene, camera } = useThree()
+  // Asking for errors makes the browser wait for the graphics card.
+  gl.debug.checkShaderErrors = import.meta.env.DEV
+  useEffect(() => { const id = setTimeout(() => void gl.compileAsync(scene, camera).catch(() => {}), 300); return () => clearTimeout(id) }, [gl, scene, camera])
+  return null
+}
+
 function World() {
   const view = useStore((s) => s.view)
   const layout = useStore((s) => s.layout)
@@ -656,6 +679,7 @@ function World() {
       <Rig space={space} focus={near ? focus : undefined} star={star} />
       <CameraLight />
       <Pointer />
+      <Warm />
       <Orbits paused={near || view.host?.status === 'down'} />
       <Sky />
       <Heavens space={space} overview={!near && !star} />

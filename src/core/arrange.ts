@@ -9,6 +9,8 @@ export interface Tile {
   body: Body
   /** Memory used on this machine. */
   bytes: number
+  /** Size next to its neighbours where memory says nothing: networks and their devices, by clients. */
+  weight?: number
   color: string
   pods: Moon[]
   /** Moved here by the simulation: goes in the free space, and nothing else shifts. */
@@ -55,7 +57,7 @@ export function arrange(u: Universe, impact?: Impact): Arrangement {
   const hosts = [...new Set(parent.values())].map((id) => byId.get(id)!)
   // Only one box can be drawn around the rest.
   const host = hosts.length === 1 ? hosts[0] : undefined
-  const whole = (b: Body): Tile => ({ key: `${b.id}#0`, body: b, bytes: b.memoryBytes ?? 0, color: colors.get(b.systemId)!, pods: b.moons })
+  const whole = (b: Body): Tile => ({ key: `${b.id}#0`, body: b, bytes: b.memoryBytes ?? 0, weight: b.traffic && Math.min(6, 1 + b.traffic.clients / 4), color: colors.get(b.systemId)!, pods: b.moons })
 
   const nodes = all.filter((b) => b.kind === 'node')
     .sort((a, b) => Number(isControlPlane(a)) - Number(isControlPlane(b)) || a.id.localeCompare(b.id))

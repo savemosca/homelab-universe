@@ -61,6 +61,12 @@ All of this is in the app as well, behind the **Legend** button or the `L` key. 
 **Moving.** A click goes in, a click on empty space or `Esc` goes one step out, and the arrow keys go to the next app or machine. **Tour** (`T`) moves
 by itself: one tour ends, the others repeat, by machine, by largest app, along the cables, or keeping watch on what needs attention.
 
+**Tablets and older machines.** *Appearance*, *Detail* has three choices. *Full* shows everything and never changes. *Light* shows the same facts
+with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
+`?quality=light` or `?quality=full` decides for one page, also together with `?tour=wall`. On an iPad, *Add to Home Screen* opens it without the bars of Safari.
+
+**A card on another dashboard.** `/api/summary` answers with `apps`, `status`, `freeMemoryBytes` and `clients`.
+
 **A screen that is always on.** Open the page with `?tour=wall`: every machine and every app without end, with what needs attention in between.
 Controls and pointer hide, the screen stays awake, and the page finds its way back after a server restart, an update, or two minutes after somebody
 used it. `?tour=` takes `grand`, `worlds`, `apps`, `links` and `watch` too.
@@ -119,6 +125,8 @@ take turns, starting from a random one at every visit; pick one under Appearance
 
 - **Kubernetes**, read only: workloads, pods, nodes, volumes, CronJobs, HTTPRoutes and metrics. It only lists, and never
   reads Secrets. Names, icons and descriptions come from the `gethomepage.dev/*` annotations when present.
+- **UniFi** (optional), read only: gateway, switches and access points with what each is plugged into, and for every network its clients and traffic.
+  Clients are counted, never named.
 - **vSphere** (optional), read only: the list of virtual machines with size, power state, address and system. The account comes from
   OpenBao or Vault and is never written in the config.
 - **Inventory**: machines, devices and networks written in the config, with an optional TCP check. Without a check a

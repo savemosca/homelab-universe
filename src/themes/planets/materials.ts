@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { detail } from '../../core/detail.ts'
 
 export const planetMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.82, metalness: 0.02 })
 
@@ -28,6 +29,7 @@ export const starMaterial = (color: string) =>
         vec3 hot=mix(uColor,vec3(1.),.42*min(1.,uHeat*2.5));vec3 deep=uColor*vec3(.92,.72,.72);
         vec3 c=mix(deep,hot,cells)+uColor*rim*.8;
         gl_FragColor=vec4(c*1.12,1.);
+        #include <colorspace_fragment>
       }`,
   })
 
@@ -36,6 +38,8 @@ export const waterMaterial = (color: string, glow = 0) => {
   const time = { value: 0 }
   const material = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.1 + glow, specular: '#cfe6ff', shininess: 38, transparent: true, opacity: 0.74 })
   material.userData.time = time
+  // Waves cost sixteen noises for each pixel.
+  if (detail.light) return material
   material.onBeforeCompile = (s) => {
     s.uniforms.uTime = time
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSea;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSea=position;')
@@ -54,7 +58,9 @@ export const airMaterial = () =>
     vertexShader: vertex,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;uniform float uPower;varying vec3 vN;varying vec3 vV;varying vec3 vP;
-      void main(){float d=clamp(dot(-vN,vV),0.,1.);float a=pow(smoothstep(0.,.62,d),2.4);gl_FragColor=vec4(uColor*uPower*a,a*uPower);}`,
+      void main(){float d=clamp(dot(-vN,vV),0.,1.);float a=pow(smoothstep(0.,.62,d),2.4);gl_FragColor=vec4(uColor*uPower*a,a*uPower);
+#include <colorspace_fragment>
+}`,
     side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   })
 

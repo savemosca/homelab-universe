@@ -1,0 +1,15 @@
+/**
+ * How much is drawn. `full` shows everything; `light` shows the same facts with fewer pixels and polygons, for tablets
+ * and old machines. By itself the page starts full, and turns light where that turns out to be too much.
+ */
+export type Quality = 'auto' | 'full' | 'light'
+
+const ask = new URLSearchParams(location.search).get('quality')
+const isQuality = (s: string | null): s is Quality => s === 'auto' || s === 'full' || s === 'light'
+/** An address with `?quality=light` decides for that page only. */
+export const firstChoice = (): Quality => { const kept = localStorage.getItem('quality'); return isQuality(ask) ? ask : isQuality(kept) ? kept : 'auto' }
+
+/** iPads up to the ninth generation: Safari hides the model, not the size of the screen. */
+const small = () => navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) === 810 && Math.max(screen.width, screen.height) === 1080
+
+export const wantsLight = (q: Quality) => q === 'light' || (q === 'auto' && (small() || localStorage.getItem('slow') === '1'))

@@ -6,6 +6,9 @@ export interface Beat { bodyId: string; kind: Pulse }
 
 export const coresOf = (b: Body) => b.cpuCores ?? b.moons.reduce((n, m) => n + (m.cpuCores ?? 0), 0)
 
+/** Traffic from 0 to 1. Each step is ten times the one before: networks go from bytes to gigabytes. */
+export const flowing = (b: Body | undefined) => Math.min(1, Math.log10(1 + (b?.traffic?.bytesPerSecond ?? 0) / 1000) / 5)
+
 export function beats(before: Universe, now: Universe): Beat[] {
   const old = new Map(before.systems.flatMap((s) => s.bodies.map((b) => [b.id, b] as const))), out: Beat[] = []
   for (const b of now.systems.flatMap((s) => s.bodies)) {

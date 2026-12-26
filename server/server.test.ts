@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { loadConfig, parseConfig } from './config.ts'
 import { demo } from './demo.ts'
 import { allowedIcon, iconUrl, Icons } from './icons.ts'
-import { buildServer } from './index.ts'
+import { buildServer, summary } from './index.ts'
 import { snapshots } from './snapshot.ts'
 
 afterEach(() => {
@@ -106,7 +106,7 @@ test('demo has unique bodies, valid edges, stable identity, bounded ratios and a
   const universe = demo(10000000000)
   const bodies = universe.systems.flatMap(s => s.bodies)
   const ids = new Set(bodies.map(b => b.id))
-  expect(ids.size).toBe(45)
+  expect(ids.size).toBe(50)
   expect(new Set(bodies.map(b => b.status)).size).toBe(5)
   for (const link of universe.links) expect(ids.has(link.from) && ids.has(link.to)).toBe(true)
   for (const body of bodies) {
@@ -135,4 +135,11 @@ test('HTTP surface is read-only and proxies encoded IDs without leaking upstream
   } finally {
     await app.close()
   }
+})
+
+test('sums up for a card elsewhere', () => {
+  const sum = summary(demo(0))
+  expect(sum).toMatchObject({ status: '2 to look at', clients: 34 })
+  expect(sum.apps).toBeGreaterThan(20)
+  expect(sum.freeMemoryBytes).toBeGreaterThan(0)
 })

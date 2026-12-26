@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Board, Tile } from '../../core/arrange.ts'
 import type { Layout, Rect } from '../../core/layout.ts'
+import { detail } from '../../core/detail.ts'
 import { fbm, hash, seeded } from '../../core/random.ts'
 import { grid, settle, type Claim } from './territory.ts'
 import { landmarksOf, type Landmark } from './landmarks.ts'
@@ -39,7 +40,7 @@ export function survey(board: Board, layout: Layout, dead: boolean): Land {
   // What a simulation brings lands on empty ground, and moves nobody.
   const guests = board.capacity ? own.filter((t) => t.guest) : [], residents = own.filter((t) => !guests.includes(t))
   const claims = [...(system ? [{ key: 'system', group: 'system', share: share(system) }] : []), ...residents.map(claim)], late = guests.map(claim)
-  const all = [...claims, ...late], id = [claims, late].map((l) => l.map((c) => `${c.key}:${c.group}:${c.share.toFixed(4)}`).sort().join('|')).join('/')
+  const all = [...claims, ...late], id = [claims, late].map((l) => l.map((c) => `${c.key}:${c.group}:${c.share.toFixed(4)}`).sort().join('|')).join('/') + (detail.light ? '/light' : '')
   let known = surveyed.get(board.id)
   if (known?.id !== id) {
     const order = (l: Claim[]) => [...l].sort((a, b) => (a.key < b.key ? -1 : 1))

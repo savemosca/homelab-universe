@@ -1,4 +1,4 @@
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Body } from '../../shared/universe.ts'
@@ -402,16 +402,51 @@ function City({ theme, look }: { theme: CityParts; look: Look }) {
   )
 }
 
+/**
+ * Watches how long frames take. Where the full picture does not reach 40 a second for six seconds, the light one takes
+ * over. That one gives up some sharpness first; then it draws every other frame, since an even 30 looks calmer than an uneven 45.
+ */
+function Pace({ light, step, next }: { light: boolean; step: number; next: (step: number) => void }) {
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(() => {
+    let id = 0, last = 0, slow = 0, odd = false, times: number[] = []
+    const from = performance.now() + 5000
+    const tick = (now: number) => {
+      id = requestAnimationFrame(tick)
+      if (light && step === 2) { odd = !odd; if (odd) invalidate(); return }
+      const took = now - last
+      last = now
+      // Loading, another tab and the intro say nothing.
+      if (now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro') { times = []; return }
+      times.push(took)
+      if (times.length < 90) return
+      const middle = times.sort((a, b) => a - b)[45]
+      times = []
+      slow = middle > 25 ? slow + 1 : 0
+      if (slow < 2) return
+      slow = 0
+      if (light) next(step + 1)
+      else useStore.getState().tooMuch()
+    }
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
+  }, [light, step, next, invalidate])
+  return null
+}
+
 export function Scene({ theme, look }: { theme: ThemeScene; look?: Look }) {
   const loaded = useStore((s) => !!s.layout)
   const [ready, setReady] = useState(false)
   const home = useCallback((el: HTMLDivElement | null) => { if (el) { labels.current = el; passThrough(el); setReady(true) } }, [])
+  const light = useStore((s) => s.light), [step, setStep] = useState(0)
   if (!loaded) return null
   return (
     <>
       {ready && (
-        <Canvas className="canvas" events={pointer} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { const s = useStore.getState(); if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
+        // Antialiasing is chosen when a canvas is made, so each quality has its own.
+        <Canvas key={String(light)} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { const s = useStore.getState(); if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
           <Power />
+          <Pace light={light} step={step} next={setStep} />
           {'World' in theme ? <theme.World /> : look && <City theme={theme} look={look} />}
         </Canvas>
       )}

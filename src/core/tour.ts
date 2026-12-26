@@ -37,7 +37,7 @@ export const toursOf = (purposes: Purpose[]): TourKind[] => [
 export const stay = (s: Stop) => (s.bodyId ? 10 : 14)
 export const sameStop = (a: Stop | undefined, b: Stop | undefined) => !!a && !!b && a.boardId === b.boardId && a.bodyId === b.bodyId
 
-const largest = (b: Board, n: number): Stop[] => [...b.tiles].sort((x, y) => y.bytes - x.bytes || x.body.name.localeCompare(y.body.name)).slice(0, n).map((t) => ({ boardId: b.id, bodyId: t.body.id }))
+const largest = (b: Board, n: number): Stop[] => [...b.tiles].sort((x, y) => y.bytes - x.bytes || (y.weight ?? 0) - (x.weight ?? 0) || x.body.name.localeCompare(y.body.name)).slice(0, n).map((t) => ({ boardId: b.id, bodyId: t.body.id }))
 
 /** Where a tour goes, from the latest reading. */
 export function stopsOf(mode: TourMode, { boards, host, homes }: Arrangement, universe: Universe, restarted: (id: string) => boolean): Stop[] {
