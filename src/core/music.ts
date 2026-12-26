@@ -192,6 +192,9 @@ export class Score {
 
 /** Browsers allow sound only after the first click or key, so that is when it begins. */
 export function playMusic(): () => void {
+  // Every visit begins with a piece at random, but not the one heard last.
+  const others = pieces.filter((p) => p.id !== useStore.getState().track)
+  useStore.getState().set({ track: others[Math.floor(Math.random() * others.length)].id })
   let ctx: AudioContext | undefined, master: GainNode, score: Score, timer: ReturnType<typeof setInterval> | undefined
   const moodOf = (s: ReturnType<typeof useStore.getState>): Mood => (s.impact ? 'dark' : s.focus.boardId ? 'near' : 'calm')
   const apply = () => {

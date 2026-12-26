@@ -70,7 +70,7 @@ to return to the whole picture.
 
 The music is written by the app while it plays (`src/core/music.ts`): wide and slow over the whole picture, busier close to a
 machine, dark during a simulated failure. Five pieces
-take turns; pick one under Appearance. Browsers let it start at the first click. Volume, CRT and theme are under Appearance.
+take turns, starting from a random one at every visit; pick one under Appearance. Browsers let it start at the first click. Volume, CRT and theme are under Appearance.
 
 ## What the data comes from
 
