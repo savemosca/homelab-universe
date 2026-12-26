@@ -3,9 +3,13 @@ import { pieces } from '../core/music.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Body } from '../../shared/universe.ts'
 import type { Board } from '../core/arrange.ts'
-import { ago, aside, bytes, cores, daysLeft, expiring, fullness, headline, holed, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
+import { ago, aside, bytes, cores, daysLeft, expiring, fullness, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Effect, Impact } from '../core/impact.ts'
 import { lenses } from '../core/lens.ts'
+import { SinceVisit, TodoList } from './Todo.tsx'
+import { faultsOf } from '../core/cause.ts'
+import { planFor } from '../core/plan.ts'
+import { spareReserve } from '../core/todo.ts'
 import { PastBar } from './Past.tsx'
 import { BodyPicture } from './Icon.tsx'
 import { beside, bySize, isBare, restartedToday, useStore, type Filter } from '../core/store.ts'
@@ -184,7 +188,7 @@ let begun = false
 
 function LookBack() {
   const past = useStore((s) => !!s.past), [empty, setEmpty] = useState(false)
-  return past ? null : <button className="button ghost" onClick={() => void useStore.getState().lookBack().then((ok) => setEmpty(!ok))}>{empty ? 'Nothing kept yet' : 'Last 24 hours'}</button>
+  return past ? null : <button className="button ghost" onClick={() => void useStore.getState().lookBack().then((ok) => setEmpty(!ok))}>{empty ? 'Nothing kept yet' : 'Look back'}</button>
 }
 
 function TourBar() {
@@ -277,11 +281,10 @@ function Meter({ label, ratio, note, quiet }: { label: string; ratio: number; no
 }
 
 function Overview() {
-  const { title, sources, power, streakDays } = useStore((s) => s.universe)!
+  const { title, power, streakDays } = useStore((s) => s.universe)!
   const { boards, host, groups } = useStore((s) => s.view), lens = useStore((s) => s.lens)
   const bodies = useStore((s) => s.bodies)
   const filter = useStore((s) => s.filter)
-  const blind = useStore((s) => s.connection === 'lost') || sources.some((s) => !s.ok)
   const { set, simulate, colourBy } = useStore.getState()
   const all = [...bodies.values()]
   const nodes = boards.filter((b) => b.capacity && !b.machine?.tainted)
@@ -290,10 +293,8 @@ function Overview() {
   const promised = nodes.every((b) => b.machine?.reservedBytes !== undefined) ? nodes.reduce((n, b) => n + Math.max(0, b.capacity! - b.machine!.reservedBytes!), 0) : undefined
   const total = nodes.reduce((n, b) => n + b.capacity!, 0)
   const running = all.filter((b) => b.kind === 'app' && !b.perNode && b.moons.length > 0).length
-  const trouble = all.filter(needsAttention).length
   const restarted = all.filter(restartedToday).length
-  const open = all.filter(holed).length, later = all.filter((b) => b.update).length, scan = useStore((s) => s.universe?.scan)
-  const stale = all.filter((b) => b.backup && !b.backup.good).length
+  const later = all.filter((b) => b.update).length, scan = useStore((s) => s.universe?.scan)
   const same = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter)
   const chip = (f: Filter, children: React.ReactNode) => <button aria-pressed={same(f)} onClick={() => set({ filter: same(f) ? undefined : f })}>{children}</button>
   return (
@@ -304,15 +305,13 @@ function Overview() {
         {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers{promised !== undefined && promised < free && `, ${bytes(promised)} not reserved`}</dt></div>}
       </dl>
       {power?.battery && <p><span data-warn>The mains are out.</span> Running on battery{power.charge !== undefined && `, ${percent(power.charge)} left`}.</p>}
-      <p>{trouble ? `${plural(trouble, 'thing')} to look at.` : blind ? 'Some sources are not answering, so this may be out of date.' : 'Everything monitored is healthy.'}</p>
+      <SinceVisit />
+      <TodoList />
       <div className="lenses" role="radiogroup" aria-label="Colour by">{lenses.map((l) => <button key={l.id} role="radio" aria-checked={l.id === lens} title={l.text} onClick={() => colourBy(l.id)}>{l.name}</button>)}</div>
       {lens !== 'purpose' && <p className="fine">{lenses.find((l) => l.id === lens)!.text}</p>}
       <div className="purposes" role="group" aria-label="Highlight a group">
-        {trouble > 0 && chip('attention', <><StatusDot status="degraded" /><span className="grow">Needs attention</span><small>{trouble}</small></>)}
         {groups.map((p) => <span key={p.id} className="row">{chip({ group: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
-        {open > 0 && chip('holed', <><i className="paint hollow" /><span className="grow">Security holes to close</span><small className="n">{open}</small></>)}
         {later > 0 && chip('updates', <><i className="paint hollow" /><span className="grow">Updates waiting</span><small className="n">{later}</small></>)}
-        {stale > 0 && chip('unsaved', <><i className="paint hollow" /><span className="grow">Backup old or failed</span><small className="n">{stale}</small></>)}
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
       <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button><LookBack /></div>
@@ -339,7 +338,7 @@ const carried = (inside: Board[]) => {
 }
 
 function HostPanel({ host }: { host: Body }) {
-  const power = useStore((s) => s.universe?.power)
+  const power = useStore((s) => s.universe?.power), stores = useStore((s) => s.universe?.stores)
   const boards = useStore((s) => s.view.boards).filter((b) => b.inside), { travel } = useStore.getState()
   return (
     <>
@@ -348,6 +347,7 @@ function HostPanel({ host }: { host: Body }) {
       {host.memoryCapacityBytes && host.memoryBytes !== undefined && host.status !== 'down' && <Meter label="Memory" ratio={host.memoryBytes / host.memoryCapacityBytes} note={`${bytes(Math.max(0, host.memoryCapacityBytes - host.memoryBytes))} free`} />}
       {host.cpuRatio !== undefined && host.status !== 'down' && <Meter label="CPU" ratio={host.cpuRatio} />}
       {power && <Facts rows={[['Power', <span key="p" data-warn={power.battery || undefined}>{power.battery ? `on battery${power.minutes ? `, about ${plural(power.minutes, 'minute')} left` : ''}` : 'from the mains'}</span>], ...(power.charge !== undefined ? [['Battery', percent(power.charge)] as [string, string]] : []), ...(power.load !== undefined ? [['UPS load', percent(power.load)] as [string, string]] : [])]} />}
+      {stores && <section><h3>Disks</h3><ul className="rows">{stores.map((d) => { const used = 1 - d.freeBytes / d.capacityBytes; return <li key={d.name}><span className="grow">{d.name}<small>{bytes(d.freeBytes)} free</small></span><small data-warn={used > 0.85 || undefined}>{percent(used)} of {bytes(d.capacityBytes)}</small></li> })}</ul></section>}
       <div className="actions"><WhatIf body={host} />{host.url && <a className="button ghost" href={host.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>
       <ul className="list">
         {boards.map((b) => (
@@ -411,6 +411,8 @@ function BodyPanel({ body }: { body: Body }) {
   const others = needs.filter((l) => l.label !== 'Storage' && l.label !== 'Uplink' && !l.found).flatMap((l) => get(l.to)).filter((b) => b.kind !== 'network')
   const users = [...new Set(links.filter((l) => l.to === body.id && l.kind !== 'shares-storage').flatMap((l) => get(l.from)))]
   const sharing = [...new Set(links.filter((l) => l.kind === 'shares-storage' && (l.to === body.id || l.from === body.id)).flatMap((l) => get(l.from === body.id ? l.to : l.from)))]
+  const universe = useStore((s) => s.universe)!, fault = useMemo(() => faultsOf(universe).find((f) => f.root.id === body.id || f.because.some((b) => b.id === body.id)), [universe, body.id])
+  const reserved = body.moons.reduce((n, m) => n + (m.requestBytes ?? 0), 0), spare = spareReserve(body)
   const disk = body.volumes.some((v) => !v.source?.startsWith('//'))
   const row = (label: string, content: React.ReactNode, show: unknown) => show ? <div><dt>{label}</dt><dd>{content}</dd></div> : null
   return (
@@ -439,6 +441,9 @@ function BodyPanel({ body }: { body: Body }) {
         {row('Reached through', body.via && [get(body.via)].flat().map((m) => <Place key={m.id} body={m} />), body.via)}
         {row('Certificate', <span data-warn={expiring(body) || undefined}>{(daysLeft(body) ?? 0) < 0 ? 'has run out' : `valid for ${plural(daysLeft(body) ?? 0, 'day')} more`}</span>, body.certificateUntil)}
         {row('Backup', body.backup && <span data-warn={!body.backup.good || undefined}>{body.backup.at ? `latest copy ${ago(body.backup.at)}` : 'no copy yet'}{body.backup.failed && ', the latest run failed'}</span>, body.backup)}
+        {row('Because of', fault && <><Place body={fault.root} /><span>, most likely</span></>, fault && fault.root.id !== body.id)}
+        {row('Behind it', fault?.because.slice(0, 6).map((b) => <Place key={b.id} body={b} />), fault?.root.id === body.id && fault.because.length > 0)}
+        {row('Reserves', <>{bytes(reserved)}<span>, {bytes(reserved - spare)} would do</span></>, spare > 64 * 2 ** 20)}
         {row('Version', `${body.version ?? 'not known'}${body.update ? `, ${body.update} is waiting` : ''}`, body.version || body.update)}
         {row('Sends', `${bytes(body.sendingBytes)}/s`, (body.sendingBytes ?? 0) > 1e5)}
         {row('Replicas', `${body.replicas?.ready} of ${body.replicas?.desired} ready`, body.moons.length)}
@@ -452,7 +457,7 @@ function BodyPanel({ body }: { body: Body }) {
       {body.moons.length > 0 && <section><h3>{plural(body.moons.length, 'pod')}</h3><ul className="rows">{body.moons.map((m) => (
         <li key={m.id}><StatusDot status={m.status} /><span className="grow">{m.name}<small>on {bodies.get(m.nodeId ?? '')?.name ?? 'no node yet'}{m.restarts > 0 && `, ${plural(m.restarts, 'restart')}${m.lastRestart ? `, last ${ago(m.lastRestart)}` : ''}`}</small></span><small>{m.memoryBytes !== undefined && bytes(m.memoryBytes)}</small></li>
       ))}</ul></section>}
-      {body.volumes.length > 0 && <section><h3>Storage</h3><ul className="rows">{body.volumes.map((v) => <li key={v.name}><span className="grow">{v.name}<small>{v.source?.startsWith('//') ? v.source : v.source && `disk, class ${v.source}`}{v.shared && ', shared'}</small></span><small data-warn={fullness(v) > 0.9 || undefined}>{v.usedBytes !== undefined && `${percent(fullness(v))} of `}{bytes(v.capacityBytes)}</small></li>)}</ul></section>}
+      {body.volumes.length > 0 && <section><h3>Storage</h3><ul className="rows">{body.volumes.map((v) => <li key={v.name}><span className="grow">{v.name}<small>{v.source?.startsWith('//') ? v.source : v.source && `disk, class ${v.source}`}{v.shared && ', shared'}{v.unsaved && ', no copy elsewhere'}{v.snapshot && `, snapshot ${ago(v.snapshot)}`}{v.fullInDays !== undefined && v.fullInDays < 90 && `, full in about ${plural(v.fullInDays, 'day')}`}</small></span><small data-warn={fullness(v) > 0.9 || undefined}>{v.usedBytes !== undefined && `${percent(fullness(v))} of `}{bytes(v.capacityBytes)}</small></li>)}</ul></section>}
       {body.schedules.length > 0 && <section><h3>Scheduled jobs</h3><ul className="rows">{body.schedules.map((s) => <li key={s.name}><span className="grow">{s.name}<small>{s.cron}</small></span><small>{s.suspended ? 'suspended' : `worked ${ago(s.lastSuccess)}`}</small></li>)}</ul></section>}
     </>
   )
@@ -465,11 +470,12 @@ const effects: [Exclude<Effect, 'cut'>, string, string][] = [
 
 function Simulation({ impact, compact }: { impact: Impact; compact: boolean }) {
   const { simulate, visit } = useStore.getState()
-  const bodies = useStore((s) => s.bodies)
+  const bodies = useStore((s) => s.bodies), universe = useStore((s) => s.universe)!
   const { source, apps, machines, isolated, moves, notes, hits } = impact
   if (compact) return <section className="simulation compact" role="status"><span>Simulation: {source.name} stopped</span><button className="place" onClick={() => simulate()}>End</button></section>
   // An app whose share disappears keeps running, without its files.
   const files = apps.stops.length > 0 && apps.stops.every((b) => hits.get(b.id)!.reason.startsWith('Its data'))
+  const plan = planFor(universe, impact)
   const goes = new Map(moves.map((m) => [m.bodyId, m.to]))
   const list = (title: string, some: Body[]) => some.length > 0 && (
     <details key={title} open={some.length <= 40}><summary>{title} ({some.length})</summary><div className="related">{some.map((b) => <button key={b.id} className="place" title={hits.get(b.id)?.reason} onClick={() => visit(b.id)}><StatusDot status={bodies.get(b.id)?.status ?? 'down'} />{b.name}{goes.get(b.id) && <small>{bodies.get(goes.get(b.id)!)?.name.split(' ').at(-1)}</small>}</button>)}</div></details>
@@ -485,6 +491,7 @@ function Simulation({ impact, compact }: { impact: Impact; compact: boolean }) {
       {notes.map((n) => <p key={n}>{n}</p>)}
       {moves.length > 0 && <p className="fine">An estimate, placing the largest first, on memory and the rules of each app. Another order would leave out others.</p>}
       <div className="actions"><button className="button" onClick={() => simulate()}>End simulation</button></div>
+      <details className="plan"><summary>How to switch it off with the least trouble</summary><ol>{plan.map((s) => <li key={s.text}>{s.text}{s.command && <code>{s.command}</code>}</li>)}</ol></details>
       {effects.map(([e, title]) => list(e === 'stops' && files ? 'Without files' : title, apps[e]))}
       {list('Machines and devices off', machines)}
       {list('Machines and devices cut off', isolated)}
@@ -522,7 +529,8 @@ const moves = matchMedia('(hover: none)').matches ? [
   ['/', 'Finds anything by name, address or status.'],
   ['T, then Space', 'Starts a tour; pauses it.'],
   ['F and M', 'Full screen; music.'],
-  ['Last 24 hours', 'In the overview. Goes back over the last day; marks on the line are changes, red when something went down.'],
+  ['To do', 'In the overview. Opens why and how, and lights up on the map what it is about.'],
+  ['Look back', 'In the overview. Goes back over the last day, week or month; marks on the line are changes, red when something went down.'],
 ]
 
 const marks = [['worker', 'Does the work in the background'], ['api', 'Answers other programs'], ['schedule', 'Starts work at set times'], ['webhook', 'Is called when something happens'], ['metrics', 'Measures'], ['alert', 'Warns'], ['setup', 'Prepares the rest'], ['control', 'Steers the rest'], ['agent', 'Runs on every machine'], ['server', 'The server behind it'], ['auth', 'Checks who comes in'], ['search', 'Indexes and finds'], ['sync', 'Passes data on'], ['clean', 'Tidies up'], ['sandbox', 'Closed off, to try things']]

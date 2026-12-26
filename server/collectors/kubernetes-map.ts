@@ -25,6 +25,7 @@ export interface Lists {
   routes?: Route[]
   podMetrics?: (Resource & { containers: { usage: Usage }[] })[]
   nodeMetrics?: (Resource & { usage: Usage })[]
+  snapshots?: (Resource & { spec?: { source?: { persistentVolumeClaimName?: string } }; status?: { readyToUse?: boolean; creationTime?: string } })[]
   findings?: Findings
   updates?: Update[]
 }
@@ -260,6 +261,11 @@ export function mapKubernetes(lists: Lists, config: Config) {
     return [`${v.spec?.claimRef?.namespace}/${v.spec?.claimRef?.name}`,
       { source: share ?? v.spec?.storageClassName, host: k.storageHosts[share?.match(/^\/\/([^/]+)/)?.[1] ?? ''] }]
   }))
+  const taken = new Map<string, string>(), care = k.volumeCopies
+  for (const s of lists.snapshots ?? []) {
+    const claim = `${ns(s)}/${s.spec?.source?.persistentVolumeClaimName}`, at = s.status?.creationTime
+    if (s.status?.readyToUse && at && at > (taken.get(claim) ?? '')) taken.set(claim, at)
+  }
   const apps: App[] = []
   const scaled = [
     ...(lists.deployments ?? []).map(r => ({ r, kind: 'Deployment' })),
@@ -305,7 +311,9 @@ export function mapKubernetes(lists: Lists, config: Config) {
       const id = ns(r) + '/' + claim
       const first = mounts.get(id)
       const { source, host } = sources.get(id) ?? {}
-      const volume = { name: claim, capacityBytes: claims.get(id), source, shared: !!first }
+      const volume = { name: claim, capacityBytes: claims.get(id), source, shared: !!first, snapshot: taken.get(id),
+        // What is on a share is kept by the machine that serves it.
+        ...(care && !source?.startsWith('//') && !care.elsewhere.includes(id) && !care.disposable.includes(id) && { unsaved: true }) }
       if (host && !links.some(l => l.from === body.id && l.to === host))
         links.push({ from: body.id, to: host, kind: 'depends-on', label: 'Storage' })
       body.volumes.push(volume)

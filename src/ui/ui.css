@@ -206,3 +206,14 @@ html[data-crt] .past { right: var(--tube-x); bottom: var(--tube-y); }
 @media (max-width: 759px) { .past { left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 4px 8px; } .ui[data-past='true'] .panel { padding-bottom: 150px; } .past .line { order: 3; flex-basis: 100%; } .past .now { margin-left: auto; } }
 .holes a { color: var(--accent); font-family: var(--mono); font-size: 13px; } .holes small { display: block; white-space: normal; }
 @media (min-width: 760px) and (max-width: 960px) { .lenses button { padding-inline: 0; font-size: 11px; } }
+
+.todos, .since { margin-top: 16px; } .todos h2, .since h2 { margin: 0 0 6px; font-size: 16px; } .todos h2 small { margin-left: 4px; color: var(--accent); font-family: var(--mono); }
+.todos ul, .since ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); } .todos li { border-bottom: 1px solid var(--line); }
+.todos li > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6px 10px 6px 6px; border: 0; background: none; text-align: left; font-weight: 600; font-size: 15px; line-height: 1.3; } .todos li > button small { flex: none; font-weight: 400; } .todos li > button[aria-expanded='true'] { background: var(--raise); }
+@media (hover: hover) { .todos li > button:hover { background: var(--raise); } }
+.todos li i:first-child:not(.dot) { flex: none; width: 10px; height: 10px; margin: 0 2px; border-radius: 50%; background: var(--dim); } .todos [data-grade='now'] > button > i { background: var(--down) !important; } .todos [data-grade='soon'] > button > i { background: var(--degraded) !important; }
+.todos li > div { padding: 0 6px 14px 32px; } .panel .todos p { margin-top: 6px; font-size: 14px; } .todos b { font-weight: 600; color: var(--ink); } .todos .more { align-self: center; }
+.link { min-height: 36px; padding: 0; margin-right: 18px; border: 0; background: none; color: var(--accent); font: 500 13px var(--mono); text-decoration: underline; text-underline-offset: 3px; }
+.since { padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raise); } .since li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; } .since li span { min-width: 0; overflow-wrap: anywhere; } .since li small { flex: none; } .since [data-bad='true'] span { color: var(--down); }
+.plan ol { margin: 8px 0 0; padding-left: 22px; } .plan li { margin: 8px 0; font-size: 15px; line-height: 1.45; } .plan code { display: block; margin-top: 4px; padding: 8px 10px; border-radius: var(--radius); background: var(--raise); font: 13px/1.5 var(--mono); overflow-wrap: anywhere; user-select: all; }
+.past .ends button { min-height: 0; padding: 2px 8px; font-size: 11px; color: inherit; } .past .ends [aria-checked='true'] { color: var(--accent); }

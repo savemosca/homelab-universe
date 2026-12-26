@@ -47,11 +47,12 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
   }
 
   const list = config?.vsphere && vsphereCollector(config.vsphere, config.vsphere.credentialsDir ? fileSecrets : openbao(config.openbao!))
-  let machines: Machine[] = []
+  let machines: Machine[] = [], stores: Universe['stores']
   async function hypervisor(): Promise<SourceState> {
     const source = { id: 'vsphere', name: 'vSphere' }
     try {
       machines = await list!()
+      stores = await list!.stores()
       return { ...source, ok: true }
     } catch (error) {
       return { ...source, ok: false, message: error instanceof Error ? error.message : 'unknown error' }
@@ -134,7 +135,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     const said = new Set(config.links.map(l => `${l.from} ${l.to}`))
     const links = [...[...last?.data.links ?? [], ...extra].filter(l => !(l.found && said.has(`${l.from} ${l.to}`))), ...config.links].filter(l => ids.has(l.from) && ids.has(l.to))
     icons.publish(bodies)
-    return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources, scan: last?.data.scan, ...whole }
+    return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources, scan: last?.data.scan, ...(stores?.length && { stores }), ...whole }
   }
 
   function refresh() {

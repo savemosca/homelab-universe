@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Body, Link } from '../../shared/universe.ts'
+import type { Body, Link, Universe } from '../../shared/universe.ts'
 import type { Config } from '../config.ts'
 import type { SecretStore } from '../openbao.ts'
 
@@ -107,7 +107,15 @@ export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets
     }
     return { ...m, ip: guests.get(m.vm)?.ip, os: guests.get(m.vm)?.os }
   }
-  return async (): Promise<Machine[]> => {
+  /** Asked for now and then: a full one stops every machine on it. */
+  let disks: { at: number; list: NonNullable<Universe['stores']> } = { at: 0, list: [] }
+  async function stores() {
+    if (Date.now() - disks.at < DETAILS || Date.now() < quiet.until) return disks.list
+    const reply = await get('/api/vcenter/datastore').catch(() => undefined)
+    if (reply?.ok) disks = { at: Date.now(), list: (await reply.json() as { name: string; capacity?: number; free_space?: number }[]).flatMap(d => d.capacity && d.free_space !== undefined ? [{ name: d.name, capacityBytes: d.capacity, freeBytes: d.free_space }] : []) }
+    return disks.list
+  }
+  return Object.assign(async (): Promise<Machine[]> => {
     if (Date.now() < quiet.until) throw new Error(quiet.reason)
     try {
       void secrets.renew()
@@ -123,5 +131,5 @@ export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets
       quiet = { until: Date.now() + PAUSE, reason: error instanceof Error ? error.message : 'unknown error' }
       throw error
     }
-  }
+  }, { stores })
 }

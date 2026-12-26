@@ -14,7 +14,12 @@ const queries = {
   sizes: 'max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes)',
   sending: 'sum by (namespace, pod) (rate(container_network_transmit_bytes_total[2m]))',
 } as const
-export type Readings = Partial<Record<keyof typeof queries, Sample[]>> & { streakDays?: number }
+/** These change slowly and cost more: once an hour. */
+const slow = {
+  peaks: 'sum by (namespace, pod) (max_over_time(container_memory_working_set_bytes{container!=""}[7d]))',
+  growth: '(max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes) - max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes offset 7d)) / 7',
+} as const
+export type Readings = Partial<Record<keyof typeof queries | keyof typeof slow, Sample[]>> & { streakDays?: number }
 
 const DAY = 86400
 /** Whole days up to yesterday in which the nodes were seen nearly all the time. Today is not over yet. */
@@ -25,6 +30,7 @@ export function streak(values: [number, string][], perDay = 288): number {
 }
 
 export function metricsCollector({ url }: { url: string }) {
+  let rare: { at: number; peaks: Sample[]; growth: Sample[] } | undefined
   let long: { day: number; days?: number } | undefined
   async function get(path: string, params: Record<string, string>) {
     const reply = await fetch(new URL(`/api/v1/${path}?${new URLSearchParams(params)}`, url), { redirect: 'error', signal: AbortSignal.timeout(8000) }).catch(() => { throw new Error('the metrics store is not answering') })
@@ -40,7 +46,11 @@ export function metricsCollector({ url }: { url: string }) {
       const [series] = await get('query_range', { query: 'count_over_time(count(kube_node_spec_unschedulable)[1d:5m])', start: String((day - 100) * DAY), end: String(day * DAY), step: '1d' }) as { values: [number, string][] }[]
       long = { day, days: series && streak(series.values) }
     }
-    return { ...Object.fromEntries(names.map((n, i) => [n, lists[i]])), streakDays: long.days }
+    if (!rare || now - rare.at > 36e5) {
+      const [peaks, growth] = await Promise.all([slow.peaks, slow.growth].map(query => get('query', { query }) as Promise<Sample[]>))
+      rare = { at: now, peaks, growth }
+    }
+    return { peaks: rare.peaks, growth: rare.growth, ...Object.fromEntries(names.map((n, i) => [n, lists[i]])), streakDays: long.days }
   }
 }
 
@@ -50,9 +60,19 @@ const first = (list?: Sample[]) => { const v = Number(list?.[0]?.value[1]); retu
 export function mergeMetrics(bodies: Body[], r: Readings): Pick<Universe, 'power' | 'shield' | 'streakDays'> {
   const claim = (s: Sample) => `${s.metric.namespace}/${s.metric.persistentvolumeclaim}`, pod = (s: Sample) => `${s.metric.namespace}/${s.metric.pod}`
   const used = new Map(r.disks?.map(s => [claim(s), Number(s.value[1])])), sizes = new Map(r.sizes?.map(s => [claim(s), Number(s.value[1])])), sent = new Map(r.sending?.map(s => [pod(s), Number(s.value[1])]))
+  const pace = new Map(r.growth?.map(s => [claim(s), Number(s.value[1])])), peaks = Map.groupBy(r.peaks ?? [], s => s.metric.namespace)
   for (const b of bodies) {
     if (b.kind !== 'app') continue
-    b.volumes = b.volumes.map(v => { const key = `${b.namespace}/${v.name}`; return used.has(key) ? { ...v, usedBytes: used.get(key), capacityBytes: sizes.get(key) ?? v.capacityBytes } : v })
+    b.volumes = b.volumes.map(v => {
+      const key = `${b.namespace}/${v.name}`, usedBytes = used.get(key), capacityBytes = sizes.get(key) ?? v.capacityBytes, daily = pace.get(key) ?? 0
+      if (usedBytes === undefined) return v
+      const days = daily > 0 && capacityBytes ? Math.floor(Math.max(0, capacityBytes - usedBytes) / daily) : Infinity
+      return { ...v, usedBytes, capacityBytes, ...(days <= 365 && { fullInDays: days }) }
+    })
+    // Also pods that are gone: the week is that of the app, not of its latest pod.
+    const own = new RegExp(`^${b.id.split('/').at(-1)!.replace(/\.(?:statefulset|daemonset)$/, '').replace(/[.]/g, '\\.')}-(?:[a-z\\d]{6,10}-[a-z\\d]{5}|[a-z\\d]{5}|\\d+)$`)
+    const peak = Math.max(0, ...(peaks.get(b.namespace ?? '') ?? []).filter(s => own.test(s.metric.pod)).map(s => Number(s.value[1])))
+    if (peak) b.peakBytes = peak
     const out = b.moons.reduce((n, m) => n + (sent.get(`${b.namespace}/${m.name}`) ?? 0), 0)
     if (out) b.sendingBytes = Math.round(out)
   }

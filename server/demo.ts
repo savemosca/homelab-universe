@@ -109,18 +109,19 @@ export function demo(now = Date.now()): Universe {
   the('node/maple').cordoned = true
   the('media/lightbox').risk = { exploited: 1, critical: 1, holes: [{ id: 'CVE-2021-44228', pkg: 'log4j-core', installed: '2.14.1', fixed: '2.15.0', severity: 'critical', exploited: true, title: 'Remote code execution through log messages' }] }
   the('media/lantern-cinema').update = '2.0'
+  for (const b of yard) if (b.kind === 'app') { b.peakBytes = (b.memoryBytes ?? 0) * 0.7; for (const v of b.volumes) if (!v.source?.startsWith('//') && b.namespace !== 'media') v.unsaved = true }
   the('orbit/cold-store').backup = { at: ago(9 * 86400), failed: true, good: false }
   the('media/lantern-cinema').sendingBytes = 9e6
   for (const v of the('media/lantern-cinema').volumes) v.usedBytes = v.capacityBytes! * 0.94
   for (const b of yard) if (b.url) b.certificateUntil = ago(-(b.id === 'media/lightbox' ? 6 : 61) * 86400)
   for (const b of yard) if (b.kind === 'app') b.version = '1.' + (b.name.length % 7)
-  // A power cut of one minute in every ten, an attack every two minutes, and a release every hour.
+  // A power cut of one minute in every ten, an attack every two minutes, and a release every six hours.
   const minute = Math.floor(now / 60000), guard = the('ops/alarm-bell')
-  the('tools/notebook').version = '2.' + Math.floor(minute / 60) % 40
+  the('tools/notebook').version = '2.' + Math.floor(minute / 360) % 40
   const host = yard.find(b => b.kind === 'device')
   // Every node and virtual machine shares one physical box.
   if (host) for (const b of yard) if (b.kind === 'node' || b.kind === 'vm') links.push({ from: b.id, to: host.id, kind: 'runs-on' })
-  return { title: 'Firefly Homelab', mode: 'demo', generatedAt: ago(0), systems, links, streakDays: 47, scan: { at: ago(8 * 3600), images: 41, failed: 0 },
+  return { title: 'Firefly Homelab', mode: 'demo', generatedAt: ago(0), systems, links, streakDays: 47, stores: [{ name: 'fast-disk', capacityBytes: 2e12, freeBytes: 0.22e12 }, { name: 'slow-disk', capacityBytes: 4e12, freeBytes: 2.9e12 }], scan: { at: ago(8 * 3600), images: 41, failed: 0 },
     power: { battery: minute % 10 === 9, low: false, charge: minute % 10 === 9 ? 0.86 : 1, load: 0.31, minutes: 38 },
     shield: { alerts: Math.floor(minute / 2) * 2, banned: 22, known: 15154, bodyId: guard.id },
     sources: [{ id: 'demo', name: 'Simulated inventory', ok: true }] }

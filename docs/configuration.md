@@ -27,6 +27,7 @@ Grant only cluster-wide **list** access to these resources.
 | batch | | cronjobs |
 | gateway.networking.k8s.io | | httproutes |
 | metrics.k8s.io | | pods, nodes |
+| snapshot.storage.k8s.io | | volumesnapshots, only with `volumeCopies` |
 
 No Secret access is needed. A required failure retains the last good cluster data and reports its age. Missing optional lists appear in the source message.
 
@@ -75,7 +76,8 @@ certificates: true
 - `network_ups_tools_*` (NUT exporter): the power, on the star.
 - `cs_alerts` and `cs_active_decisions` (CrowdSec): attacks turned away, on the planet of the app named `crowdsec`.
 - `nvidia_smi_utilization_gpu_ratio`: the volcano. With more than one GPU node it is not known whose it is, and nothing is shown.
-- `kubelet_volume_stats_*`: how full each volume is.
+- `kubelet_volume_stats_*`: how full each volume is, and when it will be full at the pace of the last seven days.
+- `container_memory_working_set_bytes`: the most memory each app used in seven days, against what it reserves. Asked for once an hour, as is the pace of the volumes.
 - `container_network_transmit_bytes_total`: what each app sends.
 - `kube_node_spec_unschedulable`: days without a break in the readings, seen every five minutes.
 
@@ -103,10 +105,24 @@ The server needs to `get` that one ConfigMap.
 `renovate` reads the dashboard issue every 15 minutes with a fine-grained token (`token` in the secret, or a file in `credentialsDir`) that has only **Issues: read** on that repository.
 An update is matched to an app by image, workload name or chart. Updates that were turned down are left out.
 
-## The last 24 hours
+## Volumes without a copy
 
-The server keeps one of its own readings every five minutes, and one at once when something changes, for a day. About 10 MB for a homelab of
-150 apps. Set the environment variable `HISTORY_DIR` to a folder that outlives the container; without it the day is kept in memory and starts again with the server.
+Backups of machines do not cover the volumes of a cluster unless something copies them, and the map cannot see that. With `volumeCopies` it lists every
+volume of an app as without a copy elsewhere, except those on a file share, those that you name in `elsewhere` because something copies them to another
+machine, and those in `disposable` that may be lost. Names are `namespace/claim`. Snapshots are shown, but do not count: they are on the same disks.
+
+```yaml
+kubernetes:
+  volumeCopies: { elsewhere: [media/player-config], disposable: [ai/models] }
+```
+
+## The past
+
+The server keeps one of its own readings every five minutes for a day, then one an hour for 30 days, and every one in which something changed. About 35 MB for a
+homelab of 150 apps, and never more than some 300 MB. Set the environment variable `HISTORY_DIR` to a folder that outlives the container; without it one day is
+kept in memory and starts again with the server.
+
+What changed since the last visit is counted from a time that each browser keeps for itself.
 
 ## vSphere and OpenBao
 

@@ -19,6 +19,8 @@ kubernetes:
   ignoreWorkloads: [media/test-player]
   # Marks, as annotation=value or label=value, of the routes that the internet can reach.
   # publicRoutes: [example.com/public=true]
+  # Lists the volumes that nobody copies to another machine.
+  # volumeCopies: { elsewhere: [media/player-config], disposable: [ai/models] }
 
 # Lists every virtual machine, with an account kept in OpenBao or Vault.
 # openbao: { url: https://openbao.example.lan, keychain: openbao-token }

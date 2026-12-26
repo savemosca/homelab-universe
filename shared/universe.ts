@@ -29,6 +29,12 @@ export interface Volume {
   name: string
   capacityBytes?: number
   usedBytes?: number
+  /** At the pace of the last week; only when that is within a year. */
+  fullInDays?: number
+  /** ISO timestamp of the newest snapshot. It is on the same disks. */
+  snapshot?: string
+  /** Nobody copies it elsewhere, and it is not said to be disposable. Absent when nobody looked. */
+  unsaved?: boolean
   /** Where the bytes are: a share path, or the storage class. */
   source?: string
   /** True when more than one body mounts the same claim. */
@@ -69,6 +75,8 @@ export interface Body {
   memoryCapacityBytes?: number
   /** Of a node: memory reserved by all its pods together. */
   reservedBytes?: number
+  /** The most memory that one copy of an app used in a week. */
+  peakBytes?: number
   /** 0..1: how busy the GPU of a node is. */
   gpuRatio?: number
   /** A node that takes no new apps, by order of somebody. */
@@ -153,6 +161,8 @@ export interface Universe {
   shield?: { alerts: number; banned: number; known: number; bodyId?: string }
   /** Whole days without a break in the readings, up to 100. */
   streakDays?: number
+  /** Disks of the hypervisor. */
+  stores?: { name: string; capacityBytes: number; freeBytes: number }[]
   /** When the images were last looked at, and how many could not be. */
   scan?: { at: string; images: number; failed: number }
 }

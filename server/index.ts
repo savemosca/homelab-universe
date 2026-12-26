@@ -7,7 +7,7 @@ import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import { configFile, loadConfig } from './config.ts'
 import type { Config } from './config.ts'
-import { EVERY, History, KEEP, unpack } from './history.ts'
+import { DAY, EVERY, History, KEEP, unpack } from './history.ts'
 import { demo } from './demo.ts'
 import { catalogue, snapshots } from './snapshot.ts'
 import type { Universe } from '../shared/universe.ts'
@@ -49,11 +49,11 @@ export function summary({ systems, sources }: Universe) {
   }
 }
 
-/** A day for the demo, with one bad moment in it. */
+/** A month for the demo, with a bad moment in it now and then. */
 async function invent(history: History, now = Date.now()) {
-  for (let t = now - KEEP + EVERY; t <= now; t += EVERY) {
+  for (let t = now - 29 * DAY; t <= now; t += now - t > DAY ? EVERY * 12 : EVERY) {
     const u = demo(t), hours = (now - t) / 3600000
-    if (hours > 9 && hours < 10.2) for (const b of u.systems.flatMap(s => s.bodies)) if (b.id === 'home/room-sensors') { b.status = 'down'; b.statusReason = '0 of 1 replicas ready' }
+    if (hours % 100 > 9 && hours % 100 < 10.2) for (const b of u.systems.flatMap(s => s.bodies)) if (b.id === 'home/room-sensors') { b.status = 'down'; b.statusReason = '0 of 1 replicas ready' }
     await history.add(u, t)
   }
 }
@@ -61,7 +61,7 @@ async function invent(history: History, now = Date.now()) {
 export async function buildServer(config?: Config) {
   const app = Fastify({ exposeHeadRoutes: false, routerOptions: { maxParamLength: 1024 } })
   let store = snapshots(config)
-  const history = new History(config && process.env.HISTORY_DIR)
+  const history = config ? new History(process.env.HISTORY_DIR) : new History(undefined, KEEP)
   const clients = new Map<ServerResponse, Gzip | undefined>()
   const event = (value: Universe) => `event: universe\ndata: ${JSON.stringify(value)}\n\n`
   function send(stream: ServerResponse, zip: Gzip | undefined, text: string) {

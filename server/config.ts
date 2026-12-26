@@ -30,6 +30,8 @@ const schema = z.strictObject({
     storageHosts: z.record(text, id).default({}),
     ignoreNamespaces: z.array(text).default([]),
     publicRoutes: z.array(text.regex(/^[^=\s]+=\S*$/, 'Expected annotation=value')).default([]),
+    /** Looks for volumes that nobody copies. Listed as namespace/claim: those that something else copies, and those that may be lost. */
+    volumeCopies: z.strictObject({ elsewhere: z.array(text).default([]), disposable: z.array(text).default([]) }).optional(),
     /** ConfigMap, as namespace/name, where server/scan.ts leaves what it finds. */
     findings: text.regex(/^[^/\s]+\/[^/\s]+$/, 'Expected namespace/name').optional(),
     ignoreWorkloads: z.array(text.regex(/^[^/\s]+\/[^/\s]+$/, 'Expected namespace/name')).default([]),

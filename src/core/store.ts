@@ -3,7 +3,7 @@ import type { Body, Status, Universe } from '../../shared/universe.ts'
 import type { Mark } from '../../shared/changes.ts'
 import { clock, time } from './clock.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
-import { holed, needsAttention, statusLabel } from './format.ts'
+import { statusLabel } from './format.ts'
 import { detail } from './detail.ts'
 import { firstChoice, wantsLight, type Quality } from './quality.ts'
 import { beats, note } from './pulse.ts'
@@ -17,10 +17,10 @@ export interface Focus { boardId?: string; bodyId?: string }
 export interface Notice { id: number; bodyId: string; status: Status; text: string }
 /** A tour under way. `turn` counts its steps. */
 export interface Tour { mode: TourMode; at: number; count: number; turn: number; paused: boolean; /** Why it is here. */ note?: string }
-/** Looking back over the last day. `index` is the reading asked for; `busy` until it is on screen. */
+/** Looking back. `index` is the reading asked for; `busy` until it is on screen. */
 export interface Past { marks: Mark[]; index: number; busy: boolean; failed: boolean }
 /** A group of the chosen lens, or one of the fixed questions. */
-export type Filter = { group: string } | 'attention' | 'restarted' | 'unsaved' | 'holed' | 'updates'
+export type Filter = { group: string } | { ids: string[] } | 'restarted' | 'updates'
 
 interface State {
   universe?: Universe
@@ -78,8 +78,8 @@ interface State {
   tourStep(by: 1 | -1): void
   step(by: 1 | -1): void
   colourBy(lens: LensId): void
-  /** Opens the last day, at its end. False when nothing was kept yet. */
-  lookBack(): Promise<boolean>
+  /** Opens the past, at its end or at a moment. False when nothing was kept yet. */
+  lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
   set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
@@ -89,7 +89,7 @@ interface State {
 export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && time() - Date.parse(m.lastRestart) < 864e5)
 
 export const matches = (b: Body, f: Filter) =>
-  f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : f === 'unsaved' ? !!b.backup && !b.backup.good : f === 'holed' ? holed(b) : f === 'updates' ? !!b.update : useStore.getState().view.groupOf.get(b.id) === f.group
+  f === 'restarted' ? restartedToday(b) : f === 'updates' ? !!b.update : 'ids' in f ? f.ids.includes(b.id) : useStore.getState().view.groupOf.get(b.id) === f.group
 
 let known: { universe?: Universe; id?: string; ids: Set<string> } = { ids: new Set() }
 /** What a body needs and what needs it; machines it runs on are not included. */
@@ -267,13 +267,15 @@ export const useStore = create<State>((set, get) => ({
     const { universe, impact } = get()
     set({ lens, filter: undefined, ...(universe && derive(universe, impact?.source.id, lens)) })
   },
-  async lookBack() {
+  async lookBack(from) {
     const marks = await fetch('/api/history', { cache: 'no-store' }).then((r) => (r.ok ? r.json() as Promise<Mark[]> : []), () => [])
     const { universe, impact, simulate, past } = get()
     if (past || !universe || marks.length < 2) return !!past
     if (impact) simulate()
     present = universe
     set({ past: { marks, index: marks.length - 1, busy: false, failed: false }, tour: undefined, panel: undefined, notices: [] })
+    const index = from === undefined ? -1 : marks.findIndex((m) => m.at >= from)
+    if (index >= 0) get().lookAt(index)
     return true
   },
   lookAt(index) {

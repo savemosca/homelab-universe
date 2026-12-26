@@ -151,7 +151,7 @@ function BoardNode({ board, rect, overhead, free, look }: { board: Board; rect: 
   const ratio = board.capacity ? Math.min(1, ((board.used ?? 0) + (board.incoming ?? 0)) / board.capacity) : undefined
   const road = useMemo(() => (board.kind === 'node' || board.inside ? ringRoad(rect.w, rect.d, ROAD.inner, ROAD.outer) : undefined), [board.kind, board.inside, rect.w, rect.d])
   useEffect(() => () => road?.dispose(), [road])
-  // "worker 2xl4v" becomes a small word above the part that tells nodes apart.
+  // "worker ab12c" becomes a small word above the part that tells nodes apart.
   const cut = board.kind === 'node' ? board.name.lastIndexOf(' ') : -1
   return (
     <group position={[rect.x, 0, rect.z]}>

@@ -89,7 +89,12 @@ CPU, green land is free memory. **Blueprint** is the same city as an engineering
 - **What if it stops?** On a node, the planet goes dark and its apps fly to the nodes that may run them and have memory left to reserve;
   the others end on a red planet of their own. The answer tells apart what stops, what restarts elsewhere, what goes on with fewer copies, what loses its address and what misses something it calls.
   Behind a switch, machines go on but are cut off. It only simulates; nothing is touched.
-- **Last 24 hours**: a line to drag, or to play, that brings back the whole map as it was, with a mark at each change.
+- **To do**: one list of everything that asks for something, worst first: faults, holes, old backups, disks that fill up, copies that share a node, memory
+  reserved and never used. Each line says why it matters and how to begin, and lights up on the map what it is about.
+- **Where a fault began**: what is down because something else is down is told as its consequence, not as one more fault.
+- **How to switch it off**: with *What if it stops?*, the steps in order to stop a node, the host or a switch with the least trouble. It only tells; you do.
+- **Look back**: a line to drag, or to play, over the last day, week or month, that brings back the whole map as it was, with a mark at each change. After
+  an hour away, the overview says what changed since your last visit.
 - **Four ways to colour it**: by purpose, by where the data is, by who can open it, and by what happens to each app if its machine stops.
 - When a pod really moves, its app flies to the new node.
 
@@ -136,7 +141,7 @@ take turns, starting from a random one at every visit; pick one under Appearance
   reads Secrets. Names, icons and descriptions come from the `gethomepage.dev/*` annotations when present.
 - **UniFi** (optional), read only: gateway, switches and access points with what each is plugged into, and for every network its clients and traffic.
   Clients are counted, never named.
-- **Metrics** (optional), read only, from Prometheus or VictoriaMetrics: UPS, attacks turned away, GPU, volumes, traffic of apps.
+- **Metrics** (optional), read only, from Prometheus or VictoriaMetrics: UPS, attacks turned away, GPU, traffic of apps, volumes and memory over the last week.
 - **Veeam** (optional), read only: the newest copy of each virtual machine, and whether the latest run failed.
 - **Security holes** (optional), from a nightly scan with Trivy, and **updates** that Renovate has waiting.
 - **Certificates** (optional): the last day of the certificate of each address.
