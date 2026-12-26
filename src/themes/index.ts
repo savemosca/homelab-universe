@@ -18,7 +18,7 @@ export const themes: Theme[] = [
     },
     legend: [
       ['M8 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0z', 'Planet: a machine, sized by its memory'],
-      ['M8 2h2v20H8z M11 2h16v10H11z', 'Country: an app, coloured by purpose'],
+      ['M6 5l8-3 9 2 5 7-4 8-9 3-8-3-3-7z', 'Country: an app, coloured by purpose'],
       ['M2 8q5-5 10 0t10 0 10 0v5q-5 5-10 0t-10 0-10 0z', 'Sea, and gap in the ring: free memory'],
     ],
     Intro: lazy(() => import('./planets/Intro.tsx')),

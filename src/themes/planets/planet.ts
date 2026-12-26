@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Board, Tile } from '../../core/arrange.ts'
-import type { Layout, Rect } from '../../core/layout.ts'
+import { districts, type Layout, type Rect } from '../../core/layout.ts'
 import { fbm, hash, seeded } from '../../core/random.ts'
 
-/** The map of a machine covers this much of its planet, around the point that faces the viewer. */
-const LON = 1.14, LAT = 0.86
+/** The map of a machine goes all the way round its planet, and leaves the poles to the sea. */
+const LON = Math.PI, LAT = 0.86
 
 /** From the map (-0.5..0.5 both ways) to the sphere. Areas keep their proportions. */
 export function toSphere(u: number, v: number, out = new THREE.Vector3()): THREE.Vector3 {
@@ -16,19 +16,27 @@ export const toMap = (d: THREE.Vector3): [number, number] => [Math.atan2(d.x, d.
 
 export interface Country { key: string; tile?: Tile; u: number; v: number; w: number; h: number; color: string }
 
-/** The blocks of a board, as countries on the map of its planet. What no country covers is sea: free memory. */
+/** The blocks of a board as countries round its planet, with the same areas. What no country covers is sea: free memory. */
 export function countries(board: Board, layout: Layout, dead: boolean): Country[] {
-  const full = layout.boards.get(board.id)
-  if (!full) return []
-  const on = (r: Rect) => ({ u: (r.x - full.x) / full.w, v: (r.z - full.z) / full.d, w: r.w / full.w, h: r.d / full.d })
-  const out: Country[] = []
-  const system = layout.overhead.get(board.id)
-  if (system) out.push({ key: 'system', ...on(system), color: dead ? '#241d20' : '#77839c' })
-  for (const tile of board.tiles) {
-    const r = layout.tiles.get(tile.key)
-    if (r?.board !== board.id) continue
-    const s = tile.body.status
-    out.push({ key: tile.key, tile, ...on(r), color: dead ? '#2a2022' : s === 'down' || board.kind === 'stranded' ? '#8a2015' : s === 'dormant' ? '#c4dcec' : tile.color })
+  const size = (r?: Rect) => (r ? r.w * r.d : 0)
+  const own = board.tiles.filter((t) => layout.tiles.get(t.key)?.board === board.id)
+  // What a simulation brings lands in the sea, and moves nobody.
+  const guests = board.capacity ? own.filter((t) => t.guest) : [], residents = own.filter((t) => !guests.includes(t))
+  const areaOf = (list: Tile[]) => list.reduce((n, t) => n + size(layout.tiles.get(t.key)), 0)
+  const system = size(layout.overhead.get(board.id)), total = system + areaOf(own) + size(layout.free.get(board.id))
+  if (!total) return []
+  const W = 2 * LON, H = 2 * LAT, out: Country[] = []
+  let x = -W / 2
+  const strip = (area: number): Rect => { const w = (W * area) / total; x += w; return { x: x - w / 2, z: 0, w, d: H } }
+  const on = (r: Rect) => ({ u: r.x / W, v: r.z / H, w: r.w / W, h: r.d / H })
+  if (system) out.push({ key: 'system', ...on(strip(system)), color: dead ? '#241d20' : '#77839c' })
+  for (const list of [residents, guests]) {
+    if (!list.length) continue
+    const plots = districts(list, (l) => l.map((t) => ({ key: t.key, weight: size(layout.tiles.get(t.key)) })), strip(areaOf(list)))
+    for (const tile of list) {
+      const s = tile.body.status
+      out.push({ key: tile.key, tile, ...on(plots.get(tile.key)!), color: dead ? '#2a2022' : s === 'down' || board.kind === 'stranded' ? '#8a2015' : s === 'dormant' ? '#c4dcec' : tile.color })
+    }
   }
   return out
 }
@@ -36,7 +44,8 @@ export function countries(board: Board, layout: Layout, dead: boolean): Country[
 /** Borders wander a little, as rivers and mountains make them. */
 const wander = (d: THREE.Vector3, seed: number): [number, number] => {
   const [u, v] = toMap(d)
-  return [u + (fbm(d.x * 5, d.y * 5, d.z * 5, seed) - 0.5) * 0.06, v + (fbm(d.x * 5 + 9, d.y * 5, d.z * 5, seed) - 0.5) * 0.075]
+  const x = u + (fbm(d.x * 5, d.y * 5, d.z * 5, seed) - 0.5) * 0.024
+  return [x - Math.round(x), v + (fbm(d.x * 5 + 9, d.y * 5, d.z * 5, seed) - 0.5) * 0.075]
 }
 export function countryAt(list: Country[], d: THREE.Vector3, seed: number): Country | undefined {
   const [u, v] = wander(d, seed)
@@ -84,7 +93,7 @@ export function buildPlanet(board: Board, list: Country[], dead: boolean): THREE
   const cold = board.id === 'idle'
   const g = new THREE.IcosahedronGeometry(1, DETAIL)
   g.deleteAttribute('uv')
-  const p = g.getAttribute('position'), colors = new Float32Array(p.count * 3)
+  const p = g.getAttribute('position'), even = p.clone(), colors = new Float32Array(p.count * 3)
   const v = new THREE.Vector3(), mid = new THREE.Vector3(), c = new THREE.Color(), purposes = new Map(list.map((x) => [x.key, new THREE.Color(x.color)]))
   const relief = (d: THREE.Vector3) => 1.012 + fbm(d.x * 4 + 3, d.y * 4 + 3, d.z * 4 + 3, seed) * 0.045
   const sea = new THREE.Color(dead ? '#160c0d' : cold ? '#6f9dbd' : board.kind === 'stranded' ? '#2a0d0c' : '#1b56b8'), shallow = new THREE.Color(dead ? '#2b1410' : cold ? '#9cc4dc' : '#2f7fd0')
@@ -102,8 +111,10 @@ export function buildPlanet(board: Board, list: Country[], dead: boolean): THREE
     mid.normalize()
     const at = countryAt(list, mid, seed)
     const shade = (hash(`${f}`) % 100) / 100 - 0.5
-    if (at) c.copy(purposes.get(at.key)!).offsetHSL(0, 0, ((hash(at.key) % 100) / 100 - 0.5) * 0.12 + shade * 0.05)
-    else c.copy(sea).lerp(shallow, THREE.MathUtils.clamp(fbm(mid.x * 2, mid.y * 2, mid.z * 2, seed + 5) * 1.8 - 0.5, 0, 1)).offsetHSL(0, 0, shade * 0.025)
+    if (at) c.copy(purposes.get(at.key)!).offsetHSL(0, 0, ((hash(at.key) % 100) / 100 - 0.5) * 0.2 + shade * 0.05)
+    // A dark line where two countries meet, since neighbours often share a colour.
+    if (at && [f, f + 1, f + 2].some((i) => { const n = countryAt(list, v.fromBufferAttribute(even, i).normalize(), seed); return n && n !== at })) c.multiplyScalar(0.55)
+    if (!at) c.copy(sea).lerp(shallow, THREE.MathUtils.clamp(fbm(mid.x * 2, mid.y * 2, mid.z * 2, seed + 5) * 1.8 - 0.5, 0, 1)).offsetHSL(0, 0, shade * 0.025)
     for (let i = f; i < f + 3; i++) {
       v.fromBufferAttribute(p, i).normalize()
       v.multiplyScalar(heightAt(v))
@@ -131,7 +142,7 @@ export function buildPlanet(board: Board, list: Country[], dead: boolean): THREE
     roof.copy(purposes.get(x.key)!).offsetHSL(0.04, 0.1, -0.14)
     for (let i = 0; i < n; i++) {
       const a = (random() - 0.5) * 0.82, b = (random() - 0.5) * 0.82
-      // The flag stands in the middle.
+      // The middle stays free, for the line to the name.
       if (x.tile && Math.abs(a) * x.w < 0.02 && Math.abs(b) * x.h < 0.03) continue
       toSphere(x.u + a * x.w, x.v + b * x.h, dir)
       if (countryAt(list, dir, seed) !== x) continue

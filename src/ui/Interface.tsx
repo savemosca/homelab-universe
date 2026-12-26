@@ -1,3 +1,4 @@
+import { pieces } from '../core/music.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Body } from '../../shared/universe.ts'
 import type { Board } from '../core/arrange.ts'
@@ -268,7 +269,7 @@ function Switch({ label, note, on, set }: { label: string; note: string; on: boo
 }
 
 function Themes({ current }: { current: string }) {
-  const { crt, music, volume, set } = useStore()
+  const { crt, music, track, volume, set } = useStore()
   return (
     <Sheet title="Appearance" wide>
       <div className="themes" role="group" aria-label="Theme">{themes.map((t) => (
@@ -280,6 +281,7 @@ function Themes({ current }: { current: string }) {
       <div className="options">
         {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
         <Switch label="Music" note="Changes with what you look at" on={music} set={(on) => set({ music: on })} />
+        {music && <div className="option tracks" role="group" aria-label="Piece">{pieces.map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</div>}
         {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}
         <button className="option" onClick={() => set({ panel: undefined, phase: 'intro' })}><span className="grow">Replay the intro</span><Arrow /></button>
       </div>

@@ -27,6 +27,8 @@ interface State {
   themeId: string
   crt: boolean
   music: boolean
+  /** The piece that plays. */
+  track: string
   /** 0 to 1. */
   volume: number
   /** Counts requests to go somewhere: asking for the current place again brings the view back to it. */
@@ -39,7 +41,7 @@ interface State {
   simulate(bodyId?: string): void
   up(): void
   step(by: 1 | -1): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'music' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -109,6 +111,7 @@ export const useStore = create<State>((set, get) => ({
   themeId: localStorage.getItem('look') ?? 'planets',
   recentre: 0,
   music: localStorage.getItem('music') !== 'off',
+  track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
 
@@ -165,6 +168,7 @@ export const useStore = create<State>((set, get) => ({
   set(partial) {
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
     if (partial.music !== undefined) localStorage.setItem('music', partial.music ? 'on' : 'off')
+    if (partial.track) localStorage.setItem('track', partial.track)
     if (partial.volume !== undefined) localStorage.setItem('volume', String(partial.volume))
     if (partial.themeId) localStorage.setItem('look', partial.themeId)
     if (partial.phase === 'explore') sessionStorage.setItem('introSeen', '1')

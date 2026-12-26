@@ -5,11 +5,10 @@ import * as THREE from 'three'
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../core/arrange.ts'
 import { bytes, cores, headline, needsAttention, percent } from '../../core/format.ts'
-import { groundAspect } from '../../core/layout.ts'
+import { groundAspect, panelSize } from '../../core/layout.ts'
 import { hash, seeded } from '../../core/random.ts'
-import { layoutSpace, TILT, type Place, type Space } from '../../core/space.ts'
+import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
 import { matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
-import { printTop } from '../../scene/labels.ts'
 import { anchors, arrival, Cables, CameraRig, Label, useWide } from '../../scene/shared.tsx'
 import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
@@ -79,17 +78,27 @@ function CameraLight() {
 
 const place = (p: { x: number; z: number }) => new THREE.Vector3(p.x, 0, p.z)
 
+/** How much room a planet in focus takes: half the width in radii, with the plates, and its radius in pixels. */
+function closeUp(width: number, height: number) {
+  const free = width - panelSize(width, height).x
+  // On a phone there is no room for plates.
+  const side = width < 760 ? 1.42 : Math.max(1.42, (0.475 * free * PLATE.at) / Math.max(120, free / 2 - 185))
+  return { side, radius: Math.min((0.475 * free) / side, (0.465 * (height - 64)) / 1.55) }
+}
+
 function Rig({ space, focus }: { space: Space; focus?: string }) {
+  const { width, height } = useThree((s) => s.size)
+  const { side } = closeUp(width, height)
   const frame = useMemo(() => {
     const one = focus ? space.planets.get(focus) : undefined
     const { x, z } = space.half
-    const target = one ? place(one) : new THREE.Vector3()
+    const target = one ? place(whereAt(one, flow.time)) : new THREE.Vector3()
     const points = one
-      ? [[1.42, 0], [-1.42, 0], [0, 1.42], [0, -1.55]].map(([a, b]) => new THREE.Vector3(a * one.r, b * one.r, 0))
-      : [...space.planets.values()].flatMap((p) => [[1.3, 0, 0], [-1.3, 0, 0], [0, 0, -1.5], [0, 0, 2]].map(([a, b, c]) => new THREE.Vector3(p.x + a * p.r + Math.sign(a) * 1.3, b, p.z + c * p.r)))
+      ? [[side, 0], [-side, 0], [0, 1.42], [0, -1.55]].map(([a, b]) => new THREE.Vector3(a * one.r, b * one.r, 0))
+      : [...space.planets.values()].flatMap((p) => (p.orbit ? [[p.orbit.track.a, 0], [-p.orbit.track.a, 0], [0, p.orbit.track.b], [0, -p.orbit.track.b]].map(([x, z]) => ({ x, z, r: p.r })) : [p])).flatMap((p) => [[1.3, 0, 0], [-1.3, 0, 0], [0, 0, -1.5], [0, 0, 2]].map(([a, b, c]) => new THREE.Vector3(p.x + a * p.r + Math.sign(a) * 1.3, b, p.z + c * p.r)))
         .concat([[x, 0], [-x, 0], [0, -z], [0, z]].map(([a, b]) => new THREE.Vector3(a, 0, b)))
     return { target, tilt: one ? CLOSE : TILT, points, reach: new THREE.Box3(new THREE.Vector3(-x, -6, -z), new THREE.Vector3(x, 6, z)), ground: !one, centre: !one }
-  }, [space, focus])
+  }, [space, focus, side])
   return <CameraRig frame={frame} id={`${focus}/${[frame.target.x, frame.target.z, ...frame.points.map((p) => p.length())].map((n) => n.toFixed(1)).join()}`} />
 }
 
@@ -130,8 +139,9 @@ function Sun({ space }: { space: Space }) {
       <mesh geometry={smooth} material={material} scale={r} onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); useStore.getState().travel({ boardId: host.id }) } }} />
       <sprite ref={halo} raycast={() => null}><spriteMaterial map={glowTexture()} color="#ff9a3c" transparent depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
       {!elsewhere && (
-        <Label center position={[0, -r * 0.95, r * 0.9]} zIndexRange={[9, 0]}>
-          <button className="board-label host sun" data-dead={dead} onClick={() => useStore.getState().travel({ boardId: host.id })}><b>{host.name}</b><small>{dead ? 'stopped' : 'one physical machine'}</small></button>
+        // On the star itself: planets pass everywhere else.
+        <Label center zIndexRange={[9, 0]}>
+          <button className="board-label host sun" data-dead={dead} onClick={() => useStore.getState().travel({ boardId: host.id })}><b>{host.name}</b>{dead && <small>stopped</small>}</button>
         </Label>
       )}
     </group>
@@ -220,6 +230,10 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
   const seed = hash(board.id) % 9973
   const ground = useMemo<Ground>(() => ({ position: place(at), turn: new THREE.Quaternion().setFromAxisAngle(X, -TILT), scale: 0.001 }), [board.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { grounds.set(board.id, ground); return () => { grounds.delete(board.id) } }, [board.id, ground])
+  const chosenCountry = focused && chosen ? list.find((c) => c.tile?.body.id === chosen) : undefined
+  // `free` is when the planet goes back to turning by itself after a drag; `left` is the app you turned away from.
+  const spin = useRef({ angle: seed % 6, speed: 0, pitch: 0, held: false, free: 0, left: '' }), busy = board.machine?.cpuRatio ?? 0
+  const attention = useStore((s) => !s.impact) ? board.tiles.filter((t) => needsAttention(t.body)).length : 0
   const tilt = useRef(TILT), shown = useRef(1), dim = useRef(0), gone = filter && !lit.includes(true)
   useFrame(({ clock }, dt) => {
     if (!group.current || !globe.current) return
@@ -227,9 +241,26 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
     tilt.current += ((focused && !wide ? CLOSE : TILT) - tilt.current) * ease(4, dt)
     shown.current += (Number(!hidden) - shown.current) * ease(hidden ? 9 : 5, dt)
     dim.current += (Number(!!gone) * 0.6 - dim.current) * ease(7, dt)
-    ground.position.lerp(goal.set(at.x, Math.sin(t * 0.5 + seed) * 0.12, at.z), ease(5, dt))
-    // A slow sway instead of a full turn: apps must stay where you can find them.
-    ground.turn.setFromEuler(euler.set(-tilt.current, Math.sin(t * 0.16 + seed) * 0.1, 0))
+    const now = whereAt(at, flow.time)
+    ground.position.lerp(goal.set(now.x, Math.sin(t * 0.5 + seed) * 0.12, now.z), ease(5, dt))
+    const s = spin.current
+    if (!chosen) s.left = ''
+    const resting = clock.elapsedTime < s.free || (!!chosen && s.left === chosen)
+    if (!s.held && (!resting || !focused)) s.pitch += -s.pitch * ease(1.5, dt)
+    if (s.held) {
+      // The pointer turns it.
+    } else if (chosenCountry && s.left !== chosen) {
+      // Turn the chosen app to the front, the short way round, and stay there.
+      const off = -chosenCountry.u * TAU - s.angle
+      s.angle += (off - Math.round(off / TAU) * TAU) * ease(3, dt)
+      s.speed = 0
+    } else {
+      // Busy machines turn faster. One that stopped does not turn, nor does one you point at.
+      const want = resting || reducedMotion() || dead || (hot && !hidden) ? 0 : focused ? 0.07 + busy * 0.1 : 0.12 + busy * 0.6
+      s.speed += (want - s.speed) * ease(resting ? 1.6 : 3, dt)
+      s.angle += s.speed * Math.min(dt, 0.1)
+    }
+    ground.turn.setFromEuler(euler.set(s.pitch - tilt.current, s.angle, 0))
     ground.scale = Math.max(0.001, at.r * arrival(clock.elapsedTime, 0.35 + order * 0.09, 0.9) * shown.current)
     group.current.position.copy(ground.position)
     group.current.scale.setScalar(ground.scale)
@@ -240,9 +271,52 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
     air.uniforms.uColor.value.set(bad ? '#ff3a1a' : board.id === 'idle' ? '#bfe6ff' : '#5fb8ff')
     air.uniforms.uPower.value = (bad ? 0.85 + Math.sin(t * 3) * 0.3 : 0.55) * (1 - dim.current)
   })
+  const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera, clock = useThree((s) => s.clock), high = useThree((s) => s.size.height)
+  const release = useRef<() => void>(undefined)
+  useEffect(() => () => release.current?.(), [focused])
+  /** Drag a planet in focus to turn it. The ground follows the pointer, and keeps some of its speed when let go. */
+  const grab = (e: { button: number; pointerId: number; clientX: number; clientY: number; stopPropagation(): void }) => {
+    if (!focused || wide || e.button !== 0) return
+    e.stopPropagation()
+    release.current?.()
+    const s = spin.current, { pointerId } = e
+    let x = e.clientX, y = e.clientY, last = performance.now(), moved = 0
+    if (controls) controls.enabled = false
+    const move = (m: PointerEvent) => {
+      if (m.pointerId !== pointerId) return
+      const radius = (ground.scale * high) / (2 * Math.tan((camera.fov * Math.PI) / 360) * camera.position.distanceTo(ground.position))
+      const now = performance.now(), turn = (m.clientX - x) / radius
+      moved += Math.hypot(m.clientX - x, m.clientY - y)
+      // A click may tremble a little.
+      if (moved > 5) {
+        s.held = true
+        document.body.style.cursor = 'grabbing'
+        s.angle += turn
+        s.pitch = THREE.MathUtils.clamp(s.pitch + (m.clientY - y) / radius, -1.1, 1.1)
+        s.speed = THREE.MathUtils.lerp(s.speed, turn / Math.max(0.004, (now - last) / 1000), 0.4)
+      }
+      x = m.clientX; y = m.clientY; last = now
+    }
+    const drop = (m?: PointerEvent) => {
+      if (m && m.pointerId !== pointerId) return
+      removeEventListener('pointermove', move); removeEventListener('pointerup', drop); removeEventListener('pointercancel', drop)
+      release.current = undefined
+      if (controls) controls.enabled = true
+      if (!s.held) return
+      s.held = false
+      document.body.style.cursor = ''
+      s.speed = performance.now() - last > 80 || reducedMotion() ? 0 : THREE.MathUtils.clamp(s.speed, -5, 5)
+      s.free = clock.elapsedTime + 5
+      s.left = useStore.getState().focus.bodyId ?? ''
+    }
+    release.current = drop
+    addEventListener('pointermove', move); addEventListener('pointerup', drop); addEventListener('pointercancel', drop)
+  }
   const under = (e: { point: THREE.Vector3 }) => countryAt(list, local.copy(e.point).sub(ground.position).applyQuaternion(inverse.copy(ground.turn).invert()).normalize(), seed)?.tile
   useEffect(() => { document.body.style.cursor = hot ? 'pointer' : ''; return () => { document.body.style.cursor = '' } }, [hot])
   const cut = board.kind === 'node' ? board.name.lastIndexOf(' ') : -1
+  const plated = useThree((s) => s.size.width >= 760) && focused && !wide && !!hot && platesOf(board, list, chosen).some((c) => c.key === hot.key)
   const spot = hot && list.find((c) => c.tile?.key === hot.key)
   return (
     <group ref={group}>
@@ -250,20 +324,23 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
         <mesh
           geometry={geometry} material={material}
           onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); const tile = under(e); travel(focused && tile ? { boardId: board.id, bodyId: tile.body.id } : { boardId: board.id }) } }}
-          onPointerMove={(e) => { e.stopPropagation(); setHot(under(e)) }} onPointerOut={() => setHot(undefined)}
+          onPointerDown={grab}
+          onPointerMove={(e) => { e.stopPropagation(); if (!spin.current.held) { setHot(under(e)); flow.held = true } }} onPointerOut={() => { setHot(undefined); flow.held = false }}
         />
-        {hot && spot && !hidden && <group position={toSphere(spot.u, spot.v).multiplyScalar(1.12)}><Tip tile={hot} /></group>}
+        {hot && spot && !hidden && !plated && <group position={toSphere(spot.u, spot.v).multiplyScalar(1.12)}><Tip tile={hot} /></group>}
       </group>
       <mesh geometry={smooth} material={air} scale={1.2} raycast={() => null} />
       {ratio !== undefined && <MemoryRing ratio={ratio} dead={dead} />}
       {board.machine?.cpuRatio !== undefined && !dead && <Satellites board={board} />}
+      {focused && !wide && <Plates board={board} list={list} ground={ground} chosen={chosen} hot={hot} setHot={setHot} />}
       {!hidden && (
         <Billboard>
           <Label center position={[0, -1.3, 0]} zIndexRange={[9, 0]}>
-            <button className="board-label planet" data-dead={dead || stranded} data-focus={focused} aria-label={board.name} onClick={() => travel({ boardId: board.id })}>
+            <button className="board-label planet" data-dead={dead || stranded} data-focus={focused} aria-label={board.name} onClick={() => travel({ boardId: board.id })} onPointerEnter={() => { flow.held = true }} onPointerLeave={() => { flow.held = false }}>
               {cut > 0 && <span>{board.name.slice(0, cut)}</span>}
               <b>{board.name.slice(cut + 1)}</b>
               <small data-high={!dead && ratio !== undefined && ratio > 0.85}>{dead ? 'stopped' : ratio !== undefined ? percent(ratio) : board.tiles.length}</small>
+              {attention > 0 && <em>{attention} to look at</em>}
             </button>
           </Label>
         </Billboard>
@@ -279,76 +356,116 @@ const Tip = ({ tile: { body, pods, bytes: used } }: { tile: Tile }) => (
   </Label>
 )
 
-const pole = new THREE.CylinderGeometry(0.02, 0.028, 1, 6).translate(0, 0.5, 0)
-const cloth = new THREE.PlaneGeometry(1.6, 1, 12, 5).translate(0.8, -0.5, 0)
-/** Dyed cloth with the print on top. Not hidden by the ground: near the edge of a planet it would be cut in half. */
-function cloths(print: THREE.Texture) {
-  const m = new THREE.MeshBasicMaterial({ map: print, transparent: true, side: THREE.DoubleSide, toneMapped: false, depthTest: false })
-  m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 ink=texture2D(map,vMapUv);diffuseColor.rgb=mix(diffuseColor.rgb,ink.rgb*.88,ink.a);') }
-  m.customProgramCacheKey = () => 'cloth'
-  return m
-}
-/** Flags are drawn over the ground, so the pointer must find them first too. */
-function onTop(this: THREE.Mesh, ray: THREE.Raycaster, hits: THREE.Intersection[]) {
-  const n = hits.length
-  THREE.Mesh.prototype.raycast.call(this, ray, hits)
-  for (const h of hits.slice(n)) h.distance = Math.max(0, h.distance - 8)
-}
-let waved = -1
-/** All flags share one cloth, so waving costs the same for one or for two hundred. */
-function wave(t: number) {
-  if (waved === t) return
-  waved = t
-  const p = cloth.getAttribute('position')
-  for (let i = 0; i < p.count; i++) { const x = p.getX(i); p.setZ(i, Math.sin(x * 4 - t * 4) * 0.07 * (x / 1.6)) }
-  p.needsUpdate = true
-}
 const streak = new THREE.CylinderGeometry(0.022, 0.002, 0.5, 5).translate(0, 0.25, 0)
-const from = new THREE.Vector3(), to = new THREE.Vector3(), normal = new THREE.Vector3(), parent = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
+const from = new THREE.Vector3(), to = new THREE.Vector3(), normal = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 
-/** The flag of an app stands in its country, and flies to another planet when the app moves. */
-function Flag({ tile, country, board, tall }: { tile: Tile; country: Country; board: string; tall: boolean }) {
-  const { body } = tile
+const PLATE = { at: 1.52, height: 46 }
+
+/** The largest apps get a plate; so does the chosen one, and whatever needs a look. */
+function platesOf(board: Board, list: Country[], chosen?: string): Country[] {
+  const first = (c: Country) => Number(c.tile!.body.id === chosen) * 4 + Number(needsAttention(c.tile!.body)) * 2
+  return list.filter((c) => c.tile).sort((a, b) => first(b) - first(a) || b.w * b.h - a.w * a.h).slice(0, board.capacity ? 12 : 16)
+}
+
+/**
+ * Names that stay still while the planet turns. Turning does not change how high a country is, so plates in order of
+ * height keep their lines level and apart. A line lets go when its country passes behind, and takes hold again.
+ */
+function Plates({ board, list, ground, chosen, hot, setHot }: { board: Board; list: Country[]; ground: Ground; chosen?: string; hot?: Tile; setHot: (t?: Tile) => void }) {
   const { travel } = useStore.getState()
-  const selected = useStore((s) => s.focus.bodyId === body.id)
+  const { width, height } = useThree((s) => s.size)
+  const room = width >= 760, gap = PLATE.height / closeUp(width, height).radius
+  const universe = useStore((s) => s.universe)
+  const shown = room ? platesOf(board, list, chosen).sort((a, b) => a.v - b.v || a.u - b.u) : []
+  const columns = [shown.filter((_, i) => i % 2 === 0), shown.filter((_, i) => i % 2 === 1)]
+  const plates = columns.flatMap((column, side) => {
+    const y = column.map((c) => -c.v * 2 * 0.86 * 1.12)
+    // Push apart those that would touch, then bring the column back to the middle.
+    for (let i = 1; i < y.length; i++) y[i] = Math.min(y[i], y[i - 1] - gap)
+    const low = y[y.length - 1] ?? 0, shift = Math.max(0, -1.12 - low)
+    for (let i = 0; i < y.length; i++) y[i] += shift
+    for (let i = y.length - 2; i >= 0; i--) y[i] = Math.max(y[i], y[i + 1] + gap)
+    return column.map((c, i) => ({ country: c, tile: c.tile!, x: side ? PLATE.at : -PLATE.at, y: y[i] }))
+  })
+  const lines = useMemo(() => {
+    const g = new THREE.BufferGeometry(), n = 16 * 4
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)).setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4), 4))
+    return g
+  }, [])
+  const dots = useRef<THREE.InstancedMesh>(null), face = useRef<THREE.Group>(null)
+  useDispose(lines)
+  useFrame(({ camera }) => {
+    if (!face.current) return
+    // In the plane that faces the viewer.
+    face.current.quaternion.copy(camera.quaternion)
+    inverse.copy(camera.quaternion).invert().multiply(ground.turn)
+    const p = lines.getAttribute('position') as THREE.BufferAttribute, c = lines.getAttribute('color') as THREE.BufferAttribute
+    plates.forEach(({ country, tile, x, y }, i) => {
+      const at = toSphere(country.u, country.v, local).multiplyScalar(1.04).applyQuaternion(inverse), on = tile.body.id === chosen || tile.key === hot?.key
+      // Only on its own side, so that lines do not cross the whole planet.
+      const near = on ? 1 : THREE.MathUtils.smoothstep(at.x * Math.sign(x), -0.2, 0.1)
+      const hold = near * THREE.MathUtils.smoothstep(at.z, 0.05, 0.35) * (on ? 1 : chosen || hot ? 0.12 : 0.6), bend = Math.sign(x) * 1.36
+      tint.set(on ? LIME : '#dfe8ff')
+      const put = (k: number, px: number, py: number, pz: number, a: number) => { p.setXYZ(i * 4 + k, px, py, pz); c.setXYZW(i * 4 + k, tint.r, tint.g, tint.b, a) }
+      put(0, x, y, 0, on ? 1 : 0.35); put(1, bend, y, 0, Math.max(hold, on ? 0.6 : 0.15)); put(2, bend, y, 0, hold); put(3, at.x, at.y, at.z, hold)
+      dummy.position.copy(at)
+      dummy.scale.setScalar(hold * (on ? 0.024 : 0.015) + 1e-5)
+      dummy.updateMatrix()
+      dots.current?.setMatrixAt(i, dummy.matrix)
+    })
+    lines.setDrawRange(0, plates.length * 4)
+    p.needsUpdate = c.needsUpdate = true
+    if (dots.current) { dots.current.count = plates.length; dots.current.instanceMatrix.needsUpdate = true }
+  })
+  return (
+    <group ref={face}>
+      <lineSegments geometry={lines} frustumCulled={false} raycast={() => null} renderOrder={5}><lineBasicMaterial vertexColors transparent depthTest={false} depthWrite={false} toneMapped={false} /></lineSegments>
+      <instancedMesh ref={dots} args={[ball, undefined, 16]} frustumCulled={false} raycast={() => null} renderOrder={6}><meshBasicMaterial color="#ffffff" transparent depthTest={false} toneMapped={false} /></instancedMesh>
+      {plates.map(({ tile, x, y }) => {
+        const { body } = tile, related = !chosen || body.id === chosen || relatedTo(universe, chosen).has(body.id)
+        return (
+          <Label key={tile.key} position={[x, y, 0]} zIndexRange={[12, 0]}>
+            <button
+              className="plate" title={body.name} data-long={body.name.length > 18} data-side={x < 0 ? 'left' : 'right'} data-on={body.id === chosen || tile.key === hot?.key} data-faint={!related} data-status={body.status}
+              onClick={() => travel({ boardId: board.id, bodyId: body.id })} onPointerEnter={() => setHot(tile)} onPointerLeave={() => setHot(undefined)}
+            >
+              {body.icon ? <img src={body.icon} alt="" onError={(e) => { e.currentTarget.style.display = 'none' }} /> : <i style={{ background: tile.color }} />}
+              <span>{body.name}<small>{body.status === 'down' || body.status === 'degraded' ? body.status : tile.bytes ? bytes(tile.bytes) : body.facts[0]?.value}</small></span>
+            </button>
+          </Label>
+        )
+      })}
+    </group>
+  )
+}
+const tint = new THREE.Color()
+
+/** What happens at the place of an app: smoke, shooting stars, a change of state, and the flight to another planet. */
+function Site({ tile, country, board }: { tile: Tile; country: Country; board: string }) {
+  const { body } = tile
   const here = useStore((s) => s.focus.boardId === board)
-  const wide = useWide()
   const anywhere = useStore((s) => !!s.focus.boardId)
-  const muted = useStore((s) => s.filter ? !matches(body, s.filter) : !!s.focus.bodyId && s.focus.bodyId !== body.id && !relatedTo(s.universe, s.focus.bodyId).has(body.id))
-  const [hot, setHot] = useState(false)
-  const group = useRef<THREE.Group>(null), flag = useRef<THREE.Group>(null), ship = useRef<THREE.Mesh>(null), trouble = useRef<THREE.Group>(null), meteor = useRef<THREE.Mesh>(null), wavefront = useRef<THREE.Mesh>(null)
-  const span = Math.sqrt(country.w * 2.3 * country.h * 1.72 * Math.max(0.2, toSphere(country.u, country.v).z))
-  // Flags are a fraction of the planet; from afar only those that need a look are shown.
-  const size = THREE.MathUtils.clamp(span * 0.5, 0.07, 0.2)
-  const dark = body.status === 'dormant'
-  const print = useDispose(useMemo(() => size > 0.105 ? printTop(2.7, 1.69, body.name, body.icon, '#ffffff', 2) : printTop(1.5, 0.94, body.name, body.icon, '#ffffff', 2), [body.name, body.icon, size > 0.105]))
-  const back = useMemo(() => new THREE.Color(country.color).lerp(new THREE.Color('#0a0d18'), dark ? 0.86 : 0.84), [country.color, dark])
-  // A simulation breaks so much at once that flags would only hide it.
-  const attention = useStore((s) => !s.impact) && needsAttention(body)
-  const down = body.status === 'down'
-  const fabric = useDispose(useMemo(() => cloths(print), [print]))
-  useEffect(() => { fabric.color.set(selected ? '#3f5a00' : attention && !here ? (down ? '#b3200f' : '#a85c00') : back) }, [fabric, selected, back, attention, here, down])
+  const calmly = useStore((s) => !s.impact)
+  const group = useRef<THREE.Group>(null), ship = useRef<THREE.Mesh>(null), trouble = useRef<THREE.Group>(null), meteor = useRef<THREE.Mesh>(null), wavefront = useRef<THREE.Mesh>(null)
   const seed = hash(tile.key)
   const flight = useRef({ board, start: -10, from: new THREE.Vector3() }), last = useRef(new THREE.Vector3())
-  const shown = useRef(0), change = useRef({ status: body.status, at: -10 })
+  const change = useRef({ status: body.status, at: -10 })
   const restarted = useMemo(() => restartedToday(body), [body])
   const anchor = `${body.id}@${board}`
   useEffect(() => () => { anchors.delete(anchor) }, [anchor])
-  useEffect(() => { if (hot) document.body.style.cursor = 'pointer'; return () => { document.body.style.cursor = '' } }, [hot])
-  useFrame(({ clock, camera }, dt) => {
+  useFrame(({ clock }) => {
     const g = group.current, ground = grounds.get(board)
-    if (!g || !ground || !flag.current) return
+    if (!g || !ground) return
     const now = clock.elapsedTime, calm = reducedMotion(), f = flight.current
-    if (!calm) wave(now)
     if (f.board !== board) {
       f.board = board
       f.from.copy(last.current)
       // One after another, as a scheduler would place them.
       f.start = calm ? -10 : now + 0.9 + (seed % 100) / 40
     }
-    normal.copy(toSphere(country.u, country.v)).applyQuaternion(ground.turn)
+    toSphere(country.u, country.v, normal).applyQuaternion(ground.turn)
     to.copy(normal).multiplyScalar(ground.scale * 1.02).add(ground.position)
-    const p = THREE.MathUtils.clamp((now - f.start) / FLIGHT, 0, 1), flying = p < 1 && now - f.start < FLIGHT && f.start > 0
+    const p = THREE.MathUtils.clamp((now - f.start) / FLIGHT, 0, 1), flying = p < 1 && f.start > 0
     if (flying) {
       const k = THREE.MathUtils.smootherstep(p, 0, 1)
       from.copy(g.position)
@@ -364,18 +481,9 @@ function Flag({ tile, country, board, tall }: { tile: Tile; country: Country; bo
       last.current.copy(to)
     }
     if (ship.current) ship.current.visible = flying && p > 0
-    const facing = normal.dot(from.subVectors(camera.position, to).normalize()) > 0.02
-    const visible = !flying && facing && !muted && ground.scale > 0.05 && ((here && (tall || attention || selected)) || hot || ((!anywhere || wide) && attention))
-    shown.current += (Number(visible) - shown.current) * ease(6, dt)
-    flag.current.visible = shown.current > 0.02
-    const s = (here ? size : Math.max(size, 0.3)) * shown.current * (selected ? 1.45 : hot ? 1.2 : 1)
-    flag.current.scale.setScalar(Math.max(0.001, s))
-    // The cloth faces the viewer, or names would be unreadable half the time.
-    const c = flag.current.children[1]
-    c.quaternion.copy(parent.copy(g.quaternion).invert().multiply(camera.quaternion))
     let at = anchors.get(anchor)
     if (!at) anchors.set(anchor, (at = new THREE.Vector3()))
-    at.copy(normal).multiplyScalar(ground.scale * size * (selected ? 1.5 : 1)).add(to)
+    at.copy(to)
     // A wave leaves the country when the state of the app changes while you watch.
     if (change.current.status !== body.status) change.current = { status: body.status, at: now }
     if (wavefront.current) {
@@ -398,18 +506,9 @@ function Flag({ tile, country, board, tall }: { tile: Tile; country: Country; bo
   })
   return (
     <group ref={group}>
-      <group ref={flag}>
-        <mesh geometry={pole} raycast={() => null}><meshStandardMaterial color="#e9e3d6" /></mesh>
-        <group position={[0, 1, 0]}>
-          <mesh geometry={cloth} raycast={onTop} onPointerMove={(e) => e.stopPropagation()} onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); travel({ boardId: board, bodyId: body.id }) } }} onPointerOver={(e) => { e.stopPropagation(); setHot(true) }} onPointerOut={() => setHot(false)}>
-            <primitive object={fabric} attach="material" />
-          </mesh>
-        </group>
-        {hot && <group position={[0.8, 1.35, 0]}><Tip tile={tile} /></group>}
-      </group>
       <mesh ref={ship} geometry={streak} visible={false} scale={[6, 3.2, 6]} raycast={() => null}><meshBasicMaterial color={tile.color} toneMapped={false} /></mesh>
       <mesh ref={wavefront} visible={false} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]} raycast={() => null}><ringGeometry args={[0.9, 1, 48]} /><meshBasicMaterial color={statusColor[body.status]} transparent depthWrite={false} side={THREE.DoubleSide} /></mesh>
-      {down && (attention || here) && <group ref={trouble}>{[0, 1, 2, 3, 4].map((i) => <sprite key={i} raycast={() => null}><spriteMaterial map={cloudTexture()} color={i % 2 ? '#7a625a' : '#ff6a2a'} transparent depthWrite={false} /></sprite>)}</group>}
+      {body.status === 'down' && (calmly || here) && <group ref={trouble}>{[0, 1, 2, 3, 4].map((i) => <sprite key={i} raycast={() => null}><spriteMaterial map={cloudTexture()} color={i % 2 ? '#7a625a' : '#ff6a2a'} transparent depthWrite={false} /></sprite>)}</group>}
       {restarted && <mesh ref={meteor} geometry={streak} scale={0.55} visible={false} raycast={() => null}><meshBasicMaterial color="#ffc27a" toneMapped={false} /></mesh>}
     </group>
   )
@@ -419,6 +518,13 @@ function Flag({ tile, country, board, tall }: { tile: Tile; country: Country; bo
 function Pointer() {
   const last = useRef(0)
   useFrame(({ clock, events }) => { if (clock.elapsedTime - last.current > 0.15) { last.current = clock.elapsedTime; events.update?.() } })
+  return null
+}
+
+/** Moves the planets round the star. They wait while you visit one or point at one. */
+function Orbits({ paused }: { paused: boolean }) {
+  useEffect(() => { flow.held = false }, [paused])
+  useFrame((_, dt) => { if (!paused && !flow.held && !reducedMotion() && useStore.getState().phase !== 'intro') flow.time += Math.min(dt, 0.1) })
   return null
 }
 
@@ -433,20 +539,19 @@ function World() {
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, countries(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
   if (!layout) return null
   const near = !!focus && !wide
-  // Names of the largest only: the rest answer when pointed at, and are all in the list.
-  const tall = new Set([...maps].flatMap(([id, list]) => { const board = view.boards.find((b) => b.id === id)!; return [...list].filter((c) => c.tile).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, board.capacity ? 9 : 16).map((c) => c.key) }))
   return (
     <>
       <color attach="background" args={['#020308']} />
       <Rig space={space} focus={near ? focus : undefined} />
       <CameraLight />
       <Pointer />
+      <Orbits paused={near || view.host?.status === 'down'} />
       <Sky />
       {!near && space.orbits.map((o, i) => <Ellipse key={i} {...o} color="#9fb4ff" opacity={0.16} />)}
       {space.border && !near && <Ellipse {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
       {view.host && space.sun > 0 && <Sun space={space} />}
       {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} list={maps.get(b.id) ?? []} order={i} />)}
-      {view.boards.flatMap((b) => (maps.get(b.id) ?? []).flatMap((c) => (c.tile ? [<Flag key={c.key} tile={c.tile} country={c} board={b.id} tall={tall.has(c.key)} />] : [])))}
+      {view.boards.flatMap((b) => (maps.get(b.id) ?? []).flatMap((c) => (c.tile ? [<Site key={c.key} tile={c.tile} country={c} board={b.id} />] : [])))}
       <Cables color={LIME} />
       <Effects bloom={0.7} threshold={0.85} />
     </>

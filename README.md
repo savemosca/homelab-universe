@@ -5,7 +5,7 @@ See where everything in a homelab runs, how much room it takes, and what happens
 ![A demo homelab as planets around their host](docs/planets.jpg)
 
 The physical machine is a sun, and what runs on it goes round it inside the dashed line, the control plane
-closest. Every node is a planet, and every
+closest and fastest. They wait while you point at one or visit it. Every node is a planet, and every
 app is a country on it.
 
 | Sign | Means |
@@ -15,12 +15,14 @@ app is a country on it.
 | Sea, and the gap in the ring | free memory; the ring turns amber above 85% |
 | Grey land with towers | memory used by the system and the node agents |
 | Colour | purpose; apps with the same purpose are neighbours |
-| Red or amber flag on a planet seen from afar | an app that is down or degraded |
+| Amber count under a planet | apps on it that are down or degraded |
+| Speed at which a planet turns | how busy its CPU is |
 | Smoke | down |
 | Shooting star | restarted in the last 24 hours |
 | Craft in orbit | more apps, more craft; more CPU, more speed |
 
-Close to a planet the largest apps fly a flag with their name. Point at any country to read the others.
+Close to a planet the names of the largest apps stand still beside it, each tied to its country by a line that follows as the
+planet turns. Choose one and the planet turns it to the front and stops. Drag the planet to turn it yourself. Point at any country to read the others.
 
 Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
@@ -64,7 +66,8 @@ to return to the whole picture.
 | `/` or `⌘K` | search by name, node, share, address or status |
 
 The music is written by the app while it plays (`src/core/music.ts`): wide and slow over the whole picture, busier close to a
-machine, dark during a simulated failure. Browsers let it start at the first click. Volume, CRT and theme are under Appearance.
+machine, dark during a simulated failure. Five pieces
+take turns; pick one under Appearance. Browsers let it start at the first click. Volume, CRT and theme are under Appearance.
 
 ## What the data comes from
 
