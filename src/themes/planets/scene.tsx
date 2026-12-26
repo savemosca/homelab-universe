@@ -58,7 +58,7 @@ function Sky() {
       void main(){float a=h(position),b=h(position.zxy);float l=max(color.r,max(color.g,color.b));
         vC=color*(1.-.45*step(.7,b)*(.5+.5*sin(uTime*(.8+a*2.6)+a*40.)));
         gl_PointSize=uScale*(1.5+1.4*smoothstep(.5,1.6,l));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*smoothstep(.5,.25,r)*1.35,1.);}',
+    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*(1.-smoothstep(.25,.5,r))*1.35,1.);}',
   }), []))
   const clouds = useMemo(() => {
     const r = seeded(21)
@@ -178,7 +178,7 @@ function MemoryRing({ ratio, dead }: { ratio: number; dead: boolean }) {
     vertexShader: 'varying vec2 vP;void main(){vP=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: `uniform float uRatio,uTime;uniform vec3 uColor;varying vec2 vP;
       void main(){float r=length(vP),w=fwidth(r);float a=atan(vP.x,vP.y)/6.28318;a=a<0.?a+1.:a;
-        float band=smoothstep(1.2-w,1.2,r)*smoothstep(1.262+w,1.262,r),thin=smoothstep(1.225-w,1.225,r)*smoothstep(1.237+w,1.237,r);
+        float band=smoothstep(1.2-w,1.2,r)*(1.-smoothstep(1.262,1.262+w,r)),thin=smoothstep(1.225-w,1.225,r)*(1.-smoothstep(1.237,1.237+w,r));
         float on=step(a,uRatio);float run=pow(max(0.,sin((a*3.-uTime*.12)*6.28318)),12.);
         gl_FragColor=vec4(mix(vec3(.5,.6,.8),uColor*(1.+run*.9),on),mix(thin*.4,band,on));
         #include <colorspace_fragment>
@@ -358,7 +358,7 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
         {/* A planet still slides a little under the pointer while it stops: a click opens what the tip names. */}
         <mesh
           geometry={geometry} material={material}
-          onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); const tile = hot ?? under(e); travel(focused && tile ? { boardId: board.id, bodyId: tile.body.id } : { boardId: board.id }) } }}
+          onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); const tile = spot?.tile ?? under(e); travel(focused && tile ? { boardId: board.id, bodyId: tile.body.id } : { boardId: board.id }) } }}
           onPointerDown={grab}
           onPointerMove={(e) => { e.stopPropagation(); if (!spin.current.held) { setHot(under(e)); flow.held = true } }} onPointerOut={() => { setHot(undefined); flow.held = false }}
         />
@@ -547,7 +547,7 @@ function Site({ tile, country, board }: { tile: Tile; country: Country; board: s
     }
     // Work that has just been seen, for as long as it is news.
     const beat = recent.get(body.id)
-    if (beat && beat.at !== act?.at && performance.now() - beat.at < 5000 && !calm && (here || !anywhere)) setAct(beat)
+    if (beat && beat.at !== act?.at && performance.now() >= beat.at && performance.now() - beat.at < 5000 && !calm && (here || !anywhere)) setAct(beat)
     if (storm.current) {
       const [flash, ...clouds] = storm.current.children as THREE.Mesh[], beat = (now * 0.9 + seed) % 5
       // Two quick strokes, then dark for a while.

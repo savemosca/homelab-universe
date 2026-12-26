@@ -39,7 +39,7 @@ const parts = ['postgresql', 'postgres', 'mariadb', 'mysql', 'mongodb', 'mongo',
 /** Words that say what a thing does, not what it is. */
 const plain = new Set('agent api apps bootstrap bridge cert controller create default dns edge embeddings exporter file frontend image infrastructure manager media metrics monitoring movie network node operator primary proxy secondary server speaker subtitle sync system web webhook worker'.split(' '))
 
-const slugOf = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const slugOf = (text: string) => text.slice(0, 100).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 export function candidates(body: Body): string[] {
   const workload = slugOf(body.id.split('/').pop()!), name = slugOf(body.name), out: string[] = []

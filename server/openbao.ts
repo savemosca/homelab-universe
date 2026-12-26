@@ -37,7 +37,7 @@ export function openbao(config: NonNullable<Config['openbao']>) {
     async read(path: string): Promise<Secret> {
       const [mount, ...name] = path.split('/')
       const { data } = await call(`${mount}/data/${name.join('/')}`)
-      if (!data?.data) throw new Error(`OpenBao has no ${path}`)
+      if (!data?.data) throw new Error('the secret is not in OpenBao')
       return { data: data.data, version: String(data.metadata?.version ?? 0) }
     },
   }

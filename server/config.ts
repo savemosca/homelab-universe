@@ -32,8 +32,10 @@ const schema = z.strictObject({
   vsphere: z.strictObject({
     url: z.url({ protocol: /^https$/ }), system: id, runsOn: id.optional(),
     /** Secret with `username` and `password`, written as mount/path. */
-    secret: text.regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'Expected mount/path'),
-  }).optional(),
+    secret: text.regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'Expected mount/path').optional(),
+    /** Or a folder with the files `username` and `password`. */
+    credentialsDir: text.optional(),
+  }).refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
   openbao: z.strictObject({
     url: z.url({ protocol: /^https$/ }), keychain: text.optional(), tokenFile: text.optional(),
   }).refine(o => !o.keychain !== !o.tokenFile, 'Expected either keychain or tokenFile').optional(),
@@ -45,7 +47,7 @@ const schema = z.strictObject({
     from: id, to: id, kind: z.enum(['runs-on', 'shares-storage', 'depends-on']), label: text.optional(),
   })).default([]),
 }).superRefine(({ systems, kubernetes: k, vsphere, openbao }, ctx) => {
-  if (vsphere && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'vsphere takes its credentials from openbao' })
+  if (vsphere?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'vsphere takes its credentials from openbao' })
   if (vsphere && !systems.some(s => s.id === vsphere.system))
     ctx.addIssue({ code: 'custom', path: ['vsphere', 'system'], message: 'Unknown system ID' })
   function unique(values: string[], field: string) {

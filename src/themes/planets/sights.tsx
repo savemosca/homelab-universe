@@ -50,7 +50,7 @@ export function Rings({ count, close }: { count: number; close: boolean }) {
     vertexShader: vertex,
     fragmentShader: `uniform float uBands,uTime;varying vec3 vP;
       void main(){float r=length(vP.xy),x=(r-1.24)/.5;if(x<0.||x>1.)discard;float b=x*uBands,i=floor(b),f=fract(b);
-        float h=fract(sin(i*12.9898)*43758.5453);float band=smoothstep(.02,.16,f)*smoothstep(.98,.8,f);
+        float h=fract(sin(i*12.9898)*43758.5453);float band=smoothstep(.02,.16,f)*(1.-smoothstep(.8,.98,f));
         float a=atan(vP.y,vP.x)/6.28318;float run=pow(max(0.,sin((a+h-uTime*(.02+h*.03))*6.28318)),40.);
         vec3 c=mix(vec3(.28,.55,.78),vec3(.93,.84,.68),h);
         gl_FragColor=vec4(c*(.75+h*.35)+run*.7,band*(.42+h*.4));
@@ -69,7 +69,7 @@ export function Aurora({ load }: { load: number }) {
     vertexShader: vertex,
     fragmentShader: `uniform float uLoad,uTime;varying vec3 vP;
       void main(){vec3 d=normalize(vP);float a=atan(d.x,d.z);float w=.8+.05*sin(a*3.+uTime*.5)+.03*sin(a*7.-uTime*.8);
-        float y=abs(d.y),band=smoothstep(w-.07,w,y)*smoothstep(w+.14,w,y);
+        float y=abs(d.y),band=smoothstep(w-.07,w,y)*(1.-smoothstep(w,w+.14,y));
         float rays=.55+.45*sin(a*38.+sin(a*5.+uTime)*4.);
         vec3 c=mix(vec3(.2,1.,.6),vec3(.75,.35,1.),smoothstep(w,w+.12,y));
         gl_FragColor=vec4(c*band*rays*uLoad*1.5,1.);}`,
@@ -130,7 +130,7 @@ export function Lamps({ places }: { places: THREE.Vector3[] }) {
     uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `uniform float uTime,uScale;varying float vL;void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
       vL=.35+.65*pow(.5+.5*sin(uTime*(1.1+a*.7)+a*40.),6.);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(46.*uScale,uScale*length(modelMatrix[0].xyz)*300./-m.z);}`,
-    fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*smoothstep(1.,.6,r)+exp(-r*24.);gl_FragColor=vec4(vec3(1.,.93,.6)*g*vL*1.5,1.);}',
+    fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*(1.-smoothstep(.6,1.,r))+exp(-r*24.);gl_FragColor=vec4(vec3(1.,.93,.6)*g*vL*1.5,1.);}',
   }), []))
   const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places), [places]))
   useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })

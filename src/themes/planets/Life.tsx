@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { coresOf, working, type Pulse } from '../../core/pulse.ts'
@@ -14,20 +14,29 @@ const sailShape = () => (sails ??= mergeGeometries([0, 1, 2, 3].map((i) => new T
 const cartShape = new THREE.BoxGeometry(0.02, 0.014, 0.03)
 const dummy = new THREE.Object3D(), spin = new THREE.Matrix4(), hub = new THREE.Matrix4().makeTranslation(0, 0.8, 0.27), a = new THREE.Vector3(), b = new THREE.Vector3(), tint = new THREE.Color()
 
+/** Colours change with what is lit, not with every frame. */
+function usePaint(mesh: RefObject<THREE.InstancedMesh | null>, count: number, color: (i: number) => THREE.Color) {
+  useEffect(() => {
+    if (!mesh.current) return
+    for (let i = 0; i < count; i++) mesh.current.setColorAt(i, color(i))
+    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
+  })
+}
+
 /** Windmills turn when a job has run in the last ten minutes. */
 export function Sails({ movers, list, lit }: { movers: Mover[]; list: Country[]; lit: (country: number) => boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null), turn = useRef(0.4)
+  // Told again at every reading.
+  const on = useMemo(() => movers.map((m) => { const app = list[m.country]?.tile?.body; return !!app && working(app) }), [movers, list])
+  usePaint(mesh, movers.length, (i) => tint.setScalar(lit(movers[i].country) ? 1 : 0.2))
   useFrame((_, dt) => {
     if (!mesh.current) return
     if (!reducedMotion()) turn.current += Math.min(dt, 0.1) * 2.2
     movers.forEach((m, i) => {
-      const app = list[m.country]?.tile?.body
-      spin.makeRotationZ(app && working(app) ? turn.current + i : 0.4).premultiply(hub).premultiply(m.matrix)
+      spin.makeRotationZ(on[i] ? turn.current + i : 0.4).premultiply(hub).premultiply(m.matrix)
       mesh.current!.setMatrixAt(i, spin)
-      mesh.current!.setColorAt(i, tint.setScalar(lit(m.country) ? 1 : 0.2))
     })
     mesh.current.instanceMatrix.needsUpdate = true
-    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
   })
   return <instancedMesh key={movers.length} ref={mesh} args={[sailShape(), undefined, movers.length]} raycast={() => null} frustumCulled={false}><meshStandardMaterial flatShading roughness={0.8} /></instancedMesh>
 }
@@ -36,11 +45,12 @@ export function Sails({ movers, list, lit }: { movers: Mover[]; list: Country[];
 export function Carts({ roads, list, lit }: { roads: Road[]; list: Country[]; lit: (country: number) => boolean }) {
   const mesh = useRef<THREE.InstancedMesh>(null), way = useRef<number[]>([])
   const long = useMemo(() => roads.map((r) => r.points.slice(1).reduce((n, p, i) => n + p.distanceTo(r.points[i]), 0)), [roads])
+  const speed = useMemo(() => roads.map((r) => 0.035 + Math.min(0.2, 0.4 * [r.from, r.to].reduce((n, c) => n + (list[c]?.tile ? coresOf(list[c].tile!.body) : 0), 0))), [roads, list])
+  usePaint(mesh, roads.length * 2, (i) => tint.set(i % 2 ? '#ff7a4a' : '#ffffff').multiplyScalar(lit(roads[i >> 1].from) || lit(roads[i >> 1].to) ? 1 : 0.2))
   useFrame((_, dt) => {
     if (!mesh.current) return
     roads.forEach((r, i) => {
-      const cores = [r.from, r.to].reduce((n, c) => n + (list[c]?.tile ? coresOf(list[c].tile!.body) : 0), 0)
-      way.current[i] = (way.current[i] ?? i * 0.37) + (reducedMotion() ? 0 : (Math.min(dt, 0.1) * (0.035 + Math.min(0.2, cores * 0.4))) / Math.max(0.1, long[i]))
+      way.current[i] = (way.current[i] ?? i * 0.37) + (reducedMotion() ? 0 : (Math.min(dt, 0.1) * speed[i]) / Math.max(0.1, long[i]))
       for (let k = 0; k < 2; k++) {
         // One each way, there and back.
         const p = (way.current[i] + k) % 2, q = (p < 1 ? p : 2 - p) * (r.points.length - 1), n = Math.min(r.points.length - 2, Math.floor(q))
@@ -50,11 +60,9 @@ export function Carts({ roads, list, lit }: { roads: Road[]; list: Country[]; li
         dummy.lookAt(b.sub(a).add(dummy.position))
         dummy.updateMatrix()
         mesh.current!.setMatrixAt(i * 2 + k, dummy.matrix)
-        mesh.current!.setColorAt(i * 2 + k, tint.set(k ? '#ff7a4a' : '#ffffff').multiplyScalar(lit(r.from) || lit(r.to) ? 1 : 0.2))
       }
     })
     mesh.current.instanceMatrix.needsUpdate = true
-    if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
   })
   return <instancedMesh key={roads.length} ref={mesh} args={[cartShape, undefined, roads.length * 2]} raycast={() => null} frustumCulled={false}><meshStandardMaterial roughness={0.6} /></instancedMesh>
 }

@@ -3,7 +3,7 @@ import type { Config } from './config.ts'
 import { demo } from './demo.ts'
 import { inventory } from './collectors/inventory.ts'
 import { kubernetesCollector } from './collectors/kubernetes.ts'
-import { mergeMachines, vsphereCollector, type Machine } from './collectors/vsphere.ts'
+import { fileSecrets, mergeMachines, vsphereCollector, type Machine } from './collectors/vsphere.ts'
 import { openbao } from './openbao.ts'
 import { Catalogue } from './catalogue.ts'
 import { Icons } from './icons.ts'
@@ -41,7 +41,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     }
   }
 
-  const list = config?.vsphere && config.openbao && vsphereCollector(config.vsphere, openbao(config.openbao))
+  const list = config?.vsphere && vsphereCollector(config.vsphere, config.vsphere.credentialsDir ? fileSecrets : openbao(config.openbao!))
   let machines: Machine[] = []
   async function hypervisor(): Promise<SourceState> {
     const source = { id: 'vsphere', name: 'vSphere' }

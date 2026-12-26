@@ -134,7 +134,7 @@ export const useStore = create<State>((set, get) => ({
       if (text) changes.push({ id: ++noticeId, bodyId: b.id, status: b.status, text: `${b.name}: ${text}` })
     }
     if (previous) note(beats(previous, universe))
-    if (previous && !impact) for (const e of news(previous, universe)) useSky.getState().add(e)
+    if (previous && !impact && get().themeId === 'planets') for (const e of news(previous, universe)) useSky.getState().add(e)
     const next = derive(universe, impact?.source.id)
     set({ universe, ...next, connection: 'open', focus: valid(previous ? focus : parseHash(), next.view), notices: [...notices, ...changes].slice(-4) })
   },
@@ -203,4 +203,5 @@ export function connect(): () => void {
   return () => events.close()
 }
 
-export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+export const reducedMotion = () => still.matches

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { mapKubernetes, type Lists } from './collectors/kubernetes-map.ts'
 import { parseConfig } from './config.ts'
 import { allowedIcon, Icons } from './icons.ts'
+import { knownHost } from './index.ts'
+import { vsphereCollector } from './collectors/vsphere.ts'
 
 const config = parseConfig(`
 title: t
@@ -58,4 +60,32 @@ it('stops announcing an icon that the catalogue does not have', async () => {
     icons.publish([second])
     expect(second.icon).toBeUndefined()
   } finally { globalThis.fetch = original }
+})
+
+describe('vCenter', () => {
+  it('logs in once for all requests that wait', async () => {
+    let logins = 0, valid = ''
+    const real = globalThis.fetch
+    globalThis.fetch = (async (url: URL, init: RequestInit) => {
+      if (url.pathname === '/api/session') { logins++; valid = `s${logins}`; return Response.json(valid) }
+      if ((init.headers as Record<string, string>)['vmware-api-session-id'] !== valid) return new Response('', { status: 401 })
+      // The session ends between the list and the details.
+      if (url.pathname === '/api/vcenter/vm') { valid = 'gone'; return Response.json([1, 2, 3, 4, 5].map((i) => ({ vm: `vm-${i}`, name: `m${i}`, power_state: 'POWERED_ON' }))) }
+      return Response.json({ ip_address: '10.0.0.1' })
+    }) as typeof fetch
+    try {
+      const list = await vsphereCollector({ url: 'https://vc.example', system: 's', credentialsDir: '/x' }, { async renew() {}, async read() { return { data: { username: 'u', password: 'p' }, version: '1' } } })()
+      expect(list.every((m) => m.ip === '10.0.0.1')).toBe(true)
+      expect(logins).toBe(2)
+    } finally { globalThis.fetch = real }
+  })
+})
+
+describe('who may ask', () => {
+  it('answers to its own names and to addresses only', () => {
+    expect(['localhost:8420', '127.0.0.1:8420', '[::1]:8420', '10.42.1.7:8420'].every((h) => knownHost(h, ''))).toBe(true)
+    expect(knownHost('evil.example', '')).toBe(false)
+    expect(knownHost(undefined, '')).toBe(false)
+    expect(knownHost('universe.example', 'a.example, universe.example')).toBe(true)
+  })
 })

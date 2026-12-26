@@ -16,6 +16,7 @@ const glow = (fragment: string) => new THREE.ShaderMaterial({
   uniforms: { uTime: { value: 0 }, uPower: { value: 0 }, uColor: { value: new THREE.Color('#ffffff') } },
   vertexShader: 'varying vec2 vP;void main(){vP=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `uniform float uTime,uPower;uniform vec3 uColor;varying vec2 vP;
+    float sq(float x){return x*x;}
     float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
     float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
     void main(){vec3 c=vec3(0.);${fragment}gl_FragColor=vec4(max(vec3(0.),c)*uPower,1.);}`,
@@ -41,7 +42,7 @@ function hang(mesh: THREE.Mesh, dir: THREE.Vector3, along: THREE.Vector3, width:
 const COMET = `float x=(vP.x+.86)/1.86,y=vP.y;float head=length(vec2((vP.x+.86)*3.2,y));
   c+=vec3(.75,.95,1.)*(exp(-head*26.)*3.+exp(-head*7.)*.55);
   if(x>0.){float ion=exp(-abs(y)/(.012+x*.05))*exp(-x*2.4)*(.65+.35*n(vec2(x*16.-uTime*1.6,y*20.)));c+=vec3(.25,.6,1.)*ion*.85;
-  float bend=y-x*x*.75;float dust=exp(-pow(bend/(.03+x*.2),2.))*exp(-x*3.2)*smoothstep(0.,.04,x);c+=vec3(1.,.8,.52)*dust*.55*(.8+.2*n(vec2(x*9.,bend*26.)));}`
+  float bend=y-x*x*.75;float dust=exp(-sq(bend/(.03+x*.2)))*exp(-x*3.2)*smoothstep(0.,.04,x);c+=vec3(1.,.8,.52)*dust*.55*(.8+.2*n(vec2(x*9.,bend*26.)));}`
 function Comet({ age }: { age: () => number }) {
   const material = useGlow(COMET), mesh = useRef<THREE.Mesh>(null), camera = useThree((s) => s.camera)
   const path = useMemo(() => { const y = 0.72 + Math.random() * 0.15; return [towards(1.25, y - 0.1, camera, new THREE.Vector3()), towards(-0.8, y - Math.random() * 0.12, camera, new THREE.Vector3())] }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -62,7 +63,7 @@ function Comet({ age }: { age: () => number }) {
 const NOVA = `float r=length(vP),t=uTime;float flash=exp(-t*.42)*smoothstep(0.,.5,t);
   float cross=exp(-abs(vP.x)*70.)*exp(-abs(vP.y)*5.)+exp(-abs(vP.y)*70.)*exp(-abs(vP.x)*5.);
   c+=mix(vec3(1.),uColor,.45)*(exp(-r*34.)*3.2+exp(-r*8.)*.5+cross*.9)*flash;
-  float R=.1+.62*(1.-exp(-t*.16)),a=atan(vP.y,vP.x);float shell=exp(-pow((r-R*(.93+.14*n(vec2(a*2.2,3.))))/(.03+R*.06),2.));
+  float R=.1+.62*(1.-exp(-t*.16)),a=atan(vP.y,vP.x);float shell=exp(-sq((r-R*(.93+.14*n(vec2(a*2.2,3.))))/(.03+R*.06)));
   c+=mix(uColor*vec3(1.,.75,.5),vec3(.3,.45,1.),smoothstep(.2,.7,r))*shell*(.4+.6*n(vec2(a*7.,r*12.)))*smoothstep(.6,2.5,t)*exp(-t*.2)*.75;`
 function Nova({ age, color }: { age: () => number; color: string }) {
   const material = useGlow(NOVA), mesh = useRef<THREE.Mesh>(null), camera = useThree((s) => s.camera)
@@ -78,7 +79,7 @@ function Nova({ age, color }: { age: () => number; color: string }) {
   return <mesh ref={mesh} geometry={plane} material={material} raycast={() => null} frustumCulled={false} />
 }
 
-const STREAK = 'float x=vP.x*.5+.5;c+=mix(vec3(.55,.8,1.),vec3(1.),x)*exp(-abs(vP.y)*(5.+30.*(1.-x)))*pow(x,2.5)*smoothstep(1.,.97,x)*1.6;'
+const STREAK = 'float x=vP.x*.5+.5;c+=mix(vec3(.55,.8,1.),vec3(1.),x)*exp(-abs(vP.y)*(5.+30.*(1.-x)))*pow(x,2.5)*(1.-smoothstep(.97,1.,x))*1.6;'
 /** Shooting stars: now and then one, and many on the nights of a shower, all from the same point of the sky. */
 function Meteors({ often }: { often: number }) {
   const material = useGlow(STREAK), mesh = useRef<THREE.Mesh>(null), camera = useThree((s) => s.camera)
@@ -106,7 +107,7 @@ function Meteors({ often }: { often: number }) {
 }
 
 const GALAXY = `float r=length(vP),a=atan(vP.y,vP.x);float arms=.5+.5*cos(a*2.-log(r+.02)*5.);float dust=n(vP*9.+3.);
-  c+=mix(vec3(1.,.86,.66),uColor,smoothstep(0.,.5,r))*(exp(-r*13.)*1.1+exp(-r*4.2)*pow(arms,2.)*(.35+.65*dust)*.6)*smoothstep(1.,.6,r);`
+  c+=mix(vec3(1.,.86,.66),uColor,smoothstep(0.,.5,r))*(exp(-r*13.)*1.1+exp(-r*4.2)*sq(arms)*(.35+.65*dust)*.6)*(1.-smoothstep(.6,1.,r));`
 const galaxies: [THREE.Vector3Tuple, number, number, number, string][] = [[[0.34, -0.62, -0.72], 88, 34, 0.5, '#8fb4ff'], [[-0.12, -0.9, -0.42], 52, 40, 2.1, '#c7a4ff'], [[0.75, -0.55, -0.4], 46, 13, -0.6, '#9fe0ff'], [[-0.7, -0.6, -0.4], 60, 26, 1.2, '#ffb6d0']]
 /** Other galaxies, small and faint. They keep their places. */
 function Galaxies() {
@@ -121,7 +122,7 @@ function Galaxies() {
 
 /** Three orbits in one line, as seen from the star. */
 function Alignment({ ids, space, age }: { ids: string[]; space: Space; age: () => number }) {
-  const line = useMemo(() => new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0), glow('float x=vP.x*.5+.5;c+=vec3(1.,.82,.5)*(exp(-abs(vP.y)*14.)*1.1+exp(-abs(vP.y)*4.)*.25)*smoothstep(0.,.06,x)*smoothstep(1.,.7,x)*smoothstep(uTime,uTime-.15,x);')), [])
+  const line = useMemo(() => new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0.5, 0, 0), glow('float x=vP.x*.5+.5;c+=vec3(1.,.82,.5)*(exp(-abs(vP.y)*14.)*1.1+exp(-abs(vP.y)*4.)*.25)*smoothstep(0.,.06,x)*(1.-smoothstep(.7,1.,x))*(1.-smoothstep(uTime-.15,uTime,x));')), [])
   useEffect(() => () => { line.geometry.dispose(); (line.material as THREE.Material).dispose() }, [line])
   useFrame(() => {
     const at = ids.map((id) => space.planets.get(id)).filter((p) => !!p).map((p) => whereAt(p, flow.time))
@@ -181,7 +182,7 @@ function Probe({ space, age }: { space: Space; age: () => number }) {
 }
 
 const FLARE = `float r=length(vP-vec2(0.,-.55)),a=atan(vP.x,vP.y+.55);float R=.62*uTime;
-  float loop=exp(-pow((r-R)/(.035+.05*n(vec2(a*3.,uTime*3.))),2.))*smoothstep(1.75,1.2,abs(a));
+  float loop=exp(-sq((r-R)/(.035+.05*n(vec2(a*3.,uTime*3.)))))*(1.-smoothstep(1.2,1.75,abs(a)));
   c+=mix(vec3(1.,.35,.08),vec3(1.,.85,.5),loop)*loop*(.55+.75*n(vec2(a*6.-uTime*5.,r*8.)));`
 /** From time to time the star throws up an arch of fire. The harder the nodes work, the more often. */
 export function Flares({ radius }: { radius: number }) {
@@ -216,6 +217,8 @@ export function Heavens({ space, overview }: { space: Space; overview: boolean }
   const start = useRef(0), id = useRef(0), next = useRef({ probe: -1, line: -1, ask: 4 })
   if (event && id.current !== event.id) { id.current = event.id; start.current = clock.elapsedTime }
   const age = () => clock.elapsedTime - start.current
+  // Another theme shows none of this: do not keep it for later.
+  useEffect(() => () => useSky.setState({ event: undefined, queue: [] }), [])
   const shower = useMemo(() => showerOn(new Date()), [])
   const lined = (loose = false) => {
     const rings = space.orbits.map((o) => o.a), list = [...space.planets].flatMap(([pid, p]) => { if (!p.orbit) return []; const at = whereAt(p, flow.time); return [{ id: pid, ring: rings.indexOf(p.orbit.track.a), angle: Math.atan2(at.z, at.x) }] })

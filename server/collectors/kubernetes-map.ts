@@ -9,7 +9,7 @@ import { iconUrl } from '../icons.ts'
 type Resource = { metadata?: V1ObjectMeta }
 type Usage = { cpu?: string; memory?: string }
 type Backend = { name: string; namespace?: string; kind?: string; group?: string }
-type Route = Resource & { spec?: { hostnames?: string[]; rules?: { backendRefs?: Backend[] }[] } }
+type Route = Resource & { status?: { parents?: { conditions?: { type: string; status: string }[] }[] }; spec?: { hostnames?: string[]; rules?: { backendRefs?: Backend[] }[] } }
 export interface Lists {
   deployments?: V1Deployment[]
   statefulSets?: V1StatefulSet[]
@@ -157,6 +157,8 @@ function setHealth(body: Body, desired: number, ready: number, pods: V1Pod[]) {
 
 type App = { body: Body; labels?: Record<string, string>; workload: string; route?: Route }
 
+const resolved = (r: Route) => (r.status?.parents ?? []).some(p => p.conditions?.some(c => c.type === 'ResolvedRefs' && c.status === 'True'))
+
 function assignRoutes(apps: App[], routes: Route[], services: V1Service[]) {
   const selectors = new Map(services.map(s => [key(s), s.spec?.selector]))
   for (const route of routes) {
@@ -165,6 +167,8 @@ function assignRoutes(apps: App[], routes: Route[], services: V1Service[]) {
       for (const ref of rule.backendRefs ?? []) {
         if (ref.group || (ref.kind && ref.kind !== 'Service')) continue
         const namespace = ref.namespace ?? ns(route)
+        // Into another namespace only if the gateway confirms that it was allowed there.
+        if (namespace !== ns(route) && !resolved(route)) continue
         const matchLabels = selectors.get(namespace + '/' + ref.name)
         for (const app of apps)
           if (app.body.namespace === namespace && matches({ matchLabels }, app.labels)) candidates.add(app)
@@ -175,8 +179,8 @@ function assignRoutes(apps: App[], routes: Route[], services: V1Service[]) {
   }
   for (const { body, workload, route } of apps) {
     const annotations = route?.metadata?.annotations
-    body.name = annotations?.['gethomepage.dev/name'] || body.name
-    body.description = annotations?.['gethomepage.dev/description']
+    body.name = annotations?.['gethomepage.dev/name']?.slice(0, 100) || body.name
+    body.description = annotations?.['gethomepage.dev/description']?.slice(0, 400)
     body.icon = iconUrl(annotations?.['gethomepage.dev/icon'] || workload)
     const host = route?.spec?.hostnames?.[0]
     if (host) body.url = 'https://' + host
@@ -214,7 +218,7 @@ export function mapKubernetes(lists: Lists, config: Config) {
     ...(lists.daemonSets ?? []).map(r =>
       ({ r, kind: 'DaemonSet', desired: r.status?.desiredNumberScheduled ?? 0, ready: r.status?.numberReady ?? 0 })),
   ]
-  const used = new Set<string>()
+  const used = new Set<string>(), podsIn = Map.groupBy(lists.pods ?? [], ns)
   for (const { r, kind, desired, ready } of workloads) {
     if (ignored(r)) continue
     const body = base(r, system(r))
@@ -222,7 +226,7 @@ export function mapKubernetes(lists: Lists, config: Config) {
     if (used.has(body.id)) body.id += '.' + kind.toLowerCase()
     used.add(body.id)
     const template = r.spec?.template
-    const pods = (lists.pods ?? []).filter(p => ns(p) === ns(r) && p.status?.phase !== 'Succeeded'
+    const pods = (podsIn.get(ns(r)) ?? []).filter(p => p.status?.phase !== 'Succeeded'
       && matches(r.spec?.selector, p.metadata?.labels) && owns(kind, r, p))
     if (kind === 'DaemonSet') body.perNode = true
     body.moons = pods.map(p => moon(p, metrics.get(key(p))))

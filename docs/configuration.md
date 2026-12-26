@@ -53,4 +53,13 @@ one of two places, and is fetched for each request and not kept:
 
 One policy is all the token needs: `path "secret/data/vsphere/reader" { capabilities = ["read"] }`.
 
+Without `openbao`, set `vsphere.credentialsDir` instead of `vsphere.secret`: a folder with the files `username` and `password`, the way
+Kubernetes mounts a Secret.
+
 A login refused by vCenter is not repeated until the secret changes, so a wrong password cannot lock the account.
+
+## Container
+
+`docker build -t homelab-universe .` The image runs as user 1000, reads `/config/universe.yaml` and listens on 8420. Set `ALLOWED_HOSTS` to the
+names it is reached by, separated by commas; requests for other names are refused. It has no login of its own and shows addresses and versions,
+so let only your gateway reach it. In a cluster it uses its service account, which needs `list` on what the table above names.

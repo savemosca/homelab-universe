@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { Body, Link } from '../../shared/universe.ts'
 import type { Config } from '../config.ts'
 import type { SecretStore } from '../openbao.ts'
@@ -47,9 +50,20 @@ export function mergeMachines(bodies: Body[], machines: Machine[], { system, run
 
 const PAUSE = 60000, DETAILS = 10 * 60000
 
+/** Credentials as two files, `username` and `password`, the way Kubernetes mounts a Secret. Read again at every login. */
+export const fileSecrets: SecretStore = {
+  async renew() {},
+  async read(folder) {
+    const [username, password] = await Promise.all(['username', 'password'].map(f => readFile(join(folder, f), 'utf8').then(t => t.trim())))
+      .catch(() => { throw new Error('no vCenter credentials in the folder') })
+    return { data: { username, password }, version: createHash('sha256').update(`${username}\n${password}`).digest('hex') }
+  },
+}
+
 /** Reads the virtual machines, and nothing else. The session is reused until vCenter drops it. */
 export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets: SecretStore) {
-  let session: string | undefined
+  const source = (config.credentialsDir ?? config.secret)!
+  let session: string | undefined, entering: Promise<string> | undefined
   /** Version of the credentials that vCenter refused: using them again could lock the account. */
   let refused: string | undefined
   let quiet = { until: 0, reason: '' }
@@ -57,21 +71,23 @@ export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets
   const call = (path: string, init: RequestInit) => fetch(new URL(path, config.url), { ...init, redirect: 'error', signal: AbortSignal.timeout(10000) })
     .catch(() => { throw new Error('vCenter is not answering') })
   async function login() {
-    const { data: { username, password }, version } = await secrets.read(config.secret)
-    if (!username || !password) throw new Error(`${config.secret} needs username and password`)
-    if (version === refused) throw new Error('login refused; waiting for new credentials in OpenBao')
+    const { data: { username, password }, version } = await secrets.read(source)
+    if (!username || !password) throw new Error('the vCenter credentials are incomplete')
+    if (version === refused) throw new Error('login refused; waiting for new credentials')
     const reply = await call('/api/session', { method: 'POST', headers: { authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}` } })
     if (reply.ok) return await reply.json() as string
     if (reply.status !== 401) throw new Error(`login answered ${reply.status}`)
     refused = version
-    throw new Error('login refused; waiting for new credentials in OpenBao')
+    throw new Error('login refused; waiting for new credentials')
   }
   async function get(path: string) {
     for (let attempt = 0; ; attempt++) {
-      session ??= await login()
-      const reply = await call(path, { headers: { 'vmware-api-session-id': session } })
+      // One login for all who wait: several with a wrong password would lock the account.
+      if (!session) session = await (entering ??= login().finally(() => { entering = undefined }))
+      const mine = session
+      const reply = await call(path, { headers: { 'vmware-api-session-id': mine } })
       if (reply.status !== 401 || attempt) return reply
-      session = undefined
+      if (session === mine) session = undefined
     }
   }
   /** Address and system as told by the tools inside a machine; asked for rarely, they hardly change. */
@@ -91,7 +107,11 @@ export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets
       const reply = await get('/api/vcenter/vm')
       if (!reply.ok) throw new Error(`the list of machines answered ${reply.status}`)
       const machines = (await reply.json() as Machine[]).filter(m => !internal.test(m.name))
-      return await Promise.all(machines.map(m => describe(m).catch(() => m)))
+      const there = new Set(machines.map(m => m.vm)), out: Machine[] = [...machines], left = [...machines.keys()]
+      for (const vm of guests.keys()) if (!there.has(vm)) guests.delete(vm)
+      // A few at a time.
+      await Promise.all([1, 2, 3, 4].map(async () => { for (let i; (i = left.shift()) !== undefined;) out[i] = await describe(machines[i]).catch(() => machines[i]) }))
+      return out
     } catch (error) {
       quiet = { until: Date.now() + PAUSE, reason: error instanceof Error ? error.message : 'unknown error' }
       throw error

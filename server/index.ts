@@ -1,6 +1,8 @@
 import type { ServerResponse } from 'node:http'
 import { watchFile } from 'node:fs'
+import { isIP } from 'node:net'
 import { resolve } from 'node:path'
+import { constants, createGzip, type Gzip } from 'node:zlib'
 import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import { configFile, loadConfig } from './config.ts'
@@ -14,6 +16,18 @@ const policy = [
   "object-src 'none'", "base-uri 'self'",
 ].join('; ')
 
+/** Each watcher costs memory, and nobody has this many windows open. */
+const MAX_WATCHERS = 100
+
+/**
+ * Names this server answers to. Without the check, any web page could point a name of its own at this address and read
+ * the inventory through the visitor's browser. An address cannot be faked that way.
+ */
+export function knownHost(header: string | undefined, allowed = process.env.ALLOWED_HOSTS ?? '') {
+  const host = (header ?? '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase()
+  return host === 'localhost' || isIP(host) > 0 || allowed.toLowerCase().split(',').some((name) => !!name.trim() && name.trim() === host)
+}
+
 declare module 'fastify' {
   interface FastifyInstance {
     /** Continues with another config, without dropping anyone who is watching. */
@@ -24,18 +38,23 @@ declare module 'fastify' {
 export async function buildServer(config?: Config) {
   const app = Fastify({ exposeHeadRoutes: false, routerOptions: { maxParamLength: 1024 } })
   let store = snapshots(config)
-  const clients = new Set<ServerResponse>()
+  const clients = new Map<ServerResponse, Gzip | undefined>()
   const event = (value: Universe) => `event: universe\ndata: ${JSON.stringify(value)}\n\n`
+  function send(stream: ServerResponse, zip: Gzip | undefined, text: string) {
+    if (stream.writableNeedDrain || zip?.writableNeedDrain) return void stream.destroy()
+    if (!zip) return void stream.write(text)
+    zip.write(text)
+    zip.flush()
+  }
   function broadcast(text: string) {
-    for (const stream of clients) {
-      if (stream.writableNeedDrain) stream.destroy()
-      else stream.write(text)
-    }
+    for (const [stream, zip] of clients) send(stream, zip, text)
   }
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('Content-Security-Policy', policy)
     reply.header('X-Content-Type-Options', 'nosniff')
+    reply.header('Referrer-Policy', 'no-referrer')
+    if (!knownHost(request.headers.host)) return reply.code(421).send()
     if (request.method !== 'GET') return reply.code(405).header('Allow', 'GET').send()
   })
   app.get('/api/universe', async (_, reply) => reply.header('Cache-Control', 'no-store').send(store.current))
@@ -46,20 +65,28 @@ export async function buildServer(config?: Config) {
     return reply.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'self'; sandbox")
       .type(image.type).send(image.data)
   })
-  app.get('/api/events', (_, reply) => {
+  app.get('/api/events', (request, reply) => {
+    if (clients.size >= MAX_WATCHERS) return void reply.code(503).header('Retry-After', '30').send()
     reply.hijack()
-    const stream = reply.raw
+    const stream = reply.raw, packed = /\bgzip\b/.test(String(request.headers['accept-encoding'] ?? ''))
     stream.writeHead(200, {
       'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform',
-      'X-Accel-Buffering': 'no',
+      'X-Accel-Buffering': 'no', Vary: 'Accept-Encoding', ...packed && { 'Content-Encoding': 'gzip' },
     })
-    clients.add(stream)
-    stream.once('close', () => clients.delete(stream))
-    stream.write(event(store.current))
+    // A reading is ten times smaller packed. Flushed each time, so that it arrives at once.
+    const zip = packed ? createGzip({ level: 5, finishFlush: constants.Z_SYNC_FLUSH }) : undefined
+    zip?.pipe(stream)
+    clients.set(stream, zip)
+    stream.once('close', () => { clients.delete(stream); zip?.destroy() })
+    send(stream, zip, event(store.current))
   })
 
   if (process.env.NODE_ENV === 'production') {
-    await app.register(fastifyStatic, { root: resolve('dist') })
+    await app.register(fastifyStatic, {
+      root: resolve('dist'), preCompressed: true, cacheControl: false,
+      // Names in assets/ carry a hash of what is inside; everything else is asked for again.
+      setHeaders: (reply, path) => reply.header('Cache-Control', path.includes('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache'),
+    })
     app.setNotFoundHandler((request, reply) => {
       if (/^\/api(?:[/?]|$)/.test(request.url) || !request.headers.accept?.includes('text/html'))
         return reply.code(404).send()
@@ -67,14 +94,21 @@ export async function buildServer(config?: Config) {
     })
   }
   const publish = (snapshot: Universe) => broadcast(event(snapshot))
-  app.decorate('replaceConfig', async (next: Config) => {
+  // In turn: a slow start of an older config must not end after a newer one.
+  let turn: Promise<unknown> = Promise.resolve()
+  app.decorate('replaceConfig', (next: Config) => {
+    const done = turn.then(() => replace(next))
+    turn = done.catch(() => {})
+    return done
+  })
+  async function replace(next: Config) {
     const fresh = snapshots(next)
     await fresh.start(publish)
     const old = store
     store = fresh
     publish(fresh.current)
     await old.stop()
-  })
+  }
   let heartbeat: NodeJS.Timeout
   app.addHook('onReady', async () => {
     await store.start(publish)
@@ -82,7 +116,7 @@ export async function buildServer(config?: Config) {
   })
   app.addHook('preClose', async () => {
     clearInterval(heartbeat)
-    for (const stream of clients) stream.end()
+    for (const [stream, zip] of clients) (zip ?? stream).end()
     await store.stop()
   })
   return app

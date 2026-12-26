@@ -45,7 +45,21 @@ async function download(url: string): Promise<Image | undefined> {
 
 export class Icons {
   private upstream = new Map<string, string>()
-  private cache = new Map<string, { expires: number; image: Promise<Image | undefined> }>()
+  private cache = new Map<string, { expires: number; bytes: number; image: Promise<Image | undefined> }>()
+  private held = 0
+  private active = 0
+  private waiting: (() => void)[] = []
+
+  /** A few downloads at a time. */
+  private async fetch(url: string) {
+    if (this.active >= 8) await new Promise<void>((go) => this.waiting.push(go))
+    else this.active++
+    try { return await download(url) } finally { const next = this.waiting.shift(); if (next) next(); else this.active-- }
+  }
+  private drop(url: string) {
+    this.held -= this.cache.get(url)?.bytes ?? 0
+    this.cache.delete(url)
+  }
 
   /** Catalogue names that turned out not to exist, so that browsers stop asking. */
   private missing = new Map<string, number>()
@@ -72,12 +86,20 @@ export class Icons {
     if (!url) return
     const cached = this.cache.get(url)
     if (cached && cached.expires > Date.now()) return cached.image
-    this.cache.delete(url)
-    if (this.cache.size >= 256) this.cache.delete(this.cache.keys().next().value!)
-    const entry = { expires: Date.now() + 3600000, image: download(url).catch(() => undefined) }
+    this.drop(url)
+    if (this.cache.size >= 512) this.drop(this.cache.keys().next().value!)
+    const entry = { expires: Date.now() + 3600000, bytes: 0, image: this.fetch(url).catch(() => undefined) }
     this.cache.set(url, entry)
     void entry.image.then(image => {
-      if (image) return void this.missing.delete(url)
+      if (image) {
+        this.missing.delete(url)
+        if (this.cache.get(url) !== entry) return
+        entry.bytes = image.data.length
+        this.held += entry.bytes
+        for (const old of this.cache.keys()) { if (this.held <= 24 * 1024 ** 2) break; if (old !== url) this.drop(old) }
+        return
+      }
+      for (const [old, until] of this.missing) if (until < Date.now()) this.missing.delete(old)
       entry.expires = Date.now() + 60000
       this.missing.set(url, Date.now() + 600000)
     })

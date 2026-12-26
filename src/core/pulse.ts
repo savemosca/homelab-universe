@@ -23,6 +23,7 @@ export function beats(before: Universe, now: Universe): Beat[] {
 export const recent = new Map<string, { kind: Pulse; at: number }>()
 /** Jobs often finish at the same minute; one after another they can be followed. */
 export function note(list: Beat[], now = performance.now()) {
+  for (const [id, { at }] of recent) if (now - at > 10000) recent.delete(id)
   list.forEach(({ bodyId, kind }, i) => recent.set(bodyId, { kind, at: now + i * 1200 }))
 }
 
