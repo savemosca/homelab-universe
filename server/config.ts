@@ -19,6 +19,8 @@ const schema = z.strictObject({
   title: text,
   refreshSeconds: z.number().positive().max(2147483).default(15),
   iconHosts: z.array(text.toLowerCase()).default([]),
+  /** Where icons written as a path, such as /icons/app.png, are served: the address of Homepage. */
+  iconBase: z.url({ protocol: /^https$/ }).optional(),
   kubernetes: z.strictObject({
     enabled: z.boolean().default(true),
     kubeconfig: text.transform(path => path === '~' ? homedir() :

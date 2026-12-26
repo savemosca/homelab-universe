@@ -48,6 +48,9 @@ export function mergeMachines(bodies: Body[], machines: Machine[], { system, run
   return { bodies: added, links }
 }
 
+/** WINDOWS_SERVER_2025 and RHEL_9_64, as people write them. */
+export const systemName = (id?: string) => id && !/^OTHER/.test(id) ? id.replace(/_64$/, '').replace(/^RHEL/, 'RED_HAT').split('_').map(w => w[0] + w.slice(1).toLowerCase()).join(' ') : undefined
+
 const PAUSE = 60000, DETAILS = 10 * 60000
 
 /** Credentials as two files, `username` and `password`, the way Kubernetes mounts a Secret. Read again at every login. */
@@ -67,7 +70,7 @@ export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets
   /** Version of the credentials that vCenter refused: using them again could lock the account. */
   let refused: string | undefined
   let quiet = { until: 0, reason: '' }
-  const guests = new Map<string, { at: number; ip?: string; os?: string }>()
+  const guests = new Map<string, { at: number; on: boolean; ip?: string; os?: string }>()
   const call = (path: string, init: RequestInit) => fetch(new URL(path, config.url), { ...init, redirect: 'error', signal: AbortSignal.timeout(10000) })
     .catch(() => { throw new Error('vCenter is not answering') })
   async function login() {
@@ -93,10 +96,14 @@ export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets
   /** Address and system as told by the tools inside a machine; asked for rarely, they hardly change. */
   async function describe(m: Machine) {
     const old = guests.get(m.vm)
-    if (m.power_state === 'POWERED_ON' && (!old || Date.now() - old.at > DETAILS)) {
-      const reply = await get(`/api/vcenter/vm/${encodeURIComponent(m.vm)}/guest/identity`)
-      const guest = reply.ok ? await reply.json() as { ip_address?: string; full_name?: { default_message?: string } } : {}
-      guests.set(m.vm, { at: Date.now(), ip: guest.ip_address, os: guest.full_name?.default_message })
+    const on = m.power_state === 'POWERED_ON'
+    if (!old || old.on !== on || Date.now() - old.at > DETAILS) {
+      const path = `/api/vcenter/vm/${encodeURIComponent(m.vm)}`, reply = on ? await get(`${path}/guest/identity`) : undefined
+      const guest = reply?.ok ? await reply.json() as { ip_address?: string; full_name?: { default_message?: string } } : {}
+      let os = guest.full_name?.default_message
+      // One that is off, or has no tools, cannot tell: then what it was made for.
+      if (!os) { const made = await get(path); os = made.ok ? systemName((await made.json() as { guest_OS?: string }).guest_OS) : undefined }
+      guests.set(m.vm, { at: Date.now(), on, ip: guest.ip_address ?? (on ? undefined : old?.ip), os })
     }
     return { ...m, ip: guests.get(m.vm)?.ip, os: guests.get(m.vm)?.os }
   }

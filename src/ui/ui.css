@@ -88,8 +88,8 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
 .sheet[open] { display: flex; }
 .sheet::backdrop { background: color-mix(in srgb, var(--shade) 66%, transparent); }
 .sheet-body { flex: 1; display: flex; flex-direction: column; padding: 18px 20px 20px; }
-.sheet header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-.sheet h2 { margin: 0; font-size: 22px; }
+.sheet header { flex: none; display: flex; justify-content: space-between; align-items: center; margin: -18px -20px 12px; padding: 8px 8px 8px 20px; border-bottom: 1px solid var(--line); }
+.sheet h2 { margin: 0; font-size: 22px; line-height: 1; } .sheet .close { margin: 0; }
 .sheet input { flex: none; width: 100%; height: 48px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raise); font-size: 17px; }
 .results { list-style: none; margin: 10px 0 0; padding: 0; overflow-y: auto; }
 .results button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 0; border-radius: var(--radius); background: none; text-align: left; }
@@ -126,7 +126,7 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
   .board-label { font-size: 11px; padding: 1px; } .board-label.planet b { grid-column: 1 / -1; max-width: 66px; white-space: normal; text-align: center; line-height: 1.05; } .board-label em { font-size: 10px; } .board-label span, .board-label:not(.host) small, .board-label.host small { display: none; } .board-label.host { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
-.broad header { position: sticky; top: -18px; z-index: 1; margin: -18px -20px 0; padding: 18px 20px 8px; background: var(--bg); }
+.broad header { position: sticky; top: -18px; z-index: 1; background: var(--bg); }
 /* Moving about. */
 .moves { display: flex; gap: 6px; margin-bottom: 14px; } .moves button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--dim); font: 500 13px/1 var(--mono); } .moves button:hover { border-color: var(--accent); color: var(--ink); } .moves .out { margin-right: auto; min-width: 0; overflow: hidden; white-space: nowrap; } .moves svg { flex: none; }
 /* In the column of the panel, which makes room: over the scene it would hide names. */
@@ -180,3 +180,10 @@ html[data-idle]:has(.ui[data-bare='true']), html[data-idle]:has(.ui[data-bare='t
   .panel h1 { font-size: 24px; } .stats dd { font-size: 24px; } .stats { gap: 16px; margin-top: 10px; } .stats dt { font-size: 12px; } .panel p { font-size: 14px; margin-top: 6px; } .panel { padding-top: 0; }
   .tour span { display: none; } .board-label.sun.host { font-size: 10px; } .moves { margin-bottom: 8px; } .purposes button { font-size: 14px; } .sheet { max-height: calc(100dvh - 20px); }
 }
+/* White products of UniFi. As DARK in labels.ts. */
+img.icon[src$='on=dark'], .plate img[src$='on=dark'] { background: #2a3550; }
+/* The mark of a part, on the corner of the product's icon. */
+.badged { position: relative; display: inline-block; flex: none; overflow: visible !important; } .badged > img:first-child { display: block; width: 100%; height: 100%; }
+.plate .badged { width: 28px; height: 28px; margin-right: 3px; } .badged > img.badge, .plate .badged > img.badge { position: absolute; right: -24%; bottom: -20%; width: 62%; height: 62%; padding: 0; border-radius: 50%; background: #fbf8f0; box-shadow: 0 0 0 1.5px var(--bg); object-fit: contain; }
+.badged > img.badge[src*='mark'] { padding: 1px; }
+.marks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 18px; margin: 12px 0 0; padding: 0; list-style: none; } .marks li { display: flex; align-items: center; gap: 10px; font-size: 14px; } .marks img { flex: none; width: 22px; height: 22px; }

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 
 const PX = 84
-const PAPER = '#fbf8f0'
+const PAPER = '#fbf8f0', DARK = '#2a3550'
 const FONT = "'Figtree Variable', system-ui, sans-serif"
 
 const icons = new Map<string, Promise<HTMLImageElement | undefined>>()
@@ -11,7 +11,7 @@ function loadIcon(url: string) {
     icon = new Promise((resolve) => {
       const img = new Image()
       img.onload = () => resolve(img)
-      img.onerror = () => resolve(undefined)
+      img.onerror = () => { icons.delete(url); resolve(undefined) }
       img.src = url
     })
     icons.set(url, icon)
@@ -38,7 +38,7 @@ function fit(c: CanvasRenderingContext2D, name: string, w: number, h: number, ma
  * What is printed on a roof: the icon on a paper sticker with the name when it fits whole,
  * or else the icon or the initial alone. Drawn at the roof's own proportions.
  */
-export function printTop(w: number, d: number, name: string, icon: string | undefined, ink: string, sharp = 1): THREE.CanvasTexture {
+export function printTop(w: number, d: number, name: string, icon: string | undefined, ink: string, sharp = 1, badge?: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
   const W = Math.max(48, Math.round(w * PX)), H = Math.max(48, Math.round(d * PX))
   canvas.width = W * sharp; canvas.height = H * sharp
@@ -56,7 +56,7 @@ export function printTop(w: number, d: number, name: string, icon: string | unde
     c.fillStyle = ink; c.textAlign = align; c.textBaseline = 'middle'
     f.lines.forEach((l, i) => c.fillText(l, x, y + (i - (f.lines.length - 1) / 2) * f.size * 1.12))
   }
-  const draw = (img?: HTMLImageElement) => {
+  const draw = (img?: HTMLImageElement, mark?: HTMLImageElement) => {
     c.clearRect(0, 0, W, H)
     if (!img) {
       const f = fit(c, name, W - pad * 2, H - pad * 2, 34, 3)
@@ -77,16 +77,24 @@ export function printTop(w: number, d: number, name: string, icon: string | unde
         }
       }
       size = Math.min(size, 150); if (!wide || x !== pad) x = (W - size) / 2
-      c.fillStyle = PAPER
+      c.fillStyle = icon?.endsWith('on=dark') ? DARK : PAPER
       c.beginPath(); c.roundRect(x, y, size, size, size * 0.22); c.fill()
       const inner = size * 0.74, k = Math.min(inner / (img.naturalWidth || inner), inner / (img.naturalHeight || inner))
       const iw = (img.naturalWidth || inner) * k, ih = (img.naturalHeight || inner) * k
       c.drawImage(img, x + (size - iw) / 2, y + (size - ih) / 2, iw, ih)
+      if (mark) {
+        // What this part of the product does, on the corner of the sticker.
+        const r = size * 0.24, cx = x + size - r * 0.8, cy = y + size - r * 0.8
+        const m = Math.min(r * 1.8 / (mark.naturalWidth || 1), r * 1.8 / (mark.naturalHeight || 1)), mw = (mark.naturalWidth || 1) * m, mh = (mark.naturalHeight || 1) * m
+        c.fillStyle = PAPER
+        c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.fill()
+        c.drawImage(mark, cx - mw / 2, cy - mh / 2, mw, mh)
+      }
     }
     texture.needsUpdate = true
   }
   draw()
-  if (icon) void loadIcon(icon).then((img) => { if (img && !gone) draw(img) })
+  if (icon) void Promise.all([loadIcon(icon), badge ? loadIcon(badge) : undefined]).then(([img, mark]) => { if (img && !gone) draw(img, mark) })
   void document.fonts.load(`700 20px 'Figtree Variable'`).then(() => { if (!gone && !icon) draw() })
   return texture
 }

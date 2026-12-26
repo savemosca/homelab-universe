@@ -5,6 +5,7 @@ import type { Body } from '../../shared/universe.ts'
 import type { Board } from '../core/arrange.ts'
 import { ago, aside, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Impact } from '../core/impact.ts'
+import { BodyPicture } from './Icon.tsx'
 import { beside, bySize, isBare, restartedToday, useStore, type Filter } from '../core/store.ts'
 import { stay, toursOf, type TourMode } from '../core/tour.ts'
 import { themeById, themes } from '../themes/index.ts'
@@ -17,13 +18,7 @@ const about = __ABOUT__
 
 const Arrow = () => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
 
-function Icon({ body }: { body: Body }) {
-  const [failed, setFailed] = useState(false)
-  useEffect(() => setFailed(false), [body.icon])
-  return body.icon && !failed
-    ? <img className="icon" src={body.icon} alt="" onError={() => setFailed(true)} />
-    : <span className="icon letter" aria-hidden="true">{body.name[0]}</span>
-}
+const Icon = ({ body }: { body: Body }) => <BodyPicture className="icon" body={body}><span className="icon letter" aria-hidden="true">{body.name[0]}</span></BodyPicture>
 
 const StatusDot = ({ status }: { status: Body['status'] }) => <i className="dot" data-status={status} />
 
@@ -485,10 +480,13 @@ const moves = matchMedia('(hover: none)').matches ? [
   ['F and M', 'Full screen; music.'],
 ]
 
+const marks = [['worker', 'Does the work in the background'], ['api', 'Answers other programs'], ['schedule', 'Starts work at set times'], ['webhook', 'Is called when something happens'], ['metrics', 'Measures'], ['alert', 'Warns'], ['setup', 'Prepares the rest'], ['control', 'Steers the rest'], ['agent', 'Runs on every machine'], ['server', 'The server behind it'], ['auth', 'Checks who comes in'], ['search', 'Indexes and finds'], ['sync', 'Passes data on'], ['clean', 'Tidies up'], ['sandbox', 'Closed off, to try things']]
+
 function Legend({ groups }: { groups: LegendGroup[] }) {
   return (
     <Sheet title="Legend" wide>
       <section className="signs"><h3>Getting around</h3><dl className="keys">{moves.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
+      <section className="signs"><h3>Marks on icons</h3><p className="fine">A part has the icon of its product and a mark for what it does. A database is marked with its own logo.</p><ul className="marks">{marks.map(([m, text]) => <li key={m}><img src={`/icons/parts/${m}.svg`} alt="" />{text}</li>)}</ul></section>
       {groups.map((g) => (
         <section className="signs" key={g.title}>
           <h3>{g.title}</h3>

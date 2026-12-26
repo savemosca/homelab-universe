@@ -6,7 +6,7 @@ import { kubernetesCollector } from './collectors/kubernetes.ts'
 import { fileSecrets, mergeMachines, vsphereCollector, type Machine } from './collectors/vsphere.ts'
 import { fileKey, mergeUnifi, unifiCollector, type Unifi } from './collectors/unifi.ts'
 import { openbao } from './openbao.ts'
-import { Catalogue } from './catalogue.ts'
+import { Catalogue, PRODUCTS } from './catalogue.ts'
 import { Icons } from './icons.ts'
 
 type Cluster = { bodies: Body[]; links: Link[]; message?: string }
@@ -21,7 +21,7 @@ function describe(error: unknown): string {
 export const catalogue = new Catalogue()
 
 export function snapshots(config?: Config, collect = config && kubernetesCollector(config)) {
-  const icons = new Icons(config?.iconHosts, catalogue)
+  const icons = new Icons([...config?.iconHosts ?? [], ...[config?.iconBase, config?.unifi && PRODUCTS].flatMap(u => u ? [new URL(u).hostname] : [])], catalogue)
   let last: { time: number; data: Cluster } | undefined
   let pending: Promise<Universe> | undefined
   let current: Universe
@@ -57,7 +57,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
   const ask = config?.unifi && unifiCollector(config.unifi, config.unifi.credentialsDir ? fileKey : openbao(config.openbao!))
   let wires: Unifi | undefined
   async function network(): Promise<SourceState> {
-    const { data, error } = await ask!()
+    const [{ data, error }] = await Promise.all([ask!(), catalogue.loadProducts()])
     wires = data
     return { id: 'unifi', name: 'UniFi', ok: !error, message: error?.message }
   }
@@ -91,7 +91,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     if (unifi && config.unifi) {
       sources.push(unifi)
       if (wires) {
-        const found = mergeUnifi(bodies, wires, config.unifi)
+        const found = mergeUnifi(bodies, wires, config.unifi, id => catalogue.product(id))
         for (const b of found.bodies) if (!ids.has(b.id)) { ids.add(b.id); bodies.push(b) }
         extra.push(...found.links)
       }

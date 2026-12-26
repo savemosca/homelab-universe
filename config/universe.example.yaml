@@ -3,6 +3,8 @@ title: My homelab
 refreshSeconds: 15
 # Icons load from cdn.jsdelivr.net only. Name any other host you trust.
 # iconHosts: [assets.example.com]
+# Where icons written as a path, such as /icons/app.png, are served. Usually your Homepage.
+# iconBase: https://homepage.example.com
 
 # Remove this section for inventory only. Enable after setting up list access.
 kubernetes:

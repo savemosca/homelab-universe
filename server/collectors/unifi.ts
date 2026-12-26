@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Body, Link, Traffic } from '../../shared/universe.ts'
 import type { Config } from '../config.ts'
+import type { Product } from '../catalogue.ts'
 import type { SecretStore } from '../openbao.ts'
 
 type Settings = NonNullable<Config['unifi']>
@@ -9,7 +10,7 @@ type Rates = Record<string, unknown>
 
 /** Only what is used of the long answers of UniFi. */
 export interface UnifiDevice {
-  mac: string; name?: string; model?: string; type?: string; ip?: string; state?: number; version?: string; upgradable?: boolean
+  mac: string; name?: string; model?: string; sysid?: number; type?: string; ip?: string; state?: number; version?: string; upgradable?: boolean
   'system-stats'?: { cpu?: string; mem?: string; uptime?: string }; general_temperature?: number
   uplink?: { uplink_mac?: string; uplink_device_name?: string; uplink_remote_port?: number; type?: string; speed?: number } & Rates
 }
@@ -37,7 +38,7 @@ function age(seconds: number) {
  * Adds the devices of UniFi, and gives networks and devices their clients and traffic. No client gets a body: they are
  * counted where they are plugged in. What the config already names is completed, not repeated.
  */
-export function mergeUnifi(bodies: Body[], { devices, clients, networks }: Unifi, { system, gateway }: Pick<Settings, 'system' | 'gateway'>): { bodies: Body[]; links: Link[] } {
+export function mergeUnifi(bodies: Body[], { devices, clients, networks }: Unifi, { system, gateway }: Pick<Settings, 'system' | 'gateway'>, product: (sysid?: number) => Product | undefined = () => undefined): { bodies: Body[]; links: Link[] } {
   const added: Body[] = [], links: Link[] = []
   const blank = (id: string, name: string, kind: Body['kind']): Body => ({ id, systemId: system, kind, name, status: 'healthy', restarts: 0, moons: [], volumes: [], schedules: [], facts: [] })
   const tell = (b: Body, label: string, value: string | undefined) => { if (value && !b.facts.some(f => f.label === label)) b.facts.push({ label, value }) }
@@ -71,7 +72,9 @@ export function mergeUnifi(bodies: Body[], { devices, clients, networks }: Unifi
     if (d.state === 0) { b.status = 'down'; b.statusReason = 'UniFi has lost contact with it.' }
     else if (d.state !== 1) { b.status = 'degraded'; b.statusReason = 'UniFi is updating it, or setting it up.' }
     else if (b.status === 'unknown') b.status = 'healthy'
-    if (!old && kind) b.description = `${kind}${d.model ? `, model ${d.model}` : ''}.`
+    const made = product(d.sysid), model = made ? made.name.replace(/^(access point|switch|gateway) /i, '') : d.model && `model ${d.model}`
+    b.icon ??= made?.icon
+    if (!old && kind) b.description = `${kind}${model ? `, ${model}` : ''}.`
     // The gateway reports its address on the internet, which nobody needs to see.
     if (kind !== 'Gateway') tell(b, 'IP', d.ip)
     const { cpu, mem, uptime } = d['system-stats'] ?? {}

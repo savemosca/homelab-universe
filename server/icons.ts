@@ -1,8 +1,10 @@
 import { isIP } from 'node:net'
 import type { Body } from '../shared/universe.ts'
-import { Catalogue } from './catalogue.ts'
+import { partOf } from './parts.ts'
+import { Catalogue, PRODUCTS, roleOf, slugOf } from './catalogue.ts'
 
-export function iconUrl(icon: string): string | undefined {
+export function iconUrl(icon: string, base?: string): string | undefined {
+  if (/^\/[\w.-]+(\/[\w.-]+)*$/.test(icon)) return base && new URL(icon, base).href
   if (/^https?:\/\//i.test(icon)) return icon
   if (/^(mdi|si)-/.test(icon)) return
   const slug = icon.replace(/\.(png|svg)$/i, '')
@@ -31,6 +33,8 @@ async function download(url: string): Promise<Image | undefined> {
   if (!response.ok || !response.body || !type || !/^image\/[\w.+-]+$/.test(type)
     || Number(response.headers.get('content-length')) > limit) {
     await response.body?.cancel()
+    // Busy is not the same as absent.
+    if (response.status >= 500 || response.status === 429) throw new Error('not now')
     return
   }
   const chunks: Uint8Array[] = []
@@ -76,10 +80,34 @@ export class Icons {
       if (body.icon && allowedIcon(body.icon, this.hosts)) {
         this.upstream.set(body.id, body.icon)
         if ((this.missing.get(body.icon) ?? 0) > Date.now()) delete body.icon
-        else body.icon = '/api/icon/' + encodeURIComponent(body.id)
+        else body.icon = this.address(body.id)
       } else delete body.icon
     }
+    // The parts of a product carry its icon, with a mark: product-api that of Product, beside it.
+    // Cert-manager and VictoriaMetrics only sound like parts: what has a logo under its full name is a product.
+    const part = (b: Body) => (this.catalogue.named([b.id.split('/').pop()!.toLowerCase()]) ? undefined : partOf(b))
+    const wholes = bodies.filter((b) => b.kind === 'app' && b.icon && !part(b)).sort((a, b) => Number(!!b.url) - Number(!!a.url))
+    for (const body of bodies) {
+      const it = part(body), workload = body.id.split('/').pop()!
+      if (body.kind !== 'app' || (body.icon && !it)) continue
+      const whole = wholes.find((b) => b !== body && b.namespace === body.namespace && [slugOf(b.name), b.id.split('/').pop()!].some((n) => n.length > 3 && `${workload}-`.startsWith(`${n}-`)))
+      const base = whole ? this.upstream.get(whole.id) : it && this.catalogue.named(it.of)
+      if (it?.store) {
+        // Without its product a database is just that, and shows its own logo.
+        const own = this.upstream.get(body.id)
+        if (!base || !own || base === own) continue
+        this.upstream.set(`${body.id}#mark`, own)
+        body.badge = this.address(`${body.id}#mark`)
+      } else if (it && (base || body.icon)) body.badge = `/icons/parts/${it.mark}.svg`
+      if (!base) continue
+      this.upstream.set(body.id, base)
+      body.icon = this.address(body.id)
+    }
+    // Own pictures, for what has a task and no brand.
+    for (const body of bodies) if (!body.icon) { const role = roleOf(body); if (role) body.icon = role }
   }
+  /** Pictures of UniFi products are white, and say that they want a dark ground. */
+  private address(id: string) { return `/api/icon/${encodeURIComponent(id)}${this.upstream.get(id)?.startsWith(PRODUCTS) ? '?on=dark' : ''}` }
 
   get(id: string) {
     const url = this.upstream.get(id)
@@ -88,17 +116,21 @@ export class Icons {
     if (cached && cached.expires > Date.now()) return cached.image
     this.drop(url)
     if (this.cache.size >= 512) this.drop(this.cache.keys().next().value!)
-    const entry = { expires: Date.now() + 3600000, bytes: 0, image: this.fetch(url).catch(() => undefined) }
+    // A failure on the way says nothing about the icon: the old one stays, and it is asked for again soon.
+    let failed = false
+    const entry = { expires: Date.now() + 3600000, bytes: 0, image: this.fetch(url).catch(() => { failed = true; return cached?.image }) }
     this.cache.set(url, entry)
     void entry.image.then(image => {
       if (image) {
         this.missing.delete(url)
+        if (failed) entry.expires = Date.now() + 60000
         if (this.cache.get(url) !== entry) return
         entry.bytes = image.data.length
         this.held += entry.bytes
         for (const old of this.cache.keys()) { if (this.held <= 24 * 1024 ** 2) break; if (old !== url) this.drop(old) }
         return
       }
+      if (failed) { entry.expires = Date.now() + 5000; return }
       for (const [old, until] of this.missing) if (until < Date.now()) this.missing.delete(old)
       entry.expires = Date.now() + 60000
       this.missing.set(url, Date.now() + 600000)

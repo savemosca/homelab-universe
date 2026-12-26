@@ -14,6 +14,7 @@ import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedTod
 import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
 import { Effects } from '../crt/Effects.tsx'
+import { BodyPicture } from '../../ui/Icon.tsx'
 import type { ThemeScene } from '../types.ts'
 import { airMaterial, cloudTexture, glowTexture, planetMaterial, starMaterial } from './materials.ts'
 import { buildPlanet, light, survey, type Country, type Land, type Mover, type Road } from './planet.ts'
@@ -515,11 +516,11 @@ function Plates({ away, board, list, ground, chosen, hot, setHot }: { away: bool
         return (
           <Label key={tile.key} position={[x, y, 0]} zIndexRange={[12, 0]}>
             <button
-              className="plate" data-away={away} style={{ transitionDelay: away ? '0s' : `${i * 0.035}s` }} title={body.name} data-long={body.name.length > 18} data-side={x < 0 ? 'left' : 'right'} data-on={body.id === chosen || tile.key === hot?.key} data-faint={!related} data-status={body.status}
+              className="plate" data-away={away} style={{ transitionDelay: away ? '0s' : `${i * 0.035}s` }} title={body.name} data-long={body.name.length > (body.badge ? 15 : 18)} data-side={x < 0 ? 'left' : 'right'} data-on={body.id === chosen || tile.key === hot?.key} data-faint={!related} data-status={body.status}
               onClick={() => travel({ boardId: board.id, bodyId: body.id })} onPointerEnter={() => setHot(tile)} onPointerLeave={() => setHot(undefined)}
             >
-              {body.icon ? <img src={body.icon} alt="" onError={(e) => { e.currentTarget.style.display = 'none' }} /> : <i style={{ background: tile.color }} />}
-              <span>{body.name}<small>{body.status === 'down' || body.status === 'degraded' ? body.status : tile.bytes ? bytes(tile.bytes) : aside(body)}</small></span>
+              <BodyPicture body={body}><i style={{ background: tile.color }} /></BodyPicture>
+              <span>{body.name}{' '}<small>{body.status === 'down' || body.status === 'degraded' ? body.status : tile.bytes ? bytes(tile.bytes) : aside(body)}</small></span>
             </button>
           </Label>
         )

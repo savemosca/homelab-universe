@@ -159,7 +159,7 @@ type App = { body: Body; labels?: Record<string, string>; workload: string; rout
 
 const resolved = (r: Route) => (r.status?.parents ?? []).some(p => p.conditions?.some(c => c.type === 'ResolvedRefs' && c.status === 'True'))
 
-function assignRoutes(apps: App[], routes: Route[], services: V1Service[]) {
+function assignRoutes(apps: App[], routes: Route[], services: V1Service[], iconBase?: string) {
   const selectors = new Map(services.map(s => [key(s), s.spec?.selector]))
   for (const route of routes) {
     const candidates = new Set<App>()
@@ -181,7 +181,7 @@ function assignRoutes(apps: App[], routes: Route[], services: V1Service[]) {
     const annotations = route?.metadata?.annotations
     body.name = annotations?.['gethomepage.dev/name']?.slice(0, 100) || body.name
     body.description = annotations?.['gethomepage.dev/description']?.slice(0, 400)
-    body.icon = iconUrl(annotations?.['gethomepage.dev/icon'] || workload)
+    body.icon = iconUrl(annotations?.['gethomepage.dev/icon'] || workload, iconBase)
     const host = route?.spec?.hostnames?.[0]
     if (host) body.url = 'https://' + host
   }
@@ -255,7 +255,7 @@ export function mapKubernetes(lists: Lists, config: Config) {
     bodies.push(body)
     apps.push({ body, labels: template?.metadata?.labels, workload: name(r), template })
   }
-  assignRoutes(apps, lists.routes ?? [], lists.services ?? [])
+  assignRoutes(apps, lists.routes ?? [], lists.services ?? [], config.iconBase)
   // Machines of the config, by address.
   const places = new Map(config.systems.flatMap(s => s.bodies.flatMap(b => (b.kind !== 'network' && b.facts?.IP ? [[String(b.facts.IP), b.id] as const] : []))))
   const speakers = apps.map(({ body, labels, route, template }) => ({ id: body.id, namespace: body.namespace ?? '', labels, template, host: route?.spec?.hostnames?.[0]?.toLowerCase() }))

@@ -50,6 +50,8 @@ export interface Body {
   statusReason?: string
   /** Same-origin URL of an icon image. */
   icon?: string
+  /** For a part of a product, whose icon it carries: a small picture of what this part does. */
+  badge?: string
   /** Where the user opens it. */
   url?: string
   namespace?: string

@@ -237,7 +237,7 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
   const edges = useMemo(() => (look.flat ? new THREE.EdgesGeometry(box) : undefined), [box, look.flat])
   const wall = useMemo(() => (look.flat ? undefined : parapet(w, d)), [w, d, look.flat])
   const skin = useMemo(() => (look.flat ? undefined : facade(seed, look.window)), [seed, look])
-  const top = useMemo(() => printTop(w, d, body.name, body.icon, look.ink), [w, d, body.name, body.icon, look.ink])
+  const top = useMemo(() => printTop(w, d, body.name, body.icon, look.ink, 1, body.badge), [w, d, body.name, body.icon, body.badge, look.ink])
   useEffect(() => () => { box.dispose(); edges?.dispose(); wall?.dispose() }, [box, edges, wall])
   useEffect(() => () => skin?.material.dispose(), [skin])
   useEffect(() => () => top.dispose(), [top])
