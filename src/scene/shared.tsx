@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, type ComponentProps } from 'react'
 import * as THREE from 'three'
 import { panelSize } from '../core/layout.ts'
 import { hash } from '../core/random.ts'
-import { isBare, reducedMotion, relatedTo, useStore } from '../core/store.ts'
+import { roomLeft, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import { lasting, plan, voyage, type View } from './voyage.ts'
 import { bend, unbend } from '../themes/crt/signal.ts'
 
@@ -13,13 +13,51 @@ import { bend, unbend } from '../themes/crt/signal.ts'
 export const labels = { current: null as unknown as HTMLDivElement }
 
 const spot = new THREE.Vector3()
-const onGlass = (el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) => {
+/** Where something in the scene is seen, in pixels of the window. */
+export const onGlass = (el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) => {
   spot.setFromMatrixPosition(el.matrixWorld).project(camera)
   const [x, y] = bend(spot.x, spot.y)
   return [((x + 1) * size.width) / 2, ((1 - y) * size.height) / 2]
 }
 /** HTML at a place in the scene, also when the picture is bent by the tube. */
 export const Label = (props: ComponentProps<typeof Html>) => <Html portal={labels} calculatePosition={onGlass} className="label-anchor" {...props} />
+
+/** A finger is less steady than a mouse, and hides what it aims at. */
+let finger = false
+addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch' }, { passive: true, capture: true })
+/** How far a press may slide, in pixels, and still count as one. */
+export const slack = () => (finger ? 16 : 6)
+
+/**
+ * Taps on small things that move. What counts is what was nearest when the finger came down, a little way off included:
+ * by the time it is lifted, the browser would find something else there, or nothing.
+ */
+export function useTaps(pick: ((x: number, y: number) => (() => void) | undefined) | undefined) {
+  const latest = useRef(pick)
+  latest.current = pick
+  useEffect(() => {
+    const PRESS = 700
+    let down: { id: number; x: number; y: number; at: number; act: () => void } | undefined, swallow = 0
+    const start = (e: PointerEvent) => {
+      const first = e.pointerType === 'touch' && e.isPrimary, on = e.target as Element
+      const act = first && (on instanceof HTMLCanvasElement || labels.current?.contains(on)) ? latest.current?.(e.clientX, e.clientY) : undefined
+      down = act && { id: e.pointerId, x: e.clientX, y: e.clientY, at: performance.now(), act }
+      swallow = 0
+    }
+    const end = (e: PointerEvent) => {
+      const d = down
+      down = undefined
+      if (!d || d.id !== e.pointerId || performance.now() - d.at > PRESS || Math.hypot(e.clientX - d.x, e.clientY - d.y) > slack()) return
+      swallow = performance.now() + 500
+      d.act()
+    }
+    const cancel = () => { down = undefined }
+    // The click that the browser makes of the same tap comes after, and would choose again.
+    const click = (e: MouseEvent) => { if (performance.now() < swallow) { swallow = 0; e.preventDefault(); e.stopPropagation() } }
+    addEventListener('pointerdown', start, true); addEventListener('pointerup', end, true); addEventListener('pointercancel', cancel, true); addEventListener('click', click, true)
+    return () => { removeEventListener('pointerdown', start, true); removeEventListener('pointerup', end, true); removeEventListener('pointercancel', cancel, true); removeEventListener('click', click, true) }
+  }, [])
+}
 
 /** Names lie over the scene: a drag, a turn or a zoom that starts on one must still reach it. */
 export function passThrough(layer: HTMLElement) {
@@ -30,20 +68,31 @@ export function passThrough(layer: HTMLElement) {
     dragged = false
     canvas()?.dispatchEvent(new PointerEvent('pointerdown', e))
   })
-  addEventListener('pointermove', (e) => { if (e.buttons && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) dragged = true })
+  addEventListener('pointermove', (e) => { if (e.buttons && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > slack()) dragged = true })
   layer.addEventListener('click', (e) => { if (dragged && e.detail) { e.preventDefault(); e.stopPropagation() } }, true)
   layer.addEventListener('contextmenu', (e) => e.preventDefault())
   layer.addEventListener('wheel', (e) => { e.preventDefault(); canvas()?.dispatchEvent(new WheelEvent('wheel', e)) }, { passive: false })
 }
 
 /** Pointer events that hit what is seen under the pointer. */
-export const pointer = (store: RootStore) => ({
-  ...events(store),
-  compute(event: { offsetX: number; offsetY: number }, state: ReturnType<RootStore['getState']>) {
-    state.pointer.set(...unbend((event.offsetX / state.size.width) * 2 - 1, 1 - (event.offsetY / state.size.height) * 2))
-    state.raycaster.setFromCamera(state.pointer, state.camera)
-  },
-})
+export const pointer = (store: RootStore) => {
+  const all = events(store), click = all.handlers!.onClick
+  // Fiber lets a click on empty space slide by 2 pixels only. For a finger, a tap within the slack did not slide at all.
+  const onClick = (e: Event) => {
+    const event = e as MouseEvent
+    const { internal } = store.getState(), [x, y] = internal.initialClick
+    if (finger && Math.hypot(event.offsetX - x, event.offsetY - y) < slack()) internal.initialClick = [event.offsetX, event.offsetY]
+    click(event)
+  }
+  return {
+    ...all,
+    handlers: { ...all.handlers!, onClick },
+    compute(event: { offsetX: number; offsetY: number }, state: ReturnType<RootStore['getState']>) {
+      state.pointer.set(...unbend((event.offsetX / state.size.width) * 2 - 1, 1 - (event.offsetY / state.size.height) * 2))
+      state.raycaster.setFromCamera(state.pointer, state.camera)
+    },
+  }
+}
 
 /** Where cables are plugged in, by `body@board`. */
 export const anchors = new Map<string, THREE.Vector3>()
@@ -97,7 +146,7 @@ export function CameraRig({ frame, id }: { frame: Framing; id: string }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const recentre = useStore((s) => s.recentre)
   const placed = useRef(false)
-  const shift = useRef({ now: [0, 0] as [number, number], goal: [0, 0] as [number, number] }), bare = useStore(isBare)
+  const shift = useRef({ now: [0, 0] as [number, number], goal: [0, 0] as [number, number] }), room = useStore(roomLeft)
   const flight = useRef<{ way: ReturnType<typeof plan>; seconds: number; land(): void }>(undefined)
 
   useEffect(() => {
@@ -163,7 +212,7 @@ export function CameraRig({ frame, id }: { frame: Framing; id: string }) {
     placed.current = true
     // `id` stands for the frame: the same place drawn again must not move the camera.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, recentre, width, height, camera, bare])
+  }, [id, recentre, width, height, camera, room])
   // The free part of the window changes when the panel goes: the picture slides over.
   useFrame((_, dt) => {
     const { now, goal } = shift.current

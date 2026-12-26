@@ -8,7 +8,7 @@ import { ROAD, type Layout, type Rect } from '../core/layout.ts'
 import { hash } from '../core/random.ts'
 import { boardInFocus, matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import type { CityParts, Look, ThemeScene } from '../themes/types.ts'
-import { anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, useWide } from './shared.tsx'
+import { anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
 import { printTop } from './labels.ts'
 import { car, clockUniform, facade, GROUND, island, parapet, plant, ringRoad, scatter, SEA, tree } from './world.ts'
 
@@ -158,7 +158,7 @@ function BoardNode({ board, rect, overhead, free, look }: { board: Board; rect: 
       {!board.inside && <Island rect={{ ...rect, w: rect.w + (road ? 3 : 1), d: rect.d + (road ? 3 : 1) }} seed={board.id} look={look} edge={stranded ? look.down : undefined} />}
       {road && <mesh geometry={road} position={[0, GROUND + 0.015, 0]} receiveShadow>{look.flat ? <meshBasicMaterial color={look.road} toneMapped={false} /> : <meshStandardMaterial color={look.road} roughness={0.9} />}</mesh>}
       {road && board.kind === 'node' && <Traffic board={board} w={rect.w} d={rect.d} />}
-      <group onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); travel({ boardId: board.id }) } }}>
+      <group onClick={(e) => { if (e.delta < slack()) { e.stopPropagation(); travel({ boardId: board.id }) } }}>
         <Slab w={rect.w} d={rect.d} h={0.3} y={0} color={dead ? look.dead : look.board} look={look} edge={stranded || dead ? look.down : look.flat} />
       </group>
       {overhead && <group position={[overhead.x - rect.x, 0, overhead.z - rect.z]}><Plant rect={overhead} seed={board.id} text={`System ${bytes(board.overhead)}`} look={look} dead={dead} /></group>}
@@ -310,7 +310,7 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
   return (
     <group
       ref={group}
-      onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); travel({ boardId: rect.board, bodyId: body.id }) } }}
+      onClick={(e) => { if (e.delta < slack()) { e.stopPropagation(); travel({ boardId: rect.board, bodyId: body.id }) } }}
       onPointerOver={(e) => { e.stopPropagation(); setHovered(true) }}
       onPointerOut={() => setHovered(false)}
     >

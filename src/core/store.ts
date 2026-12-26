@@ -37,6 +37,8 @@ interface State {
   quality: Quality
   /** During a tour, show the scene and nothing else. */
   clean: boolean
+  /** The panel of a phone is down. */
+  folded: boolean
   /** Nobody has touched anything for some seconds. */
   idle: boolean
   /** What `quality` comes to on this device. */
@@ -66,7 +68,7 @@ interface State {
   /** To the next or previous stop. */
   tourStep(by: 1 | -1): void
   step(by: 1 | -1): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -160,6 +162,7 @@ export const useStore = create<State>((set, get) => ({
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
   clean: new URLSearchParams(location.search).has('clean') || localStorage.getItem('clean') === 'on',
+  folded: false,
   idle: false,
   quality: firstChoice(),
   light: (detail.light = wantsLight(firstChoice())),
@@ -268,8 +271,10 @@ export const useStore = create<State>((set, get) => ({
 window.addEventListener('popstate', () => useStore.setState({ recentre: useStore.getState().recentre + 1, focus: valid(parseHash(), useStore.getState().view), tour: undefined, panel: undefined, filter: undefined }))
 /** The interface is out of the way: a tour runs in clean view. */
 export const isBare = (s: { clean: boolean; tour?: Tour }) => s.clean && !!s.tour
+/** Changes whenever the scene gets more or less of the window. */
+export const roomLeft = (s: { clean: boolean; tour?: Tour; folded: boolean }) => (isBare(s) ? 'all' : s.folded ? 'most' : 'some')
 // First of all subscribers, so that whatever is drawn next already has the new room.
-useStore.subscribe((now) => { if (detail.bare !== isBare(now)) { detail.bare = isBare(now); reshape() } })
+useStore.subscribe((now) => { if (detail.bare !== isBare(now) || detail.folded !== now.folded) { detail.bare = isBare(now); detail.folded = now.folded; reshape() } })
 // A window of another shape gets the islands arranged for it.
 addEventListener('resize', reshape)
 function reshape() {

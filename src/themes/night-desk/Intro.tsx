@@ -58,17 +58,18 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
 
   const { x, y, w, h } = desk.screen
   const ratio = desk.width / desk.height
-  // Zoom until the glass fills the view, without cutting its edges on a phone.
-  const zoom = Math.min(2.35, (innerWidth * 0.94) / (Math.max(innerWidth, innerHeight * ratio) * w))
+  // As --desk in intro.css. Zoom until the glass fills the view, without cutting its edges on a phone.
+  const wide = Math.min(Math.max(innerWidth, innerHeight * ratio), innerWidth * 2), covered = wide / ratio >= innerHeight - 1
+  const zoom = Math.min(3.25, (innerWidth * 0.94) / (wide * w), (innerHeight * 0.94) / ((wide / ratio) * h))
   const done = lines.length ? Math.min(1, shown / lines.length) : 0
   return (
-    <div className="intro" data-stage={stage}>
+    <div className="intro" data-stage={stage} style={{ '--ratio': ratio } as React.CSSProperties}>
       <div
         className="intro-desk"
-        style={{ transformOrigin: `${(x + w / 2) * 100}% ${(y + h / 2) * 100}%`, aspectRatio: ratio, '--ratio': ratio, '--zoom': zoom, '--dx': `${(0.5 - x - w / 2) * 100}%`, // At a low zoom, centring the glass would uncover the wall above the picture.
-          '--dy': zoom < 1.5 ? '0%' : `${(0.5 - y - h / 2) * 100}%` } as React.CSSProperties}
+        style={{ transformOrigin: `${(x + w / 2) * 100}% ${(y + h / 2) * 100}%`, aspectRatio: ratio, '--zoom': zoom, '--dx': `${(0.5 - x - w / 2) * 100}%`, // At a low zoom, centring the glass would uncover the wall above the picture.
+          '--dy': covered && zoom < 1.5 ? '0%' : `${(0.5 - y - h / 2) * 100}%` } as React.CSSProperties}
       >
-        <img src="/art/desk.webp" alt="" />
+        <img src="/art/macintosh.webp" alt="" />
         <div className="crt" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} role="status">
           {stage === 'desk' ? (
             <svg className="crt-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6" /><ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" /></svg>

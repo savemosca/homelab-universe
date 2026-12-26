@@ -10,8 +10,8 @@ import { groundAspect, panelSize } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../core/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
-import { boardInFocus, isBare, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
-import { anchors, arrival, Cables, CameraRig, Label, useWide } from '../../scene/shared.tsx'
+import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
+import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
 import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
@@ -109,7 +109,7 @@ function closeUp(width: number, height: number) {
 
 function Rig({ space, focus, star }: { space: Space; focus?: string; star: boolean }) {
   const { width, height } = useThree((s) => s.size)
-  useStore(isBare)
+  useStore(roomLeft)
   const { side } = closeUp(width, height)
   const frame = useMemo(() => {
     const one = focus ? space.planets.get(focus) : undefined
@@ -155,6 +155,7 @@ function Sun({ space }: { space: Space }) {
   const halo = useRef<THREE.Sprite>(null), body = useRef<THREE.Group>(null)
   const heat = useRef(1), near = useRef([1, 0] as [number, number]), wide = useWide()
   const r = space.sun
+  useEffect(() => { sunSize.now = r }, [r])
   useFrame(({ clock }, dt) => {
     const t = reducedMotion() ? 0 : clock.elapsedTime
     heat.current += (Number(!dead) - heat.current) * ease(1.6, dt)
@@ -168,13 +169,13 @@ function Sun({ space }: { space: Space }) {
   })
   return (
     <group ref={body}>
-      <mesh geometry={smooth} material={material} scale={r} onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); useStore.getState().travel({ boardId: host.id }) } }} />
+      <mesh geometry={smooth} material={material} scale={r} onClick={(e) => { if (e.delta < slack()) { e.stopPropagation(); useStore.getState().travel({ boardId: host.id }) } }} />
       {!dead && <Flares radius={r} />}
       <sprite ref={halo} raycast={() => null}><spriteMaterial map={glowTexture()} color="#ff9a3c" transparent depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>
       {!elsewhere && (
         // On the star itself: planets pass everywhere else.
         <Label center zIndexRange={[9, 0]}>
-          <button className="board-label host sun" data-dead={dead} onClick={() => useStore.getState().travel({ boardId: host.id })}><b>{host.name}</b>{dead && <small>stopped</small>}</button>
+          <button className="board-label host sun" data-board={host.id} data-dead={dead} onClick={() => useStore.getState().travel({ boardId: host.id })}><b>{host.name}</b>{dead && <small>stopped</small>}</button>
         </Label>
       )}
     </group>
@@ -362,7 +363,7 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
       const now = performance.now(), turn = (m.clientX - x) / radius
       moved += Math.hypot(m.clientX - x, m.clientY - y)
       // A click may tremble a little.
-      if (moved > 5) {
+      if (moved > slack() - 1) {
         s.held = true
         document.body.style.cursor = 'grabbing'
         s.angle += turn
@@ -398,7 +399,7 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
         {/* A planet still slides a little under the pointer while it stops: a click opens what the tip names. */}
         <mesh
           geometry={geometry} material={material}
-          onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); const tile = spot?.tile ?? under(e); travel(focused && tile ? { boardId: board.id, bodyId: tile.body.id } : { boardId: board.id }) } }}
+          onClick={(e) => { if (e.delta < slack()) { e.stopPropagation(); const tile = spot?.tile ?? under(e); travel(focused && tile ? { boardId: board.id, bodyId: tile.body.id } : { boardId: board.id }) } }}
           onPointerDown={grab}
           onPointerMove={(e) => { e.stopPropagation(); if (!spin.current.held) { setHot(under(e)); flow.held = true } }} onPointerOut={() => { setHot(undefined); flow.held = false }}
         />
@@ -421,7 +422,7 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
       {(
         <Billboard>
           <Label center position={[0, -1.3, 0]} zIndexRange={[9, 0]}>
-            <button className="board-label planet" data-away={hidden} tabIndex={hidden ? -1 : 0} data-kind={ratio === undefined ? 'group' : 'machine'} data-dead={dead || stranded} data-focus={focused} aria-label={board.name} onClick={() => travel({ boardId: board.id })} onPointerEnter={() => { flow.held = true }} onPointerLeave={() => { flow.held = false }}>
+            <button className="board-label planet" data-board={board.id} data-away={hidden} tabIndex={hidden ? -1 : 0} data-kind={ratio === undefined ? 'group' : 'machine'} data-dead={dead || stranded} data-focus={focused} aria-label={board.name} onClick={() => travel({ boardId: board.id })} onPointerEnter={() => { flow.held = true }} onPointerLeave={() => { flow.held = false }}>
               {cut > 0 && <span>{board.name.slice(0, cut)}</span>}
               <b>{board.name.slice(cut + 1)}</b>
               <small data-high={!dead && ratio !== undefined && ratio > 0.85}>{dead ? 'stopped' : ratio !== undefined ? percent(ratio) : board.tiles.length}</small>
@@ -459,7 +460,7 @@ function platesOf(board: Board, list: Country[], chosen?: string): Country[] {
 function Plates({ away, board, list, ground, chosen, hot, setHot }: { away: boolean; board: Board; list: Country[]; ground: Ground; chosen?: string; hot?: Tile; setHot: (t?: Tile) => void }) {
   const { travel } = useStore.getState()
   const { width, height } = useThree((s) => s.size)
-  useStore(isBare)
+  useStore(roomLeft)
   const room = width >= 760, gap = PLATE.height / closeUp(width, height).radius
   const universe = useStore((s) => s.universe)
   const shown = room ? platesOf(board, list, chosen).sort((a, b) => b.at.y - a.at.y || a.at.x - b.at.x) : []
@@ -635,6 +636,31 @@ function Pointer() {
   return null
 }
 
+/** In the overview a finger gets the planet or the name nearest to it. From close by there are countries to choose from. */
+function Fingers() {
+  const { camera, size } = useThree(), overview = useStore((s) => !boardInFocus(s) && s.phase === 'explore'), host = useStore((s) => s.view.host?.id)
+  const all = useMemo(() => Object.assign(new THREE.Object3D(), { matrixAutoUpdate: false }), [])
+  useTaps(overview ? (x, y) => {
+    let best = 28, found: string | undefined
+    const { fov } = camera as THREE.PerspectiveCamera
+    const offer = (id: string, at: THREE.Vector3, radius: number) => {
+      all.matrixWorld.setPosition(at)
+      const [cx, cy] = onGlass(all, camera, size), r = (radius * size.height) / (2 * Math.tan((fov * Math.PI) / 360) * camera.position.distanceTo(at))
+      const name = document.querySelector(`[data-board="${CSS.escape(id)}"]`)?.getBoundingClientRect()
+      const off = Math.hypot(x - cx, y - cy)
+      // A planet comes before a name that lies over it; between two, the one whose middle is closer.
+      const disc = Math.max(0, off - r), text = name ? 3 + Math.hypot(Math.max(name.left - x, 0, x - name.right), Math.max(name.top - y, 0, y - name.bottom)) : Infinity
+      const d = Math.min(disc, text) + off * 0.02
+      if (d < best) { best = d; found = id }
+    }
+    for (const [id, g] of grounds) offer(id, g.position, g.scale)
+    if (host) offer(host, sunAt, sunSize.now)
+    return found === undefined ? undefined : () => useStore.getState().travel({ boardId: found })
+  } : undefined)
+  return null
+}
+const sunAt = new THREE.Vector3(), sunSize = { now: 0 }
+
 /** When the pointer last moved. One that only lies there, with a planet passing below, points at nothing. */
 let stirred = 0
 addEventListener('pointermove', () => { stirred = performance.now() }, { passive: true, capture: true })
@@ -665,10 +691,10 @@ function World() {
   const view = useStore((s) => s.view)
   const layout = useStore((s) => s.layout)
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
-  const wide = useWide(), bare = useStore(isBare)
+  const wide = useWide(), room = useStore(roomLeft)
   const { width, height } = useThree((s) => s.size)
   const aspect = groundAspect(width, height), panel = panelSize(width, height)
-  const space = useMemo(() => layoutSpace(view, aspect, { w: width - panel.x, h: height - panel.y - 64 }), [view, aspect, width, height, bare]) // eslint-disable-line react-hooks/exhaustive-deps
+  const space = useMemo(() => layoutSpace(view, aspect, { w: width - panel.x, h: height - panel.y - 64 }), [view, aspect, width, height, room]) // eslint-disable-line react-hooks/exhaustive-deps
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
   const names = view.boards.map((b) => b.id).join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -681,6 +707,7 @@ function World() {
       <Rig space={space} focus={near ? focus : undefined} star={star} />
       <CameraLight />
       <Pointer />
+      <Fingers />
       <Warm />
       <Orbits paused={near || view.host?.status === 'down'} />
       <Sky />

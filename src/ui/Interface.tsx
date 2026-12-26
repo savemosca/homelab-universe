@@ -35,7 +35,7 @@ export function Interface({ theme }: { theme: Theme }) {
   const host = useStore((s) => (s.view.host && s.view.host.id === s.focus.boardId ? s.view.host : undefined))
   const body = useStore((s) => (s.focus.bodyId ? s.bodies.get(s.focus.bodyId) : undefined))
   const impact = useStore((s) => s.impact)
-  const panel = useStore((s) => s.panel)
+  const panel = useStore((s) => s.panel), folded = useStore((s) => s.folded)
   const tour = useStore((s) => s.tour), bare = useStore(isBare)
 
   useEffect(() => {
@@ -92,10 +92,11 @@ export function Interface({ theme }: { theme: Theme }) {
     return <main className="waiting"><h1>{connection === 'lost' ? 'The server is not answering' : 'Reading the homelab'}</h1><p>{connection === 'lost' ? 'Trying again on its own.' : 'The first reading takes a few seconds.'}</p></main>
   }
   return (
-    <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'} data-bare={bare}>
+    <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'} data-bare={bare} data-folded={folded}>
       {bare && <Caption />}
       {!bare && <TopBar board={board} body={body} />}
       {!bare && <main className="panel">
+        <Fold folded={folded} />
         {impact && <Simulation impact={impact} compact={!!board || !!host} />}
         {(board || host) && <Moves up={body && board ? board.name : universe.title} />}
         <div className="panel-body" key={bodyId ?? boardId ?? 'all'}>
@@ -116,6 +117,19 @@ export function Interface({ theme }: { theme: Theme }) {
 
 const Path = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.7" /></svg>
 const back = 'M10 3L5 8l5 5', on = 'M6 3l5 5-5 5'
+
+/** Only on a phone held upright: takes the panel down, by a tap or a pull, and brings it back. */
+function Fold({ folded }: { folded: boolean }) {
+  const from = useRef<number>(undefined), { set } = useStore.getState()
+  return (
+    <button
+      className="fold" aria-label={folded ? 'Open the panel' : 'Fold the panel'} aria-expanded={!folded}
+      onPointerDown={(e) => { from.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId) }}
+      onPointerUp={(e) => { const by = e.clientY - (from.current ?? e.clientY); if (Math.abs(by) > 16) { set({ folded: by > 0 }); from.current = undefined } }}
+      onClick={(e) => { if (from.current !== undefined || !e.detail) set({ folded: !folded }) }}
+    />
+  )
+}
 
 /** Out of here, and on to what is beside it. */
 function Moves({ up }: { up: string }) {
@@ -454,7 +468,13 @@ function Switch({ label, note, on, set }: { label: string; note: string; on: boo
   return <button role="switch" aria-checked={on} className="option" onClick={() => set(!on)}><span className="grow">{label}<small>{note}</small></span><i className="switch" /></button>
 }
 
-const moves = [
+const moves = matchMedia('(hover: none)').matches ? [
+  ['Tap', 'Opens a machine, then an app on it.'],
+  ['Tap on empty space', 'One step out: from the app to its machine, from the machine to everything.'],
+  ['Drag', 'Turns the chosen planet, or moves the view.'],
+  ['Two fingers', 'Closer or further away.'],
+  ['The bar on top of the panel', 'On a phone held upright, folds the panel and brings it back.'],
+] : [
   ['Click', 'Opens a machine, then an app on it.'],
   ['Click on empty space, or Esc', 'One step out: from the app to its machine, from the machine to everything.'],
   ['← and →', 'The next app on the same machine, or the next machine.'],
