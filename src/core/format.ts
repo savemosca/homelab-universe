@@ -65,3 +65,6 @@ const DAY = 864e5
 export const daysLeft = (b: Body, now = time()) => (b.certificateUntil ? Math.floor((Date.parse(b.certificateUntil) - now) / DAY) : undefined)
 /** Two weeks: whatever renews certificates should have done it by then. */
 export const expiring = (b: Body) => (daysLeft(b) ?? 99) < 14
+
+/** A hole that wants something done: attackers use it, or it is critical and the app can be reached from the internet. */
+export const holed = (b: Body) => !!b.risk && (b.risk.exploited > 0 || (b.risk.critical > 0 && b.reach === 'internet'))

@@ -3,7 +3,7 @@ import { pieces } from '../core/music.ts'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Body } from '../../shared/universe.ts'
 import type { Board } from '../core/arrange.ts'
-import { ago, aside, bytes, cores, daysLeft, expiring, fullness, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
+import { ago, aside, bytes, cores, daysLeft, expiring, fullness, headline, holed, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Effect, Impact } from '../core/impact.ts'
 import { lenses } from '../core/lens.ts'
 import { PastBar } from './Past.tsx'
@@ -292,6 +292,7 @@ function Overview() {
   const running = all.filter((b) => b.kind === 'app' && !b.perNode && b.moons.length > 0).length
   const trouble = all.filter(needsAttention).length
   const restarted = all.filter(restartedToday).length
+  const open = all.filter(holed).length, later = all.filter((b) => b.update).length, scan = useStore((s) => s.universe?.scan)
   const stale = all.filter((b) => b.backup && !b.backup.good).length
   const same = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter)
   const chip = (f: Filter, children: React.ReactNode) => <button aria-pressed={same(f)} onClick={() => set({ filter: same(f) ? undefined : f })}>{children}</button>
@@ -309,10 +310,13 @@ function Overview() {
       <div className="purposes" role="group" aria-label="Highlight a group">
         {trouble > 0 && chip('attention', <><StatusDot status="degraded" /><span className="grow">Needs attention</span><small>{trouble}</small></>)}
         {groups.map((p) => <span key={p.id} className="row">{chip({ group: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
+        {open > 0 && chip('holed', <><i className="paint hollow" /><span className="grow">Security holes to close</span><small className="n">{open}</small></>)}
+        {later > 0 && chip('updates', <><i className="paint hollow" /><span className="grow">Updates waiting</span><small className="n">{later}</small></>)}
         {stale > 0 && chip('unsaved', <><i className="paint hollow" /><span className="grow">Backup old or failed</span><small className="n">{stale}</small></>)}
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
       <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button><LookBack /></div>
+      {scan && <p className="fine">{plural(scan.images, 'image')} looked at for security holes {ago(scan.at)}{scan.failed > 0 && `, ${scan.failed} could not be read`}.</p>}
       {!!streakDays && <p className="fine">{plural(streakDays, 'whole day')} without a break in the readings{streakDays >= 100 && ', or more'}.</p>}
       <button className="version" onClick={() => set({ panel: 'about' })}>Version {about.version}</button>
     </>
@@ -435,13 +439,16 @@ function BodyPanel({ body }: { body: Body }) {
         {row('Reached through', body.via && [get(body.via)].flat().map((m) => <Place key={m.id} body={m} />), body.via)}
         {row('Certificate', <span data-warn={expiring(body) || undefined}>{(daysLeft(body) ?? 0) < 0 ? 'has run out' : `valid for ${plural(daysLeft(body) ?? 0, 'day')} more`}</span>, body.certificateUntil)}
         {row('Backup', body.backup && <span data-warn={!body.backup.good || undefined}>{body.backup.at ? `latest copy ${ago(body.backup.at)}` : 'no copy yet'}{body.backup.failed && ', the latest run failed'}</span>, body.backup)}
-        {row('Version', body.version, body.version)}
+        {row('Version', `${body.version ?? 'not known'}${body.update ? `, ${body.update} is waiting` : ''}`, body.version || body.update)}
         {row('Sends', `${bytes(body.sendingBytes)}/s`, (body.sendingBytes ?? 0) > 1e5)}
         {row('Replicas', `${body.replicas?.ready} of ${body.replicas?.desired} ready`, body.moons.length)}
         {row('Namespace', body.namespace, body.namespace)}
         {row('Created', ago(body.createdAt), body.createdAt)}
         {body.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
       </dl>
+      {body.risk && <section><h3>{body.risk.exploited ? 'Security holes that attackers use' : 'Critical security holes'}</h3><ul className="rows holes">{body.risk.holes.map((h) => (
+        <li key={h.id + h.pkg}><span><a href={`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(h.id)}`} target="_blank" rel="noreferrer">{h.id}</a><small>{h.title ? `${h.title}. ` : ''}{h.pkg} {h.installed}, <span data-warn={h.exploited}>{h.fixed ? `fixed in ${h.fixed.split(',')[0]}` : 'no fix yet'}</span></small></span></li>
+      ))}</ul></section>}
       {body.moons.length > 0 && <section><h3>{plural(body.moons.length, 'pod')}</h3><ul className="rows">{body.moons.map((m) => (
         <li key={m.id}><StatusDot status={m.status} /><span className="grow">{m.name}<small>on {bodies.get(m.nodeId ?? '')?.name ?? 'no node yet'}{m.restarts > 0 && `, ${plural(m.restarts, 'restart')}${m.lastRestart ? `, last ${ago(m.lastRestart)}` : ''}`}</small></span><small>{m.memoryBytes !== undefined && bytes(m.memoryBytes)}</small></li>
       ))}</ul></section>}

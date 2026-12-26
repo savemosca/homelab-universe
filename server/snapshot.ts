@@ -8,11 +8,12 @@ import { fileKey, mergeUnifi, unifiCollector, type Unifi } from './collectors/un
 import { certificates } from './collectors/certificates.ts'
 import { mergeMetrics, metricsCollector, type Readings } from './collectors/metrics.ts'
 import { mergeBackups, veeamCollector } from './collectors/veeam.ts'
+import { renovateCollector, type Update } from './collectors/renovate.ts'
 import { openbao } from './openbao.ts'
 import { Catalogue, PRODUCTS } from './catalogue.ts'
 import { Icons } from './icons.ts'
 
-type Cluster = { bodies: Body[]; links: Link[]; message?: string }
+type Cluster = { bodies: Body[]; links: Link[]; message?: string; scan?: Universe['scan'] }
 
 /** API errors carry whole response bodies: log the status code, not the message. */
 function describe(error: unknown): string {
@@ -34,7 +35,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
   async function cluster(): Promise<SourceState> {
     const source = { id: 'kubernetes', name: 'Kubernetes' }
     try {
-      const data = await collect!()
+      const data = await collect!(waiting)
       last = { time: Date.now(), data }
       return { ...source, ok: true, message: data.message }
     } catch (error) {
@@ -76,9 +77,17 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
   const copies = config?.veeam && veeamCollector(config.veeam, config.veeam.credentialsDir ? fileSecrets : openbao(config.openbao!))
   const certify = config?.certificates ? certificates() : undefined
 
+  const ships = config?.renovate && renovateCollector(config.renovate, config.renovate.secret ? openbao(config.openbao!) : undefined)
+  let waiting: Update[] | undefined
+  async function updates(): Promise<SourceState> {
+    const { list, error } = await ships!()
+    waiting = list
+    return { id: 'renovate', name: 'Renovate', ok: !error, message: error?.message }
+  }
+
   async function build(): Promise<Universe> {
     if (!config) return demo()
-    const [bodies, state, vsphere, unifi, numbers, saved] = await Promise.all([inventory(config), config.kubernetes?.enabled ? cluster() : undefined, list && hypervisor(), ask && network(), measure && metrics(), copies?.()])
+    const [bodies, state, vsphere, unifi, numbers, saved, coming] = await Promise.all([inventory(config), config.kubernetes?.enabled ? cluster() : undefined, list && hypervisor(), ask && network(), measure && metrics(), copies?.(), ships && updates()])
     const sources: SourceState[] = []
     if (bodies.length) sources.push({ id: 'inventory', name: 'Inventory', ok: true })
     if (state) sources.push(state)
@@ -115,6 +124,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
       sources.push({ id: 'veeam', name: 'Veeam', ok: !saved.error, message: saved.error?.message })
       mergeBackups(bodies, saved.list, config.veeam.maxAgeHours)
     }
+    if (coming) sources.push(coming)
     const whole = mergeMetrics(bodies, readings)
     void certify?.(bodies)
     const systems = config.systems.map(({ id, name, tagline, color }) => ({
@@ -124,7 +134,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     const said = new Set(config.links.map(l => `${l.from} ${l.to}`))
     const links = [...[...last?.data.links ?? [], ...extra].filter(l => !(l.found && said.has(`${l.from} ${l.to}`))), ...config.links].filter(l => ids.has(l.from) && ids.has(l.to))
     icons.publish(bodies)
-    return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources, ...whole }
+    return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources, scan: last?.data.scan, ...whole }
   }
 
   function refresh() {

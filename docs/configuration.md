@@ -85,6 +85,24 @@ Refused credentials are not tried again until they change.
 
 `certificates` opens a TLS connection to each `https` address once an hour and reads the last day of its certificate.
 
+## Security holes and updates
+
+`server/scan.ts` looks at every image that runs in the cluster with [Trivy](https://trivy.dev), once, and ends. Run it from a nightly CronJob with the same
+image as the server, and a `trivy` program beside it. It keeps what each image contains on a volume (`SCAN_DIR`, 8 GB with Trivy's own data), so only new
+images are downloaded. The result is a ConfigMap, `homelab-universe-findings` unless `RESULT` says otherwise, in `NAMESPACE`; there is no database. Counts go to `METRICS_URL` if set.
+It needs to list pods, and to create and update that ConfigMap.
+
+```yaml
+kubernetes: { findings: homelab-universe/homelab-universe-findings }
+renovate: { repo: owner/repository, secret: secret/github/renovate-reader }
+```
+
+Only two kinds are kept: holes on the CISA list of those that attackers use, and critical ones with a fix. The map marks the first everywhere, the second only on apps open to the internet.
+The server needs to `get` that one ConfigMap.
+
+`renovate` reads the dashboard issue every 15 minutes with a fine-grained token (`token` in the secret, or a file in `credentialsDir`) that has only **Issues: read** on that repository.
+An update is matched to an app by image, workload name or chart. Updates that were turned down are left out.
+
 ## The last 24 hours
 
 The server keeps one of its own readings every five minutes, and one at once when something changes, for a day. About 10 MB for a homelab of

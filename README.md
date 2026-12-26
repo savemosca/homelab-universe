@@ -138,6 +138,7 @@ take turns, starting from a random one at every visit; pick one under Appearance
   Clients are counted, never named.
 - **Metrics** (optional), read only, from Prometheus or VictoriaMetrics: UPS, attacks turned away, GPU, volumes, traffic of apps.
 - **Veeam** (optional), read only: the newest copy of each virtual machine, and whether the latest run failed.
+- **Security holes** (optional), from a nightly scan with Trivy, and **updates** that Renovate has waiting.
 - **Certificates** (optional): the last day of the certificate of each address.
 - **vSphere** (optional), read only: the list of virtual machines with size, power state, address and system. The account comes from
   OpenBao or Vault and is never written in the config.

@@ -3,7 +3,7 @@ import type { Body, Status, Universe } from '../../shared/universe.ts'
 import type { Mark } from '../../shared/changes.ts'
 import { clock, time } from './clock.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
-import { needsAttention, statusLabel } from './format.ts'
+import { holed, needsAttention, statusLabel } from './format.ts'
 import { detail } from './detail.ts'
 import { firstChoice, wantsLight, type Quality } from './quality.ts'
 import { beats, note } from './pulse.ts'
@@ -20,7 +20,7 @@ export interface Tour { mode: TourMode; at: number; count: number; turn: number;
 /** Looking back over the last day. `index` is the reading asked for; `busy` until it is on screen. */
 export interface Past { marks: Mark[]; index: number; busy: boolean; failed: boolean }
 /** A group of the chosen lens, or one of the fixed questions. */
-export type Filter = { group: string } | 'attention' | 'restarted' | 'unsaved'
+export type Filter = { group: string } | 'attention' | 'restarted' | 'unsaved' | 'holed' | 'updates'
 
 interface State {
   universe?: Universe
@@ -89,7 +89,7 @@ interface State {
 export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && time() - Date.parse(m.lastRestart) < 864e5)
 
 export const matches = (b: Body, f: Filter) =>
-  f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : f === 'unsaved' ? !!b.backup && !b.backup.good : useStore.getState().view.groupOf.get(b.id) === f.group
+  f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : f === 'unsaved' ? !!b.backup && !b.backup.good : f === 'holed' ? holed(b) : f === 'updates' ? !!b.update : useStore.getState().view.groupOf.get(b.id) === f.group
 
 let known: { universe?: Universe; id?: string; ids: Set<string> } = { ids: new Set() }
 /** What a body needs and what needs it; machines it runs on are not included. */

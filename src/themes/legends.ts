@@ -39,6 +39,8 @@ export const planets: LegendGroup[] = [
     { name: 'Geyser', text: 'The app has suddenly started to use much more CPU.', art: [['M20 22V8', '#bfe9ff', 3], ['M20 8q-6-6-9 3M20 8q6-6 9 3', '#bfe9ff', 2]] },
     { name: 'Carts', text: 'They run between apps that need each other, faster when both work harder. Between network devices, faster with more traffic.', art: [['M2 18h36', '#f5dfa5', 2.4], ['M9 10h7v5H9z', white], ['M25 10h7v5h-7z', orange]] },
     { name: 'Freighter', text: 'A new version of the app has just arrived.', art: [['M6 14h28v5H6z', white], ['M8 8h6v5H8z', blue], ['M15 8h6v5h-6z', gold], ['M22 8h6v5h-6z', green], ['M10 20v3M30 20v3', '#7fd0ff', 2]] },
+    { name: 'Freighter in orbit', text: 'A newer version waits for an app on this planet.', art: [[disc(20, 15, 7), blue], ['M4 6h14v3H4z', white], ['M6 3h3v3H6zM11 3h3v3h-3z', gold]] },
+    { name: 'Glowing crack', text: 'A security hole that attackers use, or a critical one with a fix in an app open to the internet.', art: [['M5 20l7-6 3 3 6-9 4 5 9-9M15 17l3 6M25 13l8 3', '#ff4a1c', 2.2]] },
     { name: 'Meteors on the air', text: 'Attacks that were turned away, on the planet that keeps the guard: one for each, up to five.', art: [['M6 23a14 10 0 0 1 28 0', '#7fe0ff', 1.8], ['M36 1L26 13', '#ff7a4a', 2.2], [disc(25, 14, 2.6), '#ffd2a0']] },
     { name: 'Curtain of light', text: 'The app is sending more than 1 MB a second, such as a film. Taller with more.', art: [['M8 20V8M14 21V4M20 21V7M26 21V3M32 20V8', '#5df0b0', 2.4]] },
     { name: 'Sea life', text: 'Jumps more often when the machine is busy.', art: [['M12 14q8-12 17-3l5-3-1 8-5-2q-8 4-16-2z', '#8fb0c8']] },

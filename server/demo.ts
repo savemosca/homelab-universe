@@ -107,6 +107,8 @@ export function demo(now = Date.now()): Universe {
   Object.assign(the('node/willow'), { gpuRatio: 0.35 + 0.3 * Math.sin(now / 40000) })
   the('node/willow').facts.push({ label: 'GPUs', value: '1' })
   the('node/maple').cordoned = true
+  the('media/lightbox').risk = { exploited: 1, critical: 1, holes: [{ id: 'CVE-2021-44228', pkg: 'log4j-core', installed: '2.14.1', fixed: '2.15.0', severity: 'critical', exploited: true, title: 'Remote code execution through log messages' }] }
+  the('media/lantern-cinema').update = '2.0'
   the('orbit/cold-store').backup = { at: ago(9 * 86400), failed: true, good: false }
   the('media/lantern-cinema').sendingBytes = 9e6
   for (const v of the('media/lantern-cinema').volumes) v.usedBytes = v.capacityBytes! * 0.94
@@ -118,7 +120,7 @@ export function demo(now = Date.now()): Universe {
   const host = yard.find(b => b.kind === 'device')
   // Every node and virtual machine shares one physical box.
   if (host) for (const b of yard) if (b.kind === 'node' || b.kind === 'vm') links.push({ from: b.id, to: host.id, kind: 'runs-on' })
-  return { title: 'Firefly Homelab', mode: 'demo', generatedAt: ago(0), systems, links, streakDays: 47,
+  return { title: 'Firefly Homelab', mode: 'demo', generatedAt: ago(0), systems, links, streakDays: 47, scan: { at: ago(8 * 3600), images: 41, failed: 0 },
     power: { battery: minute % 10 === 9, low: false, charge: minute % 10 === 9 ? 0.86 : 1, load: 0.31, minutes: 38 },
     shield: { alerts: Math.floor(minute / 2) * 2, banned: 22, known: 15154, bodyId: guard.id },
     sources: [{ id: 'demo', name: 'Simulated inventory', ok: true }] }

@@ -3,6 +3,8 @@ import type {
   V1PersistentVolume, V1Container, V1PodSpec, V1Taint, V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta, V1PodTemplateSpec } from '@kubernetes/client-node'
 import { discover } from './discover.ts'
 import type { Body, Link, Moon, Schedule, Volume } from '../../shared/universe.ts'
+import type { Findings, Hole } from '../../shared/findings.ts'
+import { plainImage, type Update } from './renovate.ts'
 import type { Config } from '../config.ts'
 import { iconUrl } from '../icons.ts'
 
@@ -23,6 +25,8 @@ export interface Lists {
   routes?: Route[]
   podMetrics?: (Resource & { containers: { usage: Usage }[] })[]
   nodeMetrics?: (Resource & { usage: Usage })[]
+  findings?: Findings
+  updates?: Update[]
 }
 
 const scales = new Map<string, number>([['', 1], ['n', 1e-9], ['u', 1e-6], ['m', 1e-3]])
@@ -156,6 +160,20 @@ function admits(node: V1Node, spec: V1PodSpec): boolean {
   return spec.containers.every(c => Object.keys(c.resources?.limits ?? {}).every(r => !r.includes('/') || (quantity(node.status?.allocatable?.[r]) ?? 0) > 0))
 }
 
+/** The worst of all its images. */
+function risk(images: string[], { images: known }: Findings): Body['risk'] {
+  const found = images.flatMap(i => known[i] ?? [])
+  const holes = [...new Map(found.flatMap(f => f.holes).map((h): [string, Hole] => [`${h.id} ${h.pkg}`, h])).values()].sort((a, b) => Number(!!b.exploited) - Number(!!a.exploited))
+  if (holes.length) return { exploited: found.reduce((n, f) => n + f.exploited, 0), critical: found.reduce((n, f) => n + f.critical, 0), holes: holes.slice(0, 12) }
+}
+
+/** An update names images, or a chart; then the chart's name is on what it installed. */
+function updateFor(updates: Update[], images: string[], names: (string | undefined)[]) {
+  const plain = images.map(plainImage)
+  const u = updates.find(u => u.names.some(n => plain.includes(plainImage(n)) || names.includes(n.toLowerCase())))
+  return u && (u.to ?? 'a newer version')
+}
+
 /** registry:5000/name:tag@sha256:… */
 const tag = (image?: string) => image?.split('@')[0].split('/').at(-1)?.split(':')[1]
 
@@ -264,6 +282,9 @@ export function mapKubernetes(lists: Lists, config: Config) {
     const pods = (podsIn.get(ns(r)) ?? []).filter(p => p.status?.phase !== 'Succeeded'
       && matches(r.spec?.selector, p.metadata?.labels) && owns(kind, r, p))
     body.version = tag(template?.spec?.containers[0]?.image)
+    const images = [...new Set([...template?.spec?.containers ?? [], ...template?.spec?.initContainers ?? []].flatMap(c => c.image ?? []))], labels = { ...r.metadata?.labels, ...template?.metadata?.labels }
+    if (lists.findings) body.risk = risk(images, lists.findings)
+    if (lists.updates) body.update = updateFor(lists.updates, images, [name(r), labels['app.kubernetes.io/name'], labels['helm.sh/chart']?.replace(/-v?\d.*$/, '')])
     if (kind === 'DaemonSet') body.perNode = true
     else if (template?.spec) {
       const allowed = (lists.nodes ?? []).filter(n => admits(n, template.spec!)).map(n => 'node/' + name(n))

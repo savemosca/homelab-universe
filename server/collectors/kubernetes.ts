@@ -1,6 +1,8 @@
 import { AppsV1Api, BatchV1Api, CoreV1Api, CustomObjectsApi, KubeConfig, createConfiguration } from '@kubernetes/client-node'
 import type { Config, KubernetesConfig } from '../config.ts'
 import { mapKubernetes } from './kubernetes-map.ts'
+import type { Findings } from '../../shared/findings.ts'
+import type { Update } from './renovate.ts'
 import type { Lists } from './kubernetes-map.ts'
 
 function clients(settings: KubernetesConfig) {
@@ -18,7 +20,7 @@ function clients(settings: KubernetesConfig) {
 
 export function kubernetesCollector(config: Config) {
   let api: ReturnType<typeof clients> | undefined
-  return async () => {
+  return async (updates?: Update[]) => {
     api ??= clients(config.kubernetes!)
     const { apps, core, batch, custom } = api
     const { middleware } = createConfiguration({ promiseMiddleware: [{
@@ -60,10 +62,17 @@ export function kubernetesCollector(config: Config) {
         list<NonNullable<Lists['podMetrics']>[number]>('pod metrics', customList('metrics.k8s.io', 'v1beta1', 'pods'), true),
         list<NonNullable<Lists['nodeMetrics']>[number]>('node metrics', customList('metrics.k8s.io', 'v1beta1', 'nodes'), true),
       ])
+    let findings: Findings | undefined
+    const [namespace, name] = config.kubernetes!.findings?.split('/') ?? []
+    if (name) try {
+      const { data } = await core.readNamespacedConfigMap({ namespace, name }, options)
+      findings = JSON.parse(data?.['findings.json'] ?? '') as Findings
+    } catch { missing.push('scan results') }
     if (failed.length) throw new Error(`Could not list ${failed.join(', ')}.`)
     return {
       ...mapKubernetes({ deployments, statefulSets, daemonSets, pods, nodes, volumes, services, claims,
-        cronJobs, routes, podMetrics, nodeMetrics }, config),
+        cronJobs, routes, podMetrics, nodeMetrics, findings, updates }, config),
+      scan: findings && { at: findings.at, images: Object.keys(findings.images).length, failed: findings.failed.length },
       message: missing.length ? `Unavailable: ${missing.join(', ')}.` : undefined,
     }
   }

@@ -30,6 +30,8 @@ const schema = z.strictObject({
     storageHosts: z.record(text, id).default({}),
     ignoreNamespaces: z.array(text).default([]),
     publicRoutes: z.array(text.regex(/^[^=\s]+=\S*$/, 'Expected annotation=value')).default([]),
+    /** ConfigMap, as namespace/name, where server/scan.ts leaves what it finds. */
+    findings: text.regex(/^[^/\s]+\/[^/\s]+$/, 'Expected namespace/name').optional(),
     ignoreWorkloads: z.array(text.regex(/^[^/\s]+\/[^/\s]+$/, 'Expected namespace/name')).default([]),
   }).optional(),
   vsphere: z.strictObject({
@@ -57,6 +59,14 @@ const schema = z.strictObject({
     /** Or a folder with the files `username` and `password`. */
     credentialsDir: text.optional(),
   }).refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
+  /** The dashboard issue of Renovate on GitHub. */
+  renovate: z.strictObject({
+    repo: text.regex(/^[\w.-]+\/[\w.-]+$/, 'Expected owner/name'), dashboard: text.default('Dependency Dashboard'),
+    /** Secret with `token`, written as mount/path. */
+    secret: text.regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'Expected mount/path').optional(),
+    /** Or a folder with the file `token`. */
+    credentialsDir: text.optional(),
+  }).refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
   /** Looks at the certificate of each address, once an hour. */
   certificates: z.boolean().default(false),
   openbao: z.strictObject({
@@ -69,7 +79,8 @@ const schema = z.strictObject({
   links: z.array(z.strictObject({
     from: id, to: id, kind: z.enum(['runs-on', 'shares-storage', 'depends-on']), label: text.optional(),
   })).default([]),
-}).superRefine(({ systems, kubernetes: k, vsphere, unifi, veeam, openbao }, ctx) => {
+}).superRefine(({ systems, kubernetes: k, vsphere, unifi, veeam, renovate, openbao }, ctx) => {
+  if (renovate?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'renovate takes its token from openbao' })
   if (veeam?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'veeam takes its credentials from openbao' })
   if (vsphere?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'vsphere takes its credentials from openbao' })
   if (unifi?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'unifi takes its key from openbao' })

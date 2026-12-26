@@ -1,3 +1,5 @@
+import type { Hole } from './findings.ts'
+
 /**
  * The contract between the collectors (server/) and every theme (src/themes/).
  * Themes only ever see this shape, never Kubernetes or vSphere objects.
@@ -77,6 +79,10 @@ export interface Body {
   version?: string
   /** The newest copy of a virtual machine. `good`: recent, and the latest run did not fail. */
   backup?: { at?: string; failed: boolean; good: boolean }
+  /** Known holes in its images: those that attackers use, and critical ones that have a fix. */
+  risk?: { exploited: number; critical: number; holes: Hole[] }
+  /** A newer version that waits to be installed. */
+  update?: string
   /** ISO timestamp: when the certificate of its address runs out. */
   certificateUntil?: string
   /** A node that ordinary apps cannot move to. */
@@ -147,4 +153,6 @@ export interface Universe {
   shield?: { alerts: number; banned: number; known: number; bodyId?: string }
   /** Whole days without a break in the readings, up to 100. */
   streakDays?: number
+  /** When the images were last looked at, and how many could not be. */
+  scan?: { at: string; images: number; failed: number }
 }

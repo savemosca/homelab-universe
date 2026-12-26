@@ -155,3 +155,36 @@ export function Volcano({ load }: { load: number }) {
     </group>
   )
 }
+
+/** A fissure in the land of an app with a hole that matters. It lies still: only its glow breathes. */
+export function Crack({ size, seed }: { size: number; seed: number }) {
+  const material = useRef<THREE.MeshBasicMaterial>(null), mesh = useRef<THREE.Mesh>(null)
+  const geometry = useMemo(() => {
+    // Three arms from the middle, each a strip that bends at every step and ends in a point.
+    const at: number[] = [], noise = (n: number) => Math.sin(seed * 0.37 + n * 12.9) * 0.5
+    for (let arm = 0; arm < 3; arm++) {
+      let x = 0, z = 0, turn = (arm * Math.PI * 2) / 3 + noise(arm)
+      for (let i = 0, width = 0.17; i < 4; i++) {
+        turn += (i % 2 ? 1 : -1) * (0.45 + noise(arm * 7 + i) * 0.5)
+        const nx = x + Math.cos(turn) * 0.32, nz = z + Math.sin(turn) * 0.32, next = i === 3 ? 0 : width * 0.75, sx = -Math.sin(turn), sz = Math.cos(turn)
+        at.push(x + sx * width, 0, z + sz * width, x - sx * width, 0, z - sz * width, nx + sx * next, 0, nz + sz * next, x - sx * width, 0, z - sz * width, nx - sx * next, 0, nz - sz * next, nx + sx * next, 0, nz + sz * next)
+        x = nx; z = nz; width = next
+      }
+    }
+    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  }, [seed])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  useFrame(({ clock, camera }) => {
+    // Drawn over the hills it runs through, so it has to know by itself when it is behind the planet.
+    if (mesh.current) { mesh.current.getWorldPosition(a); b.setFromMatrixColumn(mesh.current.matrixWorld, 1).normalize(); mesh.current.visible = b.dot(c.subVectors(camera.position, a).normalize()) > 0.2 }
+    if (material.current && !reducedMotion()) material.current.opacity = 0.8 + 0.2 * Math.sin(clock.elapsedTime * 1.3 + seed)
+  })
+  return <mesh ref={mesh} geometry={geometry} position-y={0.03} scale={[size, 1, size]} raycast={() => null}><meshBasicMaterial ref={material} color="#ff4a1c" transparent side={THREE.DoubleSide} toneMapped={false} depthWrite={false} depthTest={false} /></mesh>
+}
+
+/** An update waits for an app here: one freighter holds in orbit, however many there are. */
+export function Waiting() {
+  const orbit = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => { if (orbit.current && !reducedMotion()) orbit.current.rotation.y = clock.elapsedTime * 0.12 })
+  return <group rotation={[0.42, 0, -0.3]}><group ref={orbit}><mesh geometry={hull} position={[0, 0, 1.42]} scale={0.62} raycast={() => null}><meshStandardMaterial vertexColors flatShading roughness={0.7} emissive="#ffffff" emissiveIntensity={0.12} /></mesh></group></group>
+}
