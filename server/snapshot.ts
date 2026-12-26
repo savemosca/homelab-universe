@@ -5,6 +5,7 @@ import { inventory } from './collectors/inventory.ts'
 import { kubernetesCollector } from './collectors/kubernetes.ts'
 import { mergeMachines, vsphereCollector, type Machine } from './collectors/vsphere.ts'
 import { openbao } from './openbao.ts'
+import { Catalogue } from './catalogue.ts'
 import { Icons } from './icons.ts'
 
 type Cluster = { bodies: Body[]; links: Link[]; message?: string }
@@ -15,8 +16,11 @@ function describe(error: unknown): string {
   return code !== undefined ? `code ${String(code)}` : error instanceof Error ? error.message : 'unknown error'
 }
 
+/** Shared, so that a new config does not fetch the lists again. */
+export const catalogue = new Catalogue()
+
 export function snapshots(config?: Config, collect = config && kubernetesCollector(config)) {
-  const icons = new Icons(config?.iconHosts)
+  const icons = new Icons(config?.iconHosts, catalogue)
   let last: { time: number; data: Cluster } | undefined
   let pending: Promise<Universe> | undefined
   let current: Universe

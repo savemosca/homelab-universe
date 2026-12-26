@@ -30,7 +30,7 @@ Grant only cluster-wide **list** access to these resources.
 
 No Secret access is needed. A required failure retains the last good cluster data and reports its age. Missing optional lists appear in the source message.
 
-HTTPRoutes supply the first hostname and `gethomepage.dev/name`, `gethomepage.dev/description` and `gethomepage.dev/icon` via backend Service selectors. Icons accept dashboard-icons slugs, optionally ending in .png or .svg, or `sh-foo.png` for selfh.st. Both use jsDelivr. Missing icons use the workload name. The proxy ignores mdi-/si- names and only downloads HTTPS images from `cdn.jsdelivr.net` and the hosts listed in `iconHosts`, without redirects. Restrict outbound access and trust route authors and configuration writers.
+HTTPRoutes supply the first hostname and `gethomepage.dev/name`, `gethomepage.dev/description` and `gethomepage.dev/icon` via backend Service selectors. Icons accept dashboard-icons slugs, optionally ending in .png or .svg, or `sh-foo.png` for selfh.st. Both use jsDelivr. Otherwise the server looks for a match in the public lists of both collections, which it downloads once a day: by workload, by name, by the database it is, or by the product it belongs to. The lists are searched locally. The proxy ignores mdi-/si- names and only downloads HTTPS images from `cdn.jsdelivr.net` and the hosts listed in `iconHosts`, without redirects. Restrict outbound access and trust route authors and configuration writers.
 
 ## Running
 

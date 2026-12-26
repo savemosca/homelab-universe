@@ -3,8 +3,13 @@ import { isControlPlane } from './impact.ts'
 
 /** An ellipse measured as it looks on screen, so that planets moving along it keep their distance. */
 interface Track { a: number; b: number; from: number; at: number[] }
-/** Where a planet starts on its track, and turns per second. */
-export interface Orbit { track: Track; s: number; rate: number }
+/**
+ * Where a planet starts on its track, and turns per second. On top of that it runs ahead of the others and falls back,
+ * by at most `lead`, so that each has a speed of its own and none reaches the next.
+ */
+export interface Orbit { track: Track; s: number; rate: number; lead: number; beat: number }
+/** How much faster or slower than its orbit a planet starts out. */
+const PACE = [0.5, -0.45, 0.2, -0.25, 0.38, -0.1]
 export interface Place { x: number; z: number; r: number; orbit?: Orbit }
 export interface Space {
   planets: Map<string, Place>
@@ -12,6 +17,8 @@ export interface Space {
   orbits: { a: number; b: number }[]
   border?: { a: number; b: number }
   sun: number
+  /** Room a name takes. */
+  name: { w: number; h: number }
   half: { x: number; z: number }
 }
 
@@ -54,7 +61,7 @@ const YEAR = 420
 export function whereAt({ x, z, orbit }: Place, time: number): { x: number; z: number } {
   if (!orbit) return { x, z }
   const { a, b, from, at } = orbit.track, N = at.length - 1, whole = at[N]
-  const s = (((orbit.s - time * orbit.rate * whole) % whole) + whole) % whole
+  const s = (((orbit.s - time * orbit.rate * whole - orbit.lead * Math.sin(time * orbit.beat)) % whole) + whole) % whole
   let lo = 0, hi = N
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (at[m] <= s) lo = m; else hi = m }
   const t = from + ((lo + (s - at[lo]) / (at[hi] - at[lo])) / N) * Math.PI * 2
@@ -65,14 +72,32 @@ export function whereAt({ x, z, orbit }: Place, time: number): { x: number; z: n
  * Machines inside the host go round it like planets round a sun: the control plane on an orbit of its own, close to it.
  * Everything else stays outside the border, in the corners.
  */
-export function layoutSpace({ boards }: Pick<Arrangement, 'boards'>, aspect = 1.4): Space {
+export function layoutSpace(view: Pick<Arrangement, 'boards'>, aspect = 1.4, free?: { w: number; h: number }): Space {
+  // Names keep their size in pixels, so in a small window they need more of the picture.
+  let space = arrangeSpace(view, aspect, { w: 3, h: 1.9 })
+  for (let i = 0; free && i < 3; i++) {
+    const unit = Math.min(free.w / (space.half.x * 2), free.h / (space.half.z * 2 * SHORT)), phone = free.w < 500, small = free.w < 1000
+    space = arrangeSpace(view, aspect, { w: Math.min(9, (phone ? 52 : small ? 84 : 92) / unit), h: Math.min(4, (phone ? 17 : small ? 44 : 36) / unit) }, phone)
+  }
+  return space
+}
+
+function arrangeSpace({ boards }: Pick<Arrangement, 'boards'>, aspect: number, name: { w: number; h: number }, phone = false): Space {
   const planets = new Map<string, Place>()
   const sized = (list: Board[]) => list.map((b) => ({ id: b.id, r: planetRadius(b) }))
   const inside = boards.filter((b) => b.inside), core = inside.filter((b) => b.machine && isControlPlane(b.machine)), rest = inside.filter((b) => !core.includes(b))
-  const rings = (core.length && rest.length > 1 ? [core, rest] : [inside]).filter((l) => l.length).map(sized)
+  const groups = core.length && rest.length > 1 ? [core, rest] : [inside]
+  const shape = Math.min(2.2, Math.max(0.6, aspect * 1.4))
+  // Few planets on each orbit: what shares one has to move at much the same speed. The largest go outside.
+  const rings = groups.flatMap((l) => {
+    const list = sized(l), half = Math.floor(list.length / 2)
+    // A phone has no room for a third orbit.
+    if (list.length < 5 || phone) return list.length ? [list] : []
+    list.sort((a, b) => a.r - b.r)
+    return [list.slice(0, half), list.slice(half)]
+  })
   const outside = sized(boards.filter((b) => !b.inside).sort((a, b) => Number(b.kind === 'stranded') - Number(a.kind === 'stranded')))
   const sun = inside.length ? 1.9 : 0
-  const shape = Math.min(2.2, Math.max(0.6, aspect * 1.4))
   const biggest = (l: { r: number }[]) => Math.max(0, ...l.map((p) => p.r))
   /** The smallest orbit on which these have `gap` between them, no closer than `least` on screen. */
   const fit = (list: { id: string; r: number }[], least: number, gap: number, from = Math.PI) => {
@@ -82,18 +107,22 @@ export function layoutSpace({ boards }: Pick<Arrangement, 'boards'>, aspect = 1.
     }
   }
   const orbits: Space['orbits'] = []
-  let reach = sun + (rings.length > 1 ? 2.2 : 1.1)
-  const running: [string, Place & { s: number }, Track][] = []
+  // How far the last ring and its names reach, upwards and sideways.
+  let up = sun + 0.4, side = Math.max(sun, name.w * 0.4)
+  const running: { id: string; p: Place & { s: number }; track: Track; spare: number; pace: number }[] = []
   rings.forEach((list, i) => {
-    const big = biggest(list)
-    const { a, b, places, track } = fit(list, reach + big * 1.3, 1.5, i === 0 && rings.length > 1 && list.length % 2 ? Math.PI * 1.5 : Math.PI)
+    const big = biggest(list), half = Math.max(big * 1.3, name.w / 2), high = up + big * 1.3 + name.h, wide = side + half + 0.2
+    const { a, b, places, track, spare } = fit(list, shape > 1 ? Math.max(high, wide / shape) : Math.max(wide, high * shape), Math.max(1.5, name.h * 0.8), Math.PI * (1.5 + i * 0.4))
     orbits.push({ a, b })
-    for (const [id, p] of places) running.push([id, p, track])
-    // Room for the names of those that pass in front.
-    reach = Math.min(a, b * SHORT) + big * 1.3 + (shape < 1 ? 3 : 1.9)
+    places.forEach(([id, p], n) => running.push({ id, p, track, spare, pace: PACE[(n + i * 2) % PACE.length] }))
+    up = b * SHORT + big * 1.3
+    side = a + half
   })
   const last = orbits[orbits.length - 1]
-  for (const [id, { s, ...p }, track] of running) planets.set(id, { ...p, orbit: { track, s, rate: (last.a / track.a) ** 1.5 / YEAR } })
+  for (const { id, p: { s, ...p }, track, spare, pace } of running) {
+    const whole = track.at[track.at.length - 1], rate = (last.a / track.a) ** 1.5 / YEAR, lead = Math.max(0.5, Math.min(spare * 0.4, (spare - Math.max(1.2, name.h * 0.8, name.w * 1.15 - 2 * ROOM * p.r)) / 2, whole / 8))
+    planets.set(id, { ...p, orbit: { track, s, rate, lead, beat: (pace * rate * whole) / lead } })
+  }
   const edge = biggest(rings[rings.length - 1] ?? [])
   const border = last && { a: last.a + edge * 1.5 + 0.8, b: last.b + (edge * 1.6 + 1) / SHORT }
   if (border && outside.length <= 4) {
@@ -111,7 +140,7 @@ export function layoutSpace({ boards }: Pick<Arrangement, 'boards'>, aspect = 1.
   }
   const list = [...planets.values()]
   return {
-    planets, orbits, border, sun,
-    half: { x: Math.max(border?.a ?? 0, ...list.map((p) => Math.abs(p.x) + p.r * 1.3)), z: Math.max(border?.b ?? 0, ...list.map((p) => Math.abs(p.z) + (p.r * 1.3) / SHORT)) },
+    planets, orbits, border, sun, name,
+    half: { x: Math.max(border?.a ?? 0, ...list.map((p) => Math.abs(p.x) + Math.max(p.r * 1.3, name.w / 2))), z: Math.max(border?.b ?? 0, ...list.map((p) => Math.abs(p.z) + (p.r * 1.3) / SHORT)) },
   }
 }

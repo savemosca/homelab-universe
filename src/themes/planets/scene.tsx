@@ -2,7 +2,6 @@ import { Billboard } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../core/arrange.ts'
 import { bytes, cores, headline, needsAttention, percent } from '../../core/format.ts'
@@ -15,6 +14,7 @@ import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
 import { airMaterial, cloudTexture, glowTexture, planetMaterial, starMaterial } from './materials.ts'
 import { buildPlanet, light, survey, type Country, type Land } from './planet.ts'
+import { Accretion, Aurora, Moons, Rings } from './sights.tsx'
 import { worlds, worldsFor, type World as Kind } from './worlds.ts'
 
 const TAU = Math.PI * 2, LIME = '#c8ff1f', RED = '#ff4a2a', AMBER = '#ffb038'
@@ -99,7 +99,7 @@ function Rig({ space, focus, star }: { space: Space; focus?: string; star: boole
     // The star comes with its closest orbit.
     const points = star && first ? [[first.a + 3, 0], [-first.a - 3, 0], [0, first.b + 4], [0, -first.b - 3]].map(([a, b]) => new THREE.Vector3(a, 0, b)) : one
       ? [[side, 0], [-side, 0], [0, 1.42], [0, -1.55]].map(([a, b]) => new THREE.Vector3(a * one.r, b * one.r, 0))
-      : [...space.planets.values()].flatMap((p) => (p.orbit ? [[p.orbit.track.a, 0], [-p.orbit.track.a, 0], [0, p.orbit.track.b], [0, -p.orbit.track.b]].map(([x, z]) => ({ x, z, r: p.r })) : [p])).flatMap((p) => [[1.3, 0, 0], [-1.3, 0, 0], [0, 0, -1.5], [0, 0, 2]].map(([a, b, c]) => new THREE.Vector3(p.x + a * p.r + Math.sign(a) * 1.3, b, p.z + c * p.r)))
+      : [...space.planets.values()].flatMap((p) => (p.orbit ? [[p.orbit.track.a, 0], [-p.orbit.track.a, 0], [0, p.orbit.track.b], [0, -p.orbit.track.b]].map(([x, z]) => ({ x, z, r: p.r })) : [p])).flatMap((p) => [[1.3, 0, 0], [-1.3, 0, 0], [0, 0, -1.5], [0, 0, 2]].map(([a, b, c]) => new THREE.Vector3(p.x + Math.sign(a) * (Math.max(1.3 * p.r, space.name.w / 2) + 1.2), b, p.z + c * p.r)))
         .concat([[x, 0], [-x, 0], [0, -z], [0, z]].map(([a, b]) => new THREE.Vector3(a, 0, b)))
     return { target, tilt: one ? CLOSE : TILT, points, reach: new THREE.Box3(new THREE.Vector3(-x, -6, -z), new THREE.Vector3(x, 6, z)), ground: !one, centre: !one }
   }, [space, focus, star, side])
@@ -153,7 +153,6 @@ function Sun({ space }: { space: Space }) {
 }
 const warm = new THREE.Color('#ffb347')
 
-const dust = mergeGeometries([[1.3, 1.44], [1.47, 1.62], [1.64, 1.67]].map(([a, b]) => new THREE.RingGeometry(a, b, 72)))!
 const ringGeometry = new THREE.PlaneGeometry(2.7, 2.7)
 /** Memory in use, as a ring that always faces you; the gap is free memory. */
 function MemoryRing({ ratio, dead }: { ratio: number; dead: boolean }) {
@@ -319,6 +318,7 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
     release.current = drop
     addEventListener('pointermove', move); addEventListener('pointerup', drop); addEventListener('pointercancel', drop)
   }
+  const gpus = Number(board.machine?.facts.find((f) => f.label === 'GPUs')?.value) || 0
   const under = (e: { faceIndex?: number | null }) => list[(geometry.userData.owners as number[])[(e.faceIndex ?? 0) * 3]]?.tile
   useEffect(() => { document.body.style.cursor = hot ? 'pointer' : ''; return () => { document.body.style.cursor = '' } }, [hot])
   const cut = board.kind === 'node' ? board.name.lastIndexOf(' ') : -1
@@ -333,17 +333,20 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
           onPointerDown={grab}
           onPointerMove={(e) => { e.stopPropagation(); if (!spin.current.held) { setHot(under(e)); flow.held = true } }} onPointerOut={() => { setHot(undefined); flow.held = false }}
         />
+        {!dead && !hidden && board.machine?.cpuRatio !== undefined && <Aurora load={board.machine.cpuRatio} />}
         {hot && spot && !hidden && !plated && <group position={spot.at.clone().multiplyScalar(1.12)}><Tip tile={hot} /></group>}
       </group>
       <mesh geometry={smooth} material={air} scale={1.2} raycast={() => null} />
-      {world.dust && !focused && !hidden && <mesh geometry={dust} rotation={[-1.15, 0.32, 0]} raycast={() => null}><meshBasicMaterial color={world.dust} transparent opacity={0.4} side={THREE.DoubleSide} depthWrite={false} /></mesh>}
+      {gpus > 0 && !dead && !hidden && <Moons id={board.id} count={gpus} />}
+      {board.id === 'networks' && !hidden && <Rings count={board.tiles.length} close={focused} />}
+      {stranded && !hidden && <Accretion />}
       {ratio !== undefined && <MemoryRing ratio={ratio} dead={dead} />}
       {board.machine?.cpuRatio !== undefined && !dead && <Satellites board={board} />}
       {focused && !wide && <Plates board={board} list={list} ground={ground} chosen={chosen} hot={hot} setHot={setHot} />}
       {!hidden && (
         <Billboard>
           <Label center position={[0, -1.3, 0]} zIndexRange={[9, 0]}>
-            <button className="board-label planet" data-dead={dead || stranded} data-focus={focused} aria-label={board.name} onClick={() => travel({ boardId: board.id })} onPointerEnter={() => { flow.held = true }} onPointerLeave={() => { flow.held = false }}>
+            <button className="board-label planet" data-kind={ratio === undefined ? 'group' : 'machine'} data-dead={dead || stranded} data-focus={focused} aria-label={board.name} onClick={() => travel({ boardId: board.id })} onPointerEnter={() => { flow.held = true }} onPointerLeave={() => { flow.held = false }}>
               {cut > 0 && <span>{board.name.slice(0, cut)}</span>}
               <b>{board.name.slice(cut + 1)}</b>
               <small data-high={!dead && ratio !== undefined && ratio > 0.85}>{dead ? 'stopped' : ratio !== undefined ? percent(ratio) : board.tiles.length}</small>
@@ -541,8 +544,8 @@ function World() {
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
   const wide = useWide()
   const { width, height } = useThree((s) => s.size)
-  const aspect = groundAspect(width, height)
-  const space = useMemo(() => layoutSpace(view, aspect), [view, aspect])
+  const aspect = groundAspect(width, height), panel = panelSize(width, height)
+  const space = useMemo(() => layoutSpace(view, aspect, { w: width - panel.x, h: height - panel.y - 64 }), [view, aspect, width, height]) // eslint-disable-line react-hooks/exhaustive-deps
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
   const names = view.boards.map((b) => b.id).join()
   // eslint-disable-next-line react-hooks/exhaustive-deps

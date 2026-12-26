@@ -10,8 +10,6 @@ export interface World {
   wild?: ['pine' | 'crystal' | 'spike' | 'mushroom' | 'rock', string, number]
   /** Water gets light near a coast. */
   water?: boolean
-  /** A ring of dust, seen from afar. */
-  dust?: string
   /** Height, and how much of the high colour, at a point of the surface. */
   surface: (seed: number) => (d: THREE.Vector3) => [height: number, tone: number]
 }
@@ -52,7 +50,7 @@ export const worlds: Record<string, World> = {
     surface: (s) => { const pits = craters(s, 46, 0.34); return (d) => { const [h, t] = pits(d); return [1 + h + noise(d, 5, s) * 0.02, 0.4 + t + (noise(d, 4, s) - 0.5)] } },
   },
   gas: {
-    low: '#6b3f63', high: '#d9b9a2', air: '#f0c4d8', dust: '#d9c2b0',
+    low: '#6b3f63', high: '#d9b9a2', air: '#f0c4d8',
     surface: (s) => (d) => [1, 0.5 + 0.5 * Math.sin(d.y * 15 + (noise(d, 2.4, s) - 0.5) * 5) * (0.7 + noise(d, 7, s) * 0.5)],
   },
   marsh: {
@@ -70,13 +68,12 @@ export const worlds: Record<string, World> = {
 const machines = ['ocean', 'desert', 'violet', 'ice', 'rock', 'lagoon', 'marsh', 'gas']
 
 /** A world for each planet, the same at every visit, and no two alike while there are enough. */
-export function worldsFor(boards: { id: string; kind: string; capacity?: number }[]): Map<string, World> {
+export function worldsFor(boards: { id: string; kind: string }[]): Map<string, World> {
   const out = new Map<string, World>(), used = new Map<string, number>()
   for (const b of [...boards].sort((a, b) => (a.id < b.id ? -1 : 1))) {
     if (b.id === 'idle' || b.kind === 'stranded') { out.set(b.id, worlds[b.id === 'idle' ? 'frost' : 'dead']); continue }
     const from = hash(b.id) % machines.length, turn = machines.map((_, i) => machines[(from + i) % machines.length])
-    // The dust would hide the ring of memory in use.
-    const name = turn.filter((w) => !b.capacity || w !== 'gas').reduce((a, w) => ((used.get(w) ?? 0) < (used.get(a) ?? 0) ? w : a))
+    const name = turn.reduce((a, w) => ((used.get(w) ?? 0) < (used.get(a) ?? 0) ? w : a))
     used.set(name, (used.get(name) ?? 0) + 1)
     out.set(b.id, worlds[name])
   }

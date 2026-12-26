@@ -1,5 +1,6 @@
 import { isIP } from 'node:net'
 import type { Body } from '../shared/universe.ts'
+import { Catalogue } from './catalogue.ts'
 
 export function iconUrl(icon: string): string | undefined {
   if (/^https?:\/\//i.test(icon)) return icon
@@ -50,11 +51,14 @@ export class Icons {
   private missing = new Map<string, number>()
 
   private hosts: string[]
-  constructor(hosts: string[] = []) { this.hosts = hosts }
+  readonly catalogue: Catalogue
+  constructor(hosts: string[] = [], catalogue = new Catalogue()) { this.hosts = hosts; this.catalogue = catalogue }
 
   publish(bodies: Body[]) {
     this.upstream.clear()
     for (const body of bodies) {
+      const gone = !body.icon || !allowedIcon(body.icon, this.hosts) || this.catalogue.has(body.icon) === false || (this.missing.get(body.icon) ?? 0) > Date.now()
+      if (gone && (body.kind === 'app' || body.kind === 'vm' || body.kind === 'device')) body.icon = this.catalogue.suggest(body) ?? (body.icon && this.catalogue.has(body.icon) === false ? undefined : body.icon)
       if (body.icon && allowedIcon(body.icon, this.hosts)) {
         this.upstream.set(body.id, body.icon)
         if ((this.missing.get(body.icon) ?? 0) > Date.now()) delete body.icon

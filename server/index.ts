@@ -5,7 +5,7 @@ import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import { configFile, loadConfig } from './config.ts'
 import type { Config } from './config.ts'
-import { snapshots } from './snapshot.ts'
+import { catalogue, snapshots } from './snapshot.ts'
 import type { Universe } from '../shared/universe.ts'
 
 const policy = [
@@ -89,7 +89,12 @@ export async function buildServer(config?: Config) {
 }
 
 if (import.meta.main) {
-  const app = await buildServer(loadConfig())
+  const config = loadConfig()
+  if (config) {
+    await catalogue.load()
+    setInterval(() => void catalogue.load(), 864e5).unref()
+  }
+  const app = await buildServer(config)
   const stop = () => { void app.close().catch(error => { console.error(error); process.exitCode = 1 }) }
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)

@@ -10,20 +10,29 @@ describe('orbits', () => {
   for (const aspect of [0.6, 1.4, 2]) {
     it(`never brings two planets together, at ${aspect}`, () => {
       const list = [...layoutSpace({ boards }, aspect).planets.values()]
-      expect(new Set(list.map((p) => p.orbit!.rate)).size).toBe(2)
+      expect(new Set(list.map((p) => p.orbit!.rate)).size).toBe(3)
       let least = Infinity
-      for (let t = 0; t < 2000; t += 3) {
+      for (let t = 0; t < 6000; t += 3) {
         const at = list.map((p) => ({ ...whereAt(p, t), r: p.r }))
         at.forEach((p, i) => at.slice(i + 1).forEach((q) => { least = Math.min(least, Math.hypot(p.x - q.x, (p.z - q.z) * Math.sin(TILT)) - (p.r + q.r) * 1.25) }))
       }
       expect(least).toBeGreaterThan(0.4)
     })
   }
+  it('uses fewer orbits on a phone', () => {
+    expect(layoutSpace({ boards }, 1, { w: 390, h: 400 }).orbits).toHaveLength(2)
+  })
+  it('gives every planet a speed of its own, always forwards', () => {
+    const list = [...layoutSpace({ boards }).planets.values()]
+    const speed = (p: (typeof list)[number], t: number) => { const a = whereAt(p, t), b = whereAt(p, t + 0.5); return Math.hypot(a.x - b.x, a.z - b.z) }
+    expect(new Set(list.map((p) => speed(p, 0).toFixed(3))).size).toBe(list.length)
+    for (const p of list) for (let t = 0; t < 900; t += 5) expect(speed(p, t)).toBeGreaterThan(0.01)
+  })
   it('starts where the layout puts them, and moves without jumps', () => {
     for (const p of layoutSpace({ boards }).planets.values()) {
       const s = whereAt(p, 0)
       expect(Math.hypot(s.x - p.x, s.z - p.z)).toBeLessThan(0.3)
-      for (let t = 0; t < 900; t++) { const a = whereAt(p, t), b = whereAt(p, t + 1); expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(1) }
+      for (let t = 0; t < 900; t++) { const a = whereAt(p, t), b = whereAt(p, t + 1); expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(2.5) }
     }
   })
 })

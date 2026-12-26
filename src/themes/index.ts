@@ -8,6 +8,7 @@ export const themes: Theme[] = [
     name: 'Planets',
     blurb: 'Every machine is a planet, and its apps are the countries on it.',
     swatch: ['#04050c', '#ffc940', '#c8ff1f'],
+    tab: '<rect width="32" height="32" rx="7" fill="#07090a"/><circle cx="16" cy="16" r="6" fill="#c8ff1f"/><ellipse cx="16" cy="16" rx="13" ry="5" fill="none" stroke="#c8ff1f" stroke-width="1.6" transform="rotate(-24 16 16)"/>',
     scheme: 'dark',
     vars: {
       '--bg': '#020308', '--ink': '#f4f6f2', '--dim': '#a5ada6', '--line': '#ffffff24',
@@ -20,6 +21,7 @@ export const themes: Theme[] = [
       ['M8 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0z', 'Planet: a machine, sized by its memory'],
       ['M6 5l8-3 9 2 5 7-4 8-9 3-8-3-3-7z', 'Country: an app, coloured by purpose'],
       ['M2 8q5-5 10 0t10 0 10 0v5q-5 5-10 0t-10 0-10 0z', 'Empty ground, and gap in the ring: free memory'],
+      ['M10 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0z M28 6a3 3 0 1 0 6 0a3 3 0 1 0-6 0z', 'Moon: a GPU. Lights at the poles: busy CPU'],
     ],
     Intro: lazy(() => import('./planets/Intro.tsx')),
     scene: () => import('./planets/scene.tsx'),
@@ -30,6 +32,7 @@ export const themes: Theme[] = [
     name: 'Night island',
     blurb: 'A small city at sea by moonlight, seen through an old CRT.',
     swatch: ['#0b2740', '#ffc940', '#c8ff1f'],
+    tab: '<rect width="32" height="32" rx="7" fill="#0b2740"/><circle cx="24" cy="8" r="3" fill="#f4efd8"/><path d="M3 24q13-7 26 0q-13 6-26 0z" fill="#2f6a4a"/><path d="M8 22V13h5v9zM14.500 21.500V8h5v13.500zM21 22v-7h4v7z" fill="#ffc940"/>',
     scheme: 'dark',
     vars: {
       '--bg': '#050b1a', '--ink': '#f4f6f2', '--dim': '#a5ada6', '--line': '#ffffff24',
@@ -58,6 +61,7 @@ export const themes: Theme[] = [
     name: 'Blueprint',
     blurb: 'The same homelab as an engineering drawing.',
     swatch: ['#e9eff5', '#1d4fa0', '#e4481f'],
+    tab: '<rect width="32" height="32" rx="7" fill="#1d4fa0"/><path d="M6 6h20v20H6zM6 15h11M17 6v20M17 19h9" fill="none" stroke="#fff" stroke-width="1.8"/><path d="M19 8h5v9h-5z" fill="#e4481f"/>',
     scheme: 'light',
     vars: {
       '--bg': '#e9eff5', '--ink': '#10294f', '--dim': '#4a6085', '--line': '#1d4fa04d',

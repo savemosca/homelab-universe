@@ -6,17 +6,20 @@ See where everything in a homelab runs, how much room it takes, and what happens
 
 The physical machine is a sun, and what runs on it goes round it inside the dashed line, the control plane
 closest and fastest. They wait while you point at one or visit it. Every node is a planet, and every
-app is a country on it.
+app is a country on it. Each machine has a world of its own: ocean, desert, ice, rock, gas and more.
 
 | Sign | Means |
 | --- | --- |
 | Size of a planet | memory of the machine (planets without a ring are groups, sized by what they hold) |
 | Size of a country | memory in use (the smallest apps are drawn a little larger, to stay clickable) |
-| Sea, and the gap in the ring | free memory; the ring turns amber above 85% |
+| Empty ground, and the gap in the ring | free memory; the ring turns amber above 85% |
 | Grey land with towers | memory used by the system and the node agents |
 | Colour | purpose; apps with the same purpose are neighbours |
 | Amber count under a planet | apps on it that are down or degraded |
-| Speed at which a planet turns | how busy its CPU is |
+| Speed at which a planet turns, lights at its poles | how busy its CPU is |
+| Moon | a GPU |
+| Rings around Networks | one band for each network |
+| Glowing disc, in a simulation | apps that would fit nowhere |
 | Smoke | down |
 | Shooting star | restarted in the last 24 hours |
 | Craft in orbit | more apps, more craft; more CPU, more speed |

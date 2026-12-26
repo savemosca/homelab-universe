@@ -34,6 +34,7 @@ export function App() {
     const root = document.documentElement
     root.style.colorScheme = theme.scheme
     for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v)
+    document.querySelector<HTMLLinkElement>('link[rel=icon]')!.href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${theme.tab}</svg>`)}`
     let live = true
     setFailed(false)
     void theme.scene().then((m) => { if (live) setScene({ id: theme.id, parts: m.default }) }, () => {

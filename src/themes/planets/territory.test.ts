@@ -20,7 +20,7 @@ describe('territory', () => {
     expect(Math.min(...polar)).toBeLessThan(300)
   })
   it('makes no two machines alike', () => {
-    const boards = Array.from({ length: 7 }, (_, i) => ({ id: `n${i}`, kind: 'node', capacity: 1 }))
+    const boards = Array.from({ length: 7 }, (_, i) => ({ id: `n${i}`, kind: 'node' }))
     expect(new Set(worldsFor(boards).values()).size).toBe(7)
   })
 })
