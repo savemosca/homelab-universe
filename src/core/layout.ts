@@ -14,13 +14,13 @@ export interface Layout {
   bounds: Rect
 }
 
-const DEPTH = 10
+const DEPTH = 11
 const GB = 1024 ** 3
 /** Board width per byte of memory: a wider board really has more. */
-const WIDTH_PER_BYTE = 10 / (7 * GB)
+const WIDTH_PER_BYTE = 9 / (7 * GB)
 const MARGIN = 0.45
-const GAP = 1.5
-const LIP = 2.7
+const GAP = 2.8
+const LIP = 3.6
 
 /**
  * Memory moves all the time and blocks must not: a size is redrawn only
@@ -67,21 +67,36 @@ export function treemap(items: Item[], area: Rect): Map<string, Rect> {
   return out
 }
 
+/** Apps with the same purpose stand together, the largest group first. */
+function districts(list: Board['tiles'], weigh: (list: Board['tiles']) => Item[], area: Rect): Map<string, Rect> {
+  const groups = new Map<string, Board['tiles']>()
+  for (const t of list) groups.set(t.body.systemId, [...(groups.get(t.body.systemId) ?? []), t])
+  const plots = treemap([...groups].map(([key, tiles]) => ({ key, weight: weigh(tiles).reduce((n, i) => n + i.weight, 0) })), area)
+  return new Map([...plots].flatMap(([key, plot]) => [...treemap(weigh(groups.get(key)!), plot)]))
+}
+
 function boardWidth(b: Board): number {
   if (b.capacity) return Math.max(6, b.capacity * WIDTH_PER_BYTE)
-  if (b.kind === 'stranded') return Math.max(5, b.tiles.reduce((n, t) => n + t.bytes, 0) * WIDTH_PER_BYTE)
+  if (b.kind === 'stranded') return Math.max(7, b.tiles.reduce((n, t) => n + t.bytes, 0) * WIDTH_PER_BYTE)
   return Math.max(9, b.tiles.length * (b.kind === 'host' ? 1.35 : 0.95))
 }
 
-/** Rows of boards, left to right, no wider than `max`. */
+/** Centred rows of boards, no wider than `max`. */
 function rows(boards: Board[], max: number, top: number) {
+  const gap = (b: Board) => (b.inside ? GAP : GAP + 3)
   const out: (Rect & { id: string })[] = []
   let x = 0, z = top
   for (const b of boards) {
     const w = boardWidth(b)
     if (x > 0 && x + w > max) { x = 0; z += DEPTH + GAP + LIP }
     out.push({ id: b.id, x: x + w / 2, z: z + DEPTH / 2, w, d: DEPTH })
-    x += w + GAP
+    x += w + gap(b)
+  }
+  const right = (r: Rect) => r.x + r.w / 2
+  const widest = Math.max(0, ...out.map(right))
+  for (const row of new Set(out.map((r) => r.z))) {
+    const line = out.filter((r) => r.z === row), shift = (widest - right(line[line.length - 1])) / 2
+    for (const r of line) r.x += shift
   }
   return out
 }
@@ -100,20 +115,33 @@ function bestWidth(boards: Board[], aspect: number): number {
   return best
 }
 
+/** Room taken by the panel: on the left, or at the bottom on a phone. In pixels. */
+export const panelSize = (width: number, height: number) => (width < 760 ? { x: 0, y: height * 0.44 } : { x: Math.min(430, width * 0.34), y: 0 })
+
+/** Shape of the ground that fills the free part of the window, in steps so that a small resize changes nothing. */
+export function groundAspect(width: number, height: number): number {
+  const p = panelSize(width, height)
+  return Math.min(3, Math.max(0.5, Math.round(((width - p.x) / Math.max(200, height - p.y - 64)) * 0.8 * 5) / 5))
+}
+
 const around = (list: Rect[], pad: number): Rect => {
   const x0 = Math.min(...list.map((r) => r.x - r.w / 2)) - pad, x1 = Math.max(...list.map((r) => r.x + r.w / 2)) + pad
   const z0 = Math.min(...list.map((r) => r.z - r.d / 2)) - pad, z1 = Math.max(...list.map((r) => r.z + r.d / 2)) + pad
   return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 }
 }
 
-export function layoutBoards({ boards }: Arrangement, settled: Settled, portrait = false): Layout {
-  const max = bestWidth(boards.filter((b) => b.kind !== 'stranded'), portrait ? 0.8 : 1.15)
+export function layoutBoards({ boards }: Arrangement, settled: Settled, aspect = 1.2): Layout {
+  const max = bestWidth(boards.filter((b) => b.kind !== 'stranded'), aspect)
   const inside = rows(boards.filter((b) => b.inside), max, 0)
-  const chassis = inside.length ? around(inside, 1.6) : undefined
+  const chassis = inside.length ? around(inside, 2) : undefined
   if (chassis) { chassis.d += LIP; chassis.z += LIP / 2 }
   // What has no room is the news: it comes first.
   const outer = boards.filter((b) => !b.inside).sort((a, b) => Number(b.kind === 'stranded') - Number(a.kind === 'stranded'))
-  const outside = rows(outer, max, chassis ? chassis.z + chassis.d / 2 + 2.6 : 0)
+  const outside = rows(outer, chassis ? Math.max(max, chassis.w + 10) : max, chassis ? chassis.z + chassis.d / 2 + 5 : 0)
+  if (chassis && outside.length) {
+    const own = around(outside, 0), shift = chassis.x - own.x
+    for (const r of outside) r.x += shift
+  }
   const places = new Map([...inside, ...outside].map(({ id, ...r }) => [id, r]))
 
   const tiles: Layout['tiles'] = new Map()
@@ -136,7 +164,7 @@ export function layoutBoards({ boards }: Arrangement, settled: Settled, portrait
       area.w -= w
     }
     const guests = b.kind === 'stranded' ? [] : b.tiles.filter((t) => t.guest)
-    for (const [key, r] of treemap(weigh(b.tiles.filter((t) => !guests.includes(t))), area)) tiles.set(key, { ...r, board: b.id })
+    for (const [key, r] of districts(b.tiles.filter((t) => !guests.includes(t)), weigh, area)) tiles.set(key, { ...r, board: b.id })
     if (b.capacity && ratio < 1) {
       const bare: Rect = { ...full, w: full.w * (1 - ratio), x: full.x + (full.w * ratio) / 2 }
       const w = guests.length ? Math.min(bare.w, Math.max(0.5, (full.w * (b.incoming ?? 0)) / b.capacity)) : 0

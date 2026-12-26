@@ -4,8 +4,10 @@ import type { Rect } from '../core/layout.ts'
 /** How the table looks. The scene owns shapes, places and motion; a theme owns this. */
 export interface Look {
   background: string
+  /** Paved plot of a machine. */
   board: string
   boardEdge: string
+  /** Ground of an island. */
   chassis: string
   chassisEdge: string
   /** System and node agents. */
@@ -21,6 +23,16 @@ export interface Look {
   healthy: string
   dormant: string
   cable: string
+  water: string
+  rock: string
+  shore: string
+  grass: string
+  tree: string
+  road: string
+  /** Light in the windows of a busy app. */
+  window: string
+  /** Lettering on roofs. */
+  ink: string
   /** Drawn in flat ink with outlines, without light or shadow. */
   flat?: string
   /** Strength of the light that hits the table, 0 to about 3. */

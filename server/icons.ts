@@ -46,6 +46,9 @@ export class Icons {
   private upstream = new Map<string, string>()
   private cache = new Map<string, { expires: number; image: Promise<Image | undefined> }>()
 
+  /** Catalogue names that turned out not to exist, so that browsers stop asking. */
+  private missing = new Map<string, number>()
+
   private hosts: string[]
   constructor(hosts: string[] = []) { this.hosts = hosts }
 
@@ -54,7 +57,8 @@ export class Icons {
     for (const body of bodies) {
       if (body.icon && allowedIcon(body.icon, this.hosts)) {
         this.upstream.set(body.id, body.icon)
-        body.icon = '/api/icon/' + encodeURIComponent(body.id)
+        if ((this.missing.get(body.icon) ?? 0) > Date.now()) delete body.icon
+        else body.icon = '/api/icon/' + encodeURIComponent(body.id)
       } else delete body.icon
     }
   }
@@ -69,7 +73,9 @@ export class Icons {
     const entry = { expires: Date.now() + 3600000, image: download(url).catch(() => undefined) }
     this.cache.set(url, entry)
     void entry.image.then(image => {
-      if (!image) entry.expires = Date.now() + 60000
+      if (image) return void this.missing.delete(url)
+      entry.expires = Date.now() + 60000
+      this.missing.set(url, Date.now() + 600000)
     })
     return entry.image
   }

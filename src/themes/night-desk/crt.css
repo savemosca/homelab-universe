@@ -1,6 +1,6 @@
 .crt-screen { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
 /* Scan lines: 3px apart, soft enough to read 14px text through them. */
-.crt-screen, html[data-crt] .sheet::after { background: repeating-linear-gradient(#0000 0 1.5px, #0000003d 1.5px 3px), repeating-linear-gradient(90deg, #ff003c09 0 1px, #00ff6e07 1px 2px, #0050ff0b 2px 3px); }
+.crt-screen, html[data-crt] .sheet::after { background: repeating-linear-gradient(#0000 0 1.5px, #00000026 1.5px 3px), repeating-linear-gradient(90deg, #ff003c09 0 1px, #00ff6e07 1px 2px, #0050ff0b 2px 3px); }
 html[data-crt] .sheet::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
 /* Rounded glass, its dark edge, and the lamp reflected in the corner. */
 .crt-screen::before { content: ''; position: absolute; inset: 0; border-radius: 26px / 22px; box-shadow: 0 0 0 60px #000, inset 0 0 80px #00000080, inset 0 0 3px 1px #cfe8ff26; background: radial-gradient(70% 50% at 16% 0, #cfe8ff12, #0000 70%); }

@@ -46,6 +46,8 @@ button { cursor: pointer; }
 .button.ghost { background: var(--panel); border-color: var(--line); color: var(--ink); box-shadow: none; } .button.ghost:hover { border-color: var(--accent); }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; } .actions:empty { display: none; }
 
+.stats { display: flex; gap: 26px; margin: 16px 0 0; } .stats div { display: flex; } .stats dd { margin: 0; font-size: 34px; font-weight: 750; line-height: 1; letter-spacing: -.02em; color: var(--accent); white-space: nowrap; } .stats dt { margin-top: 5px; font-size: 13.5px; line-height: 1.3; color: var(--dim); } .stats div { flex-direction: column; } .stats dd { order: -1; }
+img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
 .key { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 5px; font-size: 14px; } .key li { display: flex; align-items: center; gap: 12px; }
 .key svg { width: 34px; fill: var(--dim); } .key .bare { fill: none; stroke: var(--dim); stroke-width: 1.5; }
 .purposes { margin-top: 18px; border-top: 1px solid var(--line); } .purposes .row { display: contents; }
@@ -63,14 +65,14 @@ button { cursor: pointer; }
 .facts dt { color: var(--dim); font-size: 14px; } .facts dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .place { display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font-size: 14px; font-weight: 600; } .place:hover { border-color: var(--accent); }
 .related { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; } details { margin-top: 16px; } summary { cursor: pointer; font-weight: 700; font-size: 15px; }
-.simulation { padding-bottom: 20px; } .simulation h1 { color: var(--down); } .simulation + .panel-body:not(:empty) { border-top: 1px solid var(--line); padding-top: 18px; }
+.simulation { padding-bottom: 20px; } .simulation h1 { color: var(--down); } .simulation.compact { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 8px 8px 8px 12px; border: 1px solid var(--down); border-radius: var(--radius); font-weight: 600; font-size: 15px; }
 
 .labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; } .label-anchor { pointer-events: none; }
-.board-label { display: grid; justify-items: start; gap: 3px; padding: 3px 5px; border: 0; background: none; color: var(--ink); font-size: 14px; line-height: 1.2; white-space: nowrap; pointer-events: auto; animation: appear .5s .6s both; }
-.board-label b { font-weight: 700; } .board-label .wide { display: inline; white-space: pre; } .board-label small { display: flex; align-items: center; gap: 7px; font-size: 12px; } .board-label:hover b { color: var(--accent); }
-.board-label i { width: 44px; height: 4px; background: var(--raise); } .board-label u { display: block; height: 100%; background: var(--accent); } .board-label i[data-high='true'] u { background: var(--degraded); }
-.board-label[data-dead='true'] b, .board-label[data-dead='true'] small { color: var(--down); } .board-label.chassis { display: flex; align-items: baseline; gap: 10px; transform: translateY(-100%); font-size: 16px; }
-.tip { display: grid; gap: 1px; max-width: 280px; padding: 7px 11px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--panel); color: var(--ink); font-size: 14px; line-height: 1.25; white-space: nowrap; } .tip small { font-size: 12px; white-space: normal; }
+.board-label { display: grid; width: max-content; grid-template-columns: auto auto; justify-content: start; text-align: left; align-items: baseline; column-gap: 7px; padding: 2px 5px; border: 0; background: none; color: var(--ink); font-size: 15px; line-height: 1.15; white-space: nowrap; pointer-events: auto; animation: appear .5s .9s both; }
+.board-label span { grid-column: 1 / -1; font: 400 11px var(--mono); color: var(--dim); } .board-label b { font-weight: 750; } .board-label small { font-size: 12px; } .board-label small[data-high='true'] { color: var(--degraded); }
+.board-label:hover b, .board-label[data-focus='true'] b { color: var(--accent); } .board-label[data-dead='true'] :is(b, small) { color: var(--down); }
+.board-label.host { transform: translateY(-100%); font-size: 26px; letter-spacing: -.02em; } .board-label.host small { font-size: 13px; letter-spacing: 0; }
+.tip { display: grid; width: max-content; gap: 1px; max-width: 280px; padding: 7px 11px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--panel); color: var(--ink); font-size: 14px; line-height: 1.25; white-space: nowrap; } .tip small { font-size: 12px; white-space: normal; }
 
 .sheet { width: min(640px, calc(100vw - 28px)); max-height: min(78dvh, 720px); padding: 0; border: 1px solid var(--line); border-radius: calc(var(--radius) * 2); background: var(--panel); color: var(--ink); pointer-events: auto; animation: rise .35s cubic-bezier(.2,.8,.2,1); }
 .sheet[open] { display: flex; }
@@ -94,7 +96,7 @@ button { cursor: pointer; }
 @media (max-width: 759px) {
   .ui::before { display: none; }
   .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 44dvh; padding: 16px 18px 26px; background: var(--panel); border-top: 1px solid var(--line); }
-  .chip { height: 42px; } .path { height: 42px; } .path > :not([aria-current='true']):not(:first-child) { display: none; }
-  .board-label { font-size: 11px; gap: 5px; padding: 1px; } .board-label i, .board-label .wide, .board-label small:not(:only-child) { display: none; }
+  .chip { height: 42px; } .path { height: 42px; } .path > :not([aria-current='true']):not(:nth-last-child(2)), .path > * + *::before { display: none; } .path > :nth-last-child(2) { font-size: 0; } .path > :nth-last-child(2)::before { display: block !important; content: '‹' !important; margin: 0 !important; opacity: 1 !important; font-size: 24px; line-height: 18px; }
+  .board-label { font-size: 11px; padding: 1px; } .board-label span, .board-label:not(.host) small, .board-label.host small { display: none; } .board-label.host { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

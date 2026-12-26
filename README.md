@@ -2,23 +2,27 @@
 
 See where everything in a homelab runs, how much room it takes, and what happens when a machine stops.
 
-Every machine is a board as wide as its memory, and every app is a block on the board it runs on.
+A physical machine is an island in the sea. Every node on it is a district as wide as its memory, and every app is a
+building.
 
 | Sign | Means |
 | --- | --- |
-| Size of a block | memory in use (the smallest apps are drawn a little larger, to stay clickable) |
-| Height of a block | CPU |
-| Bare board | free memory, with the amount written on it |
-| Colour | purpose; red is down, pulsing amber is degraded, grey is not running |
-| Small lamps on a block | one per pod, blinking faster with more CPU |
-| Frame around the boards | they share one physical machine |
+| Footprint of a building | memory in use (the smallest apps are drawn a little larger, to stay clickable) |
+| Height and lit windows | CPU, on a logarithmic scale |
+| Green land with trees | free memory, with the amount written on it |
+| Grey hall | memory used by the system and the node agents |
+| Colour | purpose; apps with the same purpose stand together |
+| Red building, or amber blinking lights | down, or degraded |
+| Masts on a roof | one per pod, blinking faster with more CPU |
+| Cars around a district | more apps, more cars; more CPU, more speed |
 
-- **Select an app** to see its node, the host under it, where its data lives and what it needs, with cables to each.
-- **What if it stops?** On a worker, its apps fly to the free space of the other workers, and those with no room are left
-  out. On a host or a file server, everything that depends on it goes dark. It only simulates; nothing is touched.
-- When a pod really moves, its block flies to the new board.
+- **Select an app** to see its node, the host under it, where its data lives and what it needs, with lines to each.
+- **What if it stops?** On a worker, the lights go out and its apps fly to the green land of the other workers;
+  those with no room end on an island of their own. On a host or a file server, everything that depends on it stops. It only simulates; nothing is touched.
+- When a pod really moves, its building flies to the new node.
 
-![Simulated loss of a node in the demo homelab: apps with no room are left out in red](docs/boards.jpg)
+![A demo homelab as an island at night](docs/island.jpg)
+![Simulated loss of a node: its lights are out, and apps with no room are red](docs/simulation.jpg)
 
 ## Run
 
@@ -37,12 +41,12 @@ Open <http://localhost:8420>. For the real one, copy `config/universe.example.ya
 
 ## Use
 
-Click a board, then a block. Click a purpose in the list to highlight its apps. The address bar always holds the current
+Click a node, then an app. Click a purpose in the list to highlight its apps. The address bar always holds the current
 place, so any view can be bookmarked.
 
 | Key | Does |
 | --- | --- |
-| `←` `→` | previous or next board, or app on the board |
+| `←` `→` | previous or next node or group, or app inside it |
 | `Esc` | go back one level |
 | `/` or `⌘K` | search by name, node, share, address or status |
 
@@ -72,8 +76,8 @@ There is no login. The server listens on `127.0.0.1` only; put an authenticating
 ```
 shared/universe.ts   the contract: all that a theme knows about the homelab
 server/              collectors, snapshot loop, icon proxy, live events
-src/core/            what goes on which board, layout, failure simulation, state
-src/scene/           boards, blocks, cables, camera: the same for every theme
+src/core/            what goes where, layout, failure simulation, state
+src/scene/           islands, buildings, traffic, lines, camera: the same for every theme
 src/ui/              side panel, search; coloured by the theme
 src/themes/          one folder per theme
 ```

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Body, Link, Moon, Universe } from '../../shared/universe.ts'
 import { arrange } from './arrange.ts'
 import { impactOf } from './impact.ts'
-import { layoutBoards, Settled, treemap, type Rect } from './layout.ts'
+import { groundAspect, layoutBoards, Settled, treemap, type Rect } from './layout.ts'
 
 const GB = 1024 ** 3
 const body = (id: string, kind: Body['kind'], extra: Partial<Body> = {}): Body => ({
@@ -88,6 +88,25 @@ describe('layout', () => {
     const later = make(3)
     for (const b of later.systems[0].bodies) for (const m of b.moons) m.memoryBytes! *= 1.1
     expect([...layoutBoards(arrange(later), settled).tiles]).toEqual([...first.tiles])
+  })
+  it('keeps apps with the same purpose together', () => {
+    const u = make(3)
+    const [a, b] = ['one', 'two'].map((id) => ({ id, name: id, tagline: '', color: '#fff', bodies: [1, 2, 3].map((n) => body(`${id}${n}`, 'app', { systemId: id, moons: on(0.5, 'w1') })) }))
+    u.systems.push(a, b)
+    const { tiles } = layoutBoards(arrange(u), new Settled())
+    const box = (id: string) => {
+      const list = [1, 2, 3].map((n) => tiles.get(`${id}${n}#0`)!)
+      const x0 = Math.min(...list.map((r) => r.x - r.w / 2)), x1 = Math.max(...list.map((r) => r.x + r.w / 2))
+      const z0 = Math.min(...list.map((r) => r.z - r.d / 2)), z1 = Math.max(...list.map((r) => r.z + r.d / 2))
+      return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 }
+    }
+    expect(overlap(box('one'), box('two'))).toBe(false)
+  })
+  it('fits windows of every shape without overlaps', () => {
+    for (const [w, h] of [[390, 844], [1024, 768], [1512, 800], [2560, 1080]]) {
+      const l = layoutBoards(view, new Settled(), groundAspect(w, h)), list = [...l.boards.values()]
+      list.forEach((a, i) => list.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)))
+    }
   })
   it('fills the area exactly', () => {
     const r = treemap([5, 3, 2, 1, 1].map((weight, i) => ({ key: `${i}`, weight })), { x: 0, z: 0, w: 6, d: 4 })

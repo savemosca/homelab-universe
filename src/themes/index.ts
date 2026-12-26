@@ -5,21 +5,22 @@ import type { Theme } from './types.ts'
 export const themes: Theme[] = [
   {
     id: 'night-desk',
-    name: 'Night desk',
-    blurb: 'Lit blocks on dark boards, seen through an old CRT.',
-    swatch: ['#020304', '#ffc940', '#c8ff1f'],
+    name: 'Night island',
+    blurb: 'A small city at sea by moonlight, seen through an old CRT.',
+    swatch: ['#0b2740', '#ffc940', '#c8ff1f'],
     scheme: 'dark',
     vars: {
-      '--bg': '#020304', '--ink': '#f4f6f2', '--dim': '#a5ada6', '--line': '#ffffff24',
-      '--panel': '#080d0ceb', '--raise': '#ffffff12', '--accent': '#c8ff1f', '--on-accent': '#0b1000',
+      '--bg': '#050b1a', '--ink': '#f4f6f2', '--dim': '#a5ada6', '--line': '#ffffff24',
+      '--panel': '#0a1226eb', '--raise': '#ffffff12', '--accent': '#c8ff1f', '--on-accent': '#0b1000',
       '--healthy': '#7fe8a4', '--degraded': '#ffb038', '--down': '#ff5a4d', '--dormant': '#9ecbe8', '--unknown': '#98a0a8',
-      '--radius': '4px', '--glow': '0 0 34px #c8ff1f38', '--shade': '#020304',
+      '--radius': '4px', '--glow': '0 0 34px #c8ff1f38', '--shade': '#050b1a',
       '--display': "'Figtree Variable', system-ui, sans-serif", '--mono': "'IBM Plex Mono', ui-monospace, monospace",
     },
     look: {
-      background: '#030506', free: '#8fb39a', board: '#1b2729', boardEdge: '#50666a', chassis: '#070c0d', chassisEdge: '#c8ff1f',
-      overhead: '#232e30', faded: '#141c1e', dead: '#1a1413', down: '#ff3b24', degraded: '#ffab2e', healthy: '#9dffb0', dormant: '#5e7280',
-      cable: '#c8ff1f', light: 2.1,
+      background: '#050b1a', free: '#d9ffd0', board: '#2b3550', boardEdge: '#50666a', chassis: '#26314a', chassisEdge: '#c8ff1f',
+      overhead: '#4b5876', faded: '#2a3450', dead: '#191d2b', down: '#ff3b24', degraded: '#ffab2e', healthy: '#8dffb0', dormant: '#56627e',
+      cable: '#c8ff1f', water: '#0d3550', rock: '#3d3f63', shore: '#7a7568', grass: '#2f7a55', tree: '#3f9a68', road: '#151c2e',
+      window: '#ffcf7a', ink: '#fbf8f0', light: 1.7,
     },
     Intro: lazy(() => import('./night-desk/Intro.tsx')),
     scene: () => import('./night-desk/scene.tsx'),
@@ -28,7 +29,7 @@ export const themes: Theme[] = [
   {
     id: 'blueprint',
     name: 'Blueprint',
-    blurb: 'The same homelab as an engineering drawing on paper.',
+    blurb: 'The same homelab as an engineering drawing.',
     swatch: ['#e9eff5', '#1d4fa0', '#e4481f'],
     scheme: 'light',
     vars: {
@@ -41,7 +42,7 @@ export const themes: Theme[] = [
     look: {
       background: '#e9eff5', free: '#1d4fa0', board: '#f8fbfd', boardEdge: '#1d4fa0', chassis: '#dfe8f2', chassisEdge: '#1d4fa0',
       overhead: '#cddaea', faded: '#e6edf5', dead: '#c9ced6', down: '#e4481f', degraded: '#f0a02c', healthy: '#1c9a5c', dormant: '#b7c4d4',
-      cable: '#e4481f', flat: '#1d4fa0', light: 0,
+      cable: '#e4481f', water: '#e9eff5', rock: '#dfe8f2', shore: '#dfe8f2', grass: '#d5ecdc', tree: '#1c9a5c', road: '#e9eff5', window: '#ffffff', ink: '#0c1c38', flat: '#1d4fa0', light: 0,
     },
     Intro: lazy(() => import('./blueprint/Intro.tsx')),
     scene: () => import('./blueprint/scene.tsx'),

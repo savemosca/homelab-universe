@@ -3,7 +3,7 @@ import type { Body, Status, Universe } from '../../shared/universe.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
 import { needsAttention, statusLabel } from './format.ts'
 import { impactOf, type Impact } from './impact.ts'
-import { layoutBoards, Settled, type Layout } from './layout.ts'
+import { groundAspect, layoutBoards, Settled, type Layout } from './layout.ts'
 
 export interface Focus { boardId?: string; bodyId?: string }
 export interface Notice { id: number; bodyId: string; status: Status; text: string }
@@ -43,6 +43,17 @@ export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && 
 export const matches = (b: Body, f: Filter) =>
   f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : b.systemId === f.purpose
 
+let known: { universe?: Universe; id?: string; ids: Set<string> } = { ids: new Set() }
+/** What a body needs and what needs it; machines it runs on are not included. */
+export function relatedTo(universe: Universe | undefined, id: string | undefined): Set<string> {
+  if (known.universe !== universe || known.id !== id) {
+    const ids = new Set<string>()
+    if (id) for (const l of universe?.links ?? []) if (l.kind !== 'runs-on') { if (l.from === id) ids.add(l.to); else if (l.to === id) ids.add(l.from) }
+    known = { universe, id, ids }
+  }
+  return known.ids
+}
+
 export const bySize = (b: Board) => [...b.tiles].sort((x, y) => y.bytes - x.bytes || x.body.name.localeCompare(y.body.name))
 
 const parseHash = (): Focus => {
@@ -63,7 +74,12 @@ const valid = (f: Focus, view: Arrangement): Focus => {
 }
 
 let settled = new Settled()
-function derive(universe: Universe, simulated: string | undefined) {
+let shape = groundAspect(innerWidth, innerHeight)
+/** The homelab as it was when the simulation began: new readings must not reshuffle its answer. */
+let frozen: Universe | undefined
+function derive(latest: Universe, simulated: string | undefined) {
+  frozen = simulated ? frozen ?? latest : undefined
+  const universe = frozen ?? latest
   const impact = simulated ? impactOf(universe, simulated) : undefined
   const shown = impact
     ? { ...universe, systems: universe.systems.map((s) => ({ ...s, bodies: s.bodies.map((b) => { const h = impact.hits.get(b.id); return h ? { ...b, status: h.status, statusReason: h.reason } : b }) })) }
@@ -72,7 +88,7 @@ function derive(universe: Universe, simulated: string | undefined) {
   return {
     impact, view,
     bodies: new Map(shown.systems.flatMap((s) => s.bodies.map((b) => [b.id, b] as const))),
-    layout: layoutBoards(view, settled, innerWidth < 760),
+    layout: layoutBoards(view, settled, shape),
   }
 }
 
@@ -117,6 +133,7 @@ export const useStore = create<State>((set, get) => ({
   simulate(bodyId) {
     const { universe, travel, focus } = get()
     if (!universe) return
+    frozen = undefined
     set({ ...derive(universe, bodyId), panel: undefined, filter: undefined })
     // The answer is spread over the whole table: step back to see it.
     travel(bodyId ? {} : focus)
@@ -147,9 +164,11 @@ export const useStore = create<State>((set, get) => ({
 }))
 
 window.addEventListener('popstate', () => useStore.setState({ focus: valid(parseHash(), useStore.getState().view), panel: undefined, filter: undefined }))
-// Crossing the phone width changes how the boards are stacked.
-matchMedia('(max-width: 759px)').addEventListener('change', () => {
-  const { universe, impact } = useStore.getState()
+// A window of another shape gets the islands arranged for it.
+addEventListener('resize', () => {
+  const { universe, impact } = useStore.getState(), now = groundAspect(innerWidth, innerHeight)
+  if (now === shape) return
+  shape = now
   settled = new Settled()
   if (universe) useStore.setState(derive(universe, impact?.source.id))
 })

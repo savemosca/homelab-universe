@@ -83,7 +83,7 @@ export function arrange(u: Universe, impact?: Impact): Arrangement {
   const group = (id: string, name: string, tagline: string, bodies: Body[]) => {
     if (bodies.length) boards.push({ id, name, tagline, kind: 'group', inside: false, agents: [], tiles: bodies.map(whole) })
   }
-  group('separate', 'Other hardware', host ? `Stays up when ${host.name} stops.` : 'Machines of their own.', rest.filter((b) => b.kind !== 'app' && b.kind !== 'network'))
+  group('separate', 'Hardware', host ? `Stays up when ${host.name} stops.` : 'Machines of their own.', rest.filter((b) => b.kind !== 'app' && b.kind !== 'network'))
   group('networks', 'Networks', 'The VLANs everything is plugged into.', rest.filter((b) => b.kind === 'network'))
   group('idle', 'Not running', 'Scaled to zero, or jobs waiting for their schedule.', rest.filter((b) => b.kind === 'app'))
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { mapKubernetes, type Lists } from './collectors/kubernetes-map.ts'
 import { parseConfig } from './config.ts'
-import { allowedIcon } from './icons.ts'
+import { allowedIcon, Icons } from './icons.ts'
 
 const config = parseConfig(`
 title: t
@@ -43,4 +43,19 @@ it('refuses to probe SSH', () => {
   expect(() => parseConfig(`
 title: t
 systems: [{ id: s, name: s, tagline: "", color: "#ffffff", bodies: [{ id: a, name: a, kind: vm, probe: { host: h, port: 22 } }] }]`)).toThrow(/SSH/)
+})
+
+it('stops announcing an icon that the catalogue does not have', async () => {
+  const icons = new Icons(), url = 'https://cdn.jsdelivr.net/none.png'
+  const make = () => ({ id: 'a', systemId: 's', kind: 'app' as const, name: 'a', status: 'healthy' as const, restarts: 0, moons: [], volumes: [], schedules: [], facts: [], icon: url })
+  const original = globalThis.fetch
+  globalThis.fetch = async () => new Response('', { status: 404 })
+  try {
+    const first = make(), second = make()
+    icons.publish([first])
+    expect(first.icon).toBe('/api/icon/a')
+    expect(await icons.get('a')).toBeUndefined()
+    icons.publish([second])
+    expect(second.icon).toBeUndefined()
+  } finally { globalThis.fetch = original }
 })

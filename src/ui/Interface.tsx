@@ -49,7 +49,7 @@ export function Interface({ theme }: { theme: Theme }) {
     <div className="ui">
       <TopBar board={board} body={body} />
       <main className="panel">
-        {impact && <Simulation impact={impact} />}
+        {impact && <Simulation impact={impact} compact={!!board} />}
         <div className="panel-body" key={bodyId ?? boardId ?? 'all'}>
           {body ? <BodyPanel body={body} /> : board ? <BoardPanel board={board} /> : !impact && <Overview />}
         </div>
@@ -112,11 +112,15 @@ function Overview() {
   return (
     <>
       <h1>{title}</h1>
-      <p>{running} apps running{host && ` inside ${host.name}`}. {total > 0 && `The ordinary workers have ${bytes(free)} of ${bytes(total)} free. `}{trouble ? '' : blind ? 'Some sources are not answering, so this may be out of date.' : 'Everything monitored is healthy.'}</p>
-      <ul className="key" aria-label="How to read the blocks">
-        <li><svg viewBox="0 0 40 24"><rect x="1" y="3" width="21" height="18" rx="2" /><rect x="25" y="12" width="9" height="9" rx="2" /></svg>Size: memory in use</li>
-        <li><svg viewBox="0 0 40 24"><rect x="4" y="2" width="11" height="20" rx="2" /><rect x="21" y="15" width="11" height="7" rx="2" /></svg>Height: CPU</li>
-        <li><svg viewBox="0 0 40 24"><rect x="1" y="2" width="37" height="20" rx="2" className="bare" /><rect x="4" y="5" width="17" height="14" rx="1" /></svg>Bare board: free memory</li>
+      <dl className="stats">
+        <div><dd>{running}</dd><dt>apps running{host && ` on ${host.name}`}</dt></div>
+        {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers</dt></div>}
+      </dl>
+      <p>{trouble ? `${plural(trouble, 'thing')} to look at.` : blind ? 'Some sources are not answering, so this may be out of date.' : 'Everything monitored is healthy.'}</p>
+      <ul className="key" aria-label="How to read the map">
+        <li><svg viewBox="0 0 40 24"><rect x="1" y="3" width="21" height="18" rx="2" /><rect x="25" y="12" width="9" height="9" rx="2" /></svg>Building size: memory</li>
+        <li><svg viewBox="0 0 40 24"><rect x="4" y="2" width="11" height="20" rx="2" /><rect x="21" y="15" width="11" height="7" rx="2" /></svg>Height and lit windows: CPU</li>
+        <li><svg viewBox="0 0 40 24"><rect x="1" y="2" width="37" height="20" rx="2" className="bare" /><path d="M12 6l5 11H7zM26 9l4 8h-8z" /></svg>Green land: free memory</li>
       </ul>
       <div className="purposes" role="group" aria-label="Highlight by purpose">
         {trouble > 0 && chip('attention', <><StatusDot status="degraded" /><span className="grow">Needs attention</span><small>{trouble}</small></>)}
@@ -179,8 +183,9 @@ function BodyPanel({ body }: { body: Body }) {
   const networks = needs.flatMap((l) => get(l.to)).filter((b) => b.kind === 'network')
   const others = needs.filter((l) => l.label !== 'Storage').flatMap((l) => get(l.to)).filter((b) => b.kind !== 'network')
   const users = [...new Set(links.filter((l) => l.to === body.id && l.kind !== 'shares-storage').flatMap((l) => get(l.from)))]
+  const sharing = [...new Set(links.filter((l) => l.kind === 'shares-storage' && (l.to === body.id || l.from === body.id)).flatMap((l) => get(l.from === body.id ? l.to : l.from)))]
   const disk = body.volumes.some((v) => !v.source?.startsWith('//'))
-  const row = (label: string, content: React.ReactNode, show: unknown = true) => show ? <div><dt>{label}</dt><dd>{content}</dd></div> : null
+  const row = (label: string, content: React.ReactNode, show: unknown) => show ? <div><dt>{label}</dt><dd>{content}</dd></div> : null
   return (
     <>
       <h1><Icon body={body} />{body.name}</h1>
@@ -196,6 +201,7 @@ function BodyPanel({ body }: { body: Body }) {
       <dl className="facts where">
         {row('Runs on', <>{body.perNode && machines.length > 3 ? `all ${machines.length} nodes` : machines.map((m) => <Place key={m.id} body={m} />)}{under.map((m) => <span key={m.id}>inside <Place body={m} /></span>)}</>, machines.length)}
         {row('Data on', <>{storage.map((m) => <Place key={m.id} body={m} />)}{disk && <span>{storage.length > 0 && 'and '}its own disk{under[0] && ` on ${under[0].name}`}</span>}</>, storage.length || body.volumes.length)}
+        {row('Same data as', sharing.map((m) => <Place key={m.id} body={m} />), sharing.length)}
         {row('Needs', others.map((m) => <Place key={m.id} body={m} />), others.length)}
         {row('Used by', users.slice(0, 30).map((m) => <Place key={m.id} body={m} />), users.length)}
         {row('Network', networks.map((m) => <Place key={m.id} body={m} />), networks.length)}
@@ -214,23 +220,24 @@ function BodyPanel({ body }: { body: Body }) {
   )
 }
 
-function Simulation({ impact }: { impact: Impact }) {
+function Simulation({ impact, compact }: { impact: Impact; compact: boolean }) {
   const { simulate, visit } = useStore.getState()
   const bodies = useStore((s) => s.bodies)
   const { source, stopped, reduced, moves, notes, hits } = impact
-  const placed = moves.filter((m) => m.to).length
+  const homeless = moves.filter((m) => !m.to)
+  if (compact) return <section className="simulation compact" role="status"><span>Simulation: {source.name} stopped</span><button className="place" onClick={() => simulate()}>End</button></section>
   // An app whose share disappears keeps running, without its files.
   const files = stopped.length > 0 && stopped.every((b) => hits.get(b.id)!.reason.startsWith('Its data'))
   const list = (title: string, apps: Body[]) => apps.length > 0 && (
-    <details open={apps.length <= 12}><summary>{title}</summary><div className="related">{apps.map((b) => <button key={b.id} className="place" title={hits.get(b.id)?.reason} onClick={() => visit(b.id)}><StatusDot status={bodies.get(b.id)?.status ?? 'down'} />{b.name}</button>)}</div></details>
+    <details open={apps.length <= 40}><summary>{title} ({apps.length})</summary><div className="related">{apps.map((b) => <button key={b.id} className="place" title={hits.get(b.id)?.reason} onClick={() => visit(b.id)}><StatusDot status={bodies.get(b.id)?.status ?? 'down'} />{b.name}</button>)}</div></details>
   )
   return (
     <section className="simulation" role="status">
       <h1>If {source.name} stopped</h1>
       {moves.length > 0
-        ? <h2>{placed < moves.length ? `${moves.length - placed} of ${plural(moves.length, 'app')} would have no room` : `All ${plural(moves.length, 'app')} would find room elsewhere`}</h2>
+        ? <h2>{homeless.length ? `${bytes(homeless.reduce((n, m) => n + m.bytes, 0))} of apps would have no room` : `All ${plural(moves.length, 'app')} would find room elsewhere`}</h2>
         : <h2>{plural(stopped.length, 'app')} would {files ? 'lose access to files' : 'stop'}{reduced.length > 0 && `, ${reduced.length} would lose a copy`}</h2>}
-      {moves.length > 0 && stopped.length < moves.length - placed && <p>{stopped.length} would stop; the others keep a copy on another node.</p>}
+      {homeless.length > 0 && <p>{homeless.length} of {plural(moves.length, 'app')}, placing the largest first. Another order would leave out others.{stopped.length < homeless.length && ` ${stopped.length} would stop; the rest keep a copy on another node.`}</p>}
       {notes.map((n) => <p key={n}>{n}</p>)}
       {moves.length > 0 && <p className="fine">Estimated on memory in use. Kubernetes also weighs requests, GPUs and node rules.</p>}
       <div className="actions"><button className="button" onClick={() => simulate()}>End simulation</button></div>
