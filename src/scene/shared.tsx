@@ -1,0 +1,197 @@
+import { CameraControls, Html } from '@react-three/drei'
+import { events, useFrame, useThree, type RootStore } from '@react-three/fiber'
+import CameraControlsImpl from 'camera-controls'
+import { useEffect, useMemo, useRef, type ComponentProps } from 'react'
+import * as THREE from 'three'
+import { panelSize } from '../core/layout.ts'
+import { hash } from '../core/random.ts'
+import { reducedMotion, relatedTo, useStore } from '../core/store.ts'
+import { bend, unbend } from '../themes/crt/signal.ts'
+
+/** Home of every HTML label. Html otherwise changes its parent once events connect. */
+export const labels = { current: null as unknown as HTMLDivElement }
+
+const spot = new THREE.Vector3()
+const onGlass = (el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) => {
+  spot.setFromMatrixPosition(el.matrixWorld).project(camera)
+  const [x, y] = bend(spot.x, spot.y)
+  return [((x + 1) * size.width) / 2, ((1 - y) * size.height) / 2]
+}
+/** HTML at a place in the scene, also when the picture is bent by the tube. */
+export const Label = (props: ComponentProps<typeof Html>) => <Html portal={labels} calculatePosition={onGlass} className="label-anchor" {...props} />
+
+/** Names lie over the scene: a drag, a turn or a zoom that starts on one must still reach it. */
+export function passThrough(layer: HTMLElement) {
+  const canvas = () => layer.parentElement?.querySelector<HTMLCanvasElement>('.canvas canvas')
+  let start = [0, 0], dragged = false
+  layer.addEventListener('pointerdown', (e) => {
+    start = [e.clientX, e.clientY]
+    dragged = false
+    canvas()?.dispatchEvent(new PointerEvent('pointerdown', e))
+  })
+  addEventListener('pointermove', (e) => { if (e.buttons && Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 6) dragged = true })
+  layer.addEventListener('click', (e) => { if (dragged && e.detail) { e.preventDefault(); e.stopPropagation() } }, true)
+  layer.addEventListener('contextmenu', (e) => e.preventDefault())
+  layer.addEventListener('wheel', (e) => { e.preventDefault(); canvas()?.dispatchEvent(new WheelEvent('wheel', e)) }, { passive: false })
+}
+
+/** Pointer events that hit what is seen under the pointer. */
+export const pointer = (store: RootStore) => ({
+  ...events(store),
+  compute(event: { offsetX: number; offsetY: number }, state: ReturnType<RootStore['getState']>) {
+    state.pointer.set(...unbend((event.offsetX / state.size.width) * 2 - 1, 1 - (event.offsetY / state.size.height) * 2))
+    state.raycaster.setFromCamera(state.pointer, state.camera)
+  },
+})
+
+/** Where cables are plugged in, by `body@board`. */
+export const anchors = new Map<string, THREE.Vector3>()
+const dummy = new THREE.Object3D()
+
+/** Seconds since the picture was switched on; things arrive in turn. */
+export const power = { since: -1 }
+export const arrival = (now: number, delay: number, time = 0.7) => {
+  if (reducedMotion()) return 1
+  const p = THREE.MathUtils.clamp((now - power.since - delay) / time, 0, 1)
+  return 1 - (1 - p) ** 3
+}
+
+export function Power() {
+  const phase = useStore((s) => s.phase)
+  const clock = useThree((s) => s.clock)
+  useEffect(() => { power.since = phase === 'intro' ? Infinity : clock.elapsedTime + 0.15 }, [phase, clock])
+  return null
+}
+
+/** A body that serves several machines is only understood with all of them in view. */
+export const useWide = () => useStore((s) => {
+  const { bodyId } = s.focus
+  if (!bodyId) return false
+  return new Set([...relatedTo(s.universe, bodyId)].flatMap((id) => s.view.homes.get(id)?.[0] ?? [])).size > 3
+})
+
+export interface Framing {
+  target: THREE.Vector3
+  /** Angle above the horizon. */
+  tilt: number
+  /** Points that must be inside the free part of the window, relative to the target. */
+  points: THREE.Vector3[]
+  /** Limits for dragging. */
+  reach: THREE.Box3
+  /** Dragging up moves along the ground instead of up. */
+  ground?: boolean
+  /** Centre the view on the points instead of the target. */
+  centre?: boolean
+}
+
+const { ACTION } = CameraControlsImpl
+const TOP = 64
+
+/** Frames what is in focus. Drag moves the view, right drag or two fingers turn it, the wheel zooms where it points. */
+export function CameraRig({ frame, id }: { frame: Framing; id: string }) {
+  const controls = useRef<CameraControls>(null)
+  const { width, height } = useThree((s) => s.size)
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+  const recentre = useStore((s) => s.recentre)
+  const placed = useRef(false)
+
+  useEffect(() => {
+    const c = controls.current
+    if (!c) return
+    c.mouseButtons.left = frame.ground ? ACTION.SCREEN_PAN : ACTION.TRUCK
+    c.mouseButtons.right = ACTION.ROTATE
+    c.mouseButtons.middle = ACTION.ROTATE
+    c.touches.one = frame.ground ? ACTION.TOUCH_SCREEN_PAN : ACTION.TOUCH_TRUCK
+    c.touches.two = ACTION.TOUCH_DOLLY_ROTATE
+    c.dollyToCursor = true
+  }, [frame.ground])
+
+  useEffect(() => {
+    const c = controls.current
+    if (!c) return
+    const { tilt, reach } = frame, target = frame.target.clone(), points = frame.points.map((p) => p.clone())
+    const panel = panelSize(width, height)
+    const tan = Math.tan((camera.fov * Math.PI) / 360), tanX = (tan * width) / height
+    const freeX = (width - panel.x) / width, freeY = (height - panel.y - TOP) / height
+    const dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt)), right = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3().crossVectors(dir, right)
+    // The closest distance from which every point is in view.
+    const distance = () => points.reduce((d, p) => {
+      const depth = p.dot(dir)
+      return Math.max(d, Math.abs(p.dot(right)) / (tanX * freeX * 0.95) + depth, Math.abs(p.dot(up)) / (tan * freeY * 0.93) + depth)
+    }, 4)
+    let d = distance()
+    // What is near looks larger, so the middle on screen is found step by step.
+    for (let i = 0; frame.centre && i < 8; i++) {
+      const middle = (axis: THREE.Vector3) => { const at = points.map((p) => p.dot(axis) / (d - p.dot(dir))); return ((Math.min(...at) + Math.max(...at)) / 2) * d }
+      const move = new THREE.Vector3(middle(right), 0, -middle(up) / Math.sin(tilt))
+      target.add(move)
+      points.forEach((p) => p.sub(move))
+      d = distance()
+    }
+    const smooth = placed.current && !reducedMotion()
+    c.smoothTime = 0.5
+    c.setBoundary(reach)
+    c.minDistance = Math.min(8, d * 0.5)
+    c.maxDistance = Math.max(160, d * 1.7)
+    void c.setLookAt(target.x + dir.x * d, target.y + dir.y * d, target.z + dir.z * d, target.x, target.y, target.z, smooth)
+    // Centres the picture in the free part of the window without skewing it.
+    camera.setViewOffset(width, height, -panel.x / 2, (panel.y - TOP) / 2, width, height)
+    placed.current = true
+    // `id` stands for the frame: the same place drawn again must not move the camera.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, recentre, width, height, camera])
+  return <CameraControls ref={controls} makeDefault minPolarAngle={0.1} maxPolarAngle={1.45} minAzimuthAngle={-1.2} maxAzimuthAngle={1.2} draggingSmoothTime={0.08} dollySpeed={0.6} />
+}
+
+/** From the selected block to what it needs, with traffic running along it. */
+function Cable({ from, to, color, packets: n }: { from: string; to: string; color: string; packets: number }) {
+  const packets = useRef<THREE.InstancedMesh>(null)
+  const line = useMemo(() => new THREE.Line(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(41 * 3), 3)),
+    new THREE.LineBasicMaterial({ color: color, toneMapped: false, transparent: true, opacity: 0.8 }),
+  ), [color])
+  useEffect(() => () => { line.geometry.dispose(); line.material.dispose() }, [line])
+  const curve = useMemo(() => new THREE.CubicBezierCurve3(), [])
+  useFrame(({ clock, camera }) => {
+    const a = anchors.get(from), b = anchors.get(to)
+    line.visible = !!a && !!b
+    if (packets.current) packets.current.visible = line.visible
+    if (!a || !b) return
+    const rise = 2 + a.distanceTo(b) * 0.22
+    curve.v0.copy(a); curve.v3.copy(b)
+    curve.v1.copy(a).setY(a.y + rise); curve.v2.copy(b).setY(b.y + rise)
+    const p = line.geometry.getAttribute('position') as THREE.BufferAttribute
+    for (let i = 0; i <= 40; i++) { curve.getPoint(i / 40, dummy.position); p.setXYZ(i, dummy.position.x, dummy.position.y, dummy.position.z) }
+    p.needsUpdate = true
+    for (let i = 0; i < n; i++) {
+      curve.getPoint(((reducedMotion() ? 0 : clock.elapsedTime * 0.28) + i / n + (hash(to) % 100) / 100) % 1, dummy.position)
+      dummy.scale.setScalar(Math.min(1, camera.position.distanceTo(dummy.position) / 60))
+      dummy.updateMatrix()
+      packets.current?.setMatrixAt(i, dummy.matrix)
+    }
+    if (packets.current) packets.current.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <>
+      <primitive object={line} frustumCulled={false} />
+      <instancedMesh key={n} ref={packets} args={[undefined, undefined, n]} frustumCulled={false}><boxGeometry args={[0.15, 0.15, 0.15]} /><meshBasicMaterial color={color} toneMapped={false} /></instancedMesh>
+    </>
+  )
+}
+
+/** Dependencies of the selected body, and its copies on other nodes. */
+export function Cables({ color }: { color: string }) {
+  const { boardId, bodyId } = useStore((s) => s.focus)
+  const links = useStore((s) => s.universe!.links)
+  const homes = useStore((s) => s.view.homes)
+  if (!bodyId || !boardId) return null
+  const from = `${bodyId}@${boardId}`
+  const ends = new Set((homes.get(bodyId) ?? []).filter((b) => b !== boardId).map((b) => `${bodyId}@${b}`))
+  for (const l of links) {
+    if (l.kind === 'runs-on') continue
+    const other = l.from === bodyId ? l.to : l.to === bodyId ? l.from : undefined
+    const home = other && homes.get(other)
+    if (home) ends.add(`${other}@${home.includes(boardId) ? boardId : home[0]}`)
+  }
+  return [...ends].slice(0, 40).map((to) => <Cable key={to} from={from} to={to} color={color} packets={ends.size > 8 ? 2 : 5} />)
+}

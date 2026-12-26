@@ -67,11 +67,13 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
 .related { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; } details { margin-top: 16px; } summary { cursor: pointer; font-weight: 700; font-size: 15px; }
 .simulation { padding-bottom: 20px; } .simulation h1 { color: var(--down); } .simulation.compact { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; padding: 8px 8px 8px 12px; border: 1px solid var(--down); border-radius: var(--radius); font-weight: 600; font-size: 15px; }
 
-.labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; } .label-anchor { pointer-events: none; }
+.labels { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; } .label-anchor { pointer-events: none; } .board-label { touch-action: none; }
 .board-label { display: grid; width: max-content; grid-template-columns: auto auto; justify-content: start; text-align: left; align-items: baseline; column-gap: 7px; padding: 2px 5px; border: 0; background: none; color: var(--ink); font-size: 15px; line-height: 1.15; white-space: nowrap; pointer-events: auto; animation: appear .5s .9s both; }
 .board-label span { grid-column: 1 / -1; font: 400 11px var(--mono); color: var(--dim); } .board-label b { font-weight: 750; } .board-label small { font-size: 12px; } .board-label small[data-high='true'] { color: var(--degraded); }
 .board-label:hover b, .board-label[data-focus='true'] b { color: var(--accent); } .board-label[data-dead='true'] :is(b, small) { color: var(--down); }
 .board-label.host { transform: translateY(-100%); font-size: 26px; letter-spacing: -.02em; } .board-label.host small { font-size: 13px; letter-spacing: 0; }
+.board-label:is(.planet, .sun) { transform: translateY(50%); justify-content: center; justify-items: center; text-shadow: 0 0 6px var(--shade), 0 0 3px var(--shade); }
+.board-label.sun { justify-items: center; font-size: 22px; } .board-label.sun > * { grid-column: 1 / -1; } .board-label.sun small { font-size: 12px; }
 .tip { display: grid; width: max-content; gap: 1px; max-width: 280px; padding: 7px 11px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--panel); color: var(--ink); font-size: 14px; line-height: 1.25; white-space: nowrap; } .tip small { font-size: 12px; white-space: normal; }
 
 .sheet { width: min(640px, calc(100vw - 28px)); max-height: min(78dvh, 720px); padding: 0; border: 1px solid var(--line); border-radius: calc(var(--radius) * 2); background: var(--panel); color: var(--ink); pointer-events: auto; animation: rise .35s cubic-bezier(.2,.8,.2,1); }

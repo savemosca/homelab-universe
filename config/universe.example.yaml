@@ -16,6 +16,10 @@ kubernetes:
   ignoreNamespaces: [kube-public]
   ignoreWorkloads: [media/test-player]
 
+# Lists every virtual machine, with an account kept in OpenBao or Vault.
+# openbao: { url: https://openbao.example.lan, keychain: openbao-token }
+# vsphere: { url: https://vcenter.example.lan, system: compute, runsOn: hypervisor, secret: secret/vsphere/reader }
+
 systems:
   - id: infrastructure
     name: Infrastructure

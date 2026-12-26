@@ -10,7 +10,8 @@ const noise = (seed: string, i: number) => (hash(`${seed}/${i}`) % 1000) / 1000
 
 /** Points around a rounded rectangle, with the direction that leads away from it. */
 function outline(w: number, d: number, step: number) {
-  const r = Math.min(w, d) * 0.12 + 0.6
+  // Tight enough for the roads, which have square corners.
+  const r = Math.min(1.1, Math.min(w, d) * 0.12 + 0.6)
   const out: { x: number; z: number; nx: number; nz: number }[] = []
   const side = (length: number, at: (t: number) => [number, number], nx: number, nz: number) => {
     const n = Math.max(1, Math.round(length / step))

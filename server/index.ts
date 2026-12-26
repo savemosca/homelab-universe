@@ -1,8 +1,9 @@
 import type { ServerResponse } from 'node:http'
+import { watchFile } from 'node:fs'
 import { resolve } from 'node:path'
 import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
-import { loadConfig } from './config.ts'
+import { configFile, loadConfig } from './config.ts'
 import type { Config } from './config.ts'
 import { snapshots } from './snapshot.ts'
 import type { Universe } from '../shared/universe.ts'
@@ -13,9 +14,16 @@ const policy = [
   "object-src 'none'", "base-uri 'self'",
 ].join('; ')
 
+declare module 'fastify' {
+  interface FastifyInstance {
+    /** Continues with another config, without dropping anyone who is watching. */
+    replaceConfig(next: Config): Promise<void>
+  }
+}
+
 export async function buildServer(config?: Config) {
   const app = Fastify({ exposeHeadRoutes: false, routerOptions: { maxParamLength: 1024 } })
-  const store = snapshots(config)
+  let store = snapshots(config)
   const clients = new Set<ServerResponse>()
   const event = (value: Universe) => `event: universe\ndata: ${JSON.stringify(value)}\n\n`
   function broadcast(text: string) {
@@ -58,9 +66,18 @@ export async function buildServer(config?: Config) {
       return reply.sendFile('index.html')
     })
   }
+  const publish = (snapshot: Universe) => broadcast(event(snapshot))
+  app.decorate('replaceConfig', async (next: Config) => {
+    const fresh = snapshots(next)
+    await fresh.start(publish)
+    const old = store
+    store = fresh
+    publish(fresh.current)
+    await old.stop()
+  })
   let heartbeat: NodeJS.Timeout
   app.addHook('onReady', async () => {
-    await store.start(snapshot => broadcast(event(snapshot)))
+    await store.start(publish)
     heartbeat = setInterval(() => broadcast(': heartbeat\n\n'), 20000)
   })
   app.addHook('preClose', async () => {
@@ -79,6 +96,14 @@ if (import.meta.main) {
   try {
     const address = await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 8420) })
     console.log(`Listening on ${address}`)
+    const file = configFile()
+    // Polled: editors replace files, and that ends other kinds of watching.
+    if (file) watchFile(file, { interval: 2000, persistent: false }, () => {
+      void (async () => {
+        const next = loadConfig()
+        if (next) { await app.replaceConfig(next); console.log('Config reloaded') }
+      })().catch(error => console.error(`Config not reloaded, the previous one stays: ${error instanceof Error ? error.message : error}`))
+    })
   } catch (error) {
     await app.close()
     throw error

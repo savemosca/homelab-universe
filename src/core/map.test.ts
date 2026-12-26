@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { Body, Link, Moon, Universe } from '../../shared/universe.ts'
 import { arrange } from './arrange.ts'
 import { impactOf } from './impact.ts'
-import { groundAspect, layoutBoards, Settled, treemap, type Rect } from './layout.ts'
+import { groundAspect, layoutBoards, ROAD, Settled, streets, treemap, type Rect } from './layout.ts'
+import { layoutSpace, TILT } from './space.ts'
 
 const GB = 1024 ** 3
 const body = (id: string, kind: Body['kind'], extra: Partial<Body> = {}): Body => ({
@@ -113,4 +114,34 @@ describe('layout', () => {
     expect([...r.values()].reduce((n, t) => n + t.w * t.d, 0)).toBeCloseTo(24)
     expect(r.get('0')!.w * r.get('0')!.d).toBeCloseTo(10)
   })
+})
+
+it('joins the roads of all machines without crossing any', () => {
+  const at = (x: number, z: number, w: number): Rect => ({ x, z, w, d: 11 })
+  const boards = [at(8, 0, 16), at(27, 0, 16), at(46, 0, 16), at(12, 17.4, 9), at(35, 17.4, 30)]
+  const roads = streets(boards)
+  const ring = (b: Rect): Rect => ({ ...b, w: b.w + ROAD.outer * 2 + 0.01, d: b.d + ROAD.outer * 2 + 0.01 })
+  expect(roads.some((r) => boards.some((b) => overlap(r, b)))).toBe(false)
+  const reached = new Set([0])
+  for (let i = 0; i < 5; i++) for (const r of roads) {
+    const ends = boards.flatMap((b, n) => (overlap(r, ring(b)) ? [n] : []))
+    if (ends.some((n) => reached.has(n))) ends.forEach((n) => reached.add(n))
+  }
+  expect(reached.size).toBe(boards.length)
+})
+
+it('keeps planets apart, and only those of the host inside its border', () => {
+  for (const source of [undefined, 'w1']) for (const aspect of [0.5, 1, 1.4, 3]) {
+    const u = make(1), { boards } = arrange(u, source ? impactOf(u, source) : undefined), { planets, border, sun } = layoutSpace({ boards }, aspect)
+    expect(planets.size).toBe(boards.length)
+    const list = [...planets.values()]
+    list.forEach((p, i) => {
+      expect(Math.hypot(p.x, p.z * Math.sin(TILT))).toBeGreaterThan(p.r + sun)
+      for (const q of list.slice(i + 1)) expect(Math.hypot(p.x - q.x, (p.z - q.z) * Math.sin(TILT))).toBeGreaterThan(p.r + q.r)
+    })
+    for (const b of boards) {
+      const p = planets.get(b.id)!
+      expect(Math.hypot(p.x / border!.a, p.z / border!.b) < 1).toBe(b.inside)
+    }
+  }
 })

@@ -3,6 +3,8 @@ import type { Config } from './config.ts'
 import { demo } from './demo.ts'
 import { inventory } from './collectors/inventory.ts'
 import { kubernetesCollector } from './collectors/kubernetes.ts'
+import { mergeMachines, vsphereCollector, type Machine } from './collectors/vsphere.ts'
+import { openbao } from './openbao.ts'
 import { Icons } from './icons.ts'
 
 type Cluster = { bodies: Body[]; links: Link[]; message?: string }
@@ -19,6 +21,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
   let pending: Promise<Universe> | undefined
   let current: Universe
   let timer: NodeJS.Timeout | undefined
+  let stopped = false
 
   async function cluster(): Promise<SourceState> {
     const source = { id: 'kubernetes', name: 'Kubernetes' }
@@ -34,9 +37,21 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     }
   }
 
+  const list = config?.vsphere && config.openbao && vsphereCollector(config.vsphere, openbao(config.openbao))
+  let machines: Machine[] = []
+  async function hypervisor(): Promise<SourceState> {
+    const source = { id: 'vsphere', name: 'vSphere' }
+    try {
+      machines = await list!()
+      return { ...source, ok: true }
+    } catch (error) {
+      return { ...source, ok: false, message: error instanceof Error ? error.message : 'unknown error' }
+    }
+  }
+
   async function build(): Promise<Universe> {
     if (!config) return demo()
-    const [bodies, state] = await Promise.all([inventory(config), config.kubernetes?.enabled ? cluster() : undefined])
+    const [bodies, state, vsphere] = await Promise.all([inventory(config), config.kubernetes?.enabled ? cluster() : undefined, list && hypervisor()])
     const sources: SourceState[] = []
     if (bodies.length) sources.push({ id: 'inventory', name: 'Inventory', ok: true })
     if (state) sources.push(state)
@@ -53,10 +68,17 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
       // Publishing replaces the icon URL. Preserve upstream URLs in the last good data.
       bodies.push({ ...body })
     }
+    const extra: Link[] = []
+    if (vsphere && config.vsphere) {
+      sources.push(vsphere)
+      const found = mergeMachines(bodies, machines, config.vsphere)
+      for (const b of found.bodies) if (!ids.has(b.id)) { ids.add(b.id); bodies.push(b) }
+      extra.push(...found.links)
+    }
     const systems = config.systems.map(({ id, name, tagline, color }) => ({
       id, name, tagline, color, bodies: bodies.filter(b => b.systemId === id),
     })).filter(s => s.bodies.length)
-    const links = [...last?.data.links ?? [], ...config.links].filter(l => ids.has(l.from) && ids.has(l.to))
+    const links = [...last?.data.links ?? [], ...extra, ...config.links].filter(l => ids.has(l.from) && ids.has(l.to))
     icons.publish(bodies)
     return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources }
   }
@@ -70,11 +92,13 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     icons, refresh, get current() { return current },
     async start(publish: (value: Universe) => void) {
       await refresh()
+      if (stopped) return
       timer = setInterval(() => {
         if (!pending) void refresh().then(publish).catch(console.error)
       }, (config?.refreshSeconds ?? 15) * 1000)
     },
     async stop() {
+      stopped = true
       clearInterval(timer)
       await pending
     },

@@ -4,7 +4,7 @@ import type { Board } from '../core/arrange.ts'
 import { ago, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Impact } from '../core/impact.ts'
 import { bySize, restartedToday, useStore, type Filter } from '../core/store.ts'
-import { themes } from '../themes/index.ts'
+import { themeById, themes } from '../themes/index.ts'
 import type { Theme } from '../themes/types.ts'
 
 const Arrow = () => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
@@ -79,7 +79,7 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
       <div className="tools">
         {(connection === 'lost' || broken.length > 0) && (
           <span className="chip warn" title={broken.map((s) => `${s.name}: ${s.message ?? 'not available'}`).join('\n')}>
-            {connection === 'lost' ? `Offline, data from ${ago(generatedAt)}` : `${broken[0].name} not answering`}
+            {connection === 'lost' ? `Offline, data from ${ago(generatedAt)}` : broken[0].id === 'vsphere' ? `vSphere ${broken[0].message}` : `${broken[0].name} not answering`}
           </span>
         )}
         <button className="chip" onClick={() => set({ panel: 'search' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
@@ -98,6 +98,7 @@ function Overview() {
   const { boards, host, purposes } = useStore((s) => s.view)
   const bodies = useStore((s) => s.bodies)
   const filter = useStore((s) => s.filter)
+  const themeId = useStore((s) => s.themeId)
   const blind = useStore((s) => s.connection === 'lost') || sources.some((s) => !s.ok)
   const { set, simulate } = useStore.getState()
   const all = [...bodies.values()]
@@ -117,10 +118,8 @@ function Overview() {
         {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers</dt></div>}
       </dl>
       <p>{trouble ? `${plural(trouble, 'thing')} to look at.` : blind ? 'Some sources are not answering, so this may be out of date.' : 'Everything monitored is healthy.'}</p>
-      <ul className="key" aria-label="How to read the map">
-        <li><svg viewBox="0 0 40 24"><rect x="1" y="3" width="21" height="18" rx="2" /><rect x="25" y="12" width="9" height="9" rx="2" /></svg>Building size: memory</li>
-        <li><svg viewBox="0 0 40 24"><rect x="4" y="2" width="11" height="20" rx="2" /><rect x="21" y="15" width="11" height="7" rx="2" /></svg>Height and lit windows: CPU</li>
-        <li><svg viewBox="0 0 40 24"><rect x="1" y="2" width="37" height="20" rx="2" className="bare" /><path d="M12 6l5 11H7zM26 9l4 8h-8z" /></svg>Green land: free memory</li>
+      <ul className="key" aria-label="How to read the picture">
+        {themeById(themeId).legend.map(([path, text]) => <li key={text}><svg viewBox="0 0 40 24" aria-hidden="true"><path d={path} /></svg>{text}</li>)}
       </ul>
       <div className="purposes" role="group" aria-label="Highlight by purpose">
         {trouble > 0 && chip('attention', <><StatusDot status="degraded" /><span className="grow">Needs attention</span><small>{trouble}</small></>)}
@@ -144,6 +143,8 @@ function BoardPanel({ board }: { board: Board }) {
   const { travel } = useStore.getState()
   const { machine } = board
   const list = bySize(board)
+  const nodes = useStore((s) => s.view.boards)
+  const guests = board.kind === 'host' && board.inside ? nodes.filter((b) => b.kind === 'node' && b.inside).flatMap((b) => b.machine ?? []) : []
   const biggest = Math.max(1, ...list.map((t) => t.bytes))
   const free = board.capacity ? Math.max(0, board.capacity - (board.used ?? 0) - (board.incoming ?? 0)) : undefined
   return (
@@ -161,6 +162,7 @@ function BoardPanel({ board }: { board: Board }) {
           </button></li>
         ))}
       </ul>
+      {guests.length > 0 && <section><h3>Kubernetes nodes, also virtual machines</h3><div className="related">{guests.map((b) => <Place key={b.id} body={b} />)}</div></section>}
       {board.agents.length > 0 && <details><summary>{plural(board.agents.length, 'node agent')}, one copy on every node</summary><div className="related">{board.agents.map((b) => <Place key={b.id} body={b} />)}</div></details>}
       {machine && machine.facts.length > 0 && <Facts rows={machine.facts.map((f) => [f.label, f.value])} />}
     </>
@@ -258,6 +260,16 @@ function Sheet({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
+function Preview({ theme: { look, swatch: [back, block, accent] } }: { theme: Theme }) {
+  return (
+    <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill={back} />
+      {look
+        ? <g transform="matrix(1 .12 -.35 .8 34 8)"><rect width="104" height="76" fill={look.board} stroke={look.boardEdge} /><rect x="6" y="6" width="34" height="64" fill={block} /><rect x="44" y="6" width="26" height="36" fill={accent} /><rect x="44" y="46" width="26" height="24" fill={look.grass} /></g>
+        : <><circle cx="24" cy="14" r="16" fill="#ff9d3c" /><circle cx="86" cy="50" r="22" fill="#3f7be0" /><path d="M70 40q10-12 22-6t4 16-18 4z" fill={block} /><circle cx="86" cy="50" r="31" fill="none" stroke={accent} strokeWidth="4" strokeDasharray="140 60" /><circle cx="140" cy="68" r="9" fill="#a667e8" /></>}
+    </svg>
+  )
+}
+
 function Themes({ current }: { current: string }) {
   const set = useStore((s) => s.set)
   const crt = useStore((s) => s.crt)
@@ -265,7 +277,7 @@ function Themes({ current }: { current: string }) {
     <Sheet title="Appearance">
       <div className="themes">{themes.map((t) => (
         <button key={t.id} aria-pressed={t.id === current} onClick={() => set({ themeId: t.id })}>
-          <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill={t.swatch[0]} /><g transform="matrix(1 .12 -.35 .8 34 8)"><rect width="104" height="76" fill={t.look.board} stroke={t.look.boardEdge} /><rect x="6" y="6" width="34" height="64" fill={t.swatch[1]} /><rect x="44" y="6" width="26" height="36" fill={t.swatch[2]} /><rect x="44" y="46" width="26" height="24" fill={t.look.overhead} /></g></svg>
+          <Preview theme={t} />
           <strong>{t.name}</strong><span>{t.blurb}</span>
         </button>
       ))}</div>

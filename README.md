@@ -2,27 +2,33 @@
 
 See where everything in a homelab runs, how much room it takes, and what happens when a machine stops.
 
-A physical machine is an island in the sea. Every node on it is a district as wide as its memory, and every app is a
-building.
+![A demo homelab as planets around their host](docs/planets.jpg)
+
+The physical machine is a sun, and what runs on it goes round it inside the dashed line. Every node is a planet, and every
+app is a country on it.
 
 | Sign | Means |
 | --- | --- |
-| Footprint of a building | memory in use (the smallest apps are drawn a little larger, to stay clickable) |
-| Height and lit windows | CPU, on a logarithmic scale |
-| Green land with trees | free memory, with the amount written on it |
-| Grey hall | memory used by the system and the node agents |
-| Colour | purpose; apps with the same purpose stand together |
-| Red building, or amber blinking lights | down, or degraded |
-| Masts on a roof | one per pod, blinking faster with more CPU |
-| Cars around a district | more apps, more cars; more CPU, more speed |
+| Size of a planet | memory of the machine (planets without a ring are groups, sized by what they hold) |
+| Size of a country | memory in use (the smallest apps are drawn a little larger, to stay clickable) |
+| Sea, and the gap in the ring | free memory; the ring turns amber above 85% |
+| Grey land with towers | memory used by the system and the node agents |
+| Colour | purpose; apps with the same purpose are neighbours |
+| Red or amber flag on a planet seen from afar | an app that is down or degraded |
+| Smoke | down |
+| Shooting star | restarted in the last 24 hours |
+| Craft in orbit | more apps, more craft; more CPU, more speed |
+
+Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
+CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
 
 - **Select an app** to see its node, the host under it, where its data lives and what it needs, with lines to each.
-- **What if it stops?** On a worker, the lights go out and its apps fly to the green land of the other workers;
-  those with no room end on an island of their own. On a host or a file server, everything that depends on it stops. It only simulates; nothing is touched.
-- When a pod really moves, its building flies to the new node.
+- **What if it stops?** On a worker, the planet goes dark and its apps fly to the free memory of the other workers;
+  those with no room end on a red planet of their own. On a host or a file server, everything that depends on it stops. It only simulates; nothing is touched.
+- When a pod really moves, its app flies to the new node.
 
-![A demo homelab as an island at night](docs/island.jpg)
-![Simulated loss of a node: its lights are out, and apps with no room are red](docs/simulation.jpg)
+![Simulated loss of a node: it is dark, and its apps have moved](docs/simulation.jpg)
+![The same homelab as an island at night](docs/island.jpg)
 
 ## Run
 
@@ -44,6 +50,9 @@ Open <http://localhost:8420>. For the real one, copy `config/universe.example.ya
 Click a node, then an app. Click a purpose in the list to highlight its apps. The address bar always holds the current
 place, so any view can be bookmarked.
 
+Drag to move, drag with the right button (or two fingers) to turn, scroll to zoom where you point. Click the name at the top left
+to return to the whole picture.
+
 | Key | Does |
 | --- | --- |
 | `←` `→` | previous or next node or group, or app inside it |
@@ -54,8 +63,12 @@ place, so any view can be bookmarked.
 
 - **Kubernetes**, read only: workloads, pods, nodes, volumes, CronJobs, HTTPRoutes and metrics. It only lists, and never
   reads Secrets. Names, icons and descriptions come from the `gethomepage.dev/*` annotations when present.
+- **vSphere** (optional), read only: the list of virtual machines with size, power state, address and system. The account comes from
+  OpenBao or Vault and is never written in the config.
 - **Inventory**: machines, devices and networks written in the config, with an optional TCP check. Without a check a
   machine is shown as "Not monitored", never as healthy.
+
+Everything is read again every few seconds, and changes appear without a reload. So do changes to the config file.
 
 The kubeconfig must be named in the config. The current `kubectl` context is never used on its own, because it may point
 to a different cluster.
@@ -77,7 +90,7 @@ There is no login. The server listens on `127.0.0.1` only; put an authenticating
 shared/universe.ts   the contract: all that a theme knows about the homelab
 server/              collectors, snapshot loop, icon proxy, live events
 src/core/            what goes where, layout, failure simulation, state
-src/scene/           islands, buildings, traffic, lines, camera: the same for every theme
+src/scene/           the city, and what every world shares: camera, labels, lines
 src/ui/              side panel, search; coloured by the theme
 src/themes/          one folder per theme
 ```

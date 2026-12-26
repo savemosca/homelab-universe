@@ -1,8 +1,30 @@
 import { lazy } from 'react'
-import { Crt } from './night-desk/Crt.tsx'
+import { Crt } from './crt/Crt.tsx'
 import type { Theme } from './types.ts'
 
 export const themes: Theme[] = [
+  {
+    id: 'planets',
+    name: 'Planets',
+    blurb: 'Every machine is a planet, and its apps are the countries on it.',
+    swatch: ['#04050c', '#ffc940', '#c8ff1f'],
+    scheme: 'dark',
+    vars: {
+      '--bg': '#020308', '--ink': '#f4f6f2', '--dim': '#a5ada6', '--line': '#ffffff24',
+      '--panel': '#090b16eb', '--raise': '#ffffff12', '--accent': '#c8ff1f', '--on-accent': '#0b1000',
+      '--healthy': '#7fe8a4', '--degraded': '#ffb038', '--down': '#ff5a4d', '--dormant': '#9ecbe8', '--unknown': '#98a0a8',
+      '--radius': '4px', '--glow': '0 0 34px #c8ff1f38', '--shade': '#020308',
+      '--display': "'Figtree Variable', system-ui, sans-serif", '--mono': "'IBM Plex Mono', ui-monospace, monospace",
+    },
+    legend: [
+      ['M8 12a8 8 0 1 0 16 0a8 8 0 1 0-16 0z', 'Planet: a machine, sized by its memory'],
+      ['M8 2h2v20H8z M11 2h16v10H11z', 'Country: an app, coloured by purpose'],
+      ['M2 8q5-5 10 0t10 0 10 0v5q-5 5-10 0t-10 0-10 0z', 'Sea, and gap in the ring: free memory'],
+    ],
+    Intro: lazy(() => import('./planets/Intro.tsx')),
+    scene: () => import('./planets/scene.tsx'),
+    Screen: Crt,
+  },
   {
     id: 'night-desk',
     name: 'Night island',
@@ -22,6 +44,11 @@ export const themes: Theme[] = [
       cable: '#c8ff1f', water: '#0d3550', rock: '#3d3f63', shore: '#7a7568', grass: '#2f7a55', tree: '#3f9a68', road: '#151c2e',
       window: '#ffcf7a', ink: '#fbf8f0', light: 1.7,
     },
+    legend: [
+      ['M1 3h21v18H1z M25 12h9v9h-9z', 'Building size: memory'],
+      ['M4 2h11v20H4z M21 15h11v7H21z', 'Height and lit windows: CPU'],
+      ['M12 4l7 16H5z M28 8l6 12H22z', 'Green land: free memory'],
+    ],
     Intro: lazy(() => import('./night-desk/Intro.tsx')),
     scene: () => import('./night-desk/scene.tsx'),
     Screen: Crt,
@@ -44,6 +71,11 @@ export const themes: Theme[] = [
       overhead: '#cddaea', faded: '#e6edf5', dead: '#c9ced6', down: '#e4481f', degraded: '#f0a02c', healthy: '#1c9a5c', dormant: '#b7c4d4',
       cable: '#e4481f', water: '#e9eff5', rock: '#dfe8f2', shore: '#dfe8f2', grass: '#d5ecdc', tree: '#1c9a5c', road: '#e9eff5', window: '#ffffff', ink: '#0c1c38', flat: '#1d4fa0', light: 0,
     },
+    legend: [
+      ['M1 3h21v18H1z M25 12h9v9h-9z', 'Building size: memory'],
+      ['M4 2h11v20H4z M21 15h11v7H21z', 'Height and lit windows: CPU'],
+      ['M12 4l7 16H5z M28 8l6 12H22z', 'Green land: free memory'],
+    ],
     Intro: lazy(() => import('./blueprint/Intro.tsx')),
     scene: () => import('./blueprint/scene.tsx'),
   },

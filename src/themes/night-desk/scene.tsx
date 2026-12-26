@@ -1,12 +1,11 @@
-import { Bloom, ChromaticAberration, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { Rect } from '../../core/layout.ts'
-import { reducedMotion, useStore } from '../../core/store.ts'
+import { reducedMotion } from '../../core/store.ts'
 import { SEA } from '../../scene/world.ts'
 import type { ThemeScene } from '../types.ts'
-import { SignalTear } from './signal.ts'
+import { Effects } from '../crt/Effects.tsx'
 
 /** Moonlit water in facets. It fades to the background before its edge can be seen. */
 function Backdrop({ bounds }: { bounds: Rect }) {
@@ -36,24 +35,4 @@ function Backdrop({ bounds }: { bounds: Rect }) {
   return <mesh geometry={geometry} material={material} position={[bounds.x, SEA, bounds.z]} />
 }
 
-const fringe = new THREE.Vector2(0.0011, 0.0004), none = new THREE.Vector2(0, 0)
-
-function Effects() {
-  const crt = useStore((s) => s.crt)
-  const tear = useMemo(() => new SignalTear(), [])
-  useEffect(() => () => tear.dispose(), [tear])
-  // A simulated failure is a power cut: the picture loses sync for a moment.
-  useEffect(() => useStore.subscribe((now, before) => {
-    if (now.crt && !reducedMotion() && now.impact?.source.id !== before.impact?.source.id) tear.start()
-  }), [tear])
-  return (
-    <EffectComposer multisampling={4}>
-      <Bloom intensity={0.8} luminanceThreshold={0.7} luminanceSmoothing={0.25} mipmapBlur radius={0.65} />
-      <ChromaticAberration offset={crt ? fringe : none} radialModulation modulationOffset={0.3} />
-      <primitive object={tear} />
-      <Vignette offset={0.2} darkness={0.42} />
-    </EffectComposer>
-  )
-}
-
-export default { Backdrop, Effects } satisfies ThemeScene
+export default { Backdrop, Effects: () => <Effects /> } satisfies ThemeScene

@@ -35,3 +35,22 @@ HTTPRoutes supply the first hostname and `gethomepage.dev/name`, `gethomepage.de
 ## Running
 
 Use `npm run dev` for development or `npm run build` then `npm start` to serve the built UI. The API defaults to `HOST=127.0.0.1` and `PORT=8420`. Protect it with an authenticated reverse proxy before exposing inventory. Disable proxy buffering for `/api/events`. The health endpoint reports process readiness. Check `sources` in `/api/universe` for collector health.
+
+Changes to the config file are picked up while the server runs. A file with a mistake is reported and the previous config stays.
+
+## vSphere and OpenBao
+
+`vsphere` lists every virtual machine known to vCenter 7 or later, over its REST API, at every refresh. `system` receives
+machines that are not in the config, and `runsOn` names the body they run on. A machine already in the config is matched by its
+`VM` fact, name or ID and gets its real size and power state. Kubernetes nodes are matched by name and left as they are.
+
+Credentials are never written in the config. `secret` names a KV v2 secret in OpenBao (or Vault) with the keys `username` and
+`password`, as `mount/path`. The built-in vCenter role **Read-only** is enough. `openbao.url` is the server. Its token comes from
+one of two places, and is fetched for each request and not kept:
+
+- `keychain`: the name (service) of a password in the macOS keychain.
+- `tokenFile`: a file readable by the server alone. The server renews this token.
+
+One policy is all the token needs: `path "secret/data/vsphere/reader" { capabilities = ["read"] }`.
+
+A login refused by vCenter is not repeated until the secret changes, so a wrong password cannot lock the account.

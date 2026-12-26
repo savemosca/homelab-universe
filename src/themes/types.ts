@@ -39,11 +39,14 @@ export interface Look {
   light: number
 }
 
-/** The 3D half of a theme, loaded on demand. */
-export interface ThemeScene {
+/** What a theme adds to the city drawn by src/scene. */
+export interface CityParts {
   Backdrop: ComponentType<{ bounds: Rect }>
   Effects: ComponentType
 }
+
+/** The 3D half of a theme, loaded on demand: the shared city in its own look, or a world of its own. */
+export type ThemeScene = CityParts | { World: ComponentType }
 
 export interface Theme {
   id: string
@@ -54,7 +57,10 @@ export interface Theme {
   scheme: 'dark' | 'light'
   /** CSS custom properties read by the interface, see src/ui/ui.css. */
   vars: Record<`--${string}`, string>
-  look: Look
+  /** Needed by themes that use the city. */
+  look?: Look
+  /** How to read the picture: an SVG path in a 40 by 24 box, and what it means. */
+  legend: [string, string][]
   /** Shown once per session; must call onDone, and must cope with no data. */
   Intro: LazyExoticComponent<ComponentType<{ onDone: () => void }>>
   scene: () => Promise<{ default: ThemeScene }>

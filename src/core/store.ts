@@ -26,6 +26,8 @@ interface State {
   notices: Notice[]
   themeId: string
   crt: boolean
+  /** Counts requests to go somewhere: asking for the current place again brings the view back to it. */
+  recentre: number
   receive(u: Universe): void
   travel(focus: Focus): void
   /** Go to a body wherever it is. */
@@ -101,7 +103,8 @@ export const useStore = create<State>((set, get) => ({
   phase: sessionStorage.getItem('introSeen') ? 'explore' : 'intro',
   focus: {},
   notices: [],
-  themeId: localStorage.getItem('theme') ?? 'night-desk',
+  themeId: localStorage.getItem('look') ?? 'planets',
+  recentre: 0,
   crt: localStorage.getItem('crt') !== 'off',
 
   receive(universe) {
@@ -122,7 +125,7 @@ export const useStore = create<State>((set, get) => ({
 
   travel(next) {
     const focus = valid(next, get().view)
-    set({ focus, panel: undefined, hovered: undefined, filter: undefined })
+    set({ focus, panel: undefined, hovered: undefined, filter: undefined, recentre: get().recentre + 1 })
     if (location.hash !== toHash(focus)) history.pushState(null, '', toHash(focus))
   },
   visit(bodyId) {
@@ -156,7 +159,7 @@ export const useStore = create<State>((set, get) => ({
   },
   set(partial) {
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
-    if (partial.themeId) localStorage.setItem('theme', partial.themeId)
+    if (partial.themeId) localStorage.setItem('look', partial.themeId)
     if (partial.phase === 'explore') sessionStorage.setItem('introSeen', '1')
     set(partial)
   },

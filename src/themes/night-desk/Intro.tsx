@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ComponentType } from 'react'
 import desk from './desk.json'
 import { attention, plural } from '../../core/format.ts'
 import { reducedMotion, useStore } from '../../core/store.ts'
@@ -6,8 +6,8 @@ import './intro.css'
 
 const COMMAND = 'homelab --map'
 
-/** Desk, then the terminal reads the real homelab, then the glass becomes the window. */
-export default function Intro({ onDone }: { onDone: () => void }) {
+/** Desk, then the terminal reads the real homelab, then the glass becomes the window, or the start of a way in. */
+export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: ComponentType<{ onDone: () => void }> }) {
   const universe = useStore((s) => s.universe)
   const connection = useStore((s) => s.connection)
   const [stage, setStage] = useState<'desk' | 'type' | 'scan' | 'enter'>('desk')
@@ -26,7 +26,7 @@ export default function Intro({ onDone }: { onDone: () => void }) {
       ['finding machines', plural(count((b) => b.kind === 'vm'), 'virtual machine')],
       ['tracing networks', plural(count((b) => b.kind === 'network' || b.kind === 'device'), 'network and device', 'networks and devices')],
       ['checking health', trouble ? attention(trouble) : 'all clear'],
-      ['laying out boards', plural(count((b) => b.kind === 'node'), 'board')],
+      ['placing machines', 'ready'],
     ]
   }, [universe])
 
@@ -46,10 +46,10 @@ export default function Intro({ onDone }: { onDone: () => void }) {
     return () => clearTimeout(t)
   }, [stage, shown, lines])
   useEffect(() => {
-    if (stage !== 'enter') return
+    if (stage !== 'enter' || Way) return
     const t = setTimeout(onDone, 650)
     return () => clearTimeout(t)
-  }, [stage, onDone])
+  }, [stage, onDone, Way])
   useEffect(() => {
     const skip = (e: KeyboardEvent) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); onDone() } }
     addEventListener('keydown', skip)
@@ -89,7 +89,12 @@ export default function Intro({ onDone }: { onDone: () => void }) {
           )}
         </div>
       </div>
+      {stage === 'enter' && Way && <Way onDone={onDone} />}
       <button className="button ghost intro-skip" onClick={onDone}>Skip</button>
     </div>
   )
+}
+
+export default function Intro({ onDone }: { onDone: () => void }) {
+  return <DeskIntro onDone={onDone} />
 }

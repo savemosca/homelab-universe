@@ -1,0 +1,26 @@
+import { Bloom, EffectComposer } from '@react-three/postprocessing'
+import { useEffect, useMemo } from 'react'
+import { reducedMotion, useStore } from '../../core/store.ts'
+import { glass, Tube } from './signal.ts'
+
+/** Glow, and the old tube the picture is shown on. */
+export function Effects({ bloom = 0.8, threshold = 0.7 }: { bloom?: number; threshold?: number }) {
+  const crt = useStore((s) => s.crt)
+  const tube = useMemo(() => new Tube(), [])
+  useEffect(() => () => tube.dispose(), [tube])
+  useEffect(() => {
+    glass.on = tube.on = crt
+    tube.still = reducedMotion()
+    return () => { glass.on = false }
+  }, [tube, crt])
+  // A simulated failure is a power cut: the picture loses sync for a moment.
+  useEffect(() => useStore.subscribe((now, before) => {
+    if (now.crt && !reducedMotion() && now.impact?.source.id !== before.impact?.source.id) tube.start()
+  }), [tube])
+  return (
+    <EffectComposer multisampling={4}>
+      <Bloom intensity={bloom} luminanceThreshold={threshold} luminanceSmoothing={0.25} mipmapBlur radius={0.65} />
+      <primitive object={tube} />
+    </EffectComposer>
+  )
+}

@@ -38,10 +38,12 @@ function fit(c: CanvasRenderingContext2D, name: string, w: number, h: number, ma
  * What is printed on a roof: the icon on a paper sticker with the name when it fits whole,
  * or else the icon or the initial alone. Drawn at the roof's own proportions.
  */
-export function printTop(w: number, d: number, name: string, icon: string | undefined, ink: string): THREE.CanvasTexture {
+export function printTop(w: number, d: number, name: string, icon: string | undefined, ink: string, sharp = 1): THREE.CanvasTexture {
   const canvas = document.createElement('canvas')
-  const W = (canvas.width = Math.max(48, Math.round(w * PX))), H = (canvas.height = Math.max(48, Math.round(d * PX)))
+  const W = Math.max(48, Math.round(w * PX)), H = Math.max(48, Math.round(d * PX))
+  canvas.width = W * sharp; canvas.height = H * sharp
   const c = canvas.getContext('2d')!
+  c.scale(sharp, sharp)
   const texture = new THREE.CanvasTexture(canvas)
   texture.colorSpace = THREE.SRGBColorSpace
   texture.anisotropy = 8

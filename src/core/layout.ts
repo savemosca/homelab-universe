@@ -10,6 +10,8 @@ export interface Layout {
   overhead: Map<string, Rect>
   /** Bare part of a board, by board id. */
   free: Map<string, Rect>
+  /** Streets that join the roads around the machines of the host. */
+  roads: Rect[]
   chassis?: Rect
   bounds: Rect
 }
@@ -21,6 +23,8 @@ const WIDTH_PER_BYTE = 9 / (7 * GB)
 const MARGIN = 0.45
 const GAP = 2.8
 const LIP = 3.6
+/** The road around a machine, measured from its edge. */
+export const ROAD = { inner: 0.35, outer: 1.15 }
 
 /**
  * Memory moves all the time and blocks must not: a size is redrawn only
@@ -130,6 +134,27 @@ const around = (list: Rect[], pad: number): Rect => {
   return { x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0 }
 }
 
+/** Joins neighbours in a row at both ends, and every machine to one in the row behind. */
+export function streets(boards: Rect[]): Rect[] {
+  const out: Rect[] = [], wide = ROAD.outer - ROAD.inner, mid = (ROAD.inner + ROAD.outer) / 2
+  const lines = [...new Set(boards.map((b) => b.z))].sort((a, b) => a - b).map((z) => boards.filter((b) => b.z === z).sort((a, b) => a.x - b.x))
+  lines.forEach((line, n) => line.forEach((b, i) => {
+    const left = b.x - b.w / 2 - ROAD.outer, next = line[i + 1]
+    if (next) {
+      const x0 = b.x + b.w / 2 + ROAD.outer, x1 = next.x - next.w / 2 - ROAD.outer
+      for (const side of [-1, 1]) if (x1 > x0) out.push({ x: (x0 + x1) / 2, z: b.z + side * (b.d / 2 + mid), w: x1 - x0, d: wide })
+    }
+    const reach = (o: Rect) => Math.min(b.x + b.w / 2, o.x + o.w / 2) + ROAD.outer - Math.max(left, o.x - o.w / 2 - ROAD.outer)
+    const behind = lines[n - 1]?.reduce((best, o) => (reach(o) > reach(best) ? o : best))
+    if (!behind || reach(behind) < wide) return
+    const z0 = behind.z + behind.d / 2 + ROAD.outer, z1 = b.z - b.d / 2 - ROAD.outer
+    // At the right end of what they share, clear of the names on the left.
+    const x = Math.min(b.x + b.w / 2, behind.x + behind.w / 2) + ROAD.outer - wide / 2
+    out.push({ x, z: (z0 + z1) / 2, w: wide, d: z1 - z0 })
+  }))
+  return out
+}
+
 export function layoutBoards({ boards }: Arrangement, settled: Settled, aspect = 1.2): Layout {
   const max = bestWidth(boards.filter((b) => b.kind !== 'stranded'), aspect)
   const inside = rows(boards.filter((b) => b.inside), max, 0)
@@ -173,5 +198,5 @@ export function layoutBoards({ boards }: Arrangement, settled: Settled, aspect =
       free.set(b.id, { ...bare, w: bare.w - w, x: bare.x + w / 2 })
     }
   }
-  return { boards: places, tiles, overhead, free, chassis, bounds: around([...places.values(), ...(chassis ? [chassis] : [])], 0.5) }
+  return { boards: places, roads: streets(inside), tiles, overhead, free, chassis, bounds: around([...places.values(), ...(chassis ? [chassis] : [])], 0.5) }
 }

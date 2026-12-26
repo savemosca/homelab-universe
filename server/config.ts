@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { parse } from 'yaml'
@@ -29,6 +29,14 @@ const schema = z.strictObject({
     ignoreNamespaces: z.array(text).default([]),
     ignoreWorkloads: z.array(text.regex(/^[^/\s]+\/[^/\s]+$/, 'Expected namespace/name')).default([]),
   }).optional(),
+  vsphere: z.strictObject({
+    url: z.url({ protocol: /^https$/ }), system: id, runsOn: id.optional(),
+    /** Secret with `username` and `password`, written as mount/path. */
+    secret: text.regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'Expected mount/path'),
+  }).optional(),
+  openbao: z.strictObject({
+    url: z.url({ protocol: /^https$/ }), keychain: text.optional(), tokenFile: text.optional(),
+  }).refine(o => !o.keychain !== !o.tokenFile, 'Expected either keychain or tokenFile').optional(),
   systems: z.array(z.strictObject({
     id, name: text, tagline: z.string(), color: text.regex(/^#[\da-f]{6}$/i, 'Expected #rrggbb'),
     namespaces: z.array(text).default([]), bodies: z.array(body).default([]),
@@ -36,7 +44,10 @@ const schema = z.strictObject({
   links: z.array(z.strictObject({
     from: id, to: id, kind: z.enum(['runs-on', 'shares-storage', 'depends-on']), label: text.optional(),
   })).default([]),
-}).superRefine(({ systems, kubernetes: k }, ctx) => {
+}).superRefine(({ systems, kubernetes: k, vsphere, openbao }, ctx) => {
+  if (vsphere && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'vsphere takes its credentials from openbao' })
+  if (vsphere && !systems.some(s => s.id === vsphere.system))
+    ctx.addIssue({ code: 'custom', path: ['vsphere', 'system'], message: 'Unknown system ID' })
   function unique(values: string[], field: string) {
     const seen = new Set<string>()
     for (const value of values) {
@@ -68,10 +79,14 @@ export function parseConfig(yaml: string): Config {
   return result.data
 }
 
+const candidates = () => process.env.UNIVERSE_CONFIG ? [process.env.UNIVERSE_CONFIG] : ['config/universe.local.yaml', 'config/universe.yaml']
+/** The file in use, to watch for changes. */
+export const configFile = () => process.env.DEMO === '1' ? undefined : candidates().find(existsSync)
+
 export function loadConfig(): Config | undefined {
   if (process.env.DEMO === '1') return
   const path = process.env.UNIVERSE_CONFIG
-  for (const file of path ? [path] : ['config/universe.local.yaml', 'config/universe.yaml']) {
+  for (const file of candidates()) {
     try {
       return parseConfig(readFileSync(file, 'utf8'))
     } catch (error) {

@@ -1,14 +1,14 @@
-import { CameraControls, Html } from '@react-three/drei'
-import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Canvas, useFrame } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Body } from '../../shared/universe.ts'
 import type { Board, Tile } from '../core/arrange.ts'
 import { bytes, cores, headline, percent } from '../core/format.ts'
-import { panelSize, type Layout, type Rect } from '../core/layout.ts'
+import { ROAD, type Layout, type Rect } from '../core/layout.ts'
 import { hash } from '../core/random.ts'
 import { matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
-import type { Look, ThemeScene } from '../themes/types.ts'
+import type { CityParts, Look, ThemeScene } from '../themes/types.ts'
+import { anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, useWide } from './shared.tsx'
 import { printTop } from './labels.ts'
 import { car, clockUniform, facade, GROUND, island, parapet, plant, ringRoad, scatter, SEA, tree } from './world.ts'
 
@@ -17,70 +17,17 @@ const FOV = 26
 const ELEVATION = { all: 1.02, one: 1.2 }
 const FLIGHT = 1.1
 
-/** Seconds since the table was switched on; boards and blocks arrive in turn. */
-const power = { since: -1 }
-const arrival = (now: number, delay: number, time = 0.7) => {
-  if (reducedMotion()) return 1
-  const p = THREE.MathUtils.clamp((now - power.since - delay) / time, 0, 1)
-  return 1 - (1 - p) ** 3
-}
-
-function Power() {
-  const phase = useStore((s) => s.phase)
-  const clock = useThree((s) => s.clock)
-  useEffect(() => { power.since = phase === 'intro' ? Infinity : clock.elapsedTime + 0.15 }, [phase, clock])
-  return null
-}
-
-function CameraRig({ layout }: { layout: Layout }) {
-  const controls = useRef<CameraControls>(null)
-  const { width, height } = useThree((s) => s.size)
-  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
+function Rig({ layout }: { layout: Layout }) {
   const boardId = useStore((s) => s.focus.boardId)
-  const placed = useRef(false)
+  const wide = useWide()
   const { bounds, boards } = layout
-  // A body that serves several machines is only understood with all of them in view.
-  const wide = useStore((s) => {
-    const { bodyId } = s.focus
-    if (!bodyId) return false
-    return new Set([...relatedTo(s.universe, bodyId)].flatMap((id) => s.view.homes.get(id)?.[0] ?? [])).size > 3
-  })
-  const target = boardId && !wide ? boards.get(boardId) ?? bounds : bounds
-  const key = [target.x, target.z, target.w, target.d].map((n) => n.toFixed(1)).join()
-
-  useEffect(() => {
-    const c = controls.current
-    if (!c) return
-    const panel = panelSize(width, height)
-    const top = 64
-    const tan = Math.tan((FOV * Math.PI) / 360), tanX = (tan * width) / height
-    const freeX = (width - panel.x) / width, freeY = (height - panel.y - top) / height
-    const tilt = target !== bounds ? ELEVATION.one : ELEVATION.all
-    const dir = new THREE.Vector3(0, Math.sin(tilt), Math.cos(tilt))
-    const right = new THREE.Vector3(1, 0, 0), up = new THREE.Vector3().crossVectors(dir, right)
-    // The closest distance from which every corner is inside the free part of the window.
-    let d = 8
-    for (const sx of [-0.5, 0.5]) for (const sz of [-0.5, 0.5]) for (const y of [target === bounds ? -1.4 : 0, 2.2]) {
-      const corner = new THREE.Vector3(sx * target.w, y, sz * target.d + (sz > 0 ? 1.6 : 0))
-      const depth = corner.dot(dir)
-      d = Math.max(d, Math.abs(corner.dot(right)) / (tanX * freeX * 0.95) + depth, Math.abs(corner.dot(up)) / (tan * freeY * 0.93) + depth)
-    }
-    const smooth = placed.current && !reducedMotion()
-    c.smoothTime = 0.45
-    void c.setLookAt(target.x + dir.x * d, dir.y * d, target.z + dir.z * d, target.x, 0, target.z, smooth)
-    // Centres the picture in the free part of the window without skewing it.
-    camera.setViewOffset(width, height, -panel.x / 2, (panel.y - top) / 2, width, height)
-    c.minDistance = 10
-    c.maxDistance = Math.max(200, d * 1.6)
-    placed.current = true
-    // `key` stands for the target: a new layout with the same place must not move the camera.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, width, height, camera])
-  return <CameraControls ref={controls} makeDefault minPolarAngle={0.1} maxPolarAngle={1.3} minAzimuthAngle={-0.9} maxAzimuthAngle={0.9} draggingSmoothTime={0.1} dollySpeed={0.6} />
+  const rect = (boardId && !wide && boards.get(boardId)) || bounds
+  const all = rect === bounds
+  const points = [-0.5, 0.5].flatMap((x) => [-0.5, 0.5].flatMap((z) => [all ? -1.4 : 0, 2.2].map((y) => new THREE.Vector3(x * rect.w, y, z * rect.d + (z > 0 ? 1.6 : 0)))))
+  const reach = new THREE.Box3(new THREE.Vector3(bounds.x - bounds.w / 2, 0, bounds.z - bounds.d / 2), new THREE.Vector3(bounds.x + bounds.w / 2, 0, bounds.z + bounds.d / 2))
+  const id = [rect.x, rect.z, rect.w, rect.d].map((n) => n.toFixed(1)).join()
+  return <CameraRig id={id} frame={{ target: new THREE.Vector3(rect.x, 0, rect.z), tilt: all ? ELEVATION.all : ELEVATION.one, points, reach, ground: true }} />
 }
-
-/** Home of every HTML label. Html otherwise changes its parent once events connect. */
-const labels = { current: null as unknown as HTMLDivElement }
 
 const box = new THREE.BoxGeometry(1, 1, 1)
 const boxEdges = new THREE.EdgesGeometry(box)
@@ -124,9 +71,9 @@ function HostIsland({ rect, host, look }: { rect: Rect; host: Body; look: Look }
     <group position={[rect.x, 0, rect.z]}>
       <Island rect={rect} seed={host.id} look={look} edge={host.status === 'down' ? look.down : undefined} />
       {!inFocus && (
-        <Html position={[-rect.w / 2 + 0.6, 0, -rect.d / 2 - 0.6]} portal={labels} zIndexRange={[9, 0]} className="label-anchor">
+        <Label position={[-rect.w / 2 + 0.6, 0, -rect.d / 2 - 0.6]} zIndexRange={[9, 0]}>
           <button className="board-label host" data-dead={host.status === 'down'} onClick={() => useStore.getState().travel({ boardId: host.id })}><b>{host.name}</b><small>{host.status === 'down' ? 'stopped' : 'one physical machine'}</small></button>
-        </Html>
+        </Label>
       )}
     </group>
   )
@@ -201,13 +148,13 @@ function BoardNode({ board, rect, overhead, free, look }: { board: Board; rect: 
   const dead = board.machine?.status === 'down'
   const stranded = board.kind === 'stranded'
   const ratio = board.capacity ? Math.min(1, ((board.used ?? 0) + (board.incoming ?? 0)) / board.capacity) : undefined
-  const road = useMemo(() => (board.kind === 'node' || board.inside ? ringRoad(rect.w, rect.d, 0.35, 1.15) : undefined), [board.kind, board.inside, rect.w, rect.d])
+  const road = useMemo(() => (board.kind === 'node' || board.inside ? ringRoad(rect.w, rect.d, ROAD.inner, ROAD.outer) : undefined), [board.kind, board.inside, rect.w, rect.d])
   useEffect(() => () => road?.dispose(), [road])
   // "worker 2xl4v" becomes a small word above the part that tells nodes apart.
   const cut = board.kind === 'node' ? board.name.lastIndexOf(' ') : -1
   return (
     <group position={[rect.x, 0, rect.z]}>
-      {!board.inside && <Island rect={{ ...rect, w: rect.w + 1, d: rect.d + 1 }} seed={board.id} look={look} edge={stranded ? look.down : undefined} />}
+      {!board.inside && <Island rect={{ ...rect, w: rect.w + (road ? 3 : 1), d: rect.d + (road ? 3 : 1) }} seed={board.id} look={look} edge={stranded ? look.down : undefined} />}
       {road && <mesh geometry={road} position={[0, GROUND + 0.015, 0]} receiveShadow>{look.flat ? <meshBasicMaterial color={look.road} toneMapped={false} /> : <meshStandardMaterial color={look.road} roughness={0.9} />}</mesh>}
       {road && board.kind === 'node' && <Traffic board={board} w={rect.w} d={rect.d} />}
       <group onClick={(e) => { if (e.delta < 6) { e.stopPropagation(); travel({ boardId: board.id }) } }}>
@@ -216,13 +163,13 @@ function BoardNode({ board, rect, overhead, free, look }: { board: Board; rect: 
       {overhead && <group position={[overhead.x - rect.x, 0, overhead.z - rect.z]}><Plant rect={overhead} seed={board.id} text={`System ${bytes(board.overhead)}`} look={look} dead={dead} /></group>}
       {free && free.w > 0.25 && <group position={[free.x - rect.x, 0, 0]}><Meadow rect={free} seed={board.id} text={`${bytes(board.capacity! - board.used! - (board.incoming ?? 0))} free`} look={look} dead={dead} /></group>}
       {!elsewhere && (
-        <Html position={[-rect.w / 2, 0, rect.d / 2 + (board.inside ? 1.25 : 1.1)]} portal={labels} zIndexRange={[9, 0]} className="label-anchor">
+        <Label position={[-rect.w / 2, 0, rect.d / 2 + (board.inside ? 1.25 : 1.1)]} zIndexRange={[9, 0]}>
           <button className="board-label" data-dead={dead || stranded} data-focus={focused} aria-label={board.name} onClick={() => travel({ boardId: board.id })}>
             {cut > 0 && <span>{board.name.slice(0, cut)}</span>}
             <b>{board.name.slice(cut + 1)}</b>
             <small data-high={!dead && ratio !== undefined && ratio > 0.85}>{dead ? 'stopped' : ratio !== undefined ? percent(ratio) : board.tiles.length}</small>
           </button>
-        </Html>
+        </Label>
       )}
     </group>
   )
@@ -254,8 +201,6 @@ function Printed({ w, d, text, y, color }: { w: number; d: number; text: string;
     </mesh>
   )
 }
-
-const tileKey = new Map<string, THREE.Vector3>()
 
 /** CPU between 0 and 1, by orders of magnitude: 1 millicore, 10, 100, a full core. */
 const load = (pods: Tile['pods']) => {
@@ -295,7 +240,7 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
   useEffect(() => () => { box.dispose(); edges?.dispose(); wall?.dispose() }, [box, edges, wall])
   useEffect(() => () => skin?.material.dispose(), [skin])
   useEffect(() => () => top.dispose(), [top])
-  useEffect(() => () => { tileKey.delete(`${body.id}@${rect.board}`) }, [body.id, rect.board])
+  useEffect(() => () => { anchors.delete(`${body.id}@${rect.board}`) }, [body.id, rect.board])
   useEffect(() => { document.body.style.cursor = hovered ? 'pointer' : ''; return () => { document.body.style.cursor = '' } }, [hovered])
 
   const height = useRef(0.2), glow = useRef(0), shade = useRef(new THREE.Color(color)), dim = useRef(0)
@@ -355,8 +300,8 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
       const busy = tile.pods[i]?.cpuCores ?? 0
       m.children[1].visible = !off && (calm || Math.sin(now * (1.5 + Math.min(1, busy * 4) * 12) + i * 2 + seed) > -0.5)
     })
-    let at = tileKey.get(`${body.id}@${rect.board}`)
-    if (!at) tileKey.set(`${body.id}@${rect.board}`, (at = new THREE.Vector3()))
+    let at = anchors.get(`${body.id}@${rect.board}`)
+    if (!at) anchors.set(`${body.id}@${rect.board}`, (at = new THREE.Vector3()))
     // Cables and the pin meet the back edge of the roof, clear of the name.
     at.set(g.position.x, g.position.y + h, g.position.z - d / 2)
   })
@@ -387,9 +332,9 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
         </group>
         {selected && <group position={[0, 0, -d / 2]}><Pin look={look} /></group>}
         {hovered && !selected && (
-          <Html position={[0, 0.7, -d / 2]} center portal={labels} zIndexRange={[30, 30]} className="label-anchor">
+          <Label position={[0, 0.7, -d / 2]} center zIndexRange={[30, 30]}>
             <span className="tip" data-status={body.status}><b>{body.name}</b><small>{body.status === 'healthy' && tile.pods.length ? `${bytes(tile.bytes)}, ${cores(tile.pods.reduce((n, m) => n + (m.cpuCores ?? 0), 0))}` : body.statusReason ?? headline(body)}</small></span>
-          </Html>
+          </Label>
         )}
       </group>
     </group>
@@ -411,98 +356,62 @@ function Clock() {
   return null
 }
 
-/** From the selected block to what it needs, with traffic running along it. */
-function Cable({ from, to, look, packets: n }: { from: string; to: string; look: Look; packets: number }) {
-  const packets = useRef<THREE.InstancedMesh>(null)
-    const line = useMemo(() => new THREE.Line(
-    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(41 * 3), 3)),
-    new THREE.LineBasicMaterial({ color: look.cable, toneMapped: false, transparent: true, opacity: 0.8 }),
-  ), [look.cable])
-  useEffect(() => () => { line.geometry.dispose(); line.material.dispose() }, [line])
-  const curve = useMemo(() => new THREE.CubicBezierCurve3(), [])
-  useFrame(({ clock }) => {
-    const a = tileKey.get(from), b = tileKey.get(to)
-    line.visible = !!a && !!b
-    if (packets.current) packets.current.visible = line.visible
-    if (!a || !b) return
-    const rise = 2 + a.distanceTo(b) * 0.22
-    curve.v0.copy(a); curve.v3.copy(b)
-    curve.v1.copy(a).setY(a.y + rise); curve.v2.copy(b).setY(b.y + rise)
-    const p = line.geometry.getAttribute('position') as THREE.BufferAttribute
-    for (let i = 0; i <= 40; i++) { curve.getPoint(i / 40, dummy.position); p.setXYZ(i, dummy.position.x, dummy.position.y, dummy.position.z) }
-    p.needsUpdate = true
-    for (let i = 0; i < n; i++) {
-      curve.getPoint(((reducedMotion() ? 0 : clock.elapsedTime * 0.28) + i / n + (hash(to) % 100) / 100) % 1, dummy.position)
-      dummy.updateMatrix()
-      packets.current?.setMatrixAt(i, dummy.matrix)
-    }
-    if (packets.current) packets.current.instanceMatrix.needsUpdate = true
-  })
-  return (
-    <>
-      <primitive object={line} frustumCulled={false} />
-      <instancedMesh key={n} ref={packets} args={[undefined, undefined, n]} frustumCulled={false}><boxGeometry args={[0.15, 0.15, 0.15]} /><meshBasicMaterial color={look.cable} toneMapped={false} /></instancedMesh>
-    </>
-  )
-}
-
-/** Dependencies of the selected body, and its copies on other nodes. */
-function Cables({ look }: { look: Look }) {
-  const { boardId, bodyId } = useStore((s) => s.focus)
-  const links = useStore((s) => s.universe!.links)
-  const homes = useStore((s) => s.view.homes)
-  if (!bodyId || !boardId) return null
-  const from = `${bodyId}@${boardId}`
-  const ends = new Set((homes.get(bodyId) ?? []).filter((b) => b !== boardId).map((b) => `${bodyId}@${b}`))
-  for (const l of links) {
-    if (l.kind === 'runs-on') continue
-    const other = l.from === bodyId ? l.to : l.to === bodyId ? l.from : undefined
-    const home = other && homes.get(other)
-    if (home) ends.add(`${other}@${home.includes(boardId) ? boardId : home[0]}`)
-  }
-  return [...ends].slice(0, 40).map((to) => <Cable key={to} from={from} to={to} look={look} packets={ends.size > 8 ? 2 : 5} />)
-}
-
-export function Scene({ theme, look }: { theme: ThemeScene; look: Look }) {
+/** Machines as islands and apps as buildings. */
+function City({ theme, look }: { theme: CityParts; look: Look }) {
   const layout = useStore((s) => s.layout)
   const view = useStore((s) => s.view)
-  const [ready, setReady] = useState(false)
-  const home = useCallback((el: HTMLDivElement | null) => { if (el) { labels.current = el; setReady(true) } }, [])
   if (!layout) return null
   const { bounds } = layout
   const shade = Math.max(bounds.w, bounds.d) * 0.62
   return (
     <>
+      <color attach="background" args={[look.background]} />
+      <Clock />
+      <Rig layout={layout} />
+      {look.light > 0 && (
+        <>
+          <hemisphereLight args={['#8fb0ff', '#2b2547', 1.5]} />
+          <directionalLight
+            key={`${bounds.w}/${bounds.d}`} castShadow intensity={look.light} color="#c9dcff" position={[bounds.x - 26, 46, bounds.z - 14]}
+            shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.04}
+            shadow-camera-left={-shade} shadow-camera-right={shade} shadow-camera-top={shade} shadow-camera-bottom={-shade} shadow-camera-far={140}
+          >
+            <object3D attach="target" position={[26, -46, 14]} />
+          </directionalLight>
+        </>
+      )}
+      <theme.Backdrop bounds={bounds} />
+      {layout.chassis && view.host && <HostIsland rect={layout.chassis} host={view.host} look={look} />}
+      {layout.roads.map((r) => (
+        <mesh key={`${r.x}/${r.z}`} position={[r.x, GROUND + 0.015, r.z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+          <planeGeometry args={[r.w, r.d]} />{look.flat ? <meshBasicMaterial color={look.road} toneMapped={false} /> : <meshStandardMaterial color={look.road} roughness={0.9} />}
+        </mesh>
+      ))}
+      {view.boards.map((b) => {
+        const rect = layout.boards.get(b.id)
+        return rect && <BoardNode key={b.id} board={b} rect={rect} overhead={layout.overhead.get(b.id)} free={layout.free.get(b.id)} look={look} />
+      })}
+      {view.boards.flatMap((b) => b.tiles.map((t) => {
+        const rect = layout.tiles.get(t.key)
+        return rect && <Building key={t.key} tile={t} rect={rect} look={look} dead={b.machine?.status === 'down'} />
+      }))}
+      <Cables color={look.cable} />
+      <theme.Effects />
+    </>
+  )
+}
+
+export function Scene({ theme, look }: { theme: ThemeScene; look?: Look }) {
+  const loaded = useStore((s) => !!s.layout)
+  const [ready, setReady] = useState(false)
+  const home = useCallback((el: HTMLDivElement | null) => { if (el) { labels.current = el; passThrough(el); setReady(true) } }, [])
+  if (!loaded) return null
+  return (
+    <>
       {ready && (
-        <Canvas className="canvas" shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 600 }} gl={{ antialias: !!look.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => useStore.getState().travel({})}>
-          <color attach="background" args={[look.background]} />
+        <Canvas className="canvas" events={pointer} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => useStore.getState().travel({})}>
           <Power />
-          <Clock />
-          <CameraRig layout={layout} />
-          {look.light > 0 && (
-            <>
-              <hemisphereLight args={['#8fb0ff', '#2b2547', 1.5]} />
-              <directionalLight
-                key={`${bounds.w}/${bounds.d}`} castShadow intensity={look.light} color="#c9dcff" position={[bounds.x - 26, 46, bounds.z - 14]}
-                shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.04}
-                shadow-camera-left={-shade} shadow-camera-right={shade} shadow-camera-top={shade} shadow-camera-bottom={-shade} shadow-camera-far={140}
-              >
-                <object3D attach="target" position={[26, -46, 14]} />
-              </directionalLight>
-            </>
-          )}
-          <theme.Backdrop bounds={bounds} />
-          {layout.chassis && view.host && <HostIsland rect={layout.chassis} host={view.host} look={look} />}
-          {view.boards.map((b) => {
-            const rect = layout.boards.get(b.id)
-            return rect && <BoardNode key={b.id} board={b} rect={rect} overhead={layout.overhead.get(b.id)} free={layout.free.get(b.id)} look={look} />
-          })}
-          {view.boards.flatMap((b) => b.tiles.map((t) => {
-            const rect = layout.tiles.get(t.key)
-            return rect && <Building key={t.key} tile={t} rect={rect} look={look} dead={b.machine?.status === 'down'} />
-          }))}
-          <Cables look={look} />
-          <theme.Effects />
+          {'World' in theme ? <theme.World /> : look && <City theme={theme} look={look} />}
         </Canvas>
       )}
       <div ref={home} className="labels" />
