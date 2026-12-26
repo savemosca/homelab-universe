@@ -35,6 +35,10 @@ interface State {
   themeId: string
   crt: boolean
   quality: Quality
+  /** During a tour, show the scene and nothing else. */
+  clean: boolean
+  /** Nobody has touched anything for some seconds. */
+  idle: boolean
   /** What `quality` comes to on this device. */
   light: boolean
   music: boolean
@@ -62,7 +66,7 @@ interface State {
   /** To the next or previous stop. */
   tourStep(by: 1 | -1): void
   step(by: 1 | -1): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'quality' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -155,6 +159,8 @@ export const useStore = create<State>((set, get) => ({
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
+  clean: new URLSearchParams(location.search).has('clean') || localStorage.getItem('clean') === 'on',
+  idle: false,
   quality: firstChoice(),
   light: (detail.light = wantsLight(firstChoice())),
 
@@ -241,6 +247,7 @@ export const useStore = create<State>((set, get) => ({
   },
   set(partial) {
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
+    if (partial.clean !== undefined) localStorage.setItem('clean', partial.clean ? 'on' : 'off')
     if (partial.quality) {
       localStorage.setItem('quality', partial.quality)
       // Asked again, it measures again.
@@ -259,14 +266,19 @@ export const useStore = create<State>((set, get) => ({
 }))
 
 window.addEventListener('popstate', () => useStore.setState({ recentre: useStore.getState().recentre + 1, focus: valid(parseHash(), useStore.getState().view), tour: undefined, panel: undefined, filter: undefined }))
+/** The interface is out of the way: a tour runs in clean view. */
+export const isBare = (s: { clean: boolean; tour?: Tour }) => s.clean && !!s.tour
+// First of all subscribers, so that whatever is drawn next already has the new room.
+useStore.subscribe((now) => { if (detail.bare !== isBare(now)) { detail.bare = isBare(now); reshape() } })
 // A window of another shape gets the islands arranged for it.
-addEventListener('resize', () => {
+addEventListener('resize', reshape)
+function reshape() {
   const { universe, impact } = useStore.getState(), now = groundAspect(innerWidth, innerHeight)
   if (now === shape) return
   shape = now
   settled = new Settled()
   if (universe) useStore.setState(derive(universe, impact?.source.id))
-})
+}
 
 /** After an update of the server, a page that nobody holds takes the new version. */
 async function renew() {

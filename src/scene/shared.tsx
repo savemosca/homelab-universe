@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, type ComponentProps } from 'react'
 import * as THREE from 'three'
 import { panelSize } from '../core/layout.ts'
 import { hash } from '../core/random.ts'
-import { reducedMotion, relatedTo, useStore } from '../core/store.ts'
+import { isBare, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import { lasting, plan, voyage, type View } from './voyage.ts'
 import { bend, unbend } from '../themes/crt/signal.ts'
 
@@ -97,6 +97,7 @@ export function CameraRig({ frame, id }: { frame: Framing; id: string }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const recentre = useStore((s) => s.recentre)
   const placed = useRef(false)
+  const shift = useRef({ now: [0, 0] as [number, number], goal: [0, 0] as [number, number] }), bare = useStore(isBare)
   const flight = useRef<{ way: ReturnType<typeof plan>; seconds: number; land(): void }>(undefined)
 
   useEffect(() => {
@@ -156,11 +157,21 @@ export function CameraRig({ frame, id }: { frame: Framing; id: string }) {
       if (!useStore.getState().moving && here.distanceTo(target) > 3) useStore.setState({ moving: true })
     }
     // Centres the picture in the free part of the window without skewing it.
-    camera.setViewOffset(width, height, -panel.x / 2, (panel.y - TOP) / 2, width, height)
+    shift.current.goal = [-panel.x / 2, (panel.y - TOP) / 2]
+    if (!placed.current || reducedMotion()) shift.current.now = [...shift.current.goal]
+    camera.setViewOffset(width, height, ...shift.current.now, width, height)
     placed.current = true
     // `id` stands for the frame: the same place drawn again must not move the camera.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, recentre, width, height, camera])
+  }, [id, recentre, width, height, camera, bare])
+  // The free part of the window changes when the panel goes: the picture slides over.
+  useFrame((_, dt) => {
+    const { now, goal } = shift.current
+    if (now[0] === goal[0] && now[1] === goal[1]) return
+    const k = 1 - Math.exp(-4 * Math.min(dt, 0.05))
+    shift.current.now = [0, 1].map((i) => (Math.abs(goal[i] - now[i]) < 0.2 ? goal[i] : now[i] + (goal[i] - now[i]) * k)) as [number, number]
+    camera.setViewOffset(width, height, ...shift.current.now, width, height)
+  })
   useFrame((_, dt) => {
     const c = controls.current, f = flight.current
     if (!c || !f) return

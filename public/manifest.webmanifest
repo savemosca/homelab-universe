@@ -1,1 +1,1 @@
-{ "name": "Homelab universe", "short_name": "Universe", "start_url": "/", "display": "fullscreen", "background_color": "#020308", "theme_color": "#020308", "icons": [{ "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }] }
+{ "name": "Homelab universe", "short_name": "Universe", "display": "fullscreen", "background_color": "#020308", "theme_color": "#020308", "icons": [{ "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }] }

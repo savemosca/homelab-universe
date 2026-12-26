@@ -65,6 +65,9 @@ by itself: one tour ends, the others repeat, by machine, by largest app, along t
 with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
 `?quality=light` or `?quality=full` decides for one page, also together with `?tour=wall`. On an iPad, *Add to Home Screen* opens it without the bars of Safari.
 
+**Clean view.** During a tour only the scene is left, with a line about each stop; a touch brings back the controls. It is a switch in the *Tour* menu, the
+eye next to the controls, the key `H`, or `&clean` in the address. For a tablet on the wall: `?tour=wall&clean`, added to the home screen from Safari.
+
 **A card on another dashboard.** `/api/summary` answers with `apps`, `status`, `freeMemoryBytes` and `clients`.
 
 **A screen that is always on.** Open the page with `?tour=wall`: every machine and every app without end, with what needs attention in between.

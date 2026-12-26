@@ -131,7 +131,7 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
 .moves { display: flex; gap: 6px; margin-bottom: 14px; } .moves button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--dim); font: 500 13px/1 var(--mono); } .moves button:hover { border-color: var(--accent); color: var(--ink); } .moves .out { margin-right: auto; min-width: 0; overflow: hidden; white-space: nowrap; } .moves svg { flex: none; }
 /* In the column of the panel, which makes room: over the scene it would hide names. */
 .tour { position: absolute; z-index: 3; left: max(22px, env(safe-area-inset-left)); bottom: 22px; display: flex; align-items: center; gap: 2px; padding: 5px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font: 500 13px/1.3 var(--mono); overflow: hidden; pointer-events: auto; animation: rise .4s; }
-.tour button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: none; } .tour button:hover { background: var(--raise); color: var(--accent); }
+.tour button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: none; } @media (hover: hover) { .tour button:hover { background: var(--raise); color: var(--accent); } }
 .tour span { padding: 0 12px; white-space: nowrap; } .tour small { display: block; font-size: 11px; }
 .tour i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform-origin: left; animation: fill linear both; } @keyframes fill { from { transform: scaleX(0); } }
 html[data-crt] .tour { left: var(--tube-x); bottom: var(--tube-y); }
@@ -151,3 +151,16 @@ html .ui[data-tour='true'] .panel-body > * { animation-name: settle; animation-d
 /* About, and the way to it from the main page. */
 .version { margin: 14px 0 0; padding: 6px 0; border: 0; background: none; color: var(--dim); font-size: 13px; } .version:hover { color: var(--ink); }
 .sheet .lead { margin: 0 0 14px; font-size: 16px; line-height: 1.5; } .sheet .fine { margin: 8px 0 0; color: var(--dim); font-size: 14px; line-height: 1.55; } .sheet h3 { margin: 24px 0 4px; font-size: 16px; } .sheet a { color: inherit; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line); } .sheet a:hover { color: var(--accent); } .sheet .quiet { color: var(--dim); font-weight: 400; }
+/* Clean view of a tour: the scene, a line of text, and the controls after a touch. */
+.veil { position: fixed; inset: 0; z-index: 4; pointer-events: auto; touch-action: none; }
+.caption { position: absolute; left: 50%; bottom: 26px; translate: -50% 0; display: flex; align-items: center; justify-content: center; gap: 11px; max-width: 88vw; margin: 0; font-size: 17px; white-space: nowrap; text-shadow: 0 0 8px var(--bg); transition: opacity .5s; animation: settle 1s .5s both; } .caption .icon { flex: none; width: 28px; height: 28px; font-size: 14px; } .caption b { font-weight: 700; } .caption span:not(.icon) { overflow: hidden; text-overflow: ellipsis; color: color-mix(in srgb, var(--ink) 72%, var(--bg)); }
+.ui[data-bare='true']::before { content: none; }
+.ui[data-bare='true'] .tour { left: 50%; bottom: 14px; translate: -50% 0; z-index: 5; transition: visibility .5s, opacity .5s; animation: none; }
+html[data-crt] .ui[data-bare='true'] :is(.tour, .caption) { bottom: max(var(--tube-y), 22px); } html[data-crt] .ui[data-bare='true'] .tour { left: 50%; }
+html[data-idle] .ui[data-bare='true'] .tour:not([data-paused='true']) { visibility: hidden; opacity: 0; }
+html:not([data-idle]) .ui[data-bare='true'] .caption, .ui[data-bare='true']:has(.tour[data-paused='true']) .caption { opacity: 0; }
+html[data-idle]:has(.ui[data-bare='true']), html[data-idle]:has(.ui[data-bare='true']) * { cursor: none !important; }
+.ui[data-bare='true'] { animation: wander 720s linear infinite; }
+.tour [aria-pressed='true'] { color: var(--accent); }
+/* On an iPad, Safari lays its own button over the top left corner of a full screen. */
+@media (pointer: coarse) and (min-width: 760px) { html:fullscreen .path { margin-left: 58px; } }

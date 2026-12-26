@@ -1,3 +1,4 @@
+import { detail } from './detail.ts'
 import type { Arrangement, Board } from './arrange.ts'
 
 /** Centre and size on the table; x to the right, z towards the viewer. */
@@ -119,8 +120,10 @@ function bestWidth(boards: Board[], aspect: number): number {
   return best
 }
 
+/** In clean view a line of text is left at the bottom. */
+const CAPTION = 60
 /** Room taken by the panel: on the left, or at the bottom on a phone. In pixels. */
-export const panelSize = (width: number, height: number) => (width < 760 ? { x: 0, y: height * 0.44 } : { x: Math.min(430, width * 0.34), y: 0 })
+export const panelSize = (width: number, height: number) => (detail.bare ? { x: 0, y: CAPTION } : width < 760 ? { x: 0, y: height * 0.44 } : { x: Math.min(430, width * 0.34), y: 0 })
 
 /** Shape of the ground that fills the free part of the window, in steps so that a small resize changes nothing. */
 export function groundAspect(width: number, height: number): number {

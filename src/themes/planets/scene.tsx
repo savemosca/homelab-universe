@@ -10,7 +10,7 @@ import { groundAspect, panelSize } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../core/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
-import { boardInFocus, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
+import { boardInFocus, isBare, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
 import { Effects } from '../crt/Effects.tsx'
@@ -109,6 +109,7 @@ function closeUp(width: number, height: number) {
 
 function Rig({ space, focus, star }: { space: Space; focus?: string; star: boolean }) {
   const { width, height } = useThree((s) => s.size)
+  useStore(isBare)
   const { side } = closeUp(width, height)
   const frame = useMemo(() => {
     const one = focus ? space.planets.get(focus) : undefined
@@ -458,6 +459,7 @@ function platesOf(board: Board, list: Country[], chosen?: string): Country[] {
 function Plates({ away, board, list, ground, chosen, hot, setHot }: { away: boolean; board: Board; list: Country[]; ground: Ground; chosen?: string; hot?: Tile; setHot: (t?: Tile) => void }) {
   const { travel } = useStore.getState()
   const { width, height } = useThree((s) => s.size)
+  useStore(isBare)
   const room = width >= 760, gap = PLATE.height / closeUp(width, height).radius
   const universe = useStore((s) => s.universe)
   const shown = room ? platesOf(board, list, chosen).sort((a, b) => b.at.y - a.at.y || a.at.x - b.at.x) : []
@@ -663,10 +665,10 @@ function World() {
   const view = useStore((s) => s.view)
   const layout = useStore((s) => s.layout)
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
-  const wide = useWide()
+  const wide = useWide(), bare = useStore(isBare)
   const { width, height } = useThree((s) => s.size)
   const aspect = groundAspect(width, height), panel = panelSize(width, height)
-  const space = useMemo(() => layoutSpace(view, aspect, { w: width - panel.x, h: height - panel.y - 64 }), [view, aspect, width, height]) // eslint-disable-line react-hooks/exhaustive-deps
+  const space = useMemo(() => layoutSpace(view, aspect, { w: width - panel.x, h: height - panel.y - 64 }), [view, aspect, width, height, bare]) // eslint-disable-line react-hooks/exhaustive-deps
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
   const names = view.boards.map((b) => b.id).join()
   // eslint-disable-next-line react-hooks/exhaustive-deps

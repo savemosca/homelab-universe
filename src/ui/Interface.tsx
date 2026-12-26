@@ -5,7 +5,7 @@ import type { Body } from '../../shared/universe.ts'
 import type { Board } from '../core/arrange.ts'
 import { ago, aside, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Impact } from '../core/impact.ts'
-import { beside, bySize, restartedToday, useStore, type Filter } from '../core/store.ts'
+import { beside, bySize, isBare, restartedToday, useStore, type Filter } from '../core/store.ts'
 import { stay, toursOf, type TourMode } from '../core/tour.ts'
 import { themeById, themes } from '../themes/index.ts'
 import type { LegendGroup } from '../themes/types.ts'
@@ -36,7 +36,7 @@ export function Interface({ theme }: { theme: Theme }) {
   const body = useStore((s) => (s.focus.bodyId ? s.bodies.get(s.focus.bodyId) : undefined))
   const impact = useStore((s) => s.impact)
   const panel = useStore((s) => s.panel)
-  const tour = useStore((s) => s.tour)
+  const tour = useStore((s) => s.tour), bare = useStore(isBare)
 
   useEffect(() => {
     let typed: string[] = []
@@ -52,6 +52,7 @@ export function Interface({ theme }: { theme: Theme }) {
       else if (e.key === 'f') toggleFull()
       else if (e.key === 't') s.set({ panel: 'tour' })
       else if (e.key === ' ' && s.tour && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); s.pauseTour(!s.tour.paused) }
+      else if (e.key === 'h' && s.tour) s.set({ clean: !s.clean })
       else if (e.key === 'm') s.set({ music: !s.music })
       else if (e.key === 'ArrowRight') steer(1)
       else if (e.key === 'ArrowLeft') steer(-1)
@@ -72,8 +73,9 @@ export function Interface({ theme }: { theme: Theme }) {
     let hide: ReturnType<typeof setTimeout>, resume: ReturnType<typeof setTimeout>
     const seen = () => {
       document.documentElement.removeAttribute('data-idle')
+      if (useStore.getState().idle) useStore.setState({ idle: false })
       clearTimeout(hide); clearTimeout(resume)
-      hide = setTimeout(() => document.documentElement.setAttribute('data-idle', ''), 4000)
+      hide = setTimeout(() => { document.documentElement.setAttribute('data-idle', ''); useStore.setState({ idle: true }) }, 4000)
       if (asked) resume = setTimeout(() => {
         const s = useStore.getState()
         if (s.panel) s.set({ panel: undefined })
@@ -90,17 +92,18 @@ export function Interface({ theme }: { theme: Theme }) {
     return <main className="waiting"><h1>{connection === 'lost' ? 'The server is not answering' : 'Reading the homelab'}</h1><p>{connection === 'lost' ? 'Trying again on its own.' : 'The first reading takes a few seconds.'}</p></main>
   }
   return (
-    <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'}>
-      <TopBar board={board} body={body} />
-      <main className="panel">
+    <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'} data-bare={bare}>
+      {bare && <Caption />}
+      {!bare && <TopBar board={board} body={body} />}
+      {!bare && <main className="panel">
         {impact && <Simulation impact={impact} compact={!!board || !!host} />}
         {(board || host) && <Moves up={body && board ? board.name : universe.title} />}
         <div className="panel-body" key={bodyId ?? boardId ?? 'all'}>
           {body ? <BodyPanel body={body} /> : board ? <BoardPanel board={board} /> : host ? <HostPanel host={host} /> : !impact && <Overview />}
         </div>
-      </main>
-      <Notices />
-      <SkyNote />
+      </main>}
+      {!bare && <Notices />}
+      {!bare && <SkyNote />}
       {tour && <TourBar />}
       {panel === 'search' && <Search />}
       {panel === 'legend' && <Legend groups={theme.legend} />}
@@ -125,23 +128,51 @@ function Moves({ up }: { up: string }) {
 }
 
 function TourMenu() {
-  const { startTour } = useStore.getState(), tours = toursOf(useStore((s) => s.view.purposes))
+  const clean = useStore((s) => s.clean)
+  const { startTour, set } = useStore.getState(), tours = toursOf(useStore((s) => s.view.purposes))
   return (
     <Sheet title="Tour">
       <div className="tours">
-      {(['all', 'cluster'] as const).map((g) => <section key={g}><h3>{g === 'all' ? 'The whole homelab' : 'The cluster'}</h3>{tours.filter((t) => t.group === g).map((t) => <button key={t.id} className="option" onClick={() => { startTour(t.id); if (t.id === 'wall' && !document.fullscreenElement) toggleFull() }}><span className="grow">{t.name}<small>{t.text}</small></span><small>{t.loop ? 'repeats' : 'ends'}</small></button>)}</section>)}
+      <Switch label="Clean view" note="Only the scene, and a line about each stop. A touch brings back the controls." on={clean} set={(on) => set({ clean: on })} />
+      {(['all', 'cluster'] as const).map((g) => <section key={g}><h3>{g === 'all' ? 'The whole homelab' : 'The cluster'}</h3>{tours.filter((t) => t.group === g).map((t) => <button key={t.id} className="option" onClick={() => { startTour(t.id); if ((t.id === 'wall' || clean) && !alone && !document.fullscreenElement) toggleFull() }}><span className="grow">{t.name}<small>{t.text}</small></span><small>{t.loop ? 'repeats' : 'ends'}</small></button>)}</section>)}
       <section><h3>One purpose</h3><div className="related">{tours.filter((t) => t.group === 'purpose').map((t) => <button key={t.id} className="place" onClick={() => startTour(t.id)}><i className="paint" style={{ background: t.color }} />{t.name}</button>)}</div></section>
       </div>
     </Sheet>
   )
 }
 
+/** All that clean view says: where the tour is, and the one thing worth knowing there. A touch brings back the controls. */
+function Caption() {
+  const { boardId, bodyId } = useStore((s) => s.focus), view = useStore((s) => s.view), body = useStore((s) => (bodyId ? s.bodies.get(bodyId) : undefined))
+  const universe = useStore((s) => s.universe)!, bodies = useStore((s) => s.bodies), lost = useStore((s) => s.connection === 'lost'), note = useStore((s) => s.tour?.note)
+  const idle = useStore((s) => s.idle), [veil, setVeil] = useState(idle)
+  // The veil takes the touch that wakes the controls, or it would choose something in the scene. It goes when the finger is up.
+  useEffect(() => {
+    if (idle) return setVeil(true)
+    const t = setTimeout(() => setVeil(false), 400)
+    return () => clearTimeout(t)
+  }, [idle])
+  const board = view.boards.find((b) => b.id === boardId), host = view.host?.id === boardId ? view.host : undefined, trouble = [...bodies.values()].filter(needsAttention).length
+  const [name, text] = body ? [body.name, note ?? (needsAttention(body) ? body.statusReason : headline(body))]
+    : board ? [board.name, board.tagline] : host ? [host.name, host.status === 'down' ? host.statusReason : `Carries ${carried(view.boards.filter((b) => b.inside))}.`] : [universe.title, trouble ? `${plural(trouble, 'thing')} to look at.` : 'Everything monitored is healthy.']
+  return (
+    <>
+      {veil && <div className="veil" />}
+      <p className="caption" key={`${boardId}/${bodyId}`}>{body && <Icon body={body} />}<b>{name}</b><span>{lost ? `Offline, data from ${ago(universe.generatedAt)}` : text}</span></p>
+    </>
+  )
+}
+
+/** Opened from the home screen of a tablet there are no bars to get rid of. */
+const alone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone === true
+
 const asked = new URLSearchParams(location.search).get('tour') as TourMode | null
 let begun = false
 
 function TourBar() {
   const tour = useStore((s) => s.tour)!, focus = useStore((s) => s.focus), busy = useStore((s) => !!s.panel)
-  const { tourStep, pauseTour, endTour } = useStore.getState()
+  const clean = useStore((s) => s.clean)
+  const { tourStep, pauseTour, endTour, set } = useStore.getState()
   const seconds = stay(focus), still = tour.paused || busy, purposes = useStore((s) => s.view.purposes), { name, loop } = toursOf(purposes).find((t) => t.id === tour.mode) ?? { name: 'Tour', loop: true }
   useEffect(() => {
     if (still) return
@@ -164,11 +195,12 @@ function TourBar() {
     return () => { over = true; document.removeEventListener('visibilitychange', take); void lock?.release() }
   }, [tour.paused])
   return (
-    <section className="tour" aria-label="Tour">
+    <section className="tour" aria-label="Tour" data-paused={tour.paused}>
       <button aria-label="Previous stop" onClick={() => tourStep(-1)}><Path d={back} /></button>
       <button aria-label={tour.paused ? 'Go on' : 'Pause'} title="Space" onClick={() => pauseTour(!tour.paused)}><Path d={tour.paused ? 'M5 3l7 5-7 5z' : 'M5.500 3v10M10.500 3v10'} /></button>
       <button aria-label="Next stop" onClick={() => tourStep(1)}><Path d={on} /></button>
       <span><b>{name}</b><small>{tour.note ?? (loop ? 'Repeats' : 'Ends at the start')}</small><small>{tour.at + 1} of {tour.count}</small></span>
+      <button aria-label="Clean view" aria-pressed={clean} title="Clean view (H)" onClick={() => set({ clean: !clean })}><Path d="M1.500 8q6.500-8 13 0-6.500 8-13 0zM8 6a2 2 0 1 0 .01 0z" /></button>
       <button aria-label="End the tour" title="Esc" onClick={endTour}><Path d="M3 3l10 10M13 3L3 13" /></button>
       {!still && <i key={`${tour.turn}/${seconds}`} style={{ animationDuration: `${seconds}s` }} />}
     </section>
@@ -184,7 +216,7 @@ function FullScreen() {
     document.addEventListener('fullscreenchange', look)
     return () => document.removeEventListener('fullscreenchange', look)
   }, [])
-  if (!document.fullscreenEnabled) return null
+  if (!document.fullscreenEnabled || alone) return null
   return <button className="chip" onClick={toggleFull} aria-label="Full screen" aria-pressed={on} title="Full screen (F)"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d={on ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'} fill="none" stroke="currentColor" strokeWidth="1.7" /></svg></button>
 }
 
@@ -269,13 +301,18 @@ function WhatIf({ body }: { body: Body }) {
 }
 
 /** The physical machine: what is on it, and what depends on it. */
+/** What runs on the physical machine, in words. */
+const carried = (inside: Board[]) => {
+  const nodes = inside.filter((b) => b.kind === 'node').length, vms = inside.find((b) => b.kind === 'host')?.tiles.length
+  return [nodes && plural(nodes, 'Kubernetes node'), vms && plural(vms, 'other virtual machine')].filter(Boolean).join(' and ')
+}
+
 function HostPanel({ host }: { host: Body }) {
   const boards = useStore((s) => s.view.boards).filter((b) => b.inside), { travel } = useStore.getState()
-  const nodes = boards.filter((b) => b.kind === 'node'), vms = boards.find((b) => b.kind === 'host')
   return (
     <>
       <h1>{host.icon && <Icon body={host} />}{host.name}</h1>
-      <p>{host.status === 'down' ? host.statusReason : `One physical machine. It carries ${[nodes.length && plural(nodes.length, 'Kubernetes node'), vms && plural(vms.tiles.length, 'other virtual machine')].filter(Boolean).join(' and ')}, and they stop when it stops.`}</p>
+      <p>{host.status === 'down' ? host.statusReason : `One physical machine. It carries ${carried(boards)}, and they stop when it stops.`}</p>
       {host.memoryCapacityBytes && host.memoryBytes !== undefined && host.status !== 'down' && <Meter label="Memory" ratio={host.memoryBytes / host.memoryCapacityBytes} note={`${bytes(Math.max(0, host.memoryCapacityBytes - host.memoryBytes))} free`} />}
       {host.cpuRatio !== undefined && host.status !== 'down' && <Meter label="CPU" ratio={host.cpuRatio} />}
       <div className="actions"><WhatIf body={host} />{host.url && <a className="button ghost" href={host.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>
@@ -422,6 +459,7 @@ const moves = [
   ['Click on empty space, or Esc', 'One step out: from the app to its machine, from the machine to everything.'],
   ['← and →', 'The next app on the same machine, or the next machine.'],
   ['Drag', 'Turns the chosen planet, or moves the view.'],
+  ['H', 'During a tour, hides everything but the scene.'],
   ['/', 'Finds anything by name, address or status.'],
   ['T, then Space', 'Starts a tour; pauses it.'],
   ['F and M', 'Full screen; music.'],
