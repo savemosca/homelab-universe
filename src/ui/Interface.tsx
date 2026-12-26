@@ -6,7 +6,7 @@ import type { Board } from '../core/arrange.ts'
 import { ago, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Impact } from '../core/impact.ts'
 import { beside, bySize, restartedToday, useStore, type Filter } from '../core/store.ts'
-import { stay, tours, type TourMode } from '../core/tour.ts'
+import { stay, toursOf, type TourMode } from '../core/tour.ts'
 import { themeById, themes } from '../themes/index.ts'
 import type { LegendGroup } from '../themes/types.ts'
 import type { Theme } from '../themes/types.ts'
@@ -60,14 +60,33 @@ export function Interface({ theme }: { theme: Theme }) {
   useEffect(() => {
     if (!universe || begun) return
     begun = true
-    if (tours.some((t) => t.id === asked)) useStore.getState().startTour(asked!)
+    if (asked && toursOf(useStore.getState().view.purposes).some((t) => t.id === asked)) useStore.getState().startTour(asked)
   }, [universe])
+  // Controls and pointer hide while nobody is there. A page opened for a tour goes back to it after two minutes.
+  useEffect(() => {
+    const signs = ['pointermove', 'pointerdown', 'wheel', 'keydown'] as const
+    let hide: ReturnType<typeof setTimeout>, resume: ReturnType<typeof setTimeout>
+    const seen = () => {
+      document.documentElement.removeAttribute('data-idle')
+      clearTimeout(hide); clearTimeout(resume)
+      hide = setTimeout(() => document.documentElement.setAttribute('data-idle', ''), 4000)
+      if (asked) resume = setTimeout(() => {
+        const s = useStore.getState()
+        if (s.panel) s.set({ panel: undefined })
+        if (s.tour) s.pauseTour(false)
+        else if (toursOf(s.view.purposes).some((t) => t.id === asked)) s.startTour(asked)
+      }, 120000)
+    }
+    seen()
+    for (const s of signs) addEventListener(s, seen, { passive: true, capture: true })
+    return () => { clearTimeout(hide); clearTimeout(resume); for (const s of signs) removeEventListener(s, seen, true) }
+  }, [])
 
   if (!universe) {
     return <main className="waiting"><h1>{connection === 'lost' ? 'The server is not answering' : 'Reading the homelab'}</h1><p>{connection === 'lost' ? 'Trying again on its own.' : 'The first reading takes a few seconds.'}</p></main>
   }
   return (
-    <div className="ui" data-tour={!!tour}>
+    <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'}>
       <TopBar board={board} body={body} />
       <main className="panel">
         {impact && <Simulation impact={impact} compact={!!board || !!host} />}
@@ -101,10 +120,13 @@ function Moves({ up }: { up: string }) {
 }
 
 function TourMenu() {
-  const { startTour } = useStore.getState()
+  const { startTour } = useStore.getState(), tours = toursOf(useStore((s) => s.view.purposes))
   return (
     <Sheet title="Tour">
-      {tours.map((t) => <button key={t.id} className="option" onClick={() => startTour(t.id)}><span className="grow">{t.name}<small>{t.text}</small></span><small>{t.loop ? 'repeats' : 'ends'}</small></button>)}
+      <div className="tours">
+      {(['all', 'cluster'] as const).map((g) => <section key={g}><h3>{g === 'all' ? 'The whole homelab' : 'The cluster'}</h3>{tours.filter((t) => t.group === g).map((t) => <button key={t.id} className="option" onClick={() => { startTour(t.id); if (t.id === 'wall' && !document.fullscreenElement) toggleFull() }}><span className="grow">{t.name}<small>{t.text}</small></span><small>{t.loop ? 'repeats' : 'ends'}</small></button>)}</section>)}
+      <section><h3>One purpose</h3><div className="related">{tours.filter((t) => t.group === 'purpose').map((t) => <button key={t.id} className="place" onClick={() => startTour(t.id)}><i className="paint" style={{ background: t.color }} />{t.name}</button>)}</div></section>
+      </div>
     </Sheet>
   )
 }
@@ -115,7 +137,7 @@ let begun = false
 function TourBar() {
   const tour = useStore((s) => s.tour)!, focus = useStore((s) => s.focus), busy = useStore((s) => !!s.panel)
   const { tourStep, pauseTour, endTour } = useStore.getState()
-  const seconds = stay(focus), still = tour.paused || busy, { name, loop } = tours.find((t) => t.id === tour.mode)!
+  const seconds = stay(focus), still = tour.paused || busy, purposes = useStore((s) => s.view.purposes), { name, loop } = toursOf(purposes).find((t) => t.id === tour.mode) ?? { name: 'Tour', loop: true }
   useEffect(() => {
     if (still) return
     const t = setTimeout(() => tourStep(1), seconds * 1000)
@@ -141,7 +163,7 @@ function TourBar() {
       <button aria-label="Previous stop" onClick={() => tourStep(-1)}><Path d={back} /></button>
       <button aria-label={tour.paused ? 'Go on' : 'Pause'} title="Space" onClick={() => pauseTour(!tour.paused)}><Path d={tour.paused ? 'M5 3l7 5-7 5z' : 'M5.500 3v10M10.500 3v10'} /></button>
       <button aria-label="Next stop" onClick={() => tourStep(1)}><Path d={on} /></button>
-      <span>{name}<small>{tour.at + 1} of {tour.count}{loop && ', repeats'}</small></span>
+      <span><b>{name}</b><small>{tour.note ?? (loop ? 'Repeats' : 'Ends at the start')}</small><small>{tour.at + 1} of {tour.count}</small></span>
       <button aria-label="End the tour" title="Esc" onClick={endTour}><Path d="M3 3l10 10M13 3L3 13" /></button>
       {!still && <i key={`${tour.turn}/${seconds}`} style={{ animationDuration: `${seconds}s` }} />}
     </section>

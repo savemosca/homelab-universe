@@ -3,7 +3,7 @@ import type { Body, Status, Universe } from '../../shared/universe.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
 import { needsAttention, statusLabel } from './format.ts'
 import { beats, note } from './pulse.ts'
-import { sameStop, stopsOf, tours, type TourMode } from './tour.ts'
+import { sameStop, stopsOf, toursOf, type TourMode } from './tour.ts'
 import { news, useSky } from './sky.ts'
 import { impactOf, type Impact } from './impact.ts'
 import { groundAspect, layoutBoards, Settled, type Layout } from './layout.ts'
@@ -11,7 +11,7 @@ import { groundAspect, layoutBoards, Settled, type Layout } from './layout.ts'
 export interface Focus { boardId?: string; bodyId?: string }
 export interface Notice { id: number; bodyId: string; status: Status; text: string }
 /** A tour under way. `turn` counts its steps. */
-export interface Tour { mode: TourMode; at: number; count: number; turn: number; paused: boolean }
+export interface Tour { mode: TourMode; at: number; count: number; turn: number; paused: boolean; /** Why it is here. */ note?: string }
 /** A purpose id, or one of the fixed questions. */
 export type Filter = { purpose: string } | 'attention' | 'restarted'
 
@@ -39,6 +39,8 @@ interface State {
   volume: number
   /** Counts requests to go somewhere: asking for the current place again brings the view back to it. */
   recentre: number
+  /** On the way to another place. The camera says when it is there. */
+  moving: boolean
   receive(u: Universe): void
   /** Ends a tour, unless the tour itself asks. */
   travel(focus: Focus, byTour?: boolean): void
@@ -141,6 +143,7 @@ export const useStore = create<State>((set, get) => ({
   notices: [],
   themeId: localStorage.getItem('look') ?? 'planets',
   recentre: 0,
+  moving: false,
   music: localStorage.getItem('music') !== 'off',
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
@@ -166,7 +169,7 @@ export const useStore = create<State>((set, get) => ({
 
   travel(next, byTour) {
     const focus = valid(next, get().view)
-    set({ focus, ...(byTour ? {} : { tour: undefined }), panel: undefined, hovered: undefined, filter: undefined, recentre: get().recentre + 1 })
+    set({ focus, moving: get().moving || (focus.boardId !== get().focus.boardId && !reducedMotion()), ...(byTour ? {} : { tour: undefined }), panel: undefined, hovered: undefined, filter: undefined, recentre: get().recentre + 1 })
     // A tour is one entry in the history, however long it lasts.
     if (location.hash !== toHash(focus)) history[byTour ? 'replaceState' : 'pushState'](null, '', toHash(focus))
   },
@@ -203,7 +206,7 @@ export const useStore = create<State>((set, get) => ({
     history.pushState(null, '', toHash({}))
     const stops = stopsNow(get(), mode)
     if (!stops.length) return
-    set({ tour: { mode, at: 0, count: stops.length, turn: 0, paused: false } })
+    set({ tour: { mode, at: 0, count: stops.length, turn: 0, paused: false, note: stops[0].note } })
     travel(stops[0], true)
   },
   endTour: () => set({ tour: undefined }),
@@ -211,13 +214,14 @@ export const useStore = create<State>((set, get) => ({
   tourStep(by) {
     const { tour, focus, travel } = get()
     if (!tour) return
-    const stops = stopsNow(get(), tour.mode), loop = tours.find((t) => t.id === tour.mode)!.loop
+    const stops = stopsNow(get(), tour.mode), loop = toursOf(get().view.purposes).find((t) => t.id === tour.mode)?.loop ?? true
     // The homelab may have changed since the last stop.
-    const here = sameStop(stops[tour.at], focus) ? tour.at : stops.findIndex((s) => sameStop(s, focus))
+    // Some stops come more than once: take the nearest.
+    const here = stops.reduce((best, s, i) => (sameStop(s, focus) && (best < 0 || Math.abs(i - tour.at) < Math.abs(best - tour.at)) ? i : best), -1)
     const to = here < 0 ? Math.min(tour.at, stops.length - 1) : here + by
     if (!stops.length || (!loop && to >= stops.length)) return set({ tour: undefined })
     const at = loop ? (to + stops.length) % stops.length : Math.max(0, to)
-    set({ tour: { ...tour, at, count: stops.length, turn: tour.turn + 1 } })
+    set({ tour: { ...tour, at, count: stops.length, turn: tour.turn + 1, note: stops[at].note } })
     travel(stops[at], true)
   },
   set(partial) {
@@ -232,7 +236,7 @@ export const useStore = create<State>((set, get) => ({
   dismiss: (id) => set({ notices: get().notices.filter((n) => n.id !== id) }),
 }))
 
-window.addEventListener('popstate', () => useStore.setState({ focus: valid(parseHash(), useStore.getState().view), tour: undefined, panel: undefined, filter: undefined }))
+window.addEventListener('popstate', () => useStore.setState({ recentre: useStore.getState().recentre + 1, focus: valid(parseHash(), useStore.getState().view), tour: undefined, panel: undefined, filter: undefined }))
 // A window of another shape gets the islands arranged for it.
 addEventListener('resize', () => {
   const { universe, impact } = useStore.getState(), now = groundAspect(innerWidth, innerHeight)
@@ -242,12 +246,33 @@ addEventListener('resize', () => {
   if (universe) useStore.setState(derive(universe, impact?.source.id))
 })
 
+/** After an update of the server, a page that nobody holds takes the new version. */
+async function renew() {
+  const mine = document.querySelector<HTMLScriptElement>('script[type=module][src]')?.getAttribute('src')
+  if (!mine?.startsWith('/assets/') || !useStore.getState().tour) return
+  const page = await fetch('/', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '')
+  if (page.includes('/assets/') && !page.includes(mine)) location.reload()
+}
+
 export function connect(): () => void {
-  const events = new EventSource('/api/events')
-  events.addEventListener('universe', (e) => useStore.getState().receive(JSON.parse((e as MessageEvent<string>).data)))
-  events.onerror = () => useStore.getState().set({ connection: 'lost' })
-  events.onopen = () => useStore.getState().set({ connection: useStore.getState().universe ? 'open' : 'connecting' })
-  return () => events.close()
+  let events: EventSource, again: ReturnType<typeof setTimeout> | undefined, lost = false
+  const open = () => {
+    events = new EventSource('/api/events')
+    events.addEventListener('universe', (e) => useStore.getState().receive(JSON.parse((e as MessageEvent<string>).data)))
+    events.onerror = () => {
+      lost = true
+      useStore.getState().set({ connection: 'lost' })
+      // The browser tries again by itself, but not after an error page, such as a gateway shows while the server restarts.
+      if (events.readyState === EventSource.CLOSED) again = setTimeout(open, 5000)
+    }
+    events.onopen = () => {
+      useStore.getState().set({ connection: useStore.getState().universe ? 'open' : 'connecting' })
+      if (lost) void renew()
+      lost = false
+    }
+  }
+  open()
+  return () => { clearTimeout(again); events.close() }
 }
 
 const still = matchMedia('(prefers-reduced-motion: reduce)')

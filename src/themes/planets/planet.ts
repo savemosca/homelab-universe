@@ -318,18 +318,17 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   }
   const merged = mergeGeometries(parts)!
   for (const x of parts) x.dispose()
-  merged.userData = { stood, bare: far, beacons, sails, roads: ways, deep: water.map((f) => middle[f]), owners, base: (merged.getAttribute('color').array as Float32Array).slice() }
+  merged.userData = { stood, bare: far, beacons, sails, roads: ways, deep: water.map((f) => middle[f]), owners: Int16Array.from(owners), base: (merged.getAttribute('color').array as Float32Array).slice() }
   return merged
 }
 
-/** Darkens the sea and every country that is not lit: 1 is its own colour. */
-export function light(planet: THREE.BufferGeometry, lit: (country: number) => number) {
-  const { owners, base } = planet.userData as { owners: number[]; base: Float32Array }
-  const color = planet.getAttribute('color') as THREE.BufferAttribute, known = new Map<number, number>()
-  owners.forEach((n, i) => {
-    let k = known.get(n)
-    if (k === undefined) known.set(n, (k = lit(n)))
-    color.setXYZ(i, base[i * 3] * k, base[i * 3 + 1] * k, base[i * 3 + 2] * k)
-  })
+/** Gives every country its light, 1 being its own colour. The first value is for the sea and free ground. */
+export function light(planet: THREE.BufferGeometry, glow: Float32Array) {
+  const { owners, base } = planet.userData as { owners: Int16Array; base: Float32Array }
+  const color = planet.getAttribute('color') as THREE.BufferAttribute, out = color.array as Float32Array
+  for (let i = 0, j = 0; i < owners.length; i++) {
+    const k = glow[owners[i] + 1]
+    out[j] = base[j++] * k; out[j] = base[j++] * k; out[j] = base[j++] * k
+  }
   color.needsUpdate = true
 }

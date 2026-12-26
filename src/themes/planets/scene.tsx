@@ -11,6 +11,7 @@ import { hash, seeded } from '../../core/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
 import { boardInFocus, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, useWide } from '../../scene/shared.tsx'
+import { settle, voyage } from '../../scene/voyage.ts'
 import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
 import { airMaterial, cloudTexture, glowTexture, planetMaterial, starMaterial } from './materials.ts'
@@ -122,17 +123,25 @@ function Rig({ space, focus, star }: { space: Space; focus?: string; star: boole
   return <CameraRig frame={frame} id={`${focus}/${star}/${[frame.target.x, frame.target.z, ...frame.points.map((p) => p.length())].map((n) => n.toFixed(1)).join()}`} />
 }
 
-function Ellipse({ a, b, color, dashed, opacity }: { a: number; b: number; color: string; dashed?: boolean; opacity: number }) {
+function Ellipse({ a, b, color, dashed, opacity, away }: { a: number; b: number; color: string; dashed?: boolean; opacity: number; away: boolean }) {
   const line = useMemo(() => {
     const p = Array.from({ length: 241 }, (_, i) => new THREE.Vector3(Math.cos((i / 240) * TAU) * a, 0, Math.sin((i / 240) * TAU) * b))
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), dashed ? new THREE.LineDashedMaterial({ dashSize: 0.9, gapSize: 0.6, transparent: true }) : new THREE.LineBasicMaterial({ transparent: true, depthWrite: false }))
     l.computeLineDistances()
     return l
   }, [a, b, dashed])
-  useEffect(() => { (line.material as THREE.LineBasicMaterial).color.set(color); line.material.opacity = opacity }, [line, color, opacity])
+  useEffect(() => { (line.material as THREE.LineBasicMaterial).color.set(color) }, [line, color])
+  useEffect(() => { line.material.opacity = 0 }, [line])
+  useFrame((_, dt) => {
+    line.material.opacity += (opacity * Number(!away || passing()) - line.material.opacity) * ease(4, dt)
+    line.visible = line.material.opacity > 0.004
+  })
   useEffect(() => () => { line.geometry.dispose(); line.material.dispose() }, [line])
   return <primitive object={line} />
 }
+
+/** On the way from one planet to another the whole system comes into view, and goes again before the landing. */
+const passing = () => useStore.getState().moving && voyage.p > 0.14 && voyage.p < 0.56
 
 /** The physical machine: everything that goes round it stops with it. */
 function Sun({ space }: { space: Space }) {
@@ -141,7 +150,7 @@ function Sun({ space }: { space: Space }) {
   const dead = host.status === 'down'
   const material = useDispose(useMemo(() => starMaterial('#ffb347'), []))
   const halo = useRef<THREE.Sprite>(null), body = useRef<THREE.Group>(null)
-  const heat = useRef(1), near = useRef(1), wide = useWide()
+  const heat = useRef(1), near = useRef([1, 0] as [number, number]), wide = useWide()
   const r = space.sun
   useFrame(({ clock }, dt) => {
     const t = reducedMotion() ? 0 : clock.elapsedTime
@@ -151,8 +160,8 @@ function Sun({ space }: { space: Space }) {
     material.uniforms.uColor.value.set('#260806').lerp(warm, heat.current)
     if (halo.current) { halo.current.scale.setScalar(r * (4.6 + Math.sin(t * 0.7) * 0.12)); halo.current.material.opacity = 0.62 * heat.current }
     // Seen from a planet the sun would only be in the way.
-    near.current += (Number(!elsewhere || wide) - near.current) * ease(5, dt)
-    body.current?.scale.setScalar(Math.max(0.001, arrival(clock.elapsedTime, 0, 1) * near.current))
+    near.current = settle(...near.current, Number(!elsewhere || wide || passing()), 5, Math.min(dt, 0.05))
+    body.current?.scale.setScalar(Math.max(0.001, arrival(clock.elapsedTime, 0, 1) * near.current[0]))
   })
   return (
     <group ref={body}>
@@ -231,7 +240,12 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
   const ratio = board.capacity ? Math.min(1, ((board.used ?? 0) + (board.incoming ?? 0)) / board.capacity) : undefined
   const group = useRef<THREE.Group>(null), globe = useRef<THREE.Group>(null)
   const [hot, setHot] = useState<Tile>()
-  const hidden = elsewhere && !wide
+  const hidden = elsewhere && !wide, moving = useStore((s) => s.moving)
+  // What was looked at stays complete until the camera has landed elsewhere.
+  const seen = useRef(false)
+  if (focused) seen.current = true
+  else if (!moving) seen.current = false
+  const whole = seen.current
   // Readings change all the time: rebuild the ground only when the map does.
   const links = useStore((s) => s.universe!.links)
   // Apps of one planet that need each other, or share their files, are joined by a road.
@@ -258,48 +272,58 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // The country under the pointer stands out, to its very borders.
   const pointed = focused && hot ? list.findIndex((c) => c.tile?.key === hot.key) : -1
-  useEffect(() => light(geometry, (n) => (n === pointed && n >= 0 ? 1.35 : (all || lit[n] ? 1 : 0.2) * (pointed >= 0 && n >= 0 ? 0.55 : 1))), [geometry, all, picked, pointed])
+  const glow = useMemo(() => ({ now: new Float32Array(list.length + 1).fill(1), settled: false }), [geometry]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { glow.settled = false }, [glow, all, picked, pointed])
+  const wanted = (n: number) => (n === pointed && n >= 0 ? 1.35 : (all || lit[n] ? 1 : 0.2) * (pointed >= 0 && n >= 0 ? 0.55 : 1))
   const air = useDispose(useMemo(airMaterial, []))
   // From afar trees and houses are only specks.
-  useEffect(() => { geometry.setDrawRange(0, focused ? Infinity : geometry.userData.bare) }, [geometry, focused])
+  useEffect(() => { geometry.setDrawRange(0, whole ? Infinity : geometry.userData.bare) }, [geometry, whole])
   const seed = hash(board.id) % 9973
   const ground = useMemo<Ground>(() => ({ position: place(at), turn: new THREE.Quaternion().setFromAxisAngle(X, -TILT), scale: 0.001 }), [board.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { grounds.set(board.id, ground); return () => { grounds.delete(board.id) } }, [board.id, ground])
   const chosenCountry = focused && chosen ? list.find((c) => c.tile?.body.id === chosen) : undefined
   // `free` is when the planet goes back to turning by itself after a drag; `left` is the app you turned away from.
-  const spin = useRef({ angle: seed % 6, speed: 0, pitch: 0, held: false, free: 0, left: '' }), busy = board.machine?.cpuRatio ?? 0
+  const spin = useRef({ angle: seed % 6, speed: 0, pitch: 0, nod: 0, held: false, free: 0, left: '' }), busy = board.machine?.cpuRatio ?? 0
   const attention = useStore((s) => !s.impact) ? board.tiles.filter((t) => needsAttention(t.body)).length : 0
-  const tilt = useRef(TILT), shown = useRef(1), dim = useRef(0), gone = filter && !lit.includes(true)
+  const tilt = useRef([TILT, 0] as [number, number]), shown = useRef([1, 0] as [number, number]), dim = useRef(0), gone = filter && !lit.includes(true)
   useFrame(({ clock }, dt) => {
     if (!group.current || !globe.current) return
     const t = reducedMotion() ? 0 : clock.elapsedTime
-    tilt.current += ((focused && !wide ? CLOSE : TILT) - tilt.current) * ease(4, dt)
-    shown.current += (Number(!hidden) - shown.current) * ease(hidden ? 9 : 5, dt)
+    const step = Math.min(dt, 0.05), leaving = moving && whole && voyage.p < 0.5
+    tilt.current = settle(...tilt.current, (focused && !wide) || leaving ? CLOSE : TILT, 3.5, step)
+    shown.current = settle(...shown.current, Number(!hidden || leaving || passing()), hidden ? 7 : 5, step)
+    if (!glow.settled && group.current.visible) {
+      let far = 0
+      for (let n = 0; n < glow.now.length; n++) { const d = wanted(n - 1) - glow.now[n]; glow.now[n] += Math.abs(d) < 0.01 ? d : d * ease(pointed >= 0 ? 12 : 5, step); far = Math.max(far, Math.abs(d)) }
+      glow.settled = far < 0.01
+      light(geometry, glow.now)
+    }
     dim.current += (Number(!!gone) * 0.6 - dim.current) * ease(7, dt)
     const now = whereAt(at, flow.time)
     ground.position.lerp(goal.set(now.x, Math.sin(t * 0.5 + seed) * 0.12, now.z), ease(5, dt))
     const s = spin.current
     if (!chosen) s.left = ''
     const resting = clock.elapsedTime < s.free || (!!chosen && s.left === chosen)
-    if (!s.held && (!resting || !focused)) s.pitch += ((chosenCountry ? Math.asin(chosenCountry.at.y) * 0.75 : 0) - s.pitch) * ease(chosenCountry ? 3 : 1.5, dt)
+    const calm = useStore.getState().tour ? 2.2 : 5
+    if (!s.held && (!resting || !focused)) [s.pitch, s.nod] = settle(s.pitch, s.nod, chosenCountry ? Math.asin(chosenCountry.at.y) * 0.75 : 0, chosenCountry ? calm : 2, step)
+    else s.nod = 0
     if (s.held) {
       // The pointer turns it.
     } else if (chosenCountry && s.left !== chosen) {
       // Turn the chosen app to the front, the short way round, and stay there.
       const off = -Math.atan2(chosenCountry.at.x, chosenCountry.at.z) - s.angle
-      s.angle += (off - Math.round(off / TAU) * TAU) * ease(3, dt)
-      s.speed = 0
+      ;[s.angle, s.speed] = settle(s.angle, s.speed, s.angle + off - Math.round(off / TAU) * TAU, calm, step)
     } else {
       // Busy machines turn faster. One that stopped does not turn, nor does one you point at.
-      const want = resting || reducedMotion() || dead || (hot && !hidden) ? 0 : focused ? 0.07 + busy * 0.1 : 0.12 + busy * 0.6
+      const want = resting || reducedMotion() || dead || (hot && !hidden && pointing(focused ? 8000 : 2500)) ? 0 : focused ? 0.07 + busy * 0.1 : 0.12 + busy * 0.6
       s.speed += (want - s.speed) * ease(resting ? 1.6 : 3, dt)
       s.angle += s.speed * Math.min(dt, 0.1)
     }
-    ground.turn.setFromEuler(euler.set(s.pitch - tilt.current, s.angle, 0))
-    ground.scale = Math.max(0.001, at.r * arrival(clock.elapsedTime, 0.35 + order * 0.09, 0.9) * shown.current)
+    ground.turn.setFromEuler(euler.set(s.pitch - tilt.current[0], s.angle, 0))
+    ground.scale = Math.max(0.001, at.r * arrival(clock.elapsedTime, 0.35 + order * 0.09, 0.9) * shown.current[0])
     group.current.position.copy(ground.position)
     group.current.scale.setScalar(ground.scale)
-    group.current.visible = shown.current > 0.02
+    group.current.visible = shown.current[0] > 0.01
     globe.current.quaternion.copy(ground.turn)
     material.color.setScalar(1 - dim.current)
     const bad = dead || stranded
@@ -364,25 +388,25 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
           onPointerDown={grab}
           onPointerMove={(e) => { e.stopPropagation(); if (!spin.current.held) { setHot(under(e)); flow.held = true } }} onPointerOut={() => { setHot(undefined); flow.held = false }}
         />
-        {!dead && !hidden && board.machine?.cpuRatio !== undefined && <Aurora load={board.machine.cpuRatio} />}
-        {!dead && world.sea && !hidden && <Sea key={world.sea.color} sea={world.sea} deep={geometry.userData.deep as THREE.Vector3[]} live={focused} busy={busy} dark={!all || !!gone} />}
-        {!dead && !hidden && (geometry.userData.sails as Mover[]).length > 0 && <Sails movers={geometry.userData.sails as Mover[]} list={list} lit={(n) => all || !!lit[n]} />}
-        {!dead && focused && (geometry.userData.roads as Road[]).length > 0 && <Carts roads={geometry.userData.roads as Road[]} list={list} lit={(n) => all || !!lit[n]} />}
-        {!dead && !hidden && <Lamps places={geometry.userData.beacons as THREE.Vector3[]} />}
-        {!dead && !hidden && world.clouds && <Clouds id={board.id} color={world.clouds} />}
+        {!dead && board.machine?.cpuRatio !== undefined && <Aurora load={board.machine.cpuRatio} />}
+        {!dead && world.sea && <Sea key={world.sea.color} sea={world.sea} deep={geometry.userData.deep as THREE.Vector3[]} live={focused} busy={busy} dark={!all || !!gone} />}
+        {!dead && (geometry.userData.sails as Mover[]).length > 0 && <Sails movers={geometry.userData.sails as Mover[]} list={list} lit={(n) => all || !!lit[n]} />}
+        {!dead && whole && (geometry.userData.roads as Road[]).length > 0 && <Carts roads={geometry.userData.roads as Road[]} list={list} lit={(n) => all || !!lit[n]} />}
+        {!dead && <Lamps places={geometry.userData.beacons as THREE.Vector3[]} />}
+        {!dead && world.clouds && <Clouds id={board.id} color={world.clouds} />}
         {hot && spot && !hidden && !plated && <group position={spot.at.clone().multiplyScalar(1.12)}><Tip tile={hot} /></group>}
       </group>
       <mesh geometry={smooth} material={air} scale={1.2} raycast={() => null} />
-      {gpus > 0 && !dead && !hidden && <Moons id={board.id} count={gpus} />}
-      {board.id === 'networks' && !hidden && <Rings count={board.tiles.length} close={focused} />}
-      {stranded && !hidden && <Accretion />}
+      {gpus > 0 && !dead && <Moons id={board.id} count={gpus} />}
+      {board.id === 'networks' && <Rings count={board.tiles.length} />}
+      {stranded && <Accretion />}
       {ratio !== undefined && <MemoryRing ratio={ratio} dead={dead} />}
       {board.machine?.cpuRatio !== undefined && !dead && <Satellites board={board} />}
-      {focused && !wide && <Plates board={board} list={list} ground={ground} chosen={chosen} hot={hot} setHot={setHot} />}
-      {!hidden && (
+      {whole && !wide && <Plates away={moving || !focused} board={board} list={list} ground={ground} chosen={chosen} hot={hot} setHot={setHot} />}
+      {(
         <Billboard>
           <Label center position={[0, -1.3, 0]} zIndexRange={[9, 0]}>
-            <button className="board-label planet" data-kind={ratio === undefined ? 'group' : 'machine'} data-dead={dead || stranded} data-focus={focused} aria-label={board.name} onClick={() => travel({ boardId: board.id })} onPointerEnter={() => { flow.held = true }} onPointerLeave={() => { flow.held = false }}>
+            <button className="board-label planet" data-away={hidden} tabIndex={hidden ? -1 : 0} data-kind={ratio === undefined ? 'group' : 'machine'} data-dead={dead || stranded} data-focus={focused} aria-label={board.name} onClick={() => travel({ boardId: board.id })} onPointerEnter={() => { flow.held = true }} onPointerLeave={() => { flow.held = false }}>
               {cut > 0 && <span>{board.name.slice(0, cut)}</span>}
               <b>{board.name.slice(cut + 1)}</b>
               <small data-high={!dead && ratio !== undefined && ratio > 0.85}>{dead ? 'stopped' : ratio !== undefined ? percent(ratio) : board.tiles.length}</small>
@@ -417,7 +441,7 @@ function platesOf(board: Board, list: Country[], chosen?: string): Country[] {
  * Names that stay still while the planet turns. Turning does not change how high a country is, so plates in order of
  * height keep their lines level and apart. A line lets go when its country passes behind, and takes hold again.
  */
-function Plates({ board, list, ground, chosen, hot, setHot }: { board: Board; list: Country[]; ground: Ground; chosen?: string; hot?: Tile; setHot: (t?: Tile) => void }) {
+function Plates({ away, board, list, ground, chosen, hot, setHot }: { away: boolean; board: Board; list: Country[]; ground: Ground; chosen?: string; hot?: Tile; setHot: (t?: Tile) => void }) {
   const { travel } = useStore.getState()
   const { width, height } = useThree((s) => s.size)
   const room = width >= 760, gap = PLATE.height / closeUp(width, height).radius
@@ -440,8 +464,10 @@ function Plates({ board, list, ground, chosen, hot, setHot }: { board: Board; li
   }, [])
   const dots = useRef<THREE.InstancedMesh>(null), face = useRef<THREE.Group>(null)
   useDispose(lines)
-  useFrame(({ camera }) => {
+  const there = useRef(0)
+  useFrame(({ camera }, dt) => {
     if (!face.current) return
+    there.current += (Number(!away) - there.current) * ease(away ? 10 : 4, dt)
     // In the plane that faces the viewer.
     face.current.quaternion.copy(camera.quaternion)
     inverse.copy(camera.quaternion).invert().multiply(ground.turn)
@@ -450,10 +476,10 @@ function Plates({ board, list, ground, chosen, hot, setHot }: { board: Board; li
       const at = local.copy(country.at).multiplyScalar(1.05).applyQuaternion(inverse), on = tile.body.id === chosen || tile.key === hot?.key
       // Only on its own side, so that lines do not cross the whole planet.
       const near = on ? 1 : THREE.MathUtils.smoothstep(at.x * Math.sign(x), -0.2, 0.1)
-      const hold = near * THREE.MathUtils.smoothstep(at.z, 0.05, 0.35) * (on ? 1 : chosen || hot ? 0.12 : 0.6), bend = Math.sign(x) * 1.36
+      const hold = there.current * near * THREE.MathUtils.smoothstep(at.z, 0.05, 0.35) * (on ? 1 : chosen || hot ? 0.12 : 0.6), bend = Math.sign(x) * 1.36
       tint.set(on ? LIME : '#dfe8ff')
       const put = (k: number, px: number, py: number, pz: number, a: number) => { p.setXYZ(i * 4 + k, px, py, pz); c.setXYZW(i * 4 + k, tint.r, tint.g, tint.b, a) }
-      put(0, x, y, 0, on ? 1 : 0.35); put(1, bend, y, 0, Math.max(hold, on ? 0.6 : 0.15)); put(2, bend, y, 0, hold); put(3, at.x, at.y, at.z, hold)
+      put(0, x, y, 0, there.current * (on ? 1 : 0.35)); put(1, bend, y, 0, Math.max(hold, there.current * (on ? 0.6 : 0.15))); put(2, bend, y, 0, hold); put(3, at.x, at.y, at.z, hold)
       dummy.position.copy(at)
       dummy.scale.setScalar(hold * (on ? 0.024 : 0.015) + 1e-5)
       dummy.updateMatrix()
@@ -467,12 +493,12 @@ function Plates({ board, list, ground, chosen, hot, setHot }: { board: Board; li
     <group ref={face}>
       <lineSegments geometry={lines} frustumCulled={false} raycast={() => null} renderOrder={5}><lineBasicMaterial vertexColors transparent depthTest={false} depthWrite={false} toneMapped={false} /></lineSegments>
       <instancedMesh ref={dots} args={[ball, undefined, 16]} frustumCulled={false} raycast={() => null} renderOrder={6}><meshBasicMaterial color="#ffffff" transparent depthTest={false} toneMapped={false} /></instancedMesh>
-      {plates.map(({ tile, x, y }) => {
+      {plates.map(({ tile, x, y }, i) => {
         const { body } = tile, related = !chosen || body.id === chosen || relatedTo(universe, chosen).has(body.id)
         return (
           <Label key={tile.key} position={[x, y, 0]} zIndexRange={[12, 0]}>
             <button
-              className="plate" title={body.name} data-long={body.name.length > 18} data-side={x < 0 ? 'left' : 'right'} data-on={body.id === chosen || tile.key === hot?.key} data-faint={!related} data-status={body.status}
+              className="plate" data-away={away} style={{ transitionDelay: away ? '0s' : `${i * 0.035}s` }} title={body.name} data-long={body.name.length > 18} data-side={x < 0 ? 'left' : 'right'} data-on={body.id === chosen || tile.key === hot?.key} data-faint={!related} data-status={body.status}
               onClick={() => travel({ boardId: board.id, bodyId: body.id })} onPointerEnter={() => setHot(tile)} onPointerLeave={() => setHot(undefined)}
             >
               {body.icon ? <img src={body.icon} alt="" onError={(e) => { e.currentTarget.style.display = 'none' }} /> : <i style={{ background: tile.color }} />}
@@ -593,10 +619,20 @@ function Pointer() {
   return null
 }
 
+/** When the pointer last moved. One that only lies there, with a planet passing below, points at nothing. */
+let stirred = 0
+addEventListener('pointermove', () => { stirred = performance.now() }, { passive: true, capture: true })
+const pointing = (ms: number) => performance.now() - stirred < ms
+
 /** Moves the planets round the star. They wait while you visit one or point at one. */
 function Orbits({ paused }: { paused: boolean }) {
   useEffect(() => { flow.held = false }, [paused])
-  useFrame((_, dt) => { if (!paused && !flow.held && !reducedMotion() && useStore.getState().phase !== 'intro') flow.time += Math.min(dt, 0.1) })
+  const pace = useRef<[number, number]>([1, 0])
+  useFrame((_, dt) => {
+    // They slow down and pick up again: no sudden stops.
+    pace.current = settle(...pace.current, Number(!(flow.held && pointing(2500))), 5, Math.min(dt, 0.05))
+    if (!paused && !reducedMotion() && useStore.getState().phase !== 'intro') flow.time += Math.min(dt, 0.1) * pace.current[0]
+  })
   return null
 }
 
@@ -623,8 +659,8 @@ function World() {
       <Orbits paused={near || view.host?.status === 'down'} />
       <Sky />
       <Heavens space={space} overview={!near && !star} />
-      {!near && space.orbits.map((o, i) => <Ellipse key={i} {...o} color="#9fb4ff" opacity={0.16} />)}
-      {space.border && !near && <Ellipse {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
+      {space.orbits.map((o, i) => <Ellipse key={i} {...o} color="#9fb4ff" opacity={0.16} away={near} />)}
+      {space.border && <Ellipse away={near} {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
       {view.host && space.sun > 0 && <Sun space={space} />}
       {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} land={maps.get(b.id)!} world={kinds.get(b.id)!} order={i} />)}
       {view.boards.flatMap((b) => maps.get(b.id)!.countries.flatMap((c) => (c.tile ? [<Site key={c.key} tile={c.tile} country={c} board={b.id} />] : [])))}

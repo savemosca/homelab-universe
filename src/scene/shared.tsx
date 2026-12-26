@@ -6,6 +6,7 @@ import * as THREE from 'three'
 import { panelSize } from '../core/layout.ts'
 import { hash } from '../core/random.ts'
 import { reducedMotion, relatedTo, useStore } from '../core/store.ts'
+import { lasting, plan, voyage, type View } from './voyage.ts'
 import { bend, unbend } from '../themes/crt/signal.ts'
 
 /** Home of every HTML label. Html otherwise changes its parent once events connect. */
@@ -66,7 +67,8 @@ export function Power() {
 /** A body that serves several machines is only understood with all of them in view. */
 export const useWide = () => useStore((s) => {
   const { bodyId } = s.focus
-  if (!bodyId) return false
+  // A tour stays where the app is, unless it follows the cables.
+  if (!bodyId || (s.tour && s.tour.mode !== 'links')) return false
   return new Set([...relatedTo(s.universe, bodyId)].flatMap((id) => s.view.homes.get(id)?.[0] ?? [])).size > 3
 })
 
@@ -85,6 +87,7 @@ export interface Framing {
 }
 
 const { ACTION } = CameraControlsImpl
+const now: View = { target: new THREE.Vector3(), dir: new THREE.Vector3(), d: 1 }
 const TOP = 64
 
 /** Frames what is in focus. Drag moves the view, right drag or two fingers turn it, the wheel zooms where it points. */
@@ -94,6 +97,7 @@ export function CameraRig({ frame, id }: { frame: Framing; id: string }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const recentre = useStore((s) => s.recentre)
   const placed = useRef(false)
+  const flight = useRef<{ way: ReturnType<typeof plan>; seconds: number; land(): void }>(undefined)
 
   useEffect(() => {
     const c = controls.current
@@ -128,18 +132,51 @@ export function CameraRig({ frame, id }: { frame: Framing; id: string }) {
       points.forEach((p) => p.sub(move))
       d = distance()
     }
-    const smooth = placed.current && !reducedMotion()
-    c.smoothTime = 0.5
-    c.setBoundary(reach)
-    c.minDistance = Math.min(8, d * 0.5)
-    c.maxDistance = Math.max(160, d * 1.7)
-    void c.setLookAt(target.x + dir.x * d, target.y + dir.y * d, target.z + dir.z * d, target.x, target.y, target.z, smooth)
+    const land = () => {
+      flight.current = undefined
+      voyage.p = 1
+      c.smoothTime = 0.5
+      c.setBoundary(reach)
+      c.minDistance = Math.min(8, d * 0.5)
+      c.maxDistance = Math.max(160, d * 1.7)
+      if (useStore.getState().moving) useStore.setState({ moving: false })
+    }
+    const here = c.getTarget(new THREE.Vector3(), false), eye = c.getPosition(new THREE.Vector3(), false).sub(here)
+    const a: View = { target: here, d: eye.length(), dir: eye.normalize() }, way = plan(a, { target, dir, d })
+    if (!placed.current || reducedMotion() || way.length < 0.02) {
+      void c.setLookAt(target.x + dir.x * d, target.y + dir.y * d, target.z + dir.z * d, target.x, target.y, target.z, false)
+      land()
+    } else {
+      // No limits on the way: it leads outside of them.
+      c.setBoundary()
+      c.minDistance = 0.1
+      c.maxDistance = Infinity
+      voyage.p = 0
+      flight.current = { way, seconds: lasting(way.length, !!useStore.getState().tour), land }
+      if (!useStore.getState().moving && here.distanceTo(target) > 3) useStore.setState({ moving: true })
+    }
     // Centres the picture in the free part of the window without skewing it.
     camera.setViewOffset(width, height, -panel.x / 2, (panel.y - TOP) / 2, width, height)
     placed.current = true
     // `id` stands for the frame: the same place drawn again must not move the camera.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, recentre, width, height, camera])
+  useFrame((_, dt) => {
+    const c = controls.current, f = flight.current
+    if (!c || !f) return
+    // A slow frame delays the flight; it does not make it jump.
+    voyage.p = Math.min(1, voyage.p + Math.min(dt, 1 / 24) / f.seconds)
+    const { target: t, dir, d } = f.way.at(voyage.p, now)
+    void c.setLookAt(t.x + dir.x * d, t.y + dir.y * d, t.z + dir.z * d, t.x, t.y, t.z, false)
+    if (voyage.p >= 1) f.land()
+  }, -2)
+  // Whoever takes the camera has it.
+  useEffect(() => {
+    const c = controls.current, take = () => flight.current?.land()
+    c?.addEventListener('controlstart', take)
+    c?.addEventListener('control', take)
+    return () => { c?.removeEventListener('controlstart', take); c?.removeEventListener('control', take); take() }
+  }, [])
   return <CameraControls ref={controls} makeDefault minPolarAngle={0.1} maxPolarAngle={1.45} minAzimuthAngle={-1.2} maxAzimuthAngle={1.2} draggingSmoothTime={0.08} dollySpeed={0.6} />
 }
 

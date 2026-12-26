@@ -21,6 +21,12 @@ export interface Piece {
   /** Small notes: how many fit in a bar, and how often one sounds from afar and close by. */
   run: { wave: OscillatorType; steps: number; calm: number; near: number; length: number; level: number; pattern: number[] }
   level: number
+  /** A slow voice above the rest: for each bar, which notes of the chord it sings and when, as a share of the bar. Silent on some bars. */
+  lead?: { wave: OscillatorType; level: number; lines: [at: number, note: number][][] }
+  /** Soft drum, on these beats. */
+  thump?: { beats: number[]; level: number }
+  /** Wind that rises and falls once in a bar. */
+  air?: { level: number; low: number; high: number }
 }
 
 /** One family: a breathing low end, wide chords that slide into place, small notes with an echo. */
@@ -75,6 +81,74 @@ export const pieces: Piece[] = [
     pad: { wave: 'triangle', open: 2200, level: 0.05, glide: 2 },
     run: { wave: 'triangle', steps: 64, calm: 0.62, near: 0.95, length: 0.28, level: 0.036, pattern: [0, 1, 2, 3, 2, 1, 3, 1] },
   },
+  {
+    id: 'solar-wind', name: 'Solar wind', bar: 14, beats: 7, pulse: 0.12, level: 0.85,
+    chords: {
+      calm: [[38, [57, 62, 66, 68]], [40, [56, 62, 66, 71]], [35, [57, 62, 66, 73]], [31, [57, 62, 66, 71]]],
+      near: [[38, [57, 62, 64, 68]], [35, [54, 62, 66, 69]], [40, [56, 59, 62, 66]], [31, [55, 62, 66, 69]]],
+      dark: [[26, [53, 57, 62, 63]], [29, [53, 56, 60, 63]], [25, [53, 56, 61, 62]]],
+    },
+    pad: { wave: 'triangle', open: 1800, level: 0.05, glide: 7 },
+    run: { wave: 'sine', steps: 42, calm: 0.12, near: 0.4, length: 1.2, level: 0.045, pattern: [3, 2, 0, 1, 2] },
+    air: { level: 0.05, low: 240, high: 1900 },
+  },
+  {
+    id: 'switchyard', name: 'Switchyard', bar: 4.8, beats: 8, pulse: 0.75, level: 1.75,
+    chords: {
+      calm: [[37, [56, 61, 64, 68]], [37, [56, 61, 63, 68]], [33, [57, 61, 64, 68]], [35, [54, 59, 63, 66]]],
+      near: [[37, [56, 61, 64, 71]], [33, [57, 61, 64, 68]], [40, [56, 59, 64, 68]], [35, [54, 59, 63, 68]]],
+      dark: [[37, [55, 61, 64, 67]], [33, [57, 60, 63, 66]], [32, [56, 60, 63, 66]]],
+    },
+    pad: { wave: 'sawtooth', open: 1100, level: 0.024, glide: 1 },
+    run: { wave: 'square', steps: 32, calm: 0.7, near: 1, length: 0.13, level: 0.014, pattern: [0, 0, 2, 1, 3, 0, 2, 3] },
+    thump: { beats: [0, 2, 4, 6], level: 0.2 },
+  },
+  {
+    id: 'pulsar', name: 'Pulsar', bar: 5.6, beats: 7, pulse: 0.8, level: 1.78,
+    chords: {
+      calm: [[31, [58, 62, 65, 69]], [34, [58, 62, 65, 72]], [27, [58, 62, 67, 70]], [29, [57, 60, 65, 67]]],
+      near: [[31, [55, 62, 65, 70]], [27, [55, 58, 62, 67]], [34, [53, 58, 62, 65]], [29, [57, 60, 65, 72]]],
+      dark: [[31, [55, 58, 61, 66]], [27, [54, 58, 61, 63]], [26, [54, 57, 60, 63]]],
+    },
+    pad: { wave: 'sawtooth', open: 1000, level: 0.028, glide: 5 },
+    run: { wave: 'triangle', steps: 28, calm: 0.45, near: 0.9, length: 0.3, level: 0.04, pattern: [0, 2, 3, 1, 2, 3, 1] },
+    thump: { beats: [0, 3, 5], level: 0.22 },
+  },
+  {
+    id: 'letters-home', name: 'Letters home', bar: 7.2, beats: 3, pulse: 0.4, level: 1.15,
+    chords: {
+      calm: [[31, [59, 62, 66, 69]], [35, [57, 62, 66, 71]], [36, [59, 64, 67, 71]], [38, [57, 60, 66, 69]], [28, [59, 62, 67, 71]], [36, [60, 64, 67, 74]]],
+      near: [[31, [59, 62, 67, 71]], [28, [59, 64, 67, 71]], [36, [59, 64, 67, 72]], [38, [57, 62, 66, 69]]],
+      dark: [[31, [58, 62, 66, 67]], [27, [58, 63, 66, 70]], [36, [60, 63, 66, 69]]],
+    },
+    pad: { wave: 'triangle', open: 1700, level: 0.042, glide: 2 },
+    run: { wave: 'sine', steps: 36, calm: 0.14, near: 0.42, length: 0.8, level: 0.04, pattern: [0, 2, 3] },
+    lead: { wave: 'triangle', level: 0.05, lines: [[[0, 2], [0.34, 3], [0.67, 1]], [[0, 3]], [[0, 1], [0.5, 2]], [[0, 3], [0.67, 2]], [], [[0.34, 3], [0.67, 2]]] },
+  },
+  {
+    id: 'deep-field', name: 'Deep field', bar: 16, beats: 4, pulse: 0.25, level: 1.58,
+    chords: {
+      calm: [[27, [58, 63, 67, 70]], [32, [58, 63, 67, 72]], [29, [56, 60, 63, 70]], [34, [56, 60, 65, 72]]],
+      near: [[27, [55, 58, 65, 70]], [36, [55, 58, 63, 67]], [32, [56, 60, 63, 67]], [34, [56, 62, 65, 68]]],
+      dark: [[27, [54, 58, 61, 65]], [23, [54, 59, 61, 65]], [32, [56, 59, 63, 65]]],
+    },
+    pad: { wave: 'sawtooth', open: 1250, level: 0.03, glide: 12 },
+    run: { wave: 'sine', steps: 32, calm: 0.09, near: 0.34, length: 2.2, level: 0.045, pattern: [2, 0, 3, 1] },
+    lead: { wave: 'sine', level: 0.055, lines: [[[0.25, 3]], [[0.1, 2], [0.55, 1]], [], [[0.3, 3], [0.7, 2]]] },
+    air: { level: 0.028, low: 180, high: 900 },
+  },
+  {
+    id: 'night-train', name: 'Night train', bar: 4.4, beats: 8, pulse: 0.6, level: 1.5,
+    chords: {
+      calm: [[28, [55, 59, 64, 66]], [28, [55, 59, 62, 66]], [36, [55, 59, 64, 67]], [33, [57, 60, 64, 66]]],
+      near: [[28, [55, 59, 64, 71]], [36, [55, 60, 64, 67]], [31, [55, 59, 62, 69]], [38, [54, 57, 62, 66]]],
+      dark: [[28, [55, 58, 61, 64]], [36, [54, 60, 63, 66]], [35, [54, 57, 60, 63]]],
+    },
+    pad: { wave: 'sawtooth', open: 800, level: 0.028, glide: 2 },
+    run: { wave: 'sawtooth', steps: 32, calm: 0.38, near: 0.8, length: 0.16, level: 0.017, pattern: [0, 3, 1, 2] },
+    thump: { beats: [0, 3, 4, 7], level: 0.17 },
+    lead: { wave: 'triangle', level: 0.036, lines: [[[0, 3]], [], [[0.25, 2], [0.75, 3]], [], [[0, 1], [0.5, 2]], [], [], []] },
+  },
 ]
 
 /** Writes the music ahead of time into any audio context, so it can also be rendered to a file. */
@@ -88,6 +162,7 @@ export class Score {
   private echo: DelayNode
   private bar = 0
   private next: number
+  private space?: AudioBuffer
 
   constructor(ctx: BaseAudioContext, to: AudioNode, piece = pieces[0]) {
     this.piece = piece
@@ -112,6 +187,14 @@ export class Score {
     this.bus.connect(limit)
     this.bus.connect(hall).connect(wet).connect(limit)
     limit.connect(this.out)
+    if (piece.air) this.space = this.noise()
+  }
+
+  /** Even noise, for the wind. */
+  private noise() {
+    const b = this.ctx.createBuffer(1, this.ctx.sampleRate * 3, this.ctx.sampleRate), d = b.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+    return b
   }
 
   /** Writes everything that starts before `time`. */
@@ -165,6 +248,8 @@ export class Score {
     })
     setTimeout(() => filter.disconnect(), Math.max(0, end + 1 - ctx.currentTime) * 1000)
 
+    this.extras(at, notes)
+
     // Far away, something answers. Close to a machine it becomes a steady run of small notes.
     const busy = mood === 'dark' ? 0 : run[mood], step = length / run.steps
     for (let s = 0; s < run.steps; s++) {
@@ -175,6 +260,46 @@ export class Score {
       gain.setValueAtTime(0, t)
       gain.linearRampToValueAtTime(run.level, t + 0.008)
       gain.exponentialRampToValueAtTime(0.0004, t + run.length)
+    }
+  }
+
+  private extras(at: number, notes: number[]) {
+    const { ctx, bar, mood, piece: { lead, thump, air, bar: length, beats } } = this
+    for (const [k, [share, note]] of (mood === 'dark' ? [] : lead?.lines[bar % lead.lines.length] ?? []).entries()) {
+      const line = lead!.lines[bar % lead!.lines.length], t = at + share * length, until = at + (line[k + 1]?.[0] ?? 1) * length
+      const { osc, gain } = this.tone(lead!.wave, t, until + 1.3, 0.15, this.echo), sway = new OscillatorNode(ctx, { frequency: 4.6 }), depth = new GainNode(ctx, { gain: 0 })
+      osc.frequency.setValueAtTime(hz(notes[note] + 11), t)
+      osc.frequency.exponentialRampToValueAtTime(hz(notes[note] + 12), t + 0.16)
+      // It begins to sway once the note stands.
+      sway.connect(depth).connect(osc.detune)
+      depth.gain.setValueAtTime(0, t + 0.5); depth.gain.linearRampToValueAtTime(9, t + 1.6)
+      sway.start(t); sway.stop(until + 1.3)
+      gain.setValueAtTime(0, t)
+      gain.linearRampToValueAtTime(lead!.level, t + 0.25)
+      gain.setValueAtTime(lead!.level, Math.max(t + 0.26, until - 0.3))
+      gain.linearRampToValueAtTime(0, until + 1.2)
+    }
+    for (const b of (mood === 'dark' ? thump?.beats.slice(0, 1) : thump?.beats) ?? []) {
+      const t = at + (b * length) / beats, { osc, gain } = this.tone('sine', t, t + 0.4, 0, this.bus)
+      osc.frequency.setValueAtTime(108, t)
+      osc.frequency.exponentialRampToValueAtTime(42, t + 0.11)
+      gain.setValueAtTime(0, t)
+      gain.linearRampToValueAtTime(thump!.level * (b ? 0.75 : 1), t + 0.006)
+      gain.exponentialRampToValueAtTime(0.0005, t + 0.36)
+    }
+    if (air) {
+      const wind = new AudioBufferSourceNode(ctx, { buffer: this.space, loop: true }), band = new BiquadFilterNode(ctx, { type: 'bandpass', Q: 1.6, frequency: air.low })
+      const gain = new GainNode(ctx, { gain: 0 }), side = new StereoPannerNode(ctx, { pan: -0.6 }), half = at + length * 0.55
+      wind.connect(band).connect(gain).connect(side).connect(this.bus)
+      band.frequency.setValueAtTime(air.low, at)
+      band.frequency.exponentialRampToValueAtTime(air.high, half)
+      band.frequency.exponentialRampToValueAtTime(air.low, at + length)
+      gain.gain.setValueAtTime(0, at)
+      gain.gain.linearRampToValueAtTime(air.level, half)
+      gain.gain.linearRampToValueAtTime(0, at + length)
+      side.pan.setValueAtTime(-0.6, at); side.pan.linearRampToValueAtTime(0.6, at + length)
+      wind.start(at); wind.stop(at + length)
+      wind.onended = () => side.disconnect()
     }
   }
 

@@ -59,8 +59,14 @@ real meteor showers. Add `?sky=comet` (or `nova`, `alignment`, `probe`, `shower`
 All of this is in the app as well, behind the **Legend** button or the `L` key. `F` is full screen, `M` music, `/` search.
 
 **Moving.** A click goes in, a click on empty space or `Esc` goes one step out, and the arrow keys go to the next app or machine. **Tour** (`T`) moves
-by itself: one tour ends, and four repeat, by machine, by largest app, along the cables, or keeping watch on what needs attention. For a screen
-on the wall, open the page with `?tour=grand`, `worlds`, `apps`, `links` or `watch`.
+by itself: one tour ends, the others repeat, by machine, by largest app, along the cables, or keeping watch on what needs attention.
+
+**A screen that is always on.** Open the page with `?tour=wall`: every machine and every app without end, with what needs attention in between.
+Controls and pointer hide, the screen stays awake, and the page finds its way back after a server restart, an update, or two minutes after somebody
+used it. `?tour=` takes `grand`, `worlds`, `apps`, `links` and `watch` too.
+
+**Tours by theme.** `nodes`, `doors` (apps with an address), `data` (largest volumes), `jobs` (what ran last), `busy` (most CPU), `new` (youngest apps),
+and one for every purpose in your configuration, `purpose:<id>`. Each stop says why it is there.
 
 A few things are not in the legend. They are yours to find.
 

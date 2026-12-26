@@ -138,3 +138,13 @@ html[data-crt] .tour { left: var(--tube-x); bottom: var(--tube-y); }
 .ui[data-tour='true'] .panel { margin-bottom: 64px; }
 .signs .keys > div { display: block; }
 @media (max-width: 759px) { .roomy { display: none; } .ui[data-tour] .tour { left: 50%; bottom: 14px; translate: -50% 0; } .ui[data-tour='true'] .panel { margin-bottom: 0; padding-bottom: 88px; } }
+/* Always on: with nobody there only what informs is left, and it wanders by a few pixels so that nothing burns in. */
+.ui[data-wall='true'] :is(.tools > button, .moves, .actions, .tour) { transition: visibility .6s, opacity .6s; }
+html[data-idle] .ui[data-wall='true'] :is(.tools > button, .moves, .actions, .tour) { visibility: hidden; opacity: 0; }
+html[data-idle]:has(.ui[data-wall='true']), html[data-idle]:has(.ui[data-wall='true']) * { cursor: none !important; }
+.ui[data-wall='true'] { animation: wander 720s linear infinite; } @keyframes wander { 0%, 100% { translate: 0 0; } 25% { translate: 5px -4px; } 50% { translate: -4px -5px; } 75% { translate: -5px 4px; } }
+.tours { overflow-y: auto; padding-right: 6px; } .tours h3 { margin: 16px 0 6px; font-size: 14px; color: var(--accent); } .tours section:first-child h3 { margin-top: 0; } .tour b { font-weight: 500; } .tour span { max-width: 230px; overflow: hidden; } .tour span > * { overflow: hidden; text-overflow: ellipsis; }
+/* Names go before the camera leaves, and come back once it is there. */
+.board-label.planet { transition: opacity .5s, visibility .5s; } .board-label.planet[data-away='true'], .plate[data-away='true'] { opacity: 0; visibility: hidden; animation: none; }
+.plate { transition: opacity .45s, visibility .45s, border-color .2s; }
+html .ui[data-tour='true'] .panel-body > * { animation-name: settle; animation-duration: .9s; } @keyframes settle { from { opacity: 0; transform: translateY(8px); } }

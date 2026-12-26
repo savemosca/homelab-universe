@@ -44,13 +44,15 @@ export function Moons({ id, count }: { id: string; count: number }) {
 }
 
 /** Rings like those of Saturn, with a band for each network. */
-export function Rings({ count, close }: { count: number; close: boolean }) {
+export function Rings({ count }: { count: number }) {
   const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
     uniforms: { uBands: { value: 1 }, uTime: { value: 0 } },
     vertexShader: vertex,
     fragmentShader: `uniform float uBands,uTime;varying vec3 vP;
-      void main(){float r=length(vP.xy),x=(r-1.24)/.5;if(x<0.||x>1.)discard;float b=x*uBands,i=floor(b),f=fract(b);
+      void main(){float r=length(vP.xy),x=(r-1.24)/.3;if(x<0.||x>1.)discard;float b=x*uBands,i=floor(b),f=fract(b);
         float h=fract(sin(i*12.9898)*43758.5453);float band=smoothstep(.02,.16,f)*(1.-smoothstep(.8,.98,f));
+        // From afar a band is thinner than a pixel. They blend into one ring then, or their number would seem to change.
+        float blur=smoothstep(.18,.5,fwidth(b));band=mix(band,.8*smoothstep(0.,.06,x)*(1.-smoothstep(.94,1.,x)),blur);h=mix(h,.5,blur);
         float a=atan(vP.y,vP.x)/6.28318;float run=pow(max(0.,sin((a+h-uTime*(.02+h*.03))*6.28318)),40.);
         vec3 c=mix(vec3(.28,.55,.78),vec3(.93,.84,.68),h);
         gl_FragColor=vec4(c*(.75+h*.35)+run*.7,band*(.42+h*.4));
@@ -59,7 +61,7 @@ export function Rings({ count, close }: { count: number; close: boolean }) {
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
   }), []))
   useFrame(({ clock }) => { material.uniforms.uBands.value = Math.max(1, count); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
-  return <mesh rotation={[-1.18, 0.3, 0]} scale={close ? 0.8 : 1} material={material} raycast={() => null}><ringGeometry args={[1.24, 1.74, 96]} /></mesh>
+  return <mesh rotation={[-1.18, 0.3, 0]} material={material} raycast={() => null}><ringGeometry args={[1.24, 1.54, 128]} /></mesh>
 }
 
 /** Lights over the poles of a machine whose CPU works hard. */
