@@ -205,3 +205,4 @@ html[data-crt] .past { right: var(--tube-x); bottom: var(--tube-y); }
 .past .ends { display: flex; justify-content: space-between; }
 @media (max-width: 759px) { .past { left: 14px; right: 14px; bottom: max(14px, env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 4px 8px; } .ui[data-past='true'] .panel { padding-bottom: 150px; } .past .line { order: 3; flex-basis: 100%; } .past .now { margin-left: auto; } }
 .holes a { color: var(--accent); font-family: var(--mono); font-size: 13px; } .holes small { display: block; white-space: normal; }
+@media (min-width: 760px) and (max-width: 960px) { .lenses button { padding-inline: 0; font-size: 11px; } }

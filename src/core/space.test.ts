@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Board } from './arrange.ts'
+import { detail } from './detail.ts'
+import { spaceRoom } from './layout.ts'
 import { layoutSpace, TILT, whereAt } from './space.ts'
 
 const GB = 1024 ** 3
@@ -35,4 +37,12 @@ describe('orbits', () => {
       for (let t = 0; t < 900; t++) { const a = whereAt(p, t), b = whereAt(p, t + 1); expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeLessThan(2.5) }
     }
   })
+})
+it('never stretches the orbits upright, and keeps them when the panel of a phone folds', () => {
+  const boards = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id) => node(id, 8))
+  for (const aspect of [0.5, 0.6, 1]) for (const o of layoutSpace({ boards }, aspect, { w: 390, h: 600 }).orbits) expect(o.b * Math.sin(TILT) / o.a).toBeLessThan(1.001)
+  detail.folded = true
+  const down = spaceRoom(390, 780)
+  detail.folded = false
+  expect(spaceRoom(390, 780)).toEqual(down)
 })

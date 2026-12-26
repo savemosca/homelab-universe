@@ -129,10 +129,17 @@ const FOLDED = 132
 /** Room taken by the panel: on the left, or at the bottom on a phone. In pixels. */
 export const panelSize = (width: number, height: number) => (detail.bare ? { x: 0, y: CAPTION } : isPhone(width, height) ? { x: 0, y: detail.folded ? FOLDED : height * 0.44 } : { x: Math.min(430, width * 0.34), y: detail.past ? 96 : 0 })
 
+/** Room for which the orbits are laid out. On a phone it is the same with the panel up or down: folding it moves the view, not the planets. */
+export function spaceRoom(width: number, height: number): { w: number; h: number; aspect: number } {
+  const p = isPhone(width, height) ? { x: 0, y: height * 0.44 } : panelSize(width, height), w = width - p.x, h = height - p.y - 64
+  return { w, h, aspect: shapeOf(w, h) }
+}
+const shapeOf = (w: number, h: number) => Math.min(3, Math.max(0.5, Math.round((w / Math.max(200, h)) * 0.8 * 5) / 5))
+
 /** Shape of the ground that fills the free part of the window, in steps so that a small resize changes nothing. */
 export function groundAspect(width: number, height: number): number {
   const p = panelSize(width, height)
-  return Math.min(3, Math.max(0.5, Math.round(((width - p.x) / Math.max(200, height - p.y - 64)) * 0.8 * 5) / 5))
+  return shapeOf(width - p.x, height - p.y - 64)
 }
 
 const around = (list: Rect[], pad: number): Rect => {

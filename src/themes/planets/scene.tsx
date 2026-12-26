@@ -6,7 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../core/arrange.ts'
 import { aside, bytes, cores, expiring, fullness, holed, headline, needsAttention, percent } from '../../core/format.ts'
-import { groundAspect, panelSize } from '../../core/layout.ts'
+import { spaceRoom, panelSize } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../core/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
@@ -717,8 +717,7 @@ function World() {
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
   const wide = useWide(), room = useStore(roomLeft)
   const { width, height } = useThree((s) => s.size)
-  const aspect = groundAspect(width, height), panel = panelSize(width, height)
-  const space = useMemo(() => layoutSpace(view, aspect, { w: width - panel.x, h: height - panel.y - 64 }), [view, aspect, width, height, room]) // eslint-disable-line react-hooks/exhaustive-deps
+  const space = useMemo(() => { const r = spaceRoom(width, height); return layoutSpace(view, r.aspect, r) }, [view, width, height, room]) // eslint-disable-line react-hooks/exhaustive-deps
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
   const names = view.boards.map((b) => b.id).join()
   // eslint-disable-next-line react-hooks/exhaustive-deps

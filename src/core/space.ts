@@ -87,7 +87,8 @@ function arrangeSpace({ boards }: Pick<Arrangement, 'boards'>, aspect: number, n
   const sized = (list: Board[]) => list.map((b) => ({ id: b.id, r: planetRadius(b) }))
   const inside = boards.filter((b) => b.inside), core = inside.filter((b) => b.machine && isControlPlane(b.machine)), rest = inside.filter((b) => !core.includes(b))
   const groups = core.length && rest.length > 1 ? [core, rest] : [inside]
-  const shape = Math.min(2.2, Math.max(0.6, aspect * 1.4))
+  // Never taller than wide: orbits seen from above at a slant are round or flat, and upright they look stretched.
+  const shape = Math.min(2.2, Math.max(1, aspect * 1.4))
   // Few planets on each orbit: what shares one has to move at much the same speed. The largest go outside.
   const rings = groups.flatMap((l) => {
     const list = sized(l), half = Math.floor(list.length / 2)
