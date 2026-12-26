@@ -145,3 +145,10 @@ it('keeps planets apart, and only those of the host inside its border', () => {
     }
   }
 })
+
+it('keeps the host apart from the virtual machines on it', () => {
+  const view = arrange(make(6))
+  expect(view.homes.get('host')).toEqual(['host'])
+  expect(view.homes.get('files')).toEqual(['vms'])
+  expect(view.boards.some((b) => b.id === 'host')).toBe(false)
+})

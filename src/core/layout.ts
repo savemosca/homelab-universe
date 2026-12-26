@@ -72,7 +72,7 @@ export function treemap(items: Item[], area: Rect): Map<string, Rect> {
 }
 
 /** Apps with the same purpose stand together, the largest group first. */
-export function districts(list: Board['tiles'], weigh: (list: Board['tiles']) => Item[], area: Rect): Map<string, Rect> {
+function districts(list: Board['tiles'], weigh: (list: Board['tiles']) => Item[], area: Rect): Map<string, Rect> {
   const groups = new Map<string, Board['tiles']>()
   for (const t of list) groups.set(t.body.systemId, [...(groups.get(t.body.systemId) ?? []), t])
   const plots = treemap([...groups].map(([key, tiles]) => ({ key, weight: weigh(tiles).reduce((n, i) => n + i.weight, 0) })), area)

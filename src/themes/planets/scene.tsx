@@ -2,18 +2,20 @@ import { Billboard } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../core/arrange.ts'
 import { bytes, cores, headline, needsAttention, percent } from '../../core/format.ts'
 import { groundAspect, panelSize } from '../../core/layout.ts'
 import { hash, seeded } from '../../core/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
-import { matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
+import { boardInFocus, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, useWide } from '../../scene/shared.tsx'
 import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
 import { airMaterial, cloudTexture, glowTexture, planetMaterial, starMaterial } from './materials.ts'
-import { buildPlanet, light, countries, countryAt, toSphere, type Country } from './planet.ts'
+import { buildPlanet, light, survey, type Country, type Land } from './planet.ts'
+import { worlds, worldsFor, type World as Kind } from './worlds.ts'
 
 const TAU = Math.PI * 2, LIME = '#c8ff1f', RED = '#ff4a2a', AMBER = '#ffb038'
 /** From close by the camera stands lower, and planets look straight at it. */
@@ -86,20 +88,22 @@ function closeUp(width: number, height: number) {
   return { side, radius: Math.min((0.475 * free) / side, (0.465 * (height - 64)) / 1.55) }
 }
 
-function Rig({ space, focus }: { space: Space; focus?: string }) {
+function Rig({ space, focus, star }: { space: Space; focus?: string; star: boolean }) {
   const { width, height } = useThree((s) => s.size)
   const { side } = closeUp(width, height)
   const frame = useMemo(() => {
     const one = focus ? space.planets.get(focus) : undefined
     const { x, z } = space.half
     const target = one ? place(whereAt(one, flow.time)) : new THREE.Vector3()
-    const points = one
+    const first = space.orbits[0]
+    // The star comes with its closest orbit.
+    const points = star && first ? [[first.a + 3, 0], [-first.a - 3, 0], [0, first.b + 4], [0, -first.b - 3]].map(([a, b]) => new THREE.Vector3(a, 0, b)) : one
       ? [[side, 0], [-side, 0], [0, 1.42], [0, -1.55]].map(([a, b]) => new THREE.Vector3(a * one.r, b * one.r, 0))
       : [...space.planets.values()].flatMap((p) => (p.orbit ? [[p.orbit.track.a, 0], [-p.orbit.track.a, 0], [0, p.orbit.track.b], [0, -p.orbit.track.b]].map(([x, z]) => ({ x, z, r: p.r })) : [p])).flatMap((p) => [[1.3, 0, 0], [-1.3, 0, 0], [0, 0, -1.5], [0, 0, 2]].map(([a, b, c]) => new THREE.Vector3(p.x + a * p.r + Math.sign(a) * 1.3, b, p.z + c * p.r)))
         .concat([[x, 0], [-x, 0], [0, -z], [0, z]].map(([a, b]) => new THREE.Vector3(a, 0, b)))
     return { target, tilt: one ? CLOSE : TILT, points, reach: new THREE.Box3(new THREE.Vector3(-x, -6, -z), new THREE.Vector3(x, 6, z)), ground: !one, centre: !one }
-  }, [space, focus, side])
-  return <CameraRig frame={frame} id={`${focus}/${[frame.target.x, frame.target.z, ...frame.points.map((p) => p.length())].map((n) => n.toFixed(1)).join()}`} />
+  }, [space, focus, star, side])
+  return <CameraRig frame={frame} id={`${focus}/${star}/${[frame.target.x, frame.target.z, ...frame.points.map((p) => p.length())].map((n) => n.toFixed(1)).join()}`} />
 }
 
 function Ellipse({ a, b, color, dashed, opacity }: { a: number; b: number; color: string; dashed?: boolean; opacity: number }) {
@@ -117,7 +121,7 @@ function Ellipse({ a, b, color, dashed, opacity }: { a: number; b: number; color
 /** The physical machine: everything that goes round it stops with it. */
 function Sun({ space }: { space: Space }) {
   const host = useStore((s) => s.view.host)!
-  const elsewhere = useStore((s) => !!s.focus.boardId)
+  const elsewhere = useStore((s) => !!boardInFocus(s))
   const dead = host.status === 'down'
   const material = useDispose(useMemo(() => starMaterial('#ffb347'), []))
   const halo = useRef<THREE.Sprite>(null), body = useRef<THREE.Group>(null)
@@ -149,6 +153,7 @@ function Sun({ space }: { space: Space }) {
 }
 const warm = new THREE.Color('#ffb347')
 
+const dust = mergeGeometries([[1.3, 1.44], [1.47, 1.62], [1.64, 1.67]].map(([a, b]) => new THREE.RingGeometry(a, b, 72)))!
 const ringGeometry = new THREE.PlaneGeometry(2.7, 2.7)
 /** Memory in use, as a ring that always faces you; the gap is free memory. */
 function MemoryRing({ ratio, dead }: { ratio: number; dead: boolean }) {
@@ -200,10 +205,11 @@ interface Ground { position: THREE.Vector3; turn: THREE.Quaternion; scale: numbe
 const grounds = new Map<string, Ground>()
 const X = new THREE.Vector3(1, 0, 0)
 
-function Planet({ board, at, list, order }: { board: Board; at: Place; list: Country[]; order: number }) {
+function Planet({ board, at, land, world, order }: { board: Board; at: Place; land: Land; world: Kind; order: number }) {
+  const list = land.countries
   const { travel } = useStore.getState()
   const focused = useStore((s) => s.focus.boardId === board.id)
-  const elsewhere = useStore((s) => !!s.focus.boardId && s.focus.boardId !== board.id)
+  const elsewhere = useStore((s) => (boardInFocus(s) ?? board.id) !== board.id)
   const wide = useWide()
   const dead = board.machine?.status === 'down', stranded = board.kind === 'stranded'
   const ratio = board.capacity ? Math.min(1, ((board.used ?? 0) + (board.incoming ?? 0)) / board.capacity) : undefined
@@ -211,9 +217,9 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
   const [hot, setHot] = useState<Tile>()
   const hidden = elsewhere && !wide
   // Readings change all the time: rebuild the ground only when the map does.
-  const shape = `${dead}/${list.map((c) => `${c.key}:${c.color}:${[c.u, c.v, c.w, c.h].map((n) => n.toFixed(3)).join()}`).join('|')}`
+  const shape = `${dead}/${land.id}/${list.map((c) => c.color).join()}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const geometry = useDispose(useMemo(() => buildPlanet(board, list, dead), [board.id, shape]))
+  const geometry = useDispose(useMemo(() => buildPlanet(board, land, dead ? worlds.dead : world, dead), [board.id, shape, world]))
   const material = useDispose(useMemo(() => planetMaterial.clone(), []))
   const filter = useStore((s) => s.filter), chosen = useStore((s) => s.focus.bodyId), universe = useStore((s) => s.universe)
   // Only names count: the list itself is new at every reading.
@@ -246,12 +252,12 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
     const s = spin.current
     if (!chosen) s.left = ''
     const resting = clock.elapsedTime < s.free || (!!chosen && s.left === chosen)
-    if (!s.held && (!resting || !focused)) s.pitch += -s.pitch * ease(1.5, dt)
+    if (!s.held && (!resting || !focused)) s.pitch += ((chosenCountry ? Math.asin(chosenCountry.at.y) * 0.75 : 0) - s.pitch) * ease(chosenCountry ? 3 : 1.5, dt)
     if (s.held) {
       // The pointer turns it.
     } else if (chosenCountry && s.left !== chosen) {
       // Turn the chosen app to the front, the short way round, and stay there.
-      const off = -chosenCountry.u * TAU - s.angle
+      const off = -Math.atan2(chosenCountry.at.x, chosenCountry.at.z) - s.angle
       s.angle += (off - Math.round(off / TAU) * TAU) * ease(3, dt)
       s.speed = 0
     } else {
@@ -268,7 +274,7 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
     globe.current.quaternion.copy(ground.turn)
     material.color.setScalar(1 - dim.current)
     const bad = dead || stranded
-    air.uniforms.uColor.value.set(bad ? '#ff3a1a' : board.id === 'idle' ? '#bfe6ff' : '#5fb8ff')
+    air.uniforms.uColor.value.set(bad ? '#ff3a1a' : world.air)
     air.uniforms.uPower.value = (bad ? 0.85 + Math.sin(t * 3) * 0.3 : 0.55) * (1 - dim.current)
   })
   const controls = useThree((s) => s.controls) as unknown as { enabled: boolean } | null
@@ -313,7 +319,7 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
     release.current = drop
     addEventListener('pointermove', move); addEventListener('pointerup', drop); addEventListener('pointercancel', drop)
   }
-  const under = (e: { point: THREE.Vector3 }) => countryAt(list, local.copy(e.point).sub(ground.position).applyQuaternion(inverse.copy(ground.turn).invert()).normalize(), seed)?.tile
+  const under = (e: { faceIndex?: number | null }) => list[(geometry.userData.owners as number[])[(e.faceIndex ?? 0) * 3]]?.tile
   useEffect(() => { document.body.style.cursor = hot ? 'pointer' : ''; return () => { document.body.style.cursor = '' } }, [hot])
   const cut = board.kind === 'node' ? board.name.lastIndexOf(' ') : -1
   const plated = useThree((s) => s.size.width >= 760) && focused && !wide && !!hot && platesOf(board, list, chosen).some((c) => c.key === hot.key)
@@ -327,9 +333,10 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
           onPointerDown={grab}
           onPointerMove={(e) => { e.stopPropagation(); if (!spin.current.held) { setHot(under(e)); flow.held = true } }} onPointerOut={() => { setHot(undefined); flow.held = false }}
         />
-        {hot && spot && !hidden && !plated && <group position={toSphere(spot.u, spot.v).multiplyScalar(1.12)}><Tip tile={hot} /></group>}
+        {hot && spot && !hidden && !plated && <group position={spot.at.clone().multiplyScalar(1.12)}><Tip tile={hot} /></group>}
       </group>
       <mesh geometry={smooth} material={air} scale={1.2} raycast={() => null} />
+      {world.dust && !focused && !hidden && <mesh geometry={dust} rotation={[-1.15, 0.32, 0]} raycast={() => null}><meshBasicMaterial color={world.dust} transparent opacity={0.4} side={THREE.DoubleSide} depthWrite={false} /></mesh>}
       {ratio !== undefined && <MemoryRing ratio={ratio} dead={dead} />}
       {board.machine?.cpuRatio !== undefined && !dead && <Satellites board={board} />}
       {focused && !wide && <Plates board={board} list={list} ground={ground} chosen={chosen} hot={hot} setHot={setHot} />}
@@ -364,7 +371,7 @@ const PLATE = { at: 1.52, height: 46 }
 /** The largest apps get a plate; so does the chosen one, and whatever needs a look. */
 function platesOf(board: Board, list: Country[], chosen?: string): Country[] {
   const first = (c: Country) => Number(c.tile!.body.id === chosen) * 4 + Number(needsAttention(c.tile!.body)) * 2
-  return list.filter((c) => c.tile).sort((a, b) => first(b) - first(a) || b.w * b.h - a.w * a.h).slice(0, board.capacity ? 12 : 16)
+  return list.filter((c) => c.tile).sort((a, b) => first(b) - first(a) || b.share - a.share).slice(0, board.capacity ? 12 : 16)
 }
 
 /**
@@ -376,10 +383,10 @@ function Plates({ board, list, ground, chosen, hot, setHot }: { board: Board; li
   const { width, height } = useThree((s) => s.size)
   const room = width >= 760, gap = PLATE.height / closeUp(width, height).radius
   const universe = useStore((s) => s.universe)
-  const shown = room ? platesOf(board, list, chosen).sort((a, b) => a.v - b.v || a.u - b.u) : []
+  const shown = room ? platesOf(board, list, chosen).sort((a, b) => b.at.y - a.at.y || a.at.x - b.at.x) : []
   const columns = [shown.filter((_, i) => i % 2 === 0), shown.filter((_, i) => i % 2 === 1)]
   const plates = columns.flatMap((column, side) => {
-    const y = column.map((c) => -c.v * 2 * 0.86 * 1.12)
+    const y = column.map((c) => c.at.y * 1.12)
     // Push apart those that would touch, then bring the column back to the middle.
     for (let i = 1; i < y.length; i++) y[i] = Math.min(y[i], y[i - 1] - gap)
     const low = y[y.length - 1] ?? 0, shift = Math.max(0, -1.12 - low)
@@ -401,7 +408,7 @@ function Plates({ board, list, ground, chosen, hot, setHot }: { board: Board; li
     inverse.copy(camera.quaternion).invert().multiply(ground.turn)
     const p = lines.getAttribute('position') as THREE.BufferAttribute, c = lines.getAttribute('color') as THREE.BufferAttribute
     plates.forEach(({ country, tile, x, y }, i) => {
-      const at = toSphere(country.u, country.v, local).multiplyScalar(1.04).applyQuaternion(inverse), on = tile.body.id === chosen || tile.key === hot?.key
+      const at = local.copy(country.at).multiplyScalar(1.05).applyQuaternion(inverse), on = tile.body.id === chosen || tile.key === hot?.key
       // Only on its own side, so that lines do not cross the whole planet.
       const near = on ? 1 : THREE.MathUtils.smoothstep(at.x * Math.sign(x), -0.2, 0.1)
       const hold = near * THREE.MathUtils.smoothstep(at.z, 0.05, 0.35) * (on ? 1 : chosen || hot ? 0.12 : 0.6), bend = Math.sign(x) * 1.36
@@ -444,7 +451,7 @@ const tint = new THREE.Color()
 function Site({ tile, country, board }: { tile: Tile; country: Country; board: string }) {
   const { body } = tile
   const here = useStore((s) => s.focus.boardId === board)
-  const anywhere = useStore((s) => !!s.focus.boardId)
+  const anywhere = useStore((s) => !!boardInFocus(s))
   const calmly = useStore((s) => !s.impact)
   const group = useRef<THREE.Group>(null), ship = useRef<THREE.Mesh>(null), trouble = useRef<THREE.Group>(null), meteor = useRef<THREE.Mesh>(null), wavefront = useRef<THREE.Mesh>(null)
   const seed = hash(tile.key)
@@ -463,7 +470,7 @@ function Site({ tile, country, board }: { tile: Tile; country: Country; board: s
       // One after another, as a scheduler would place them.
       f.start = calm ? -10 : now + 0.9 + (seed % 100) / 40
     }
-    toSphere(country.u, country.v, normal).applyQuaternion(ground.turn)
+    normal.copy(country.at).applyQuaternion(ground.turn)
     to.copy(normal).multiplyScalar(ground.scale * 1.02).add(ground.position)
     const p = THREE.MathUtils.clamp((now - f.start) / FLIGHT, 0, 1), flying = p < 1 && f.start > 0
     if (flying) {
@@ -531,18 +538,21 @@ function Orbits({ paused }: { paused: boolean }) {
 function World() {
   const view = useStore((s) => s.view)
   const layout = useStore((s) => s.layout)
-  const focus = useStore((s) => s.focus.boardId)
+  const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
   const wide = useWide()
   const { width, height } = useThree((s) => s.size)
   const aspect = groundAspect(width, height)
   const space = useMemo(() => layoutSpace(view, aspect), [view, aspect])
-  const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, countries(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
+  const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
+  const names = view.boards.map((b) => b.id).join()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const kinds = useMemo(() => worldsFor(view.boards), [names])
   if (!layout) return null
   const near = !!focus && !wide
   return (
     <>
       <color attach="background" args={['#020308']} />
-      <Rig space={space} focus={near ? focus : undefined} />
+      <Rig space={space} focus={near ? focus : undefined} star={star} />
       <CameraLight />
       <Pointer />
       <Orbits paused={near || view.host?.status === 'down'} />
@@ -550,8 +560,8 @@ function World() {
       {!near && space.orbits.map((o, i) => <Ellipse key={i} {...o} color="#9fb4ff" opacity={0.16} />)}
       {space.border && !near && <Ellipse {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
       {view.host && space.sun > 0 && <Sun space={space} />}
-      {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} list={maps.get(b.id) ?? []} order={i} />)}
-      {view.boards.flatMap((b) => (maps.get(b.id) ?? []).flatMap((c) => (c.tile ? [<Site key={c.key} tile={c.tile} country={c} board={b.id} />] : [])))}
+      {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} land={maps.get(b.id)!} world={kinds.get(b.id)!} order={i} />)}
+      {view.boards.flatMap((b) => maps.get(b.id)!.countries.flatMap((c) => (c.tile ? [<Site key={c.key} tile={c.tile} country={c} board={b.id} />] : [])))}
       <Cables color={LIME} />
       <Effects bloom={0.7} threshold={0.85} />
     </>

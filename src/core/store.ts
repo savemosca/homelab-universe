@@ -71,10 +71,14 @@ const parseHash = (): Focus => {
 }
 const toHash = (f: Focus) => `#/${[f.boardId, f.bodyId].filter(Boolean).map((p) => encodeURIComponent(p!)).join('/')}`
 
+/** The board in focus. The host is not one: it holds the others. */
+export const boardInFocus = (s: { focus: Focus; view: Arrangement }) => (s.focus.boardId === s.view.host?.id ? undefined : s.focus.boardId)
+
 /** An app may have moved since: follow the app, not the place. */
 const valid = (f: Focus, view: Arrangement): Focus => {
   const homes = f.bodyId ? view.homes.get(f.bodyId) : undefined
   const boardId = homes && !homes.includes(f.boardId ?? '') ? homes[0] : f.boardId
+  if (view.host && boardId === view.host.id) return { boardId }
   const board = view.boards.find((b) => b.id === boardId)
   if (!board) return {}
   return homes && f.bodyId !== board.machine?.id ? { boardId: board.id, bodyId: f.bodyId } : { boardId: board.id }

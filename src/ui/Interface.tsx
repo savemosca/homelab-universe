@@ -25,6 +25,7 @@ export function Interface({ theme }: { theme: Theme }) {
   const connection = useStore((s) => s.connection)
   const { boardId, bodyId } = useStore((s) => s.focus)
   const board = useStore((s) => s.view.boards.find((b) => b.id === s.focus.boardId))
+  const host = useStore((s) => (s.view.host && s.view.host.id === s.focus.boardId ? s.view.host : undefined))
   const body = useStore((s) => (s.focus.bodyId ? s.bodies.get(s.focus.bodyId) : undefined))
   const impact = useStore((s) => s.impact)
   const panel = useStore((s) => s.panel)
@@ -51,9 +52,9 @@ export function Interface({ theme }: { theme: Theme }) {
     <div className="ui">
       <TopBar board={board} body={body} />
       <main className="panel">
-        {impact && <Simulation impact={impact} compact={!!board} />}
+        {impact && <Simulation impact={impact} compact={!!board || !!host} />}
         <div className="panel-body" key={bodyId ?? boardId ?? 'all'}>
-          {body ? <BodyPanel body={body} /> : board ? <BoardPanel board={board} /> : !impact && <Overview />}
+          {body ? <BodyPanel body={body} /> : board ? <BoardPanel board={board} /> : host ? <HostPanel host={host} /> : !impact && <Overview />}
         </div>
       </main>
       <Notices />
@@ -70,13 +71,13 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
   const music = useStore((s) => s.music)
   const { travel, set } = useStore.getState()
   const broken = sources.filter((s) => !s.ok)
-  const inside = board?.inside && host && board.machine?.id !== host.id
+  const atHost = useStore((s) => !!host && s.focus.boardId === host.id)
   return (
     <header className="top">
       <nav className="path" aria-label="Where you are">
-        <button onClick={() => travel({})} aria-current={!board}><b>{title}</b>{mode === 'demo' && <em>demo</em>}</button>
-        {inside && <button onClick={() => travel({ boardId: host.id })}>{host.name}</button>}
-        {board && <button onClick={() => travel({ boardId: board.id })} aria-current={!body}>{board.machine?.name ?? board.name}</button>}
+        <button onClick={() => travel({})} aria-current={!board && !atHost}><b>{title}</b>{mode === 'demo' && <em>demo</em>}</button>
+        {host && (atHost || board?.inside) && <button onClick={() => travel({ boardId: host.id })} aria-current={atHost}>{host.name}</button>}
+        {board && <button onClick={() => travel({ boardId: board.id })} aria-current={!body}>{board.name}</button>}
         {body && <span aria-current="true">{body.name}</span>}
       </nav>
       <div className="tools">
@@ -143,12 +144,34 @@ function WhatIf({ body }: { body: Body }) {
   return <button className="button" onClick={() => useStore.getState().simulate(body.id)}>What if it stops?</button>
 }
 
+/** The physical machine: what is on it, and what depends on it. */
+function HostPanel({ host }: { host: Body }) {
+  const boards = useStore((s) => s.view.boards).filter((b) => b.inside), { travel } = useStore.getState()
+  const nodes = boards.filter((b) => b.kind === 'node'), vms = boards.find((b) => b.kind === 'host')
+  return (
+    <>
+      <h1>{host.icon && <Icon body={host} />}{host.name}</h1>
+      <p>{host.status === 'down' ? host.statusReason : `One physical machine. It carries ${[nodes.length && plural(nodes.length, 'Kubernetes node'), vms && plural(vms.tiles.length, 'other virtual machine')].filter(Boolean).join(' and ')}, and they stop when it stops.`}</p>
+      {host.memoryCapacityBytes && host.memoryBytes !== undefined && host.status !== 'down' && <Meter label="Memory" ratio={host.memoryBytes / host.memoryCapacityBytes} note={`${bytes(Math.max(0, host.memoryCapacityBytes - host.memoryBytes))} free`} />}
+      {host.cpuRatio !== undefined && host.status !== 'down' && <Meter label="CPU" ratio={host.cpuRatio} />}
+      <div className="actions"><WhatIf body={host} />{host.url && <a className="button ghost" href={host.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>
+      <ul className="list">
+        {boards.map((b) => (
+          <li key={b.id}><button onClick={() => travel({ boardId: b.id })}>
+            <StatusDot status={b.machine?.status ?? 'unknown'} /><span className="grow">{b.name}</span><small>{b.capacity ? `${percent((b.used ?? 0) / b.capacity)} of ${bytes(b.capacity)}` : b.tiles.length}</small>
+          </button></li>
+        ))}
+      </ul>
+      {host.facts.length > 0 && <Facts rows={host.facts.map((f) => [f.label, f.value])} />}
+    </>
+  )
+}
+
 function BoardPanel({ board }: { board: Board }) {
   const { travel } = useStore.getState()
-  const { machine } = board
+  // Virtual machines belong to the host, which has a page of its own.
+  const machine = board.kind === 'host' && board.inside ? undefined : board.machine
   const list = bySize(board)
-  const nodes = useStore((s) => s.view.boards)
-  const guests = board.kind === 'host' && board.inside ? nodes.filter((b) => b.kind === 'node' && b.inside).flatMap((b) => b.machine ?? []) : []
   const biggest = Math.max(1, ...list.map((t) => t.bytes))
   const free = board.capacity ? Math.max(0, board.capacity - (board.used ?? 0) - (board.incoming ?? 0)) : undefined
   return (
@@ -166,7 +189,6 @@ function BoardPanel({ board }: { board: Board }) {
           </button></li>
         ))}
       </ul>
-      {guests.length > 0 && <section><h3>Kubernetes nodes, also virtual machines</h3><div className="related">{guests.map((b) => <Place key={b.id} body={b} />)}</div></section>}
       {board.agents.length > 0 && <details><summary>{plural(board.agents.length, 'node agent')}, one copy on every node</summary><div className="related">{board.agents.map((b) => <Place key={b.id} body={b} />)}</div></details>}
       {machine && machine.facts.length > 0 && <Facts rows={machine.facts.map((f) => [f.label, f.value])} />}
     </>

@@ -6,7 +6,7 @@ import type { Board, Tile } from '../core/arrange.ts'
 import { bytes, cores, headline, percent } from '../core/format.ts'
 import { ROAD, type Layout, type Rect } from '../core/layout.ts'
 import { hash } from '../core/random.ts'
-import { matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
+import { boardInFocus, matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import type { CityParts, Look, ThemeScene } from '../themes/types.ts'
 import { anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, useWide } from './shared.tsx'
 import { printTop } from './labels.ts'
@@ -21,8 +21,9 @@ function Rig({ layout }: { layout: Layout }) {
   const boardId = useStore((s) => s.focus.boardId)
   const wide = useWide()
   const { bounds, boards } = layout
-  const rect = (boardId && !wide && boards.get(boardId)) || bounds
-  const all = rect === bounds
+  const host = useStore((s) => s.view.host?.id)
+  const rect = (boardId && !wide && (boards.get(boardId) ?? (boardId === host && layout.chassis))) || bounds
+  const all = rect === bounds || rect === layout.chassis
   const points = [-0.5, 0.5].flatMap((x) => [-0.5, 0.5].flatMap((z) => [all ? -1.4 : 0, 2.2].map((y) => new THREE.Vector3(x * rect.w, y, z * rect.d + (z > 0 ? 1.6 : 0)))))
   const reach = new THREE.Box3(new THREE.Vector3(bounds.x - bounds.w / 2, 0, bounds.z - bounds.d / 2), new THREE.Vector3(bounds.x + bounds.w / 2, 0, bounds.z + bounds.d / 2))
   const id = [rect.x, rect.z, rect.w, rect.d].map((n) => n.toFixed(1)).join()
@@ -144,7 +145,7 @@ function Plant({ rect, seed, text, look, dead }: { rect: Rect; seed: string; tex
 function BoardNode({ board, rect, overhead, free, look }: { board: Board; rect: Rect; overhead?: Rect; free?: Rect; look: Look }) {
   const { travel } = useStore.getState()
   const focused = useStore((s) => s.focus.boardId === board.id)
-  const elsewhere = useStore((s) => !!s.focus.boardId && s.focus.boardId !== board.id)
+  const elsewhere = useStore((s) => (boardInFocus(s) ?? board.id) !== board.id)
   const dead = board.machine?.status === 'down'
   const stranded = board.kind === 'stranded'
   const ratio = board.capacity ? Math.min(1, ((board.used ?? 0) + (board.incoming ?? 0)) / board.capacity) : undefined
@@ -224,7 +225,7 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
   const muted = useStore((s) => {
     if (s.filter) return matches(body, s.filter) ? 0 : 1
     if (s.focus.bodyId) return s.focus.bodyId === body.id || relatedTo(s.universe, s.focus.bodyId).has(body.id) ? 0 : 0.72
-    return s.focus.boardId && s.focus.boardId !== rect.board ? 0.5 : 0
+    return (boardInFocus(s) ?? rect.board) !== rect.board ? 0.5 : 0
   })
   const { travel } = useStore.getState()
   const w = Math.max(0.2, rect.w - 0.24), d = Math.max(0.2, rect.d - 0.24)

@@ -76,7 +76,9 @@ export function arrange(u: Universe, impact?: Impact): Arrangement {
   })
   for (const h of hosts) {
     const guests = all.filter((b) => parent.get(b.id) === h.id && b.kind !== 'node')
-    boards.push({ id: h.id, name: host ? 'Virtual machines' : h.name, kind: 'host', machine: h, inside: h === host, agents: [], tiles: guests.map(whole), tagline: `${plural(guests.length, 'virtual machine')} beside the Kubernetes nodes.` })
+    // The host is the star, or the island: its virtual machines are a place on it, not the host itself.
+    if (h === host && !guests.length) continue
+    boards.push({ id: h === host ? 'vms' : h.id, name: host ? 'Virtual machines' : h.name, kind: 'host', machine: h, inside: h === host, agents: [], tiles: guests.map(whole), tagline: `${plural(guests.length, 'virtual machine')} beside the Kubernetes nodes.` })
   }
   const placed = new Set([...hosts, ...nodes, ...boards.flatMap((b) => [...b.agents, ...b.tiles.map((t) => t.body)])].map((b) => b.id))
   const rest = all.filter((b) => !placed.has(b.id))
@@ -103,9 +105,10 @@ export function arrange(u: Universe, impact?: Impact): Arrangement {
   const homes = new Map<string, string[]>()
   const home = (id: string, board: string) => { const list = homes.get(id); if (!list) homes.set(id, [board]); else if (!list.includes(board)) list.push(board) }
   for (const b of boards) {
-    if (b.machine) home(b.machine.id, b.id)
+    if (b.machine && b.machine !== host) home(b.machine.id, b.id)
     for (const x of [...b.tiles.map((t) => t.body), ...b.agents]) home(x.id, b.id)
   }
+  if (host) home(host.id, host.id)
   const purposes = u.systems.map((s) => ({
     id: s.id, name: s.name, color: s.color,
     count: s.bodies.filter((b) => b.kind !== 'node').length,
