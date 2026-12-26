@@ -15,7 +15,7 @@ const universe = (sizes: number[], memory = 5e8): Universe => ({
 
 describe('layoutUniverse', () => {
   const u = universe([45, 20, 12, 8, 3, 1])
-  const layout = layoutUniverse(u)
+  const layout = layoutUniverse(u.systems)
 
   it('places every body', () => {
     for (const s of u.systems) expect(layout.systems.get(s.id)!.bodies.size).toBe(s.bodies.length)
@@ -36,9 +36,9 @@ describe('layoutUniverse', () => {
   })
   it('does not depend on the order of the input', () => {
     const shuffled = { ...u, systems: u.systems.map((s) => ({ ...s, bodies: [...s.bodies].reverse() })) }
-    expect(layoutUniverse(shuffled).systems.get('s0')).toEqual(layout.systems.get('s0'))
+    expect(layoutUniverse(shuffled.systems).systems.get('s0')).toEqual(layout.systems.get('s0'))
   })
   it('survives an empty universe', () => {
-    expect(layoutUniverse(universe([])).systems.size).toBe(0)
+    expect(layoutUniverse([]).systems.size).toBe(0)
   })
 })

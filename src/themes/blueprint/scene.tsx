@@ -32,7 +32,10 @@ const Backdrop = ({ radius }: { radius: number }) => (
 
 const Star = ({ system, layout, active }: StarProps) => (
   <Billboard>
-    <mesh><circleGeometry args={[layout.starRadius, 64]} /><meshBasicMaterial toneMapped={false} color={system.bodies.some((b) => b.status === 'down') ? '#cc2f14' : INK} /></mesh>
+    <mesh><circleGeometry args={[layout.starRadius, 64]} /><meshBasicMaterial toneMapped={false} color={system.star?.status === 'down' || system.bodies.some((b) => b.status === 'down') ? '#cc2f14' : INK} /></mesh>
+    {system.star?.memoryRatio !== undefined && (
+      <mesh><ringGeometry args={[layout.starRadius * 1.16, layout.starRadius * 1.26, 64, 1, Math.PI / 2, -Math.PI * 2 * system.star.memoryRatio]} /><meshBasicMaterial toneMapped={false} side={THREE.DoubleSide} color={system.star.memoryRatio > 0.85 ? '#cc2f14' : INK} /></mesh>
+    )}
     {[1.12, 1.3].map((k) => <Circle key={k} r={layout.starRadius * k} opacity={active ? 0.8 : 0.5} />)}
   </Billboard>
 )
@@ -84,4 +87,15 @@ function Link({ from, to, kind }: LinkProps) {
   return <primitive object={line} frustumCulled={false} />
 }
 
-export default { Backdrop, Star, Planet, Orbit, Link, Effects: () => null } satisfies ThemeScene
+function Boundary({ radius, alarm }: { radius: number; alarm: boolean }) {
+  const color = alarm ? '#cc2f14' : INK
+  const line = useMemo(() => {
+    const l = new THREE.Line(circle, new THREE.LineDashedMaterial({ color, dashSize: 0.03, gapSize: 0.018, toneMapped: false }))
+    l.computeLineDistances()
+    return l
+  }, [color])
+  useEffect(() => () => line.material.dispose(), [line])
+  return <group rotation={[Math.PI / 2, 0, 0]} scale={radius}><primitive object={line} /></group>
+}
+
+export default { Backdrop, Star, Planet, Orbit, Link, Boundary, Effects: () => null } satisfies ThemeScene

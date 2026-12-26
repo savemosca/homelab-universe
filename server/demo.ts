@@ -79,6 +79,10 @@ export function demo(now = Date.now()): Universe {
     return { id, name, tagline, color, bodies }
   })
   links.push({ from: 'tools/build-runner', to: 'tools/forge', kind: 'depends-on' })
+  const yard = systems.flatMap(s => s.bodies)
+  const host = yard.find(b => b.kind === 'device')
+  // Every node and virtual machine shares one physical box.
+  if (host) for (const b of yard) if (b.kind === 'node' || b.kind === 'vm') links.push({ from: b.id, to: host.id, kind: 'runs-on' })
   return { title: 'Firefly Homelab', mode: 'demo', generatedAt: ago(0), systems, links,
     sources: [{ id: 'demo', name: 'Simulated inventory', ok: true }] }
 }

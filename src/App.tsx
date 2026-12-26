@@ -19,8 +19,11 @@ class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean
 export function App() {
   const themeId = useStore((s) => s.themeId)
   const intro = useStore((s) => s.phase === 'intro')
+  const crt = useStore((s) => s.crt)
   const set = useStore((s) => s.set)
   const theme = themeById(themeId)
+  const screen = crt && !!theme.Screen
+  useEffect(() => { document.documentElement.toggleAttribute('data-crt', screen) }, [screen])
   const [failed, setFailed] = useState(false)
   const [scene, setScene] = useState<{ id: string; parts: ThemeScene }>()
 
@@ -41,6 +44,7 @@ export function App() {
       {failed && <p className="no-scene">The 3D view of this theme did not load. <button className="button" onClick={() => location.reload()}>Reload</button></p>}
       {!failed && scene && <SceneBoundary key={scene.id}><Scene theme={scene.parts} /></SceneBoundary>}
       {intro ? <Suspense fallback={<div className="curtain" />}><theme.Intro onDone={done} /></Suspense> : <Interface theme={theme} />}
+      {screen && theme.Screen && <theme.Screen />}
     </>
   )
 }

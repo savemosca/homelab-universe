@@ -4,10 +4,11 @@ A theme draws the universe; it does not decide where things are or what a click 
 interface, and `src/themes/blueprint/` is the shortest complete example.
 
 1. Create `src/themes/<id>/scene.tsx` with a default export that satisfies `ThemeScene`: `Backdrop`, `Star`, `Planet`,
-   `Orbit`, `Link` and `Effects`, as react-three-fiber components.
+   `Orbit`, `Link`, `Boundary` and `Effects`, as react-three-fiber components.
 2. Create `src/themes/<id>/Intro.tsx`. It must call `onDone`, offer a way to skip, and cope with data that has not
    arrived yet.
-3. Add an entry to the list in `src/themes/index.ts`: name, swatch, CSS variables for the interface, and the legend.
+3. Optionally add a `Screen`, a layer over the whole window such as the CRT glass.
+4. Add an entry to the list in `src/themes/index.ts`: name, swatch, CSS variables for the interface, and the legend.
 
 Rules that keep every theme usable:
 

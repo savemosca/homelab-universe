@@ -24,6 +24,8 @@ export interface Moon {
 export interface Volume {
   name: string
   capacityBytes?: number
+  /** Where the bytes are: a share path, or the storage class. */
+  source?: string
   /** True when more than one body mounts the same claim. */
   shared: boolean
 }
@@ -57,6 +59,11 @@ export interface Body {
   /** 0..1, only for bodies with a known capacity (nodes). */
   cpuRatio?: number
   memoryRatio?: number
+  memoryCapacityBytes?: number
+  /** A node that ordinary apps cannot move to. */
+  tainted?: boolean
+  /** Runs one copy on every node (a DaemonSet), so it never moves. */
+  perNode?: boolean
   restarts: number
   /** ISO timestamp. */
   createdAt?: string

@@ -11,6 +11,8 @@ kubernetes:
   # context: lab
   nodesSystem: infrastructure
   defaultSystem: services
+  # nodesRunOn: hypervisor                  # Body ID of the machine under the nodes.
+  # storageHosts: { nas.example.lan: archive }  # Share server name to body ID.
   ignoreNamespaces: [kube-public]
   ignoreWorkloads: [media/test-player]
 

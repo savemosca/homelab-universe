@@ -24,6 +24,8 @@ const schema = z.strictObject({
     kubeconfig: text.transform(path => path === '~' ? homedir() :
       path.startsWith('~/') ? join(homedir(), path.slice(2)) : path).optional(),
     context: text.optional(), nodesSystem: id, defaultSystem: id,
+    nodesRunOn: id.optional(),
+    storageHosts: z.record(text, id).default({}),
     ignoreNamespaces: z.array(text).default([]),
     ignoreWorkloads: z.array(text.regex(/^[^/\s]+\/[^/\s]+$/, 'Expected namespace/name')).default([]),
   }).optional(),

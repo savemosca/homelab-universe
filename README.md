@@ -1,9 +1,16 @@
 # homelab-universe
 
-Explore a homelab as a living 3D universe. Every group of services is a solar system, every app, node, machine and
-network is a world, and what moves on it means something. Themes are swappable.
+Explore a homelab as a living 3D universe, and see where everything runs.
 
-![A system seen up close](docs/system.jpg)
+- **Where it runs**: every node is a star, and the apps orbiting it are the ones running on it now. A dashed circle
+  encloses all that shares one physical machine. When a pod moves, its planet flies to the new node.
+- **What it does**: the same worlds grouped by purpose.
+- **What if it stops?** Pick a node, a hypervisor or a file server and see which apps stop, which lose a copy, and
+  whether the other workers have the memory to take over. It only simulates; nothing is touched.
+
+Everything that moves means something, and themes are swappable.
+
+![Every node of a homelab as a solar system, inside the machine they share](docs/system.jpg)
 
 ## Run
 
@@ -30,6 +37,7 @@ can be bookmarked.
 | `←` `→` | previous or next system or world |
 | `Esc` | go back one level |
 | `/` or `⌘K` | search by name, namespace, address or status |
+| `V` | switch between where it runs and what it does |
 | `?` | what each sign in the sky means |
 
 ## What the data comes from
@@ -41,6 +49,14 @@ can be bookmarked.
 
 The kubeconfig must be named in the config. The current `kubectl` context is never used on its own, because it may point
 to a different cluster.
+
+## Limits of the simulation
+
+It follows pod placement, share servers named in `storageHosts`, and the `links` in the config. A dependency nobody
+declared, such as an app that needs a database, is not seen. The room left on other workers is judged on memory in use,
+while Kubernetes schedules on requests, node selectors and GPUs.
+
+## Access
 
 There is no login. The server listens on `127.0.0.1` only; put an authenticating proxy in front before exposing it.
 

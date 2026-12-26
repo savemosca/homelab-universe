@@ -13,7 +13,7 @@ Set `title` and an ordered `systems` list. `refreshSeconds` defaults to 15. A re
 
 ## Kubernetes
 
-Omit `kubernetes` for inventory only. Set `enabled: true` to activate the example. The section defaults to enabled and requires `nodesSystem` and `defaultSystem` referencing systems for nodes and unmapped namespaces. Filter discovery with `ignoreNamespaces` and `ignoreWorkloads` (entries like `media/player`).
+Omit `kubernetes` for inventory only. Set `enabled: true` to activate the example. The section defaults to enabled and requires `nodesSystem` and `defaultSystem` referencing systems for nodes and unmapped namespaces. `nodesRunOn` names the body (a hypervisor, say) that every node runs on. `storageHosts` maps the server name in SMB or NFS volume paths to a body. Both feed the "Where it runs" view and the failure simulation. Filter discovery with `ignoreNamespaces` and `ignoreWorkloads` (entries like `media/player`).
 
 Outside Kubernetes, specify a trusted `kubeconfig` path (`~/` expands) and optionally its `context`. Otherwise the selected file's current context applies. There is no implicit kubectl config lookup. With `KUBERNETES_SERVICE_HOST` set, omit both fields to use the mounted ServiceAccount.
 
@@ -23,6 +23,7 @@ Grant only cluster-wide **list** access to these resources.
 | --- | --- | --- |
 | core | pods, nodes, persistentvolumeclaims, services | |
 | apps | deployments, statefulsets, daemonsets | |
+| core | | persistentvolumes |
 | batch | | cronjobs |
 | gateway.networking.k8s.io | | httproutes |
 | metrics.k8s.io | | pods, nodes |

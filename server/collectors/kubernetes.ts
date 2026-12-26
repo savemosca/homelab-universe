@@ -45,13 +45,14 @@ export function kubernetesCollector(config: Config) {
     }
     const customList = (group: string, version: string, plural: string) =>
       custom.listClusterCustomObject({ group, version, plural }, options)
-    const [deployments, statefulSets, daemonSets, pods, nodes, services, claims, cronJobs, routes, podMetrics, nodeMetrics] =
+    const [deployments, statefulSets, daemonSets, pods, nodes, volumes, services, claims, cronJobs, routes, podMetrics, nodeMetrics] =
       await Promise.all([
         list('Deployments', apps.listDeploymentForAllNamespaces({}, options)),
         list('StatefulSets', apps.listStatefulSetForAllNamespaces({}, options)),
         list('DaemonSets', apps.listDaemonSetForAllNamespaces({}, options)),
         list('Pods', core.listPodForAllNamespaces({}, options)),
         list('Nodes', core.listNode({}, options)),
+        list('PersistentVolumes', core.listPersistentVolume({}, options), true),
         list('Services', core.listServiceForAllNamespaces({}, options)),
         list('PVCs', core.listPersistentVolumeClaimForAllNamespaces({}, options)),
         list('CronJobs', batch.listCronJobForAllNamespaces({}, options), true),
@@ -61,7 +62,7 @@ export function kubernetesCollector(config: Config) {
       ])
     if (failed.length) throw new Error(`Could not list ${failed.join(', ')}.`)
     return {
-      ...mapKubernetes({ deployments, statefulSets, daemonSets, pods, nodes, services, claims,
+      ...mapKubernetes({ deployments, statefulSets, daemonSets, pods, nodes, volumes, services, claims,
         cronJobs, routes, podMetrics, nodeMetrics }, config),
       message: missing.length ? `Unavailable: ${missing.join(', ')}.` : undefined,
     }

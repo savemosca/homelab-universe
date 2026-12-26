@@ -1,11 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
+import { Bloom, ChromaticAberration, EffectComposer, Vignette } from '@react-three/postprocessing'
+import { Billboard } from '@react-three/drei'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { Status } from '../../../shared/universe.ts'
 import { hash, seeded } from '../../core/random.ts'
-import { reducedMotion } from '../../core/store.ts'
+import { reducedMotion, useStore } from '../../core/store.ts'
 import type { LinkProps, OrbitProps, PlanetProps, StarProps, ThemeScene } from '../types.ts'
+import { SignalTear } from './signal.ts'
 import { airMaterial, cloudTexture, flagTexture, glowTexture, moonColor, planetMaterial, starMaterial, statusColor } from './materials.ts'
 import { buildPlanet, lifeLevel, planetColor } from './planet-geometry.ts'
 
@@ -98,8 +100,9 @@ function CameraLight() {
 
 function Star({ system, layout, active }: StarProps) {
   const cpu = system.bodies.reduce((n, b) => n + (b.kind === 'node' ? 0 : b.cpuCores ?? 0), 0)
-  const alarm = system.bodies.some((b) => b.status === 'down')
-  const material = useDispose(useMemo(() => starMaterial(system.color), [system.color]))
+  const dead = system.star?.status === 'down'
+  const alarm = dead || system.bodies.some((b) => b.status === 'down')
+  const material = useDispose(useMemo(() => starMaterial(dead ? '#4a1008' : system.color), [system.color, dead]))
   const halo = useRef<THREE.Sprite>(null)
   const r = layout.starRadius
   // One rock for every 4 GB of claimed storage.
@@ -127,9 +130,44 @@ function Star({ system, layout, active }: StarProps) {
       <sprite ref={halo} scale={r * 3.5}>
         <spriteMaterial map={glowTexture()} color={alarm ? '#ff5a24' : system.color} opacity={0.55} transparent depthWrite={false} blending={THREE.AdditiveBlending} />
       </sprite>
+      {system.star?.memoryRatio !== undefined && <MemoryArc ratio={system.star.memoryRatio} radius={r * 1.32} />}
       {active && <pointLight color={system.color} intensity={r * 130} distance={layout.radius * 2.5} decay={1.7} />}
       {rocks > 0 && <points ref={beltRef} geometry={belt}><pointsMaterial map={glowTexture()} vertexColors size={active ? 0.34 : 0.5} transparent depthWrite={false} /></points>}
     </group>
+  )
+}
+
+/** Memory in use on a node, as an arc that always faces you. */
+function MemoryArc({ ratio, radius }: { ratio: number; radius: number }) {
+  const arc = useDispose(useMemo(() => new THREE.RingGeometry(radius, radius * 1.07, 72, 1, Math.PI / 2, -TAU * Math.min(1, ratio)), [radius, ratio]))
+  const track = useDispose(useMemo(() => new THREE.RingGeometry(radius * 1.025, radius * 1.045, 72), [radius]))
+  const color = ratio > 0.85 ? '#ffb038' : '#b4c8bc'
+  return (
+    <Billboard>
+      <mesh geometry={track}><meshBasicMaterial color="#ffffff" transparent opacity={0.22} side={THREE.DoubleSide} depthWrite={false} /></mesh>
+      <mesh geometry={arc}><meshBasicMaterial color={color} side={THREE.DoubleSide} /></mesh>
+    </Billboard>
+  )
+}
+
+function Boundary({ radius, alarm }: { radius: number; alarm: boolean }) {
+  const ring = useRef<THREE.Group>(null)
+  const color = alarm ? '#ff4a2a' : '#c8ff1f'
+  const line = useMemo(() => {
+    const p = Array.from({ length: 361 }, (_, i) => new THREE.Vector3(Math.cos((i / 360) * TAU) * radius, 0, Math.sin((i / 360) * TAU) * radius))
+    const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(p), new THREE.LineDashedMaterial({ color, dashSize: 2.4, gapSize: 1.5, transparent: true, opacity: 0.8 }))
+    l.computeLineDistances()
+    return l
+  }, [radius, color])
+  useEffect(() => () => { line.geometry.dispose(); line.material.dispose() }, [line])
+  useFrame((_, dt) => { if (ring.current && !still) ring.current.rotation.y += dt * 0.012 })
+  return (
+    <>
+      <group ref={ring}><primitive object={line} /></group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -7, 0]}>
+        <circleGeometry args={[radius, 96]} /><meshBasicMaterial color={color} transparent opacity={alarm ? 0.012 : 0.004} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+    </>
   )
 }
 
@@ -411,11 +449,23 @@ function Link({ from, to, kind }: LinkProps) {
   )
 }
 
-const Effects = () => (
-  <EffectComposer multisampling={4}>
-    <Bloom intensity={0.75} luminanceThreshold={0.82} luminanceSmoothing={0.25} mipmapBlur radius={0.7} />
-    <Vignette offset={0.22} darkness={0.62} />
-  </EffectComposer>
-)
+const fringe = new THREE.Vector2(0.0011, 0.0004), none = new THREE.Vector2(0, 0)
 
-export default { Backdrop, Star, Planet, Orbit, Link, Effects } satisfies ThemeScene
+function Effects() {
+  const crt = useStore((s) => s.crt)
+  const tear = useDispose(useMemo(() => new SignalTear(), []))
+  // Changing what the universe shows is changing channel: the picture loses sync for a moment.
+  useEffect(() => useStore.subscribe((now, before) => {
+    if (now.crt && !still && (now.lens !== before.lens || now.impact?.source.id !== before.impact?.source.id)) tear.start()
+  }), [tear])
+  return (
+    <EffectComposer multisampling={4}>
+      <Bloom intensity={0.75} luminanceThreshold={0.82} luminanceSmoothing={0.25} mipmapBlur radius={0.7} />
+      <ChromaticAberration offset={crt ? fringe : none} radialModulation modulationOffset={0.25} />
+      <primitive object={tear} />
+      <Vignette offset={0.22} darkness={0.62} />
+    </EffectComposer>
+  )
+}
+
+export default { Backdrop, Star, Planet, Orbit, Link, Boundary, Effects } satisfies ThemeScene

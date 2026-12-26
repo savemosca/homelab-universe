@@ -1,6 +1,6 @@
 import type {
   V1Deployment, V1StatefulSet, V1DaemonSet, V1Pod, V1Node, V1Service, V1CronJob,
-  V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta,
+  V1PersistentVolume, V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta,
 } from '@kubernetes/client-node'
 import type { Body, Link, Moon, Schedule, Volume } from '../../shared/universe.ts'
 import type { Config } from '../config.ts'
@@ -17,6 +17,7 @@ export interface Lists {
   pods?: V1Pod[]
   nodes?: V1Node[]
   services?: V1Service[]
+  volumes?: V1PersistentVolume[]
   claims?: V1PersistentVolumeClaim[]
   cronJobs?: V1CronJob[]
   routes?: Route[]
@@ -104,6 +105,8 @@ function nodeBody(node: V1Node, system: string, usage?: Usage): Body {
   body.memoryBytes = quantity(usage?.memory)
   body.cpuRatio = ratio(usage?.cpu, allocatable?.cpu)
   body.memoryRatio = ratio(usage?.memory, allocatable?.memory)
+  body.memoryCapacityBytes = quantity(allocatable?.memory)
+  body.tainted = !!node.spec?.taints?.some(t => t.effect !== 'PreferNoSchedule') || !!node.spec?.unschedulable
   const facts = {
     IP: addresses?.find(a => a.type === 'InternalIP')?.address ?? addresses?.[0]?.address,
     Kubelet: nodeInfo?.kubeletVersion, OS: nodeInfo?.osImage ?? nodeInfo?.operatingSystem,
@@ -192,6 +195,14 @@ export function mapKubernetes(lists: Lists, config: Config) {
   const claims = new Map(lists.claims?.map(c => [key(c), quantity(c.status?.capacity?.storage)]))
   const mounts = new Map<string, { id: string; volume: Volume }>()
   const links: Link[] = []
+  if (k.nodesRunOn) for (const node of bodies) links.push({ from: node.id, to: k.nodesRunOn, kind: 'runs-on' })
+  // A share path such as //server/films names the machine that keeps the data.
+  const sources = new Map(lists.volumes?.map(v => {
+    const nfs = v.spec?.nfs
+    const share = v.spec?.csi?.volumeAttributes?.source ?? (nfs && `//${nfs.server}${nfs.path}`)
+    return [`${v.spec?.claimRef?.namespace}/${v.spec?.claimRef?.name}`,
+      { source: share ?? v.spec?.storageClassName, host: k.storageHosts[share?.match(/^\/\/([^/]+)/)?.[1] ?? ''] }]
+  }))
   const apps: App[] = []
   const scaled = [
     ...(lists.deployments ?? []).map(r => ({ r, kind: 'Deployment' })),
@@ -213,6 +224,7 @@ export function mapKubernetes(lists: Lists, config: Config) {
     const template = r.spec?.template
     const pods = (lists.pods ?? []).filter(p => ns(p) === ns(r) && p.status?.phase !== 'Succeeded'
       && matches(r.spec?.selector, p.metadata?.labels) && owns(kind, r, p))
+    if (kind === 'DaemonSet') body.perNode = true
     body.moons = pods.map(p => moon(p, metrics.get(key(p))))
     body.restarts = sum(body.moons.map(m => m.restarts)) ?? 0
     body.cpuCores = sum(body.moons.map(m => m.cpuCores))
@@ -226,7 +238,10 @@ export function mapKubernetes(lists: Lists, config: Config) {
       if (!claim || body.volumes.some(vol => vol.name === claim)) continue
       const id = ns(r) + '/' + claim
       const first = mounts.get(id)
-      const volume = { name: claim, capacityBytes: claims.get(id), shared: !!first }
+      const { source, host } = sources.get(id) ?? {}
+      const volume = { name: claim, capacityBytes: claims.get(id), source, shared: !!first }
+      if (host && !links.some(l => l.from === body.id && l.to === host))
+        links.push({ from: body.id, to: host, kind: 'depends-on', label: 'Storage' })
       body.volumes.push(volume)
       if (first) {
         first.volume.shared = true

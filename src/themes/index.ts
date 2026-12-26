@@ -1,4 +1,5 @@
 import { lazy } from 'react'
+import { Crt } from './deep-space/Crt.tsx'
 import type { Theme } from './types.ts'
 
 export const themes: Theme[] = [
@@ -17,7 +18,11 @@ export const themes: Theme[] = [
     },
     Intro: lazy(() => import('./deep-space/Intro.tsx')),
     scene: () => import('./deep-space/scene.tsx'),
+    Screen: Crt,
     legend: [
+      { sign: 'Star', meaning: 'Where it runs: the machine its planets run on. What it does: the purpose they share' },
+      { sign: 'Arc around a star', meaning: 'Memory used on that node; amber above 85%' },
+      { sign: 'Dashed circle', meaning: 'One physical machine: everything inside stops together' },
       { sign: 'Planet size', meaning: 'Memory in use' },
       { sign: 'Spin and flying birds', meaning: 'CPU in use' },
       { sign: 'Buildings and trees', meaning: 'More memory, more life' },
@@ -49,6 +54,9 @@ export const themes: Theme[] = [
     Intro: lazy(() => import('./blueprint/Intro.tsx')),
     scene: () => import('./blueprint/scene.tsx'),
     legend: [
+      { sign: 'Disc', meaning: 'The machine its globes run on, or the purpose they share' },
+      { sign: 'Arc around a disc', meaning: 'Memory used on that node; red above 85%' },
+      { sign: 'Dashed circle', meaning: 'One physical machine' },
       { sign: 'Globe size', meaning: 'Memory in use' },
       { sign: 'Rotation', meaning: 'CPU in use' },
       { sign: 'Small circles', meaning: 'One for each running replica' },
