@@ -22,7 +22,7 @@ it('hangs devices on their uplinks and counts clients where they are, without na
   }, { system: 'n', gateway: 'gate' })
   expect(bodies.map(b => b.id)).toEqual(['vlan/7', 'unifi/aa02', 'unifi/aa03'])
   expect(bodies[0].facts).toContainEqual({ label: 'Subnet', value: '192.0.2.96/27' })
-  expect(links.map(l => [l.from, l.to])).toEqual([['unifi/aa02', 'gate'], ['unifi/aa03', 'unifi/aa02']])
+  expect(links.map(l => [l.from, l.to])).toEqual([['unifi/aa02', 'gate'], ['unifi/aa03', 'unifi/aa02'], ['box', 'unifi/aa02']])
   expect([lan.traffic, bodies[0].traffic]).toEqual([{ clients: 1, wireless: 0, bytesPerSecond: 50 }, { clients: 1, wireless: 1, bytesPerSecond: 20 }])
   expect(bodies[1]).toMatchObject({ status: 'healthy', traffic: { clients: 1, bytesPerSecond: 1000 } })
   expect([bodies[2].status, gate.status, lan.status]).toEqual(['down', 'healthy', 'healthy'])

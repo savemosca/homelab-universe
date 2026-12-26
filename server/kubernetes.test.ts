@@ -107,3 +107,27 @@ test('longest schedule prefix wins and standalone schedules track successful run
   expect(bodies[1].schedules[0].name).toBe('web-api-sync')
   expect(bodies.slice(2).map(b => b.status)).toEqual(['degraded', 'dormant', 'healthy'])
 })
+
+test('placement: reservations, rules of the pods, and the way in from outside', () => {
+  const node = (name: string, labels: Record<string, string>, extra: object = {}, gpus?: string) => ({ metadata: { name, labels }, spec: extra, status: { conditions: [{ type: 'Ready', status: 'True' }], allocatable: { memory: '8Gi', ...(gpus && { 'nvidia.com/gpu': gpus }) } } })
+  const taint = { taints: [{ key: 'nvidia.com/gpu', effect: 'NoSchedule' }] }
+  const app = (name: string, spec: object) => { const w = workload(name); Object.assign(w.spec.template.spec, { containers: [{ name, resources: { requests: { memory: '1Gi' } } }], ...spec }); return w }
+  const gpu = { containers: [{ name: 'x', resources: { limits: { 'nvidia.com/gpu': '1' } } }], tolerations: [{ key: 'nvidia.com/gpu', operator: 'Exists' }] }
+  const pod = (name: string, on: string, phase = 'Running') => ({ metadata: { ...meta(name + '-1'), labels: { app: name } }, spec: { nodeName: on, containers: [{ name, resources: { requests: { memory: '1Gi' } } }], initContainers: [{ name: 'first', resources: { requests: { memory: '3Gi' } } }, { name: 'beside', restartPolicy: 'Always', resources: { requests: { memory: '512Mi' } } }] }, status: { phase } })
+  const { bodies } = mapKubernetes({
+    nodes: [node('a', { pool: 'plain' }), node('b', { pool: 'other' }), node('g', { pool: 'gpu' }, taint, '1')],
+    deployments: [app('any', {}), app('chosen', { nodeSelector: { pool: 'other' } }), app('gpu', gpu), app('door', {}), app('web', {}),
+      app('brave', { tolerations: [{ operator: 'Exists' }], affinity: { nodeAffinity: { requiredDuringSchedulingIgnoredDuringExecution: { nodeSelectorTerms: [{ matchExpressions: [{ key: 'pool', operator: 'NotIn', values: ['plain'] }] }] } } } }),
+      app('apart', { affinity: { podAntiAffinity: { requiredDuringSchedulingIgnoredDuringExecution: [{ topologyKey: 'kubernetes.io/hostname', labelSelector: { matchLabels: { app: 'apart' } } }] } } })],
+    pods: [pod('any', 'a'), pod('gone', 'a', 'Succeeded')],
+    services: [{ metadata: meta('door'), spec: { type: 'LoadBalancer', selector: { app: 'door' } } }, { metadata: meta('web'), spec: { selector: { app: 'web' } } }],
+    routes: [{ metadata: { ...meta('web'), annotations: { public: 'true' } }, spec: { parentRefs: [{ name: 'main' }], hostnames: ['web.example.lan'], rules: [{ backendRefs: [{ name: 'web' }] }] } }],
+  } as unknown as Lists, { ...config, kubernetes: { ...config.kubernetes!, publicRoutes: ['public=true'] } })
+  const get = (id: string) => bodies.find((b) => b.id === id)!
+  expect([get('lab/any').hosts, get('lab/chosen').hosts, get('lab/gpu').hosts, get('lab/brave').hosts]).toEqual([undefined, ['node/b'], ['node/g'], ['node/b', 'node/g']])
+  expect(get('lab/any').moons[0].requestBytes).toBe(3 * 2 ** 30)
+  expect(get('node/a').reservedBytes).toBe(3 * 2 ** 30)
+  expect(get('node/b').reservedBytes).toBe(0)
+  expect(get('lab/apart').spread).toBe(true)
+  expect([get('lab/web').via, get('lab/web').reach, get('lab/door').via]).toEqual(['lab/door', 'internet', undefined])
+})

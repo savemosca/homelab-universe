@@ -95,7 +95,14 @@ export function demo(now = Date.now()): Universe {
     const pods = yard.flatMap(b => b.moons).filter(m => m.nodeId === node.id)
     node.memoryBytes = (node.tainted ? 3.2 : 0.9) * 2 ** 30 + pods.reduce((n, m) => n + m.memoryBytes!, 0)
     node.memoryRatio = node.memoryBytes / node.memoryCapacityBytes!
+    // What apps reserve is more than what they use, as in most homelabs.
+    for (const m of pods) m.requestBytes = m.memoryBytes! * 1.6
+    node.reservedBytes = Math.min(node.memoryCapacityBytes! * 0.94, 1.6 * node.memoryBytes)
   }
+  const the = (id: string) => yard.find(b => b.id === id)!
+  // A scanner hangs on one node.
+  the('media/scan-desk').hosts = the('media/scan-desk').moons.map(m => m.nodeId!)
+  for (const id of ['media/lantern-cinema', 'media/lightbox', 'tools/link-shelf']) the(id).reach = 'internet'
   const host = yard.find(b => b.kind === 'device')
   // Every node and virtual machine shares one physical box.
   if (host) for (const b of yard) if (b.kind === 'node' || b.kind === 'vm') links.push({ from: b.id, to: host.id, kind: 'runs-on' })

@@ -13,9 +13,9 @@ rivers, plants and things to see: ocean, desert, ice, savanna, reef and more.
 | --- | --- |
 | Size of a planet | memory of the machine (planets without a ring are groups, sized by what they hold) |
 | Size of a country | memory in use (the smallest apps are drawn a little larger, to stay clickable) |
-| Empty ground, and the gap in the ring | free memory; the ring turns amber above 85% |
+| Empty ground, and the gap in the ring | memory not in use; the ring turns amber above 85% |
 | Grey land with towers | memory used by the system and the node agents |
-| Colour | purpose; apps with the same purpose are neighbours |
+| Colour | purpose, or another question chosen above the list; apps of one group are neighbours |
 | Amber count under a planet | apps on it that are down or degraded |
 | Speed at which a planet turns, lights at its poles | how busy its CPU is |
 | Moon | a GPU |
@@ -86,8 +86,10 @@ Two more themes tell the same story. **Night island** is a city at sea: building
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
 
 - **Select an app** to see its node, the host under it, where its data lives and what it needs, with lines to each.
-- **What if it stops?** On a worker, the planet goes dark and its apps fly to the free memory of the other workers;
-  those with no room end on a red planet of their own. On a host or a file server, everything that depends on it stops. It only simulates; nothing is touched.
+- **What if it stops?** On a node, the planet goes dark and its apps fly to the nodes that may run them and have memory left to reserve;
+  the others end on a red planet of their own. The answer tells apart what stops, what restarts elsewhere, what goes on with fewer copies, what loses its address and what misses something it calls.
+  Behind a switch, machines go on but are cut off. It only simulates; nothing is touched.
+- **Four ways to colour it**: by purpose, by where the data is, by who can open it, and by what happens to each app if its machine stops.
 - When a pod really moves, its app flies to the new node.
 
 ![Simulated loss of a node: it is dark, and its apps have moved](docs/simulation.jpg)
@@ -110,8 +112,8 @@ Open <http://localhost:8420>. For the real one, copy `config/universe.example.ya
 
 ## Use
 
-Click a node, then an app. Click a purpose in the list to highlight its apps. The address bar always holds the current
-place, so any view can be bookmarked.
+Click a node, then an app. Click a purpose in the list to highlight its apps. Every visit, and every reload,
+starts at the desk and then shows the whole homelab; `?intro=off` skips the desk.
 
 Drag to move, drag with the right button (or two fingers) to turn, scroll to zoom where you point. Click the name at the top left
 to return to the whole picture.
@@ -145,10 +147,12 @@ to a different cluster.
 
 ## Limits of the simulation
 
-It follows pod placement, share servers named in `storageHosts`, and the `links` in the config. A dependency nobody
-declared, such as an app that needs a database, is not seen. The room left on other workers is judged on memory in use,
-while Kubernetes schedules on requests, node selectors and GPUs. Apps are placed largest first, each on the worker with the
-most free memory.
+It follows pod placement, share servers named in `storageHosts`, cables seen by UniFi, and the `links` in the config. A
+dependency nobody declared, such as an app that needs a database, is not seen; a call found in the settings of an app counts
+as something it would miss, not as a reason to stop. An app moves only where its node selector, affinity, tolerations and
+devices such as GPUs allow, and where its memory fits both what is not reserved and what is not in use. Apps are placed
+largest first, each on the node with the most room. CPU requests, priorities and disruption budgets are not considered.
+A machine with two network cables is taken to have the one UniFi sees.
 
 ## Access
 

@@ -19,6 +19,8 @@ export interface Moon {
   lastRestart?: string
   cpuCores?: number
   memoryBytes?: number
+  /** Memory that Kubernetes keeps for it, used or not. */
+  requestBytes?: number
 }
 
 export interface Volume {
@@ -62,10 +64,20 @@ export interface Body {
   cpuRatio?: number
   memoryRatio?: number
   memoryCapacityBytes?: number
+  /** Of a node: memory reserved by all its pods together. */
+  reservedBytes?: number
   /** A node that ordinary apps cannot move to. */
   tainted?: boolean
   /** Runs one copy on every node (a DaemonSet), so it never moves. */
   perNode?: boolean
+  /** Nodes that may run it, when these are not just the ones without a taint. */
+  hosts?: string[]
+  /** Two copies never share a node. */
+  spread?: boolean
+  /** Body id of the gateway that carries its address. */
+  via?: string
+  /** Its address is published to the internet. */
+  reach?: 'internet'
   restarts: number
   /** ISO timestamp. */
   createdAt?: string

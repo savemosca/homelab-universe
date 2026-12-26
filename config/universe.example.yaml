@@ -17,6 +17,8 @@ kubernetes:
   # storageHosts: { nas.example.lan: archive }  # Share server name to body ID.
   ignoreNamespaces: [kube-public]
   ignoreWorkloads: [media/test-player]
+  # Marks, as annotation=value or label=value, of the routes that the internet can reach.
+  # publicRoutes: [example.com/public=true]
 
 # Lists every virtual machine, with an account kept in OpenBao or Vault.
 # openbao: { url: https://openbao.example.lan, keychain: openbao-token }

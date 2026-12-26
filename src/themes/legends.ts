@@ -16,9 +16,9 @@ export const planets: LegendGroup[] = [
     { name: 'Bands around Networks', text: 'One for each network. The light on it runs faster with more traffic.', art: [[disc(20, 12, 6), '#4aa8e0'], ['M4 15a17 5 -14 1 0 32-7', white, 1.8]] },
   ] },
   { title: 'Land', signs: [
-    { name: 'Country', text: 'An app, as large as the memory it uses. Its colour is its purpose, as in the list on the main page; neighbours of one purpose differ in shade, with a dark cut between them. Point at one to see how far it goes.', art: [['M7 6l8-3 9 2 5 6-4 8-9 3-8-3-3-7z', gold], ['M26 5l7 3 1 8-6 4-4-1 4-8z', violet]] },
+    { name: 'Country', text: 'An app, as large as the memory it uses. Its colour is its group in the list on the main page: by purpose, or by where its data is, from where it can be opened, or what happens if its machine stops. Neighbours of one group differ in shade, with a dark cut between them. Point at one to see how far it goes.', art: [['M7 6l8-3 9 2 5 6-4 8-9 3-8-3-3-7z', gold], ['M26 5l7 3 1 8-6 4-4-1 4-8z', violet]] },
     { name: 'Empty ground', text: 'Free memory. Its landscape only sets one machine apart from another.', art: [['M2 15q6-7 12-2t12-1 12 1v8H2z', green]] },
-    { name: 'Water', text: 'Scenery: seas on free ground, lakes in large countries, and rivers between apps of different purpose.', art: [['M3 9q4-4 8.500 0t8.500 0 8.500 0 8.500 0M3 16q4-4 8.500 0t8.500 0 8.500 0 8.500 0', blue, 2.4]] },
+    { name: 'Water', text: 'Scenery: seas on free ground, lakes in large countries, and rivers between apps of different groups.', art: [['M3 9q4-4 8.500 0t8.500 0 8.500 0 8.500 0M3 16q4-4 8.500 0t8.500 0 8.500 0 8.500 0', blue, 2.4]] },
     { name: 'Grey land with towers', text: 'Memory used by the system and by the agents on every node.', art: [['M3 17h34v4H3z', grey], ['M9 6h5v11H9zM18 9h5v8h-5zM27 4h5v13h-5z', white]] },
     { name: 'Road', text: 'Joins two apps on this machine that need each other or share files.', art: [['M4 19q8 0 14-7t18-7', '#f5dfa5', 3]] },
     { name: 'Small lights', text: 'On networks and their devices, one for each client: white on a cable, blue and flickering without one.', art: [[disc(9, 14, 3), '#fff0c2'], [disc(20, 8, 3), '#7cc8ff'], [disc(31, 15, 3), '#fff0c2']] },
@@ -60,7 +60,7 @@ const city = (land: string, down: string): LegendGroup[] => [
   { title: 'Buildings', signs: [
     { name: 'Building', text: 'An app. A larger plot is more memory.', art: [['M3 4h19v17H3z', gold], ['M26 12h9v9h-9z', violet]] },
     { name: 'Height and lit windows', text: 'How much CPU it uses.', art: [['M6 2h11v20H6z', blue], ['M23 15h11v7H23z', blue], ['M8.500 5h2v3h-2zM12.500 5h2v3h-2zM8.500 11h2v3h-2z', '#fff3c0']] },
-    { name: 'Colour', text: 'Its purpose, as in the list on the main page.', art: [['M3 6h9v12H3z', gold], ['M15.500 6h9v12h-9z', violet], ['M28 6h9v12h-9z', green]] },
+    { name: 'Colour', text: 'Its group, as in the list on the main page.', art: [['M3 6h9v12H3z', gold], ['M15.500 6h9v12h-9z', violet], ['M28 6h9v12h-9z', green]] },
   ] },
   { title: 'Land', signs: [
     { name: land, text: 'A machine, with everything that runs on it.', art: [['M3 9l6-5h22l6 5v6l-6 5H9l-6-5z', grey]] },

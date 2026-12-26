@@ -1,6 +1,6 @@
 import type {
   V1Deployment, V1StatefulSet, V1DaemonSet, V1Pod, V1Node, V1Service, V1CronJob,
-  V1PersistentVolume, V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta, V1PodTemplateSpec } from '@kubernetes/client-node'
+  V1PersistentVolume, V1Container, V1PodSpec, V1Taint, V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta, V1PodTemplateSpec } from '@kubernetes/client-node'
 import { discover } from './discover.ts'
 import type { Body, Link, Moon, Schedule, Volume } from '../../shared/universe.ts'
 import type { Config } from '../config.ts'
@@ -9,7 +9,7 @@ import { iconUrl } from '../icons.ts'
 type Resource = { metadata?: V1ObjectMeta }
 type Usage = { cpu?: string; memory?: string }
 type Backend = { name: string; namespace?: string; kind?: string; group?: string }
-type Route = Resource & { status?: { parents?: { conditions?: { type: string; status: string }[] }[] }; spec?: { hostnames?: string[]; rules?: { backendRefs?: Backend[] }[] } }
+type Route = Resource & { status?: { parents?: { conditions?: { type: string; status: string }[] }[] }; spec?: { parentRefs?: { name: string; namespace?: string }[]; hostnames?: string[]; rules?: { backendRefs?: Backend[] }[] } }
 export interface Lists {
   deployments?: V1Deployment[]
   statefulSets?: V1StatefulSet[]
@@ -129,7 +129,30 @@ function moon(pod: V1Pod, metrics?: Usage[]): Moon {
     lastRestart: containers.map(c => iso(c.lastState?.terminated?.finishedAt)).filter(t => t !== undefined).sort().at(-1),
     cpuCores: sum(metrics?.map(u => quantity(u.cpu)) ?? []),
     memoryBytes: sum(metrics?.map(u => quantity(u.memory)) ?? []),
+    requestBytes: reserved(pod),
   }
+}
+
+/** What the scheduler counts: the containers, or a larger one that runs before them. */
+function reserved(pod: V1Pod): number {
+  const ask = (c: V1Container) => quantity(c.resources?.requests?.memory) ?? 0
+  const before = pod.spec?.initContainers ?? [], beside = before.filter(c => c.restartPolicy === 'Always')
+  const steady = [...pod.spec?.containers ?? [], ...beside].reduce((n, c) => n + ask(c), 0)
+  return Math.max(steady, ...before.filter(c => !beside.includes(c)).map(ask)) + (quantity(pod.spec?.overhead?.memory) ?? 0)
+}
+
+/** Whether the rules of a pod let it run on a node; room is another matter. */
+function admits(node: V1Node, spec: V1PodSpec): boolean {
+  const labels = node.metadata?.labels ?? {}
+  if (node.spec?.unschedulable) return false
+  if (Object.entries(spec.nodeSelector ?? {}).some(([k, v]) => labels[k] !== v)) return false
+  const terms = spec.affinity?.nodeAffinity?.requiredDuringSchedulingIgnoredDuringExecution?.nodeSelectorTerms
+  if (terms && !terms.some(t => t.matchExpressions?.length && matches({ matchExpressions: t.matchExpressions }, labels))) return false
+  const tolerated = (t: V1Taint) => t.effect === 'PreferNoSchedule' || spec.tolerations?.some(o => (!o.effect || o.effect === t.effect)
+    && (o.operator === 'Exists' ? !o.key || o.key === t.key : o.key === t.key && (o.value ?? '') === (t.value ?? '')))
+  if (!(node.spec?.taints ?? []).every(tolerated)) return false
+  // Whole devices, such as a GPU, that only some nodes offer.
+  return spec.containers.every(c => Object.keys(c.resources?.limits ?? {}).every(r => !r.includes('/') || (quantity(node.status?.allocatable?.[r]) ?? 0) > 0))
 }
 
 function setHealth(body: Body, desired: number, ready: number, pods: V1Pod[]) {
@@ -159,7 +182,8 @@ type App = { body: Body; labels?: Record<string, string>; workload: string; rout
 
 const resolved = (r: Route) => (r.status?.parents ?? []).some(p => p.conditions?.some(c => c.type === 'ResolvedRefs' && c.status === 'True'))
 
-function assignRoutes(apps: App[], routes: Route[], services: V1Service[], iconBase?: string) {
+function assignRoutes(apps: App[], routes: Route[], services: V1Service[], publicRoutes: string[], iconBase?: string) {
+  const published = (r: Route) => [r.metadata?.annotations, r.metadata?.labels].some(m => Object.entries(m ?? {}).some(([k, v]) => publicRoutes.includes(`${k}=${v}`)))
   const selectors = new Map(services.map(s => [key(s), s.spec?.selector]))
   for (const route of routes) {
     const candidates = new Set<App>()
@@ -184,6 +208,11 @@ function assignRoutes(apps: App[], routes: Route[], services: V1Service[], iconB
     body.icon = iconUrl(annotations?.['gethomepage.dev/icon'] || workload, iconBase)
     const host = route?.spec?.hostnames?.[0]
     if (host) body.url = 'https://' + host
+    if (host && route && published(route)) body.reach = 'internet'
+    // The gateway is known by its Service, which has an address for the whole network.
+    const door = route?.spec?.parentRefs?.[0], entrance = door && services.find(s => ns(s) === (door.namespace ?? ns(route)) && s.spec?.type === 'LoadBalancer')
+    const gateway = entrance && apps.find(a => a.body.namespace === ns(entrance) && matches({ matchLabels: entrance.spec?.selector }, a.labels))
+    if (host && gateway && gateway.body !== body) body.via = gateway.body.id
   }
 }
 
@@ -194,7 +223,9 @@ export function mapKubernetes(lists: Lists, config: Config) {
   const ignored = (r: Resource) => k.ignoreNamespaces.includes(ns(r)) || k.ignoreWorkloads.includes(key(r))
   const nodeMetrics = new Map(lists.nodeMetrics?.map(m => [name(m), m.usage]))
   const bodies = (lists.nodes ?? []).map(n => nodeBody(n, k.nodesSystem, nodeMetrics.get(name(n))))
-  const nodes = new Set(bodies.map(b => b.id))
+  const nodes = new Set(bodies.map(b => b.id)), usual = bodies.filter(b => !b.tainted).map(b => b.id).join()
+  const held = Map.groupBy((lists.pods ?? []).filter(p => !['Succeeded', 'Failed'].includes(p.status?.phase ?? '')), p => 'node/' + p.spec?.nodeName)
+  for (const b of bodies) if (lists.pods) b.reservedBytes = sum(held.get(b.id)?.map(reserved) ?? []) ?? 0
   const metrics = new Map(lists.podMetrics?.map(m => [key(m), m.containers.map(c => c.usage)]))
   const claims = new Map(lists.claims?.map(c => [key(c), quantity(c.status?.capacity?.storage)]))
   const mounts = new Map<string, { id: string; volume: Volume }>()
@@ -229,6 +260,11 @@ export function mapKubernetes(lists: Lists, config: Config) {
     const pods = (podsIn.get(ns(r)) ?? []).filter(p => p.status?.phase !== 'Succeeded'
       && matches(r.spec?.selector, p.metadata?.labels) && owns(kind, r, p))
     if (kind === 'DaemonSet') body.perNode = true
+    else if (template?.spec) {
+      const allowed = (lists.nodes ?? []).filter(n => admits(n, template.spec!)).map(n => 'node/' + name(n))
+      if (allowed.join() !== usual) body.hosts = allowed
+      if (template.spec.affinity?.podAntiAffinity?.requiredDuringSchedulingIgnoredDuringExecution?.some(t => t.topologyKey === 'kubernetes.io/hostname' && matches(t.labelSelector, template.metadata?.labels))) body.spread = true
+    }
     body.moons = pods.map(p => moon(p, metrics.get(key(p))))
     body.restarts = sum(body.moons.map(m => m.restarts)) ?? 0
     body.cpuCores = sum(body.moons.map(m => m.cpuCores))
@@ -255,7 +291,7 @@ export function mapKubernetes(lists: Lists, config: Config) {
     bodies.push(body)
     apps.push({ body, labels: template?.metadata?.labels, workload: name(r), template })
   }
-  assignRoutes(apps, lists.routes ?? [], lists.services ?? [], config.iconBase)
+  assignRoutes(apps, lists.routes ?? [], lists.services ?? [], k.publicRoutes, config.iconBase)
   // Machines of the config, by address.
   const places = new Map(config.systems.flatMap(s => s.bodies.flatMap(b => (b.kind !== 'network' && b.facts?.IP ? [[String(b.facts.IP), b.id] as const] : []))))
   const speakers = apps.map(({ body, labels, route, template }) => ({ id: body.id, namespace: body.namespace ?? '', labels, template, host: route?.spec?.hostnames?.[0]?.toLowerCase() }))

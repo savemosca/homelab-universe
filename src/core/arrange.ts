@@ -1,6 +1,7 @@
 import type { Body, Moon, Universe } from '../../shared/universe.ts'
 import { plural } from './format.ts'
 import { isControlPlane, type Impact } from './impact.ts'
+import { group as sort, type LensId } from './lens.ts'
 
 /** One app on one machine: an app with copies on two nodes is two tiles. */
 export interface Tile {
@@ -11,6 +12,8 @@ export interface Tile {
   bytes: number
   /** Size next to its neighbours where memory says nothing: networks and their devices, by clients. */
   weight?: number
+  /** Its group in the chosen lens, and the colour of that. */
+  group: string
   color: string
   pods: Moon[]
   /** Moved here by the simulation: goes in the free space, and nothing else shifts. */
@@ -42,22 +45,26 @@ export interface Arrangement {
   boards: Board[]
   host?: Body
   purposes: Purpose[]
+  /** The groups of the chosen lens, and body id to group. */
+  groups: Purpose[]
+  groupOf: Map<string, string>
   /** Body id to the boards that show it. */
   homes: Map<string, string[]>
 }
 
 const bytesOf = (pods: Moon[]) => pods.reduce((n, m) => n + (m.memoryBytes ?? 0), 0)
 
-export function arrange(u: Universe, impact?: Impact): Arrangement {
+export function arrange(u: Universe, impact?: Impact, lens: LensId = 'purpose'): Arrangement {
   const all = u.systems.flatMap((s) => s.bodies)
   const byId = new Map(all.map((b) => [b.id, b]))
-  const colors = new Map(u.systems.map((s) => [s.id, s.color]))
+  const sorted = sort(u, lens), mine = new Map(all.map((b) => [b.id, sorted.of(b)]))
+  const look = (b: Body) => ({ group: mine.get(b.id)!.id, color: mine.get(b.id)!.color })
   const parent = new Map<string, string>()
   for (const l of u.links) if (l.kind === 'runs-on' && byId.get(l.from)?.kind !== 'app' && byId.has(l.to)) parent.set(l.from, l.to)
   const hosts = [...new Set(parent.values())].map((id) => byId.get(id)!)
   // Only one box can be drawn around the rest.
   const host = hosts.length === 1 ? hosts[0] : undefined
-  const whole = (b: Body): Tile => ({ key: `${b.id}#0`, body: b, bytes: b.memoryBytes ?? 0, weight: b.traffic && Math.min(6, 1 + b.traffic.clients / 4), color: colors.get(b.systemId)!, pods: b.moons })
+  const whole = (b: Body): Tile => ({ key: `${b.id}#0`, body: b, bytes: b.memoryBytes ?? 0, weight: b.traffic && Math.min(6, 1 + b.traffic.clients / 4), ...look(b), pods: b.moons })
 
   const nodes = all.filter((b) => b.kind === 'node')
     .sort((a, b) => Number(isControlPlane(a)) - Number(isControlPlane(b)) || a.id.localeCompare(b.id))
@@ -66,7 +73,7 @@ export function arrange(u: Universe, impact?: Impact): Arrangement {
     const tiles = here.filter((b) => !b.perNode).map((b): Tile => {
       const pods = b.moons.filter((m) => m.nodeId === n.id)
       const places = [...new Set(b.moons.map((m) => m.nodeId))].sort()
-      return { key: `${b.id}#${places.indexOf(n.id)}`, body: b, bytes: bytesOf(pods), color: colors.get(b.systemId)!, pods }
+      return { key: `${b.id}#${places.indexOf(n.id)}`, body: b, bytes: bytesOf(pods), ...look(b), pods }
     })
     const agents = here.filter((b) => b.perNode)
     return {
@@ -93,14 +100,15 @@ export function arrange(u: Universe, impact?: Impact): Arrangement {
 
   if (impact?.moves.length) {
     const from = boards.find((b) => b.id === impact.source.id)!
-    const stranded: Board = { id: 'stranded', name: 'No room', kind: 'stranded', inside: false, agents: [], tiles: [], tagline: `Apps from ${from.name} that would not fit on the other workers.` }
+    const stranded: Board = { id: 'stranded', name: 'No room', kind: 'stranded', inside: false, agents: [], tiles: [], tagline: `Apps from ${from.name} that would find no place on the other nodes.` }
     for (const m of impact.moves) {
       const tile = from.tiles.find((t) => t.body.id === m.bodyId)!
       const to = boards.find((b) => b.id === m.to) ?? stranded
       to.tiles.push({ ...tile, guest: true })
       to.incoming = (to.incoming ?? 0) + m.bytes
     }
-    from.tiles = []
+    const gone = new Set(impact.moves.map((m) => m.bodyId))
+    from.tiles = from.tiles.filter((t) => !gone.has(t.body.id))
     if (stranded.tiles.length) boards.push(stranded)
   }
 
@@ -111,10 +119,8 @@ export function arrange(u: Universe, impact?: Impact): Arrangement {
     for (const x of [...b.tiles.map((t) => t.body), ...b.agents]) home(x.id, b.id)
   }
   if (host) home(host.id, host.id)
-  const purposes = u.systems.map((s) => ({
-    id: s.id, name: s.name, color: s.color,
-    count: s.bodies.filter((b) => b.kind !== 'node').length,
-    bytes: s.bodies.reduce((n, b) => n + (b.kind === 'app' ? b.memoryBytes ?? 0 : 0), 0),
-  })).filter((p) => p.count)
-  return { boards, host, purposes, homes }
+  const tally = (id: string, name: string, color: string, bodies: Body[]): Purpose => ({ id, name, color, count: bodies.filter((b) => b.kind !== 'node').length, bytes: bodies.reduce((n, b) => n + (b.kind === 'app' ? b.memoryBytes ?? 0 : 0), 0) })
+  const purposes = u.systems.map((s) => tally(s.id, s.name, s.color, s.bodies)).filter((p) => p.count)
+  const groups = lens === 'purpose' ? purposes : sorted.groups.map((g) => tally(g.id, g.name, g.color, all.filter((b) => mine.get(b.id)!.id === g.id))).filter((g) => g.count)
+  return { boards, host, purposes, groups, groupOf: new Map([...mine].map(([id, g]) => [id, g.id])), homes }
 }

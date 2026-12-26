@@ -29,6 +29,7 @@ const schema = z.strictObject({
     nodesRunOn: id.optional(),
     storageHosts: z.record(text, id).default({}),
     ignoreNamespaces: z.array(text).default([]),
+    publicRoutes: z.array(text.regex(/^[^=\s]+=\S*$/, 'Expected annotation=value')).default([]),
     ignoreWorkloads: z.array(text.regex(/^[^/\s]+\/[^/\s]+$/, 'Expected namespace/name')).default([]),
   }).optional(),
   vsphere: z.strictObject({

@@ -8,14 +8,15 @@ import { beats, note } from './pulse.ts'
 import { sameStop, stopsOf, toursOf, type TourMode } from './tour.ts'
 import { news, useSky } from './sky.ts'
 import { impactOf, type Impact } from './impact.ts'
+import type { LensId } from './lens.ts'
 import { groundAspect, layoutBoards, Settled, type Layout } from './layout.ts'
 
 export interface Focus { boardId?: string; bodyId?: string }
 export interface Notice { id: number; bodyId: string; status: Status; text: string }
 /** A tour under way. `turn` counts its steps. */
 export interface Tour { mode: TourMode; at: number; count: number; turn: number; paused: boolean; /** Why it is here. */ note?: string }
-/** A purpose id, or one of the fixed questions. */
-export type Filter = { purpose: string } | 'attention' | 'restarted'
+/** A group of the chosen lens, or one of the fixed questions. */
+export type Filter = { group: string } | 'attention' | 'restarted'
 
 interface State {
   universe?: Universe
@@ -24,6 +25,7 @@ interface State {
   view: Arrangement
   layout?: Layout
   impact?: Impact
+  lens: LensId
   connection: 'connecting' | 'open' | 'lost'
   phase: 'intro' | 'explore'
   focus: Focus
@@ -68,6 +70,7 @@ interface State {
   /** To the next or previous stop. */
   tourStep(by: 1 | -1): void
   step(by: 1 | -1): void
+  colourBy(lens: LensId): void
   set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
@@ -75,7 +78,7 @@ interface State {
 export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && Date.now() - Date.parse(m.lastRestart) < 864e5)
 
 export const matches = (b: Body, f: Filter) =>
-  f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : b.systemId === f.purpose
+  f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : useStore.getState().view.groupOf.get(b.id) === f.group
 
 let known: { universe?: Universe; id?: string; ids: Set<string> } = { ids: new Set() }
 /** What a body needs and what needs it; machines it runs on are not included. */
@@ -115,14 +118,14 @@ let settled = new Settled()
 let shape = groundAspect(innerWidth, innerHeight)
 /** The homelab as it was when the simulation began: new readings must not reshuffle its answer. */
 let frozen: Universe | undefined
-function derive(latest: Universe, simulated: string | undefined) {
+function derive(latest: Universe, simulated: string | undefined, lens: LensId) {
   frozen = simulated ? frozen ?? latest : undefined
   const universe = frozen ?? latest
   const impact = simulated ? impactOf(universe, simulated) : undefined
   const shown = impact
     ? { ...universe, systems: universe.systems.map((s) => ({ ...s, bodies: s.bodies.map((b) => { const h = impact.hits.get(b.id); return h ? { ...b, status: h.status, statusReason: h.reason } : b }) })) }
     : universe
-  const view = arrange(shown, impact)
+  const view = arrange(shown, impact, lens)
   return {
     impact, view,
     bodies: new Map(shown.systems.flatMap((s) => s.bodies.map((b) => [b.id, b] as const))),
@@ -160,7 +163,8 @@ export function reloadMyself() {
 
 export const useStore = create<State>((set, get) => ({
   bodies: new Map(),
-  view: { boards: [], purposes: [], homes: new Map() },
+  view: { boards: [], purposes: [], groups: [], groupOf: new Map(), homes: new Map() },
+  lens: 'purpose',
   connection: 'connecting',
   phase: begunBefore() || ['tour', 'sky'].some((k) => query.has(k)) || query.get('intro') === 'off' ? 'explore' : 'intro',
   focus: {},
@@ -192,7 +196,7 @@ export const useStore = create<State>((set, get) => ({
     }
     if (previous) note(beats(previous, universe))
     if (previous && !impact && get().themeId === 'planets') for (const e of news(previous, universe)) useSky.getState().add(e)
-    const next = derive(universe, impact?.source.id)
+    const next = derive(universe, impact?.source.id, get().lens)
     set({ universe, ...next, connection: 'open', focus: valid(focus, next.view), notices: [...notices, ...changes].slice(-4) })
   },
 
@@ -211,9 +215,13 @@ export const useStore = create<State>((set, get) => ({
     const { universe, travel, focus } = get()
     if (!universe) return
     frozen = undefined
-    set({ ...derive(universe, bodyId), panel: undefined, filter: undefined })
+    set({ ...derive(universe, bodyId, get().lens), panel: undefined, filter: undefined })
     // The answer is spread over the whole table: step back to see it.
     travel(bodyId ? {} : focus)
+  },
+  colourBy(lens) {
+    const { universe, impact } = get()
+    set({ lens, filter: undefined, ...(universe && derive(universe, impact?.source.id, lens)) })
   },
   up() {
     const { focus, travel, panel, impact, simulate, filter, tour } = get()
@@ -292,7 +300,7 @@ function reshape() {
   if (now === shape) return
   shape = now
   settled = new Settled()
-  if (universe) useStore.setState(derive(universe, impact?.source.id))
+  if (universe) useStore.setState(derive(universe, impact?.source.id, useStore.getState().lens))
 }
 
 /** After an update of the server, a page that nobody holds takes the new version. */

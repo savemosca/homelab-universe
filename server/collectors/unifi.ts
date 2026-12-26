@@ -98,6 +98,7 @@ export function mergeUnifi(bodies: Body[], { devices, clients, networks }: Unifi
   for (const b of bodies) {
     const ip = b.kind === 'device' && b.facts.find(f => f.label === 'IP')?.value, c = ip && clients.find(c => c.ip === ip && c.is_wired)
     const at = c && c.sw_mac ? own.get(c.sw_mac) : undefined
+    if (at && at !== b) links.push({ from: b.id, to: at.id, kind: 'depends-on', label: 'Uplink' })
     if (at && c) tell(b, 'Plugged into', `${at.name}${c.sw_port ? `, port ${c.sw_port}` : ''}`)
   }
   return { bodies: added, links }

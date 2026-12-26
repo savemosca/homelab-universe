@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Body } from '../../shared/universe.ts'
 import type { Board } from '../core/arrange.ts'
 import { ago, aside, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
-import type { Impact } from '../core/impact.ts'
+import type { Effect, Impact } from '../core/impact.ts'
+import { lenses } from '../core/lens.ts'
 import { BodyPicture } from './Icon.tsx'
 import { beside, bySize, isBare, restartedToday, useStore, type Filter } from '../core/store.ts'
 import { stay, toursOf, type TourMode } from '../core/tour.ts'
@@ -262,20 +263,23 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
   )
 }
 
-function Meter({ label, ratio, note }: { label: string; ratio: number; note?: string }) {
-  return <div className="meter"><span>{label}</span><span>{note && <small>{note}</small>}{percent(ratio)}</span><i style={{ width: percent(Math.min(1, ratio)) }} data-high={ratio > 0.85} /></div>
+/** `quiet`: nearly full is not a fault. */
+function Meter({ label, ratio, note, quiet }: { label: string; ratio: number; note?: string; quiet?: boolean }) {
+  return <div className="meter"><span>{label}</span><span>{note && <small>{note}</small>}{percent(ratio)}</span><i style={{ width: percent(Math.min(1, ratio)) }} data-high={!quiet && ratio > 0.85} /></div>
 }
 
 function Overview() {
   const { title, sources } = useStore((s) => s.universe)!
-  const { boards, host, purposes } = useStore((s) => s.view)
+  const { boards, host, groups } = useStore((s) => s.view), lens = useStore((s) => s.lens)
   const bodies = useStore((s) => s.bodies)
   const filter = useStore((s) => s.filter)
   const blind = useStore((s) => s.connection === 'lost') || sources.some((s) => !s.ok)
-  const { set, simulate } = useStore.getState()
+  const { set, simulate, colourBy } = useStore.getState()
   const all = [...bodies.values()]
   const nodes = boards.filter((b) => b.capacity && !b.machine?.tainted)
   const free = nodes.reduce((n, b) => n + Math.max(0, b.capacity! - (b.used ?? 0)), 0)
+  // Kubernetes gives out memory by what apps reserve, so this is what a new one would find.
+  const promised = nodes.every((b) => b.machine?.reservedBytes !== undefined) ? nodes.reduce((n, b) => n + Math.max(0, b.capacity! - b.machine!.reservedBytes!), 0) : undefined
   const total = nodes.reduce((n, b) => n + b.capacity!, 0)
   const running = all.filter((b) => b.kind === 'app' && !b.perNode && b.moons.length > 0).length
   const trouble = all.filter(needsAttention).length
@@ -287,12 +291,14 @@ function Overview() {
       <h1>{title}</h1>
       <dl className="stats">
         <div><dd>{running}</dd><dt>apps running{host && ` on ${host.name}`}</dt></div>
-        {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers</dt></div>}
+        {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers{promised !== undefined && promised < free && `, ${bytes(promised)} not reserved`}</dt></div>}
       </dl>
       <p>{trouble ? `${plural(trouble, 'thing')} to look at.` : blind ? 'Some sources are not answering, so this may be out of date.' : 'Everything monitored is healthy.'}</p>
-      <div className="purposes" role="group" aria-label="Highlight by purpose">
+      <div className="lenses" role="radiogroup" aria-label="Colour by">{lenses.map((l) => <button key={l.id} role="radio" aria-checked={l.id === lens} title={l.text} onClick={() => colourBy(l.id)}>{l.name}</button>)}</div>
+      {lens !== 'purpose' && <p className="fine">{lenses.find((l) => l.id === lens)!.text}</p>}
+      <div className="purposes" role="group" aria-label="Highlight a group">
         {trouble > 0 && chip('attention', <><StatusDot status="degraded" /><span className="grow">Needs attention</span><small>{trouble}</small></>)}
-        {purposes.map((p) => <span key={p.id} className="row">{chip({ purpose: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
+        {groups.map((p) => <span key={p.id} className="row">{chip({ group: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
       <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button></div>
@@ -303,7 +309,7 @@ function Overview() {
 
 /** Machines and storage carry others; for the rest the question has no answer here. */
 function WhatIf({ body }: { body: Body }) {
-  const carries = useStore((s) => s.universe!.links.some((l) => l.to === body.id && l.kind !== 'shares-storage'))
+  const carries = useStore((s) => s.universe!.links.some((l) => l.to === body.id && l.kind !== 'shares-storage') || s.universe!.systems.some((x) => x.bodies.some((b) => b.via === body.id)))
   const current = useStore((s) => s.impact?.source.id === body.id)
   if (!carries || body.kind === 'network' || current) return null
   return <button className="button" onClick={() => useStore.getState().simulate(body.id)}>What if it stops?</button>
@@ -349,6 +355,7 @@ function BoardPanel({ board }: { board: Board }) {
       <h1>{machine?.icon && <Icon body={machine} />}{machine?.name ?? board.name}</h1>
       <p>{machine?.status === 'down' ? machine.statusReason : board.tagline}</p>
       {free !== undefined && machine?.status !== 'down' && <Meter label="Memory" ratio={1 - free / board.capacity!} note={`${bytes(free)} free`} />}
+      {machine?.reservedBytes !== undefined && machine.status !== 'down' && <Meter label="Reserved" ratio={machine.reservedBytes / board.capacity!} note={`${bytes(Math.max(0, board.capacity! - machine.reservedBytes))} left to give`} quiet />}
       {machine?.cpuRatio !== undefined && machine.status !== 'down' && <Meter label="CPU" ratio={machine.cpuRatio} />}
       {machine && <div className="actions"><WhatIf body={machine} />{machine.url && <a className="button ghost" href={machine.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>}
       <ul className="list">
@@ -406,7 +413,8 @@ function BodyPanel({ body }: { body: Body }) {
         {row('Uplink', uplink.map((m) => <Place key={m.id} body={m} />), uplink.length)}
         {row('Used by', users.slice(0, 30).map((m) => <Place key={m.id} body={m} />), users.length)}
         {row('Network', networks.map((m) => <Place key={m.id} body={m} />), networks.length)}
-        {row('Address', body.url && new URL(body.url).host, body.url)}
+        {row('Address', body.url && <>{new URL(body.url).host}{body.reach === 'internet' && <span>, open to the internet</span>}</>, body.url)}
+        {row('Reached through', body.via && [get(body.via)].flat().map((m) => <Place key={m.id} body={m} />), body.via)}
         {row('Replicas', `${body.replicas?.ready} of ${body.replicas?.desired} ready`, body.moons.length)}
         {row('Namespace', body.namespace, body.namespace)}
         {row('Created', ago(body.createdAt), body.createdAt)}
@@ -421,29 +429,36 @@ function BodyPanel({ body }: { body: Body }) {
   )
 }
 
+const effects: [Exclude<Effect, 'cut'>, string, string][] = [
+  ['stops', 'Would stop', 'stop'], ['restarts', 'Would restart on another node', 'restart on another node'], ['fewer', 'Would lose a copy and go on', 'go on with fewer copies'],
+  ['address', 'Would go on, but nobody could open them', 'lose their address'], ['misses', 'Would miss something they call', 'miss something they call'],
+]
+
 function Simulation({ impact, compact }: { impact: Impact; compact: boolean }) {
   const { simulate, visit } = useStore.getState()
   const bodies = useStore((s) => s.bodies)
-  const { source, stopped, reduced, moves, notes, hits } = impact
-  const homeless = moves.filter((m) => !m.to)
+  const { source, apps, machines, isolated, moves, notes, hits } = impact
   if (compact) return <section className="simulation compact" role="status"><span>Simulation: {source.name} stopped</span><button className="place" onClick={() => simulate()}>End</button></section>
   // An app whose share disappears keeps running, without its files.
-  const files = stopped.length > 0 && stopped.every((b) => hits.get(b.id)!.reason.startsWith('Its data'))
-  const list = (title: string, apps: Body[]) => apps.length > 0 && (
-    <details open={apps.length <= 40}><summary>{title} ({apps.length})</summary><div className="related">{apps.map((b) => <button key={b.id} className="place" title={hits.get(b.id)?.reason} onClick={() => visit(b.id)}><StatusDot status={bodies.get(b.id)?.status ?? 'down'} />{b.name}</button>)}</div></details>
+  const files = apps.stops.length > 0 && apps.stops.every((b) => hits.get(b.id)!.reason.startsWith('Its data'))
+  const goes = new Map(moves.map((m) => [m.bodyId, m.to]))
+  const list = (title: string, some: Body[]) => some.length > 0 && (
+    <details key={title} open={some.length <= 40}><summary>{title} ({some.length})</summary><div className="related">{some.map((b) => <button key={b.id} className="place" title={hits.get(b.id)?.reason} onClick={() => visit(b.id)}><StatusDot status={bodies.get(b.id)?.status ?? 'down'} />{b.name}{goes.get(b.id) && <small>{bodies.get(goes.get(b.id)!)?.name.split(' ').at(-1)}</small>}</button>)}</div></details>
   )
+  const told = effects.filter(([e]) => apps[e].length).map(([e, , verb], i) => `${i ? apps[e].length : plural(apps[e].length, 'app')} would ${e === 'stops' && files ? 'lose access to files' : verb}`)
+  if (machines.length) told.push(`${plural(machines.length, 'machine or device', 'machines and devices')} would be off`)
+  if (isolated.length) told.push(`${plural(isolated.length, 'machine or device', 'machines and devices')} would be cut off`)
   return (
     <section className="simulation" role="status">
       <h1>If {source.name} stopped</h1>
-      {moves.length > 0
-        ? <h2>{homeless.length ? `${bytes(homeless.reduce((n, m) => n + m.bytes, 0))} of apps would have no room` : `All ${plural(moves.length, 'app')} would find room elsewhere`}</h2>
-        : <h2>{plural(stopped.length, 'app')} would {files ? 'lose access to files' : 'stop'}{reduced.length > 0 && `, ${reduced.length} would lose a copy`}</h2>}
-      {homeless.length > 0 && <p>{homeless.length} of {plural(moves.length, 'app')}, placing the largest first. Another order would leave out others.{stopped.length < homeless.length && ` ${stopped.length} would stop; the rest keep a copy on another node.`}</p>}
+      <h2>{told[0] ?? 'Nothing else would stop'}</h2>
+      {told.length > 1 && <p>{told.slice(1).join('; ')}.</p>}
       {notes.map((n) => <p key={n}>{n}</p>)}
-      {moves.length > 0 && <p className="fine">Estimated on memory in use. Kubernetes also weighs requests, GPUs and node rules.</p>}
+      {moves.length > 0 && <p className="fine">An estimate, placing the largest first, on memory and the rules of each app. Another order would leave out others.</p>}
       <div className="actions"><button className="button" onClick={() => simulate()}>End simulation</button></div>
-      {list(files ? 'Without files' : 'Would stop', stopped)}
-      {list(moves.length ? 'Would restart or keep a copy elsewhere' : 'Would lose a copy', reduced)}
+      {effects.map(([e, title]) => list(e === 'stops' && files ? 'Without files' : title, apps[e]))}
+      {list('Machines and devices off', machines)}
+      {list('Machines and devices cut off', isolated)}
     </section>
   )
 }

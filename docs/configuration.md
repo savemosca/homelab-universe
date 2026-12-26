@@ -13,7 +13,7 @@ Set `title` and an ordered `systems` list. `refreshSeconds` defaults to 15. A re
 
 ## Kubernetes
 
-Omit `kubernetes` for inventory only. Set `enabled: true` to activate the example. The section defaults to enabled and requires `nodesSystem` and `defaultSystem` referencing systems for nodes and unmapped namespaces. `nodesRunOn` names the body (a hypervisor, say) that every node runs on. `storageHosts` maps the server name in SMB or NFS volume paths to a body. Both feed the "Where it runs" view and the failure simulation. Filter discovery with `ignoreNamespaces` and `ignoreWorkloads` (entries like `media/player`).
+Omit `kubernetes` for inventory only. Set `enabled: true` to activate the example. The section defaults to enabled and requires `nodesSystem` and `defaultSystem` referencing systems for nodes and unmapped namespaces. `nodesRunOn` names the body (a hypervisor, say) that every node runs on. `storageHosts` maps the server name in SMB or NFS volume paths to a body. Both feed the "Where it runs" view and the failure simulation. Filter discovery with `ignoreNamespaces` and `ignoreWorkloads` (entries like `media/player`). `publicRoutes` lists the marks (`annotation=value` or `label=value`) that your HTTPRoutes carry when the internet can reach them; the "Reach" colours use it.
 
 Outside Kubernetes, specify a trusted `kubeconfig` path (`~/` expands) and optionally its `context`. Otherwise the selected file's current context applies. There is no implicit kubectl config lookup. With `KUBERNETES_SERVICE_HOST` set, omit both fields to use the mounted ServiceAccount.
 
@@ -48,7 +48,7 @@ unifi: { url: https://unifi.example.lan, system: network, gateway: gateway, secr
 
 - `system` receives the switches, the access points, and every network that the config does not name. A network in the config is
   matched by its `VLAN` fact and `gateway` is the ID of the body that stands for the gateway; both are completed, not repeated.
-- Each device depends on the one it is plugged into, so a simulated failure takes down what is behind it.
+- Each device depends on the one it is plugged into, so a simulated failure cuts off what is behind it. A device of the config that UniFi sees as a wired client hangs from that switch too.
 - Clients are counted, never listed: their names and addresses do not leave the server.
 - The key `api_key` comes from `secret` in OpenBao (see below) or from a file of that name in `credentialsDir`. The certificate must be valid.
 - `site` is `default` unless you have several.

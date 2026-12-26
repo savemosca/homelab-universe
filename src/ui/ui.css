@@ -51,7 +51,9 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
 .signs h3 { margin: 18px 0 10px; font-size: 14px; color: var(--accent); }
 .signs dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 28px; margin: 0; } .signs div { display: grid; grid-template-columns: 46px 1fr; column-gap: 14px; align-content: start; }
 .signs svg { grid-row: 1 / 3; width: 46px; } .signs dt { font-weight: 600; } .signs dd { margin: 1px 0 0; color: var(--dim); font-size: 14px; line-height: 1.4; }
-.purposes { margin-top: 18px; border-top: 1px solid var(--line); } .purposes .row { display: contents; }
+.lenses { display: flex; gap: 0; margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; } .lenses button { flex: 1; min-height: 36px; padding: 0 4px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--dim); font: 500 13px/1 var(--mono); } .lenses button:first-child { border-left: 0; } .lenses [aria-checked='true'] { background: var(--accent); color: var(--on-accent); } @media (hover: hover) { .lenses [aria-checked='false']:hover { background: var(--raise); color: var(--ink); } } @media (pointer: coarse) { .lenses button { min-height: 44px; } }
+.place small { margin-left: 2px; }
+.purposes { margin-top: 12px; border-top: 1px solid var(--line); } .purposes .row { display: contents; }
 .purposes button { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 0 10px 0 6px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; font-weight: 600; font-size: 15px; }
 .purposes button:hover { background: var(--raise); } .purposes [aria-pressed='true'] { background: var(--raise); box-shadow: inset 3px 0 var(--accent); }
 .purposes .n { min-width: 2.2em; text-align: right; } .paint { flex: none; width: 14px; height: 14px; border-radius: 3px; } .hollow { border: 2px solid var(--degraded); } .purposes .dot { margin: 0 3px; }

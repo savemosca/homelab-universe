@@ -36,7 +36,7 @@ export function survey(board: Board, layout: Layout, dead: boolean): Land {
   const total = board.capacity ? taken + size(layout.free.get(board.id)) : taken / SETTLED
   // In small steps, so that coasts stay put while readings waver.
   const share = (area: number) => (total ? Math.max(1, Math.round((area / total) * 300)) / 300 : 0)
-  const claim = (t: Tile): Claim => ({ key: t.key, group: t.body.systemId, share: share(size(layout.tiles.get(t.key))) })
+  const claim = (t: Tile): Claim => ({ key: t.key, group: t.group, share: share(size(layout.tiles.get(t.key))) })
   // What a simulation brings lands on empty ground, and moves nobody.
   const guests = board.capacity ? own.filter((t) => t.guest) : [], residents = own.filter((t) => !guests.includes(t))
   const claims = [...(system ? [{ key: 'system', group: 'system', share: share(system) }] : []), ...residents.map(claim)], late = guests.map(claim)
@@ -163,7 +163,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   const v = new THREE.Vector3(), c = new THREE.Color(), purposes = list.map((x) => (x.tile || dead ? new THREE.Color(x.color) : new THREE.Color(x.color).lerp(v0.set(world.air), 0.5).offsetHSL(0, 0, -0.1)))
   const low = new THREE.Color(world.low), high = new THREE.Color(world.high), bare = world.surface(seed)
   const sea = dead ? undefined : world.sea, beach = new THREE.Color(sea?.beach), bed = new THREE.Color(sea?.color)
-  const purposeOf = (o: number) => list[o].tile?.body.systemId
+  const purposeOf = (o: number) => list[o].tile?.group
   // Steps from the coast: mountains stand inland.
   const inland = new Uint8Array(owner.length)
   let edge = middle.flatMap((_, f) => (owner[f] >= 0 && near[f].some((o) => owner[o] < 0) ? [f] : []))

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Body, Link, Moon, Universe } from '../../shared/universe.ts'
 import { arrange } from './arrange.ts'
-import { impactOf } from './impact.ts'
+import { impactOf, resilience } from './impact.ts'
 import { groundAspect, layoutBoards, ROAD, Settled, streets, treemap, type Rect } from './layout.ts'
 import { layoutSpace, TILT } from './space.ts'
 
@@ -46,21 +46,61 @@ describe('losing a worker', () => {
   it('does not call an app stopped while a copy survives', () => {
     const i = impactOf(make(0), 'w1')!
     expect(i.moves.filter((m) => !m.to).map((m) => m.bodyId)).toEqual(['big', 'small', 'pair'])
-    expect(i.stopped.map((b) => b.id).sort()).toEqual(['big', 'small'])
-    expect(i.reduced.map((b) => b.id)).toEqual(['pair'])
+    expect(i.apps.stops.map((b) => b.id).sort()).toEqual(['big', 'small'])
+    expect(i.apps.fewer.map((b) => b.id)).toEqual(['pair'])
   })
   it('leaves out what does not fit', () => {
     const i = impactOf(make(1), 'w1')!
-    expect(i.stopped.map((b) => b.id)).toEqual(['big'])
+    expect(i.apps.stops.map((b) => b.id)).toEqual(['big'])
     expect(apps(make(1), 'stranded', 'w1')).toEqual(['big'])
-    expect(i.notes.join()).toMatch(/3\.7 GB.*1\.0 GB free/)
+    expect(i.notes.join()).toMatch(/1\.0 GB free/)
+  })
+})
+describe('what a lost node really means', () => {
+  const plan = (w2: Partial<Body>, bodies: Body[], more: Link[] = []): Universe => ({ title: '', mode: 'demo', generatedAt: '', sources: [], links: more,
+    systems: [{ id: 's', name: '', tagline: '', color: '#fff', bodies: [{ ...worker('w1', 4), reservedBytes: 7 * GB }, { ...worker('w2', 2), reservedBytes: 4 * GB, ...w2 }, ...bodies] }] })
+  const app = (id: string, use: number, ask: number, extra: Partial<Body> = {}) => body(id, 'app', { moons: on(use, 'w1').map((m) => ({ ...m, requestBytes: ask * GB })), ...extra })
+  const fate = (u: Universe, id = 'w1') => { const i = impactOf(u, id)!; return Object.fromEntries([...i.hits].filter(([k]) => k !== id).map(([k, h]) => [k, h.effect])) }
+  it('counts what is reserved, not only what is in use', () => {
+    const u = plan({ reservedBytes: 7.5 * GB }, [app('db', 0.2, 1), app('tiny', 0.1, 0.1)])
+    expect(fate(u)).toEqual({ db: 'stops', tiny: 'restarts' })
+    expect(impactOf(u, 'w1')!.moves.find((m) => m.bodyId === 'db')!.why).toBe('reserved')
+    expect(impactOf(u, 'w1')!.notes.join()).toMatch(/6\.0 GB not in use, but only 512 MB not reserved/)
+  })
+  it('sends an app only where it may run', () => {
+    expect(fate(plan({}, [app('gpu', 0.1, 0.1, { hosts: ['w1'] })]))).toEqual({ gpu: 'stops' })
+    expect(fate(plan({ tainted: true }, [app('any', 0.1, 0.1), app('brave', 0.1, 0.1, { hosts: ['w1', 'w2'] })]))).toEqual({ any: 'stops', brave: 'restarts' })
+    expect(impactOf(plan({}, [body('apart', 'app', { spread: true, moons: on(0.1, 'w1', 'w2') })]), 'w1')!.moves[0].why).toBe('spread')
+  })
+  it('lets what depends on an app wait for it, or stop with it', () => {
+    const needs: Link[] = [{ from: 'web', to: 'db', kind: 'depends-on' }], web = body('web', 'app', { moons: on(0.1, 'w2') })
+    expect(fate(plan({}, [app('db', 1, 1), web], needs))).toEqual({ db: 'restarts', web: 'misses' })
+    expect(fate(plan({}, [app('db', 1, 9), web], needs))).toEqual({ db: 'stops', web: 'stops' })
+  })
+  it('does not blame it for what was off or broken before', () => {
+    expect(fate(plan({}, [app('broken', 1, 1, { status: 'down' }), app('sleeping', 1, 1, { status: 'dormant' })]))).toEqual({})
+  })
+  it('knows that apps lose their address with the gateway', () => {
+    expect(fate(plan({}, [app('door', 0.1, 0.1), body('site', 'app', { via: 'door', moons: on(0.1, 'w2') })]), 'door')).toEqual({ site: 'address' })
+  })
+  it('leaves a machine running behind a dead switch, out of reach', () => {
+    const wires: Link[] = [{ from: 'host', to: 'switch', kind: 'depends-on', label: 'Uplink' }, { from: 'w1', to: 'host', kind: 'runs-on' }, { from: 'w2', to: 'host', kind: 'runs-on' }]
+    const i = impactOf(plan({}, [body('switch', 'device'), body('host', 'device'), app('web', 1, 1)], wires), 'switch')!
+    expect([i.isolated.map((b) => b.id), i.machines, i.apps.stops, i.apps.address.map((b) => b.id), i.moves]).toEqual([['host', 'w1', 'w2'], [], [], ['web'], []])
+  })
+  it('sorts by what happens to each app', () => {
+    const u = plan({}, [app('goes', 1, 1), app('stuck', 1, 9), body('two', 'app', { moons: on(0.1, 'w1', 'w2') })])
+    expect(Object.fromEntries(resilience(u))).toEqual({ goes: 'moves', stuck: 'stops', two: 'stays' })
+    const v = arrange(u, undefined, 'spare')
+    expect(v.groups.map((g) => [g.id, g.count])).toEqual([['stays', 1], ['moves', 1], ['stops', 1]])
+    expect(v.groupOf.get('stuck')).toBe('stops')
   })
 })
 it('follows storage, and spares what is outside the host', () => {
   const files = impactOf(make(6), 'files')!
-  expect(files.stopped.map((b) => b.id)).toEqual(['films'])
+  expect(files.apps.stops.map((b) => b.id)).toEqual(['films'])
   const host = impactOf(make(6), 'host')!
-  expect(host.stopped.map((b) => b.id).sort()).toEqual(['big', 'films', 'pair', 'small'])
+  expect(host.apps.stops.map((b) => b.id).sort()).toEqual(['big', 'films', 'pair', 'small'])
   expect(host.moves).toEqual([])
   expect(host.hits.has('nas')).toBe(false)
 })
