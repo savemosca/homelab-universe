@@ -20,7 +20,7 @@ export function TodoList() {
   const shown = all ? todos : todos.filter((t, i) => i < FIRST || t.id === open)
   return (
     <section className="todos" aria-label="To do">
-      <h2>To do <small>{todos.length}</small></h2>
+      <header><h2>To do <small>{todos.length}</small></h2>{todos.length > FIRST && <button className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}</header>
       <ul>{shown.map((t) => (
         <li key={t.id} data-grade={t.grade}>
           <button aria-expanded={t.id === open} onClick={() => setOpen(t.id === open ? undefined : t.id)}><i aria-hidden="true" /><span className="grow">{t.title}</span><small>{{ now: 'now', soon: 'soon', later: 'when you can' }[t.grade]}</small></button>
@@ -30,7 +30,6 @@ export function TodoList() {
           </div>}
         </li>
       ))}</ul>
-      {todos.length > FIRST && <button className="link" onClick={() => setAll(!all)}>{all ? 'Show less' : `Show all ${todos.length}`}</button>}
     </section>
   )
 }

@@ -22,3 +22,8 @@ html[data-crt] .panel-body > * { animation-name: tune; }
 @keyframes tune { 0% { opacity: 0; transform: translateX(-26px) skewX(-14deg); filter: blur(3px); } 45% { opacity: .8; transform: translateX(7px) skewX(5deg); } 60% { opacity: .35; } 100% { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .crt-screen i { display: none; } }
 html[data-crt] .intro-skip { top: max(var(--tube-y), env(safe-area-inset-top)); right: max(var(--tube-x), env(safe-area-inset-right)); }
+/* On a phone the panel reaches the corners of the glass, so what scrolls in it ends above them. */
+@media (max-width: 759px) and (orientation: portrait) {
+  html[data-crt] .ui:not([data-folded='true']) .panel { padding-bottom: 12px; border-bottom: max(calc(1.75vh + 8px), env(safe-area-inset-bottom)) solid transparent; }
+  html[data-crt] .ui[data-tour='true']:not([data-folded='true']) .panel { padding-bottom: 60px; } html[data-crt] .ui[data-past='true']:not([data-folded='true']) .panel { padding-bottom: 130px; }
+}

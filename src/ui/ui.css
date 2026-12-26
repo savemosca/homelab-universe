@@ -217,3 +217,5 @@ html[data-crt] .past { right: var(--tube-x); bottom: var(--tube-y); }
 .since { padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raise); } .since li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; } .since li span { min-width: 0; overflow-wrap: anywhere; } .since li small { flex: none; } .since [data-bad='true'] span { color: var(--down); }
 .plan ol { margin: 8px 0 0; padding-left: 22px; } .plan li { margin: 8px 0; font-size: 15px; line-height: 1.45; } .plan code { display: block; margin-top: 4px; padding: 8px 10px; border-radius: var(--radius); background: var(--raise); font: 13px/1.5 var(--mono); overflow-wrap: anywhere; user-select: all; }
 .past .ends button { min-height: 0; padding: 2px 8px; font-size: 11px; color: inherit; } .past .ends [aria-checked='true'] { color: var(--accent); }
+.todos header { display: flex; align-items: center; justify-content: space-between; min-height: 36px; } .todos header h2 { margin: 0; } .todos header .link { margin: 0; padding: 0 10px; }
+@media (pointer: coarse) { .link { min-height: 44px; } }
