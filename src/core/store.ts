@@ -28,6 +28,8 @@ interface State {
   lens: LensId
   connection: 'connecting' | 'open' | 'lost'
   phase: 'intro' | 'explore'
+  /** The fall through the old computer's screen has begun: from here on, everything is seen on that screen. */
+  through: boolean
   focus: Focus
   hovered?: string
   filter?: Filter
@@ -71,7 +73,7 @@ interface State {
   tourStep(by: 1 | -1): void
   step(by: 1 | -1): void
   colourBy(lens: LensId): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -167,6 +169,7 @@ export const useStore = create<State>((set, get) => ({
   lens: 'purpose',
   connection: 'connecting',
   phase: begunBefore() || ['tour', 'sky'].some((k) => query.has(k)) || query.get('intro') === 'off' ? 'explore' : 'intro',
+  through: false,
   focus: {},
   notices: [],
   themeId: localStorage.getItem('look') ?? 'planets',

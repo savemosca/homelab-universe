@@ -5,6 +5,8 @@ import { attention, plural } from '../../core/format.ts'
 import { reducedMotion, useStore } from '../../core/store.ts'
 import './intro.css'
 
+/** The glass bulges: its lines and reflections end where it does, not at the corners of a box. */
+const GLASS = `polygon(${Array.from({ length: 72 }, (_, i) => { const a = (i / 72) * Math.PI * 2, at = (v: number) => (50 + 49.3 * Math.sign(v) * Math.abs(v) ** (2 / 6.5)).toFixed(1); return `${at(Math.cos(a))}% ${at(Math.sin(a))}%` }).join()})`
 const COMMAND = 'homelab --map'
 
 /** A dark computer on a desk that somebody has to switch on, as browsers allow no sound before that. Then the terminal reads the real homelab and waits for a press of its button, then the glass becomes the window, or the start of a way in. */
@@ -39,7 +41,7 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
   }, [onDone, stage])
   const boot = useRef<Boot>(undefined), leaving = useRef(false)
   const start = useCallback(() => { boot.current ??= new Boot(); boot.current.power(); setStage('desk') }, [])
-  const enter = useCallback(() => { boot.current?.press(); boot.current?.warp(); leaving.current = true; setStage('enter') }, [])
+  const enter = useCallback(() => { boot.current?.press(); boot.current?.warp(); leaving.current = true; useStore.getState().set({ through: true }); setStage('enter') }, [])
   useEffect(() => () => { boot.current?.end(!leaving.current); boot.current = undefined }, [])
   useEffect(() => { if (stage === 'type' && typed) boot.current?.key() }, [stage, typed])
   useEffect(() => { if (stage === 'scan' && shown && shown <= lines.length) boot.current?.line() }, [stage, shown]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -79,7 +81,7 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
           '--dy': covered && zoom < 1.5 ? '0%' : `${(0.5 - y - h / 2) * 100}%` } as React.CSSProperties}
       >
         <img src="/art/macintosh.webp" alt="" />
-        <div className="crt" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} role="status">
+        <div className="crt" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`, '--glass': GLASS } as React.CSSProperties} role="status">
           {stage === 'off' ? <span className="crt-hint">Press to start<i className="caret" /></span> : stage === 'desk' ? (<>
             <svg className="crt-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6" /><ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" /></svg>
             <span className="crt-load" aria-hidden="true"><i /></span>

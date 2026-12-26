@@ -23,7 +23,8 @@ export function App() {
   const crt = useStore((s) => s.crt)
   const set = useStore((s) => s.set)
   const theme = themeById(themeId)
-  const screen = crt && !!theme.Screen
+  const through = useStore((s) => s.through)
+  const screen = crt && !!theme.Screen && (!intro || through)
   useEffect(() => { document.documentElement.toggleAttribute('data-crt', screen) }, [screen])
   const light = useStore((s) => s.light)
   useEffect(() => { document.documentElement.toggleAttribute('data-light', light) }, [light])
@@ -49,7 +50,7 @@ export function App() {
     })
     return () => { live = false }
   }, [theme])
-  const done = useCallback(() => set({ phase: 'explore' }), [set])
+  const done = useCallback(() => set({ phase: 'explore', through: false }), [set])
 
   return (
     <>

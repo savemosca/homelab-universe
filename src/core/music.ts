@@ -337,7 +337,7 @@ export function playMusic(): () => void {
   let ctx: AudioContext | undefined, master: GainNode | undefined, score: Score, timer: ReturnType<typeof setInterval> | undefined
   const moodOf = (s: ReturnType<typeof useStore.getState>): Mood => (s.impact ? 'dark' : s.focus.boardId ? 'near' : 'calm')
   const apply = () => {
-    const { music, volume } = useStore.getState(), on = music && !document.hidden
+    const { music, volume, phase } = useStore.getState(), on = music && !document.hidden && phase !== 'intro'
     if (!ctx) return
     if (on) void ctx.resume()
     master!.gain.cancelScheduledValues(ctx.currentTime)
@@ -377,7 +377,7 @@ export function playMusic(): () => void {
   }
   const off = useStore.subscribe((now, before) => {
     // Only if something was pressed: without that a browser stays silent, and the first press begins.
-    if (now.phase !== before.phase && navigator.userActivation?.hasBeenActive !== false) begin()
+    if (now.phase !== before.phase && navigator.userActivation?.hasBeenActive !== false) { begin(); apply() }
     if (now.music !== before.music || now.volume !== before.volume) { begin(); apply() }
     if (ctx && now.track !== before.track) { change(ctx.currentTime - since > 200 ? 10 : 2.5); if (now.music) tick() }
     if (ctx && now.music && now.impact && now.impact.source.id !== before.impact?.source.id) score.fall()
