@@ -18,6 +18,9 @@
 .crt .bar { display: flex; gap: 1em; align-items: center; }
 .crt .track { flex: 0 0 15em; height: 1em; background: #ffffff14; }
 .crt .track i { display: block; height: 100%; background: #c8ff1f; transition: width .2s; }
+.crt-enter { position: relative; z-index: 1; display: block; margin: 1.3em auto 0; padding: .95em 1.7em; border: .13em solid #c8ff1f; border-radius: .3em; background: #c8ff1f14; color: #c8ff1f; font: inherit; text-shadow: inherit; animation: press-me .5s ease-out, glow 2.2s .5s ease-in-out infinite; }
+.crt-enter:active, .intro[data-stage='enter'] .crt-enter { background: #c8ff1f; color: #0a1024; text-shadow: none; } @media (hover: hover) { .crt-enter:hover { background: #c8ff1f; color: #0a1024; text-shadow: none; } }
+@keyframes press-me { from { opacity: 0; transform: translateY(.6em); } } @keyframes glow { 50% { box-shadow: 0 0 1.4em #c8ff1f59; } }
 .crt-logo { position: absolute; inset: 0; margin: auto; width: 24%; animation: flicker 1.2s steps(3) both; }
 .crt-logo circle { fill: #c8ff1f; } .crt-logo ellipse { fill: none; stroke: #c8ff1f; stroke-width: 1.6; }
 @keyframes flicker { 0% { opacity: 0; } 30% { opacity: .7; } 45% { opacity: .2; } 100% { opacity: 1; } }
@@ -28,8 +31,9 @@
 @media (max-aspect-ratio: 8 / 9) {
   .intro { background: linear-gradient(#04060d, #090605 32%, #170c05 68%, #060302); }
   .intro-desk img { mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent); }
-  .crt { font-size: calc(var(--desk) * .0064); } .crt li { grid-template-columns: 1.4em 12em 1fr; } .crt .track { flex: 1; } .crt .bar { gap: .7em; }
+  .crt-enter { padding: 1.3em 2em; }   .crt { font-size: calc(var(--desk) * .0064); } .crt li { grid-template-columns: 1.4em 12em 1fr; } .crt .track { flex: 1; } .crt .bar { gap: .7em; }
 }
 .intro-skip { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }
 
 .tunnel { position: absolute; inset: 0; width: 100%; height: 100%; }
+.crt-enter:hover .caret, .crt-enter:active .caret { background: currentColor; }

@@ -6,11 +6,11 @@ import './intro.css'
 
 const COMMAND = 'homelab --map'
 
-/** Desk, then the terminal reads the real homelab, then the glass becomes the window, or the start of a way in. */
+/** Desk, then the terminal reads the real homelab and waits for a press of its button, then the glass becomes the window, or the start of a way in. */
 export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: ComponentType<{ onDone: () => void }> }) {
   const universe = useStore((s) => s.universe)
   const connection = useStore((s) => s.connection)
-  const [stage, setStage] = useState<'desk' | 'type' | 'scan' | 'enter'>('desk')
+  const [stage, setStage] = useState<'desk' | 'type' | 'scan' | 'ready' | 'enter'>('desk')
   const [typed, setTyped] = useState(0)
   const [shown, setShown] = useState(0)
 
@@ -42,7 +42,7 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
   }, [stage, typed])
   useEffect(() => {
     if (stage !== 'scan' || !lines.length) return
-    const t = setTimeout(() => (shown <= lines.length ? setShown(shown + 1) : setStage('enter')), shown <= lines.length ? 230 : 700)
+    const t = setTimeout(() => (shown <= lines.length ? setShown(shown + 1) : setStage('ready')), shown <= lines.length ? 230 : 250)
     return () => clearTimeout(t)
   }, [stage, shown, lines])
   useEffect(() => {
@@ -51,10 +51,10 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
     return () => clearTimeout(t)
   }, [stage, onDone, Way])
   useEffect(() => {
-    const skip = (e: KeyboardEvent) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); onDone() } }
+    const skip = (e: KeyboardEvent) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); if (stage === 'ready' && e.key !== 'Escape') setStage('enter'); else onDone() } }
     addEventListener('keydown', skip)
     return () => removeEventListener('keydown', skip)
-  }, [onDone])
+  }, [onDone, stage])
 
   const { x, y, w, h } = desk.screen
   const ratio = desk.width / desk.height
@@ -83,7 +83,7 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
                 <>
                   <p className="bar"><span>mapping your homelab</span><span className="track"><i style={{ width: `${done * 100}%` }} /></span><span>{Math.round(done * 100)}%</span></p>
                   <ul>{lines.slice(0, shown).map(([a, b]) => <li key={a}><b>✓</b> {a}<span>{b}</span></li>)}</ul>
-                  {shown > lines.length && <p>starting <b>{universe.title}</b>…</p>}
+                  {(stage === 'ready' || stage === 'enter') && <button className="crt-enter" onClick={() => setStage('enter')}>{Way ? 'Enter the universe' : 'Enter the homelab'}<i className="caret" /></button>}
                 </>
               )}
             </>
@@ -91,7 +91,7 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
         </div>
       </div>
       {stage === 'enter' && Way && <Way onDone={onDone} />}
-      <button className="button ghost intro-skip" onClick={onDone}>Skip</button>
+      {stage !== 'ready' && <button className="button ghost intro-skip" onClick={onDone}>Skip</button>}
     </div>
   )
 }
