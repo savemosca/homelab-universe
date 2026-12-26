@@ -127,3 +127,14 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 .broad header { position: sticky; top: -18px; z-index: 1; margin: -18px -20px 0; padding: 18px 20px 8px; background: var(--bg); }
+/* Moving about. */
+.moves { display: flex; gap: 6px; margin-bottom: 14px; } .moves button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--dim); font: 500 13px/1 var(--mono); } .moves button:hover { border-color: var(--accent); color: var(--ink); } .moves .out { margin-right: auto; min-width: 0; overflow: hidden; white-space: nowrap; } .moves svg { flex: none; }
+/* In the column of the panel, which makes room: over the scene it would hide names. */
+.tour { position: absolute; z-index: 3; left: max(22px, env(safe-area-inset-left)); bottom: 22px; display: flex; align-items: center; gap: 2px; padding: 5px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font: 500 13px/1.3 var(--mono); overflow: hidden; pointer-events: auto; animation: rise .4s; }
+.tour button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: none; } .tour button:hover { background: var(--raise); color: var(--accent); }
+.tour span { padding: 0 12px; white-space: nowrap; } .tour small { display: block; font-size: 11px; }
+.tour i { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform-origin: left; animation: fill linear both; } @keyframes fill { from { transform: scaleX(0); } }
+html[data-crt] .tour { left: var(--tube-x); bottom: var(--tube-y); }
+.ui[data-tour='true'] .panel { margin-bottom: 64px; }
+.signs .keys > div { display: block; }
+@media (max-width: 759px) { .roomy { display: none; } .ui[data-tour] .tour { left: 50%; bottom: 14px; translate: -50% 0; } .ui[data-tour='true'] .panel { margin-bottom: 0; padding-bottom: 88px; } }

@@ -410,7 +410,7 @@ export function Scene({ theme, look }: { theme: ThemeScene; look?: Look }) {
   return (
     <>
       {ready && (
-        <Canvas className="canvas" events={pointer} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => useStore.getState().travel({})}>
+        <Canvas className="canvas" events={pointer} shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { const s = useStore.getState(); if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
           <Power />
           {'World' in theme ? <theme.World /> : look && <City theme={theme} look={look} />}
         </Canvas>

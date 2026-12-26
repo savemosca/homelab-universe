@@ -170,6 +170,8 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   for (let k = 2; k < 9 && edge.length; k++) edge = edge.flatMap((f) => near[f].filter((o) => owner[o] >= 0 && !inland[o] && (inland[o] = k)))
   const peak = (d: THREE.Vector3, k: number) => Math.min(1, k / 7) * Math.max(0, 1 - Math.abs(fbm(d.x * 3.2 + 5, d.y * 3.2, d.z * 3.2, seed) - 0.5) * 9)
   const relief = (d: THREE.Vector3, k: number) => 1.014 + fbm(d.x * 4 + 3, d.y * 4 + 3, d.z * 4 + 3, seed) * 0.035 + peak(d, k || 9) * 0.055
+  /** Where two countries meet the ground is cut, so that each stands apart even in the colour of its neighbour. */
+  const split = (faces: number[]) => faces.some((f) => owner[f] !== owner[faces[0]])
   // Heights by corner: neighbours must agree, or the ground would tear at the coast.
   const heights = new Float32Array(around.length)
   for (let i = 0; i < p.count; i++) {
@@ -180,11 +182,11 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
     const held = owner[faces[0]] >= 0 && faces.every((f) => owner[f] >= 0)
     if (!held) { heights[id] = bare(v)[0]; continue }
     const from = Math.min(...faces.map((f) => inland[f] || 9)), land = relief(v, from)
-    if (!sea) { heights[id] = Math.max(land, bare(v)[0]); continue }
+    if (!sea) { heights[id] = split(faces) ? Math.max(1.006, land - 0.03) : Math.max(land, bare(v)[0]); continue }
     // A river between two purposes, and lakes well inside large countries.
     const river = faces.some((f) => purposeOf(owner[f]) !== purposeOf(owner[faces[0]]))
     const lake = from > 3 && fbm(v.x * 5 + 9, v.y * 5, v.z * 5, seed + 40) > 0.63 && v.angleTo(list[owner[faces[0]]].at) > 0.13
-    heights[id] = river || lake ? 0.986 : land
+    heights[id] = river || lake ? 0.986 : split(faces) ? Math.max(1.006, land - 0.03) : land
   }
   const height = (f: number) => (heights[corner[f * 3]] + heights[corner[f * 3 + 1]] + heights[corner[f * 3 + 2]]) / 3
   const wet = (f: number) => !!sea && height(f) < 0.994
@@ -194,7 +196,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   // Colour is purpose, so neighbours often share it. No two that touch get the same shade of it.
   const touching = list.map(() => new Set<number>()), tone: number[] = []
   owner.forEach((o, f) => { if (o >= 0) for (const n of near[f]) if (owner[n] >= 0 && owner[n] !== o) touching[o].add(owner[n]) })
-  const tones = [0, 0.13, -0.1, 0.065, -0.05]
+  const tones = [0, 0.17, -0.12, 0.085, -0.06]
   list.forEach((_, i) => { tone[i] = tones.find((t) => ![...touching[i]].some((n) => tone[n] === t)) ?? 0 })
   for (let f = 0; f < owner.length; f++) {
     const o = owner[f], d = middle[f], shade = (hash(`${f}`) % 100) / 100 - 0.5
@@ -320,13 +322,13 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   return merged
 }
 
-/** Darkens the sea and every country that is not lit. */
-export function light(planet: THREE.BufferGeometry, lit: (country: number) => boolean) {
+/** Darkens the sea and every country that is not lit: 1 is its own colour. */
+export function light(planet: THREE.BufferGeometry, lit: (country: number) => number) {
   const { owners, base } = planet.userData as { owners: number[]; base: Float32Array }
   const color = planet.getAttribute('color') as THREE.BufferAttribute, known = new Map<number, number>()
   owners.forEach((n, i) => {
     let k = known.get(n)
-    if (k === undefined) known.set(n, (k = lit(n) ? 1 : 0.2))
+    if (k === undefined) known.set(n, (k = lit(n)))
     color.setXYZ(i, base[i * 3] * k, base[i * 3 + 1] * k, base[i * 3 + 2] * k)
   })
   color.needsUpdate = true

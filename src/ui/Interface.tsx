@@ -5,7 +5,8 @@ import type { Body } from '../../shared/universe.ts'
 import type { Board } from '../core/arrange.ts'
 import { ago, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Impact } from '../core/impact.ts'
-import { bySize, restartedToday, useStore, type Filter } from '../core/store.ts'
+import { beside, bySize, restartedToday, useStore, type Filter } from '../core/store.ts'
+import { stay, tours, type TourMode } from '../core/tour.ts'
 import { themeById, themes } from '../themes/index.ts'
 import type { LegendGroup } from '../themes/types.ts'
 import type { Theme } from '../themes/types.ts'
@@ -31,6 +32,7 @@ export function Interface({ theme }: { theme: Theme }) {
   const body = useStore((s) => (s.focus.bodyId ? s.bodies.get(s.focus.bodyId) : undefined))
   const impact = useStore((s) => s.impact)
   const panel = useStore((s) => s.panel)
+  const tour = useStore((s) => s.tour)
 
   useEffect(() => {
     let typed: string[] = []
@@ -38,38 +40,111 @@ export function Interface({ theme }: { theme: Theme }) {
       const s = useStore.getState()
       typed = [...typed, e.key].slice(-10)
       if (typed.join() === 'ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight,b,a') useSky.getState().add({ kind: 'shower', text: 'Thirty lives. Use them well.' })
-      const typing = e.target instanceof HTMLInputElement
+      const typing = e.target instanceof HTMLInputElement, steer = s.tour ? s.tourStep : s.step
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); s.set({ panel: 'search' }) }
       else if (e.key === 'Escape') s.up()
       else if (typing || s.panel || e.metaKey || e.ctrlKey || e.altKey) return
       else if (e.key === 'l' || e.key === '?') s.set({ panel: 'legend' })
       else if (e.key === 'f') toggleFull()
+      else if (e.key === 't') s.set({ panel: 'tour' })
+      else if (e.key === ' ' && s.tour && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); s.pauseTour(!s.tour.paused) }
       else if (e.key === 'm') s.set({ music: !s.music })
-      else if (e.key === 'ArrowRight') s.step(1)
-      else if (e.key === 'ArrowLeft') s.step(-1)
+      else if (e.key === 'ArrowRight') steer(1)
+      else if (e.key === 'ArrowLeft') steer(-1)
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
   }, [])
 
+  // `?tour=worlds` starts one by itself, for a screen on the wall.
+  useEffect(() => {
+    if (!universe || begun) return
+    begun = true
+    if (tours.some((t) => t.id === asked)) useStore.getState().startTour(asked!)
+  }, [universe])
+
   if (!universe) {
     return <main className="waiting"><h1>{connection === 'lost' ? 'The server is not answering' : 'Reading the homelab'}</h1><p>{connection === 'lost' ? 'Trying again on its own.' : 'The first reading takes a few seconds.'}</p></main>
   }
   return (
-    <div className="ui">
+    <div className="ui" data-tour={!!tour}>
       <TopBar board={board} body={body} />
       <main className="panel">
         {impact && <Simulation impact={impact} compact={!!board || !!host} />}
+        {(board || host) && <Moves up={body && board ? board.name : universe.title} />}
         <div className="panel-body" key={bodyId ?? boardId ?? 'all'}>
           {body ? <BodyPanel body={body} /> : board ? <BoardPanel board={board} /> : host ? <HostPanel host={host} /> : !impact && <Overview />}
         </div>
       </main>
       <Notices />
       <SkyNote />
+      {tour && <TourBar />}
       {panel === 'search' && <Search />}
       {panel === 'legend' && <Legend groups={theme.legend} />}
+      {panel === 'tour' && <TourMenu />}
       {panel === 'themes' && <Themes current={theme.id} />}
     </div>
+  )
+}
+
+const Path = ({ d }: { d: string }) => <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="1.7" /></svg>
+const back = 'M10 3L5 8l5 5', on = 'M6 3l5 5-5 5'
+
+/** Out of here, and on to what is beside it. */
+function Moves({ up }: { up: string }) {
+  const view = useStore((s) => s.view), focus = useStore((s) => s.focus), { travel } = useStore.getState()
+  const go = (by: 1 | -1) => {
+    const next = beside({ view, focus }, by)
+    return next && <button aria-label={`${by > 0 ? 'Next' : 'Previous'}: ${next.name}`} title={`${next.name} (${by > 0 ? '→' : '←'})`} onClick={() => travel(next.focus)}><Path d={by > 0 ? on : back} /></button>
+  }
+  return <nav className="moves" aria-label="Move"><button className="out" title="Esc, or a click on empty space" onClick={() => travel(focus.bodyId ? { boardId: focus.boardId } : {})}><Path d={back} />{up}</button>{go(-1)}{go(1)}</nav>
+}
+
+function TourMenu() {
+  const { startTour } = useStore.getState()
+  return (
+    <Sheet title="Tour">
+      {tours.map((t) => <button key={t.id} className="option" onClick={() => startTour(t.id)}><span className="grow">{t.name}<small>{t.text}</small></span><small>{t.loop ? 'repeats' : 'ends'}</small></button>)}
+    </Sheet>
+  )
+}
+
+const asked = new URLSearchParams(location.search).get('tour') as TourMode | null
+let begun = false
+
+function TourBar() {
+  const tour = useStore((s) => s.tour)!, focus = useStore((s) => s.focus), busy = useStore((s) => !!s.panel)
+  const { tourStep, pauseTour, endTour } = useStore.getState()
+  const seconds = stay(focus), still = tour.paused || busy, { name, loop } = tours.find((t) => t.id === tour.mode)!
+  useEffect(() => {
+    if (still) return
+    const t = setTimeout(() => tourStep(1), seconds * 1000)
+    return () => clearTimeout(t)
+  }, [tour.turn, still, seconds, tourStep])
+  // Whoever takes hold of the scene wants to look around.
+  useEffect(() => {
+    const hold = (e: PointerEvent) => { if (e.target instanceof HTMLCanvasElement) pauseTour(true) }
+    addEventListener('pointerdown', hold, true)
+    return () => removeEventListener('pointerdown', hold, true)
+  }, [pauseTour])
+  // On a wall the screen stays on.
+  useEffect(() => {
+    if (tour.paused || !('wakeLock' in navigator)) return
+    let lock: WakeLockSentinel | undefined, over = false
+    const take = () => { if (!document.hidden) void navigator.wakeLock.request('screen').then((l) => { if (over) void l.release(); else lock = l }, () => {}) }
+    take()
+    document.addEventListener('visibilitychange', take)
+    return () => { over = true; document.removeEventListener('visibilitychange', take); void lock?.release() }
+  }, [tour.paused])
+  return (
+    <section className="tour" aria-label="Tour">
+      <button aria-label="Previous stop" onClick={() => tourStep(-1)}><Path d={back} /></button>
+      <button aria-label={tour.paused ? 'Go on' : 'Pause'} title="Space" onClick={() => pauseTour(!tour.paused)}><Path d={tour.paused ? 'M5 3l7 5-7 5z' : 'M5.500 3v10M10.500 3v10'} /></button>
+      <button aria-label="Next stop" onClick={() => tourStep(1)}><Path d={on} /></button>
+      <span>{name}<small>{tour.at + 1} of {tour.count}{loop && ', repeats'}</small></span>
+      <button aria-label="End the tour" title="Esc" onClick={endTour}><Path d="M3 3l10 10M13 3L3 13" /></button>
+      {!still && <i key={`${tour.turn}/${seconds}`} style={{ animationDuration: `${seconds}s` }} />}
+    </section>
   )
 }
 
@@ -110,6 +185,7 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
         )}
         <button className="chip" onClick={() => set({ music: !music })} aria-label="Music" aria-pressed={music}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={music ? 'M2 6h3l4-3.500v11L5 10H2zM11 5.500a3.500 3.500 0 0 1 0 5M12.800 3.500a6.300 6.300 0 0 1 0 9' : 'M2 6h3l4-3.500v11L5 10H2zM11.500 6l4 4M15.500 6l-4 4'} fill="none" stroke="currentColor" strokeWidth="1.5" /></svg></button>
         <button className="chip" onClick={() => set({ panel: 'search' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
+        <button className="chip roomy" onClick={() => set({ panel: 'tour' })} aria-label="Tour" title="Tour (T)"><Path d="M4 2.500l9 5.500-9 5.500z" /><span className="wide">Tour</span></button>
         <button className="chip" onClick={() => set({ panel: 'legend' })} aria-label="Legend"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.500 3.500h2M1.500 8h2M1.500 12.500h2M6.500 3.500h8M6.500 8h8M6.500 12.500h8" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Legend</span></button>
         <button className="chip" onClick={() => set({ panel: 'themes' })} aria-label="Appearance"><span className="wide">Appearance</span><i className="swatch" aria-hidden="true" /></button>
         <FullScreen />
@@ -151,7 +227,7 @@ function Overview() {
         {purposes.map((p) => <span key={p.id} className="row">{chip({ purpose: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
-      {host && <div className="actions"><button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button></div>}
+      <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button></div>
     </>
   )
 }
@@ -310,9 +386,20 @@ function Switch({ label, note, on, set }: { label: string; note: string; on: boo
   return <button role="switch" aria-checked={on} className="option" onClick={() => set(!on)}><span className="grow">{label}<small>{note}</small></span><i className="switch" /></button>
 }
 
+const moves = [
+  ['Click', 'Opens a machine, then an app on it.'],
+  ['Click on empty space, or Esc', 'One step out: from the app to its machine, from the machine to everything.'],
+  ['← and →', 'The next app on the same machine, or the next machine.'],
+  ['Drag', 'Turns the chosen planet, or moves the view.'],
+  ['/', 'Finds anything by name, address or status.'],
+  ['T, then Space', 'Starts a tour; pauses it.'],
+  ['F and M', 'Full screen; music.'],
+]
+
 function Legend({ groups }: { groups: LegendGroup[] }) {
   return (
     <Sheet title="Legend" wide>
+      <section className="signs"><h3>Getting around</h3><dl className="keys">{moves.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
       {groups.map((g) => (
         <section className="signs" key={g.title}>
           <h3>{g.title}</h3>

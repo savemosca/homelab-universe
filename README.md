@@ -58,6 +58,10 @@ real meteor showers. Add `?sky=comet` (or `nova`, `alignment`, `probe`, `shower`
 
 All of this is in the app as well, behind the **Legend** button or the `L` key. `F` is full screen, `M` music, `/` search.
 
+**Moving.** A click goes in, a click on empty space or `Esc` goes one step out, and the arrow keys go to the next app or machine. **Tour** (`T`) moves
+by itself: one tour ends, and four repeat, by machine, by largest app, along the cables, or keeping watch on what needs attention. For a screen
+on the wall, open the page with `?tour=grand`, `worlds`, `apps`, `links` or `watch`.
+
 A few things are not in the legend. They are yours to find.
 
 Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are

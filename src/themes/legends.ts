@@ -16,7 +16,7 @@ export const planets: LegendGroup[] = [
     { name: 'Bands around Networks', text: 'One for each network.', art: [[disc(20, 12, 6), '#4aa8e0'], ['M4 15a17 5 -14 1 0 32-7', white, 1.8]] },
   ] },
   { title: 'Land', signs: [
-    { name: 'Country', text: 'An app, as large as the memory it uses. Its colour is its purpose, as in the list on the main page; neighbours of one purpose differ in shade.', art: [['M7 6l8-3 9 2 5 6-4 8-9 3-8-3-3-7z', gold], ['M26 5l7 3 1 8-6 4-4-1 4-8z', violet]] },
+    { name: 'Country', text: 'An app, as large as the memory it uses. Its colour is its purpose, as in the list on the main page; neighbours of one purpose differ in shade, with a dark cut between them. Point at one to see how far it goes.', art: [['M7 6l8-3 9 2 5 6-4 8-9 3-8-3-3-7z', gold], ['M26 5l7 3 1 8-6 4-4-1 4-8z', violet]] },
     { name: 'Empty ground', text: 'Free memory. Its landscape only sets one machine apart from another.', art: [['M2 15q6-7 12-2t12-1 12 1v8H2z', green]] },
     { name: 'Water', text: 'Scenery: seas on free ground, lakes in large countries, and rivers between apps of different purpose.', art: [['M3 9q4-4 8.500 0t8.500 0 8.500 0 8.500 0M3 16q4-4 8.500 0t8.500 0 8.500 0 8.500 0', blue, 2.4]] },
     { name: 'Grey land with towers', text: 'Memory used by the system and by the agents on every node.', art: [['M3 17h34v4H3z', grey], ['M9 6h5v11H9zM18 9h5v8h-5zM27 4h5v13h-5z', white]] },

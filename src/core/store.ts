@@ -3,12 +3,15 @@ import type { Body, Status, Universe } from '../../shared/universe.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
 import { needsAttention, statusLabel } from './format.ts'
 import { beats, note } from './pulse.ts'
+import { sameStop, stopsOf, tours, type TourMode } from './tour.ts'
 import { news, useSky } from './sky.ts'
 import { impactOf, type Impact } from './impact.ts'
 import { groundAspect, layoutBoards, Settled, type Layout } from './layout.ts'
 
 export interface Focus { boardId?: string; bodyId?: string }
 export interface Notice { id: number; bodyId: string; status: Status; text: string }
+/** A tour under way. `turn` counts its steps. */
+export interface Tour { mode: TourMode; at: number; count: number; turn: number; paused: boolean }
 /** A purpose id, or one of the fixed questions. */
 export type Filter = { purpose: string } | 'attention' | 'restarted'
 
@@ -24,7 +27,8 @@ interface State {
   focus: Focus
   hovered?: string
   filter?: Filter
-  panel?: 'search' | 'themes' | 'legend'
+  panel?: 'search' | 'themes' | 'legend' | 'tour'
+  tour?: Tour
   notices: Notice[]
   themeId: string
   crt: boolean
@@ -36,12 +40,18 @@ interface State {
   /** Counts requests to go somewhere: asking for the current place again brings the view back to it. */
   recentre: number
   receive(u: Universe): void
-  travel(focus: Focus): void
+  /** Ends a tour, unless the tour itself asks. */
+  travel(focus: Focus, byTour?: boolean): void
   /** Go to a body wherever it is. */
   visit(bodyId: string): void
   /** Pretend that a body stops; no argument ends it. */
   simulate(bodyId?: string): void
   up(): void
+  startTour(mode: TourMode): void
+  endTour(): void
+  pauseTour(paused: boolean): void
+  /** To the next or previous stop. */
+  tourStep(by: 1 | -1): void
   step(by: 1 | -1): void
   set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
@@ -105,13 +115,28 @@ function derive(latest: Universe, simulated: string | undefined) {
   }
 }
 
+/** What the arrows lead to: the next app here, or the next machine. */
+export function beside({ view: { boards }, focus }: { view: Arrangement; focus: Focus }, by: 1 | -1): { name: string; focus: Focus } | undefined {
+  if (!boards.length) return
+  const i = boards.findIndex((b) => b.id === focus.boardId)
+  if (!focus.bodyId || i < 0) {
+    const b = boards[i < 0 ? (by > 0 ? 0 : boards.length - 1) : (i + by + boards.length) % boards.length]
+    return { name: b.name, focus: { boardId: b.id } }
+  }
+  const list = bySize(boards[i]), t = list[(list.findIndex((t) => t.body.id === focus.bodyId) + by + list.length) % list.length]
+  return t && { name: t.body.name, focus: { boardId: boards[i].id, bodyId: t.body.id } }
+}
+
+const stopsNow = ({ view, universe, bodies }: State, mode: TourMode) =>
+  universe ? stopsOf(mode, view, universe, (id) => { const b = bodies.get(id); return !!b && restartedToday(b) }) : []
+
 let noticeId = 0
 
 export const useStore = create<State>((set, get) => ({
   bodies: new Map(),
   view: { boards: [], purposes: [], homes: new Map() },
   connection: 'connecting',
-  phase: sessionStorage.getItem('introSeen') ? 'explore' : 'intro',
+  phase: sessionStorage.getItem('introSeen') || new URLSearchParams(location.search).has('tour') ? 'explore' : 'intro',
   focus: {},
   notices: [],
   themeId: localStorage.getItem('look') ?? 'planets',
@@ -139,10 +164,11 @@ export const useStore = create<State>((set, get) => ({
     set({ universe, ...next, connection: 'open', focus: valid(previous ? focus : parseHash(), next.view), notices: [...notices, ...changes].slice(-4) })
   },
 
-  travel(next) {
+  travel(next, byTour) {
     const focus = valid(next, get().view)
-    set({ focus, panel: undefined, hovered: undefined, filter: undefined, recentre: get().recentre + 1 })
-    if (location.hash !== toHash(focus)) history.pushState(null, '', toHash(focus))
+    set({ focus, ...(byTour ? {} : { tour: undefined }), panel: undefined, hovered: undefined, filter: undefined, recentre: get().recentre + 1 })
+    // A tour is one entry in the history, however long it lasts.
+    if (location.hash !== toHash(focus)) history[byTour ? 'replaceState' : 'pushState'](null, '', toHash(focus))
   },
   visit(bodyId) {
     const { view, travel, focus } = get()
@@ -158,20 +184,41 @@ export const useStore = create<State>((set, get) => ({
     travel(bodyId ? {} : focus)
   },
   up() {
-    const { focus, travel, panel, impact, simulate, filter } = get()
-    if (panel) set({ panel: undefined })
+    const { focus, travel, panel, impact, simulate, filter, tour } = get()
+    if (tour && !panel) set({ tour: undefined })
+    else if (panel) set({ panel: undefined })
     else if (filter) set({ filter: undefined })
     else if (!focus.boardId && impact) simulate()
     else travel(focus.bodyId ? { boardId: focus.boardId } : {})
   },
   step(by) {
-    const { view: { boards }, focus, travel } = get()
-    if (!boards.length) return
-    const i = boards.findIndex((b) => b.id === focus.boardId)
-    if (!focus.bodyId) return travel({ boardId: boards[i < 0 ? (by > 0 ? 0 : boards.length - 1) : (i + by + boards.length) % boards.length].id })
-    const list = bySize(boards[i])
-    const next = list[(list.findIndex((t) => t.body.id === focus.bodyId) + by + list.length) % list.length]
-    if (next) travel({ boardId: boards[i].id, bodyId: next.body.id })
+    const next = beside(get(), by)
+    if (next) get().travel(next.focus)
+  },
+  startTour(mode) {
+    const { impact, simulate, travel, focus } = get()
+    if (impact) simulate()
+    // The place it left from stays in the history.
+    if (location.hash !== toHash(focus)) history.replaceState(null, '', toHash(focus))
+    history.pushState(null, '', toHash({}))
+    const stops = stopsNow(get(), mode)
+    if (!stops.length) return
+    set({ tour: { mode, at: 0, count: stops.length, turn: 0, paused: false } })
+    travel(stops[0], true)
+  },
+  endTour: () => set({ tour: undefined }),
+  pauseTour: (paused) => { const { tour } = get(); if (tour && tour.paused !== paused) set({ tour: { ...tour, paused } }) },
+  tourStep(by) {
+    const { tour, focus, travel } = get()
+    if (!tour) return
+    const stops = stopsNow(get(), tour.mode), loop = tours.find((t) => t.id === tour.mode)!.loop
+    // The homelab may have changed since the last stop.
+    const here = sameStop(stops[tour.at], focus) ? tour.at : stops.findIndex((s) => sameStop(s, focus))
+    const to = here < 0 ? Math.min(tour.at, stops.length - 1) : here + by
+    if (!stops.length || (!loop && to >= stops.length)) return set({ tour: undefined })
+    const at = loop ? (to + stops.length) % stops.length : Math.max(0, to)
+    set({ tour: { ...tour, at, count: stops.length, turn: tour.turn + 1 } })
+    travel(stops[at], true)
   },
   set(partial) {
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
@@ -185,7 +232,7 @@ export const useStore = create<State>((set, get) => ({
   dismiss: (id) => set({ notices: get().notices.filter((n) => n.id !== id) }),
 }))
 
-window.addEventListener('popstate', () => useStore.setState({ focus: valid(parseHash(), useStore.getState().view), panel: undefined, filter: undefined }))
+window.addEventListener('popstate', () => useStore.setState({ focus: valid(parseHash(), useStore.getState().view), tour: undefined, panel: undefined, filter: undefined }))
 // A window of another shape gets the islands arranged for it.
 addEventListener('resize', () => {
   const { universe, impact } = useStore.getState(), now = groundAspect(innerWidth, innerHeight)

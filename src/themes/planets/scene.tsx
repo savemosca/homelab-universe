@@ -256,7 +256,9 @@ function Planet({ board, at, land, world, order }: { board: Board; at: Place; la
   })
   const all = !filter && !chosen, picked = lit.join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => light(geometry, (n) => all || !!lit[n]), [geometry, all, picked])
+  // The country under the pointer stands out, to its very borders.
+  const pointed = focused && hot ? list.findIndex((c) => c.tile?.key === hot.key) : -1
+  useEffect(() => light(geometry, (n) => (n === pointed && n >= 0 ? 1.35 : (all || lit[n] ? 1 : 0.2) * (pointed >= 0 && n >= 0 ? 0.55 : 1))), [geometry, all, picked, pointed])
   const air = useDispose(useMemo(airMaterial, []))
   // From afar trees and houses are only specks.
   useEffect(() => { geometry.setDrawRange(0, focused ? Infinity : geometry.userData.bare) }, [geometry, focused])
