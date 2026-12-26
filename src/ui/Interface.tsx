@@ -43,6 +43,7 @@ export function Interface({ theme }: { theme: Theme }) {
       else if (e.key === 'Escape') s.up()
       else if (typing || s.panel || e.metaKey || e.ctrlKey || e.altKey) return
       else if (e.key === 'l' || e.key === '?') s.set({ panel: 'legend' })
+      else if (e.key === 'f') toggleFull()
       else if (e.key === 'm') s.set({ music: !s.music })
       else if (e.key === 'ArrowRight') s.step(1)
       else if (e.key === 'ArrowLeft') s.step(-1)
@@ -72,6 +73,19 @@ export function Interface({ theme }: { theme: Theme }) {
   )
 }
 
+const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
+/** Not on iPhones, which allow it for films only. */
+function FullScreen() {
+  const [on, setOn] = useState(!!document.fullscreenElement)
+  useEffect(() => {
+    const look = () => setOn(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', look)
+    return () => document.removeEventListener('fullscreenchange', look)
+  }, [])
+  if (!document.fullscreenEnabled) return null
+  return <button className="chip" onClick={toggleFull} aria-label="Full screen" aria-pressed={on} title="Full screen (F)"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d={on ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'} fill="none" stroke="currentColor" strokeWidth="1.7" /></svg></button>
+}
+
 function TopBar({ board, body }: { board?: Board; body?: Body }) {
   const { title, mode, sources, generatedAt } = useStore((s) => s.universe)!
   const host = useStore((s) => s.view.host)
@@ -98,6 +112,7 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
         <button className="chip" onClick={() => set({ panel: 'search' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
         <button className="chip" onClick={() => set({ panel: 'legend' })} aria-label="Legend"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.500 3.500h2M1.500 8h2M1.500 12.500h2M6.500 3.500h8M6.500 8h8M6.500 12.500h8" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Legend</span></button>
         <button className="chip" onClick={() => set({ panel: 'themes' })} aria-label="Appearance"><span className="wide">Appearance</span><i className="swatch" aria-hidden="true" /></button>
+        <FullScreen />
       </div>
     </header>
   )

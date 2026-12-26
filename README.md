@@ -56,7 +56,7 @@ The sky has events of its own. Some mean something:
 Others are only for those who stay a while: an old probe on its way out, a shooting star, and many of them on the nights of the
 real meteor showers. Add `?sky=comet` (or `nova`, `alignment`, `probe`, `shower`) to the address to see one now.
 
-All of this is in the app as well, behind the **Legend** button or the `L` key.
+All of this is in the app as well, behind the **Legend** button or the `L` key. `F` is full screen, `M` music, `/` search.
 
 A few things are not in the legend. They are yours to find.
 
