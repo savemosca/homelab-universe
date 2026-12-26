@@ -5,7 +5,7 @@ import type { Layout, Rect } from '../../core/layout.ts'
 import { fbm, hash, seeded } from '../../core/random.ts'
 import { grid, settle, type Claim } from './territory.ts'
 import { landmarksOf, type Landmark } from './landmarks.ts'
-import { afloat, type Egg, type Plant, type Wild, type World } from './worlds.ts'
+import { afloat, airborne, type Egg, type Plant, type Wild, type World } from './worlds.ts'
 
 export interface Country {
   key: string
@@ -188,6 +188,9 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   }
   const height = (f: number) => (heights[corner[f * 3]] + heights[corner[f * 3 + 1]] + heights[corner[f * 3 + 2]]) / 3
   const wet = (f: number) => !!sea && height(f) < 0.994
+  /** Dry to its last corner, and so are its neighbours: what stands there does not hang over the water. */
+  const above = (f: number) => !sea || [0, 1, 2].every((k) => heights[corner[f * 3 + k]] >= 1.003)
+  const firm = (f: number) => above(f) && near[f].every(above)
   // Colour is purpose, so neighbours often share it. No two that touch get the same shade of it.
   const touching = list.map(() => new Set<number>()), tone: number[] = []
   owner.forEach((o, f) => { if (o >= 0) for (const n of near[f]) if (owner[n] >= 0 && owner[n] !== o) touching[o].add(owner[n]) })
@@ -220,7 +223,9 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   for (const o of owner) owners.push(o, o, o)
   const parts: THREE.BufferGeometry[] = [g]
   const up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), spin = new THREE.Quaternion(), roof = new THREE.Color()
+  const stood: { kind: Prop; low: number; owned: boolean }[] = []
   const stand = (f: number, kind: Prop, green: string, size: number) => {
+    stood.push({ kind, low: Math.min(...[0, 1, 2].map((k) => heights[corner[f * 3 + k]])), owned: owner[f] >= 0 })
     // On the ground as it was built, which may be a slope.
     v.x = wet(f) ? 1.002 : height(f)
     q.setFromUnitVectors(up, middle[f]).multiply(spin.setFromAxisAngle(up, random() * 6.28))
@@ -244,8 +249,9 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   }
   const lift = (f: number) => middle[f].clone().multiplyScalar(Math.max(1, ...[0, 1, 2].map((k) => heights[corner[f * 3 + k]])) + 0.012)
   const faces: number[][] = list.map(() => []), empty: number[] = []
-  owner.forEach((o, f) => { if (o < 0) empty.push(f); else if (!wet(f) && near[f].every((n) => owner[n] === o)) faces[o].push(f) })
-  const water = middle.flatMap((_, f) => (wet(f) && near[f].every(wet) ? [f] : [])), dry = empty.filter((f) => !wet(f)), busy: THREE.Vector3[] = []
+  owner.forEach((o, f) => { if (o < 0) empty.push(f); else if (firm(f) && near[f].every((n) => owner[n] === o)) faces[o].push(f) })
+  const water = middle.flatMap((_, f) => (wet(f) && near[f].every(wet) ? [f] : [])), dry = world.gaseous ? [] : empty.filter(firm), sky = empty.filter((f) => !wet(f)), busy: THREE.Vector3[] = []
+  const roomFor = (kind: string) => (afloat.has(kind) ? water : airborne.has(kind) ? sky : dry)
   const beacons: THREE.Vector3[] = [], sails: Mover[] = [], ways: Road[] = []
   // First what is seen from afar as well: landmarks, roads, and the sights of an empty land.
   list.forEach((x, i) => {
@@ -276,7 +282,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
     for (let k = xyz.length / 3; k--;) owners.push(from)
   }
   if (!dead) for (const [kind, count, size] of world.sights) {
-    const float = afloat.has(kind), room = float ? water : dry, seen = Math.sqrt(room.length / owner.length)
+    const room = roomFor(kind), seen = Math.sqrt(room.length / owner.length)
     for (let n = Math.ceil(count * seen * 2.1), tries = n * 6; n > 0 && tries-- && room.length;) {
       const f = room[Math.floor(random() * room.length)]
       if (busy.some((b) => b.angleTo(middle[f]) < size * 1.3)) continue
@@ -287,7 +293,9 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   }
   if (!dead) for (const [kind, size] of [[world.egg, 0.085], [festive(new Date()) ? 'fir' : undefined, 0.13]] as const) {
     if (!kind) continue
-    const room = (afloat.has(kind) ? water : dry).filter((f) => busy.every((b) => b.angleTo(middle[f]) > 0.16)), f = room[Math.floor(random() * room.length)]
+    // Without free ground, in the largest country that has some.
+    const free = roomFor(kind), land = free.length || afloat.has(kind) ? free : faces.reduce((a, b) => (b.length > a.length ? b : a), [])
+    const room = land.filter((f) => busy.every((b) => b.angleTo(middle[f]) > 0.16)), f = room[Math.floor(random() * room.length)]
     if (f !== undefined) { busy.push(middle[f]); stand(f, kind, '#ffffff', size) }
   }
   const far = parts.reduce((n, x) => n + x.getAttribute('position').count, 0)
@@ -308,7 +316,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   }
   const merged = mergeGeometries(parts)!
   for (const x of parts) x.dispose()
-  merged.userData = { bare: far, beacons, sails, roads: ways, deep: water.map((f) => middle[f]), owners, base: (merged.getAttribute('color').array as Float32Array).slice() }
+  merged.userData = { stood, bare: far, beacons, sails, roads: ways, deep: water.map((f) => middle[f]), owners, base: (merged.getAttribute('color').array as Float32Array).slice() }
   return merged
 }
 

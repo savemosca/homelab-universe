@@ -10,6 +10,9 @@ export type Plant = 'pine' | 'tree' | 'crystal' | 'spike' | 'mushroom' | 'rock' 
 /** These need water under them; everything else needs ground. */
 export const afloat: ReadonlySet<string> = new Set<Wild | Egg>(['duck', 'boat', 'ship', 'buoy', 'whale', 'coral', 'hut', 'lily', 'iceberg', 'raft'])
 
+/** These hang in the air, and need no ground. */
+export const airborne: ReadonlySet<string> = new Set<Wild | Egg>(['airship', 'balloon', 'jelly', 'shard', 'teapot'])
+
 /** What a planet looks like where nobody lives. Countries keep the colour of their purpose on all of them. */
 export interface World {
   low: string
@@ -25,6 +28,8 @@ export interface World {
   egg?: Egg
   /** Clouds that drift over it, as a colour. */
   clouds?: string
+  /** Nothing to stand on outside the countries. */
+  gaseous?: boolean
   /** Water at radius 1, wherever the ground is lower: seas, lakes in large countries, and rivers between purposes. */
   sea?: { color: string; beach: string; /** Light of its own. */ glow?: number; /** Something that jumps out of it now and then. */ leaps?: string }
   /** Height, and how much of the high colour, at a point of the surface. */
@@ -76,7 +81,7 @@ export const worlds: Record<string, World> = {
     surface: (s) => { const pits = craters(s, 46, 0.34); return (d) => { const [h, t] = pits(d); return [1 + h + noise(d, 5, s) * 0.02, 0.4 + t + (noise(d, 4, s) - 0.5)] } },
   },
   gas: {
-    egg: 'teapot', low: '#6b3f63', high: '#d9b9a2', air: '#f0c4d8', clouds: '#ffe6d2', plants: [['spike', '#e8c8b4'], ['tree', '#d58ca8']], wild: 0, sights: [['airship', 5, 0.11], ['balloon', 8, 0.1]],
+    egg: 'teapot', gaseous: true, low: '#6b3f63', high: '#d9b9a2', air: '#f0c4d8', clouds: '#ffe6d2', plants: [['spike', '#e8c8b4'], ['tree', '#d58ca8']], wild: 0, sights: [['airship', 5, 0.11], ['balloon', 8, 0.1]],
     // Bands of wind, and one great storm that never ends.
     surface: (s) => {
       const eye = new THREE.Vector3(Math.cos(s), -0.35, Math.sin(s)).normalize()

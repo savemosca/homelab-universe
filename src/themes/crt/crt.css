@@ -4,9 +4,12 @@
 html[data-crt] .sheet::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
 /* Curved glass: black outside the picture, with a soft inner edge. */
 .crt-screen svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #000; filter: drop-shadow(0 0 9px #000); }
-html[data-crt] .ui { padding: max(28px, env(safe-area-inset-top)) max(38px, env(safe-area-inset-right)) 34px max(38px, env(safe-area-inset-left)); }
-html[data-crt] .panel { left: 38px; top: 84px; bottom: 34px; } html[data-crt] .notices { top: 84px; right: 38px; }
-@media (max-width: 759px) { html[data-crt] .ui { padding: 18px 18px 24px; } html[data-crt] .panel { left: 0; top: auto; bottom: 0; } }
+/* At the corners the glass takes BULGE / 2 of the window away: what stands there keeps clear of it at any size. */
+html[data-crt] { --tube-x: calc(1.75vw + 20px); --tube-y: calc(1.75vh + 17px); }
+html[data-crt] .ui { padding: max(var(--tube-y), env(safe-area-inset-top)) max(var(--tube-x), env(safe-area-inset-right)) var(--tube-y) max(var(--tube-x), env(safe-area-inset-left)); }
+html[data-crt] .panel { left: var(--tube-x); top: calc(var(--tube-y) + 56px); bottom: var(--tube-y); } html[data-crt] .notices { top: calc(var(--tube-y) + 56px); right: var(--tube-x); }
+html[data-crt] .sky-note { right: var(--tube-x); bottom: var(--tube-y); }
+@media (max-width: 759px) { html[data-crt] .ui { padding: 18px 18px 24px; } html[data-crt] .panel { left: 0; top: auto; bottom: 0; } html[data-crt] .sky-note { right: 14px; bottom: calc(44dvh + 8px); } }
 /* The beam crossing the tube. */
 .crt-screen i { position: absolute; left: 0; right: 0; top: 0; height: 24vh; background: linear-gradient(#0000, #d8f4ff0b 60%, #d8f4ff0f 80%, #0000); animation: beam 7s linear infinite; will-change: transform; }
 @keyframes beam { from { transform: translateY(-26vh); } to { transform: translateY(126vh); } }
