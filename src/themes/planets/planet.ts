@@ -125,7 +125,7 @@ export function buildPlanet(board: Board, list: Country[], dead: boolean): THREE
   const parts: THREE.BufferGeometry[] = [g]
   const up = new THREE.Vector3(0, 1, 0), dir = new THREE.Vector3(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), spin = new THREE.Quaternion(), roof = new THREE.Color()
   for (const x of list) {
-    const area = x.w * x.h, n = Math.min(x.tile ? 9 : 26, Math.round(area * (x.tile ? 170 : 130)))
+    const area = x.w * x.h, n = Math.min(x.tile ? 5 : 12, Math.round(area * (x.tile ? 80 : 60)))
     const kinds: Prop[] = dead ? ['spike'] : !x.tile ? ['tower'] : x.tile.body.status === 'dormant' ? ['pine', 'spike'] : scenery[hash(x.tile.body.systemId) % scenery.length]
     const green = dead ? '#1c1416' : x.tile?.body.status === 'dormant' ? '#eef8ff' : leaf[hash(x.tile?.body.systemId ?? '') % leaf.length]
     roof.copy(purposes.get(x.key)!).offsetHSL(0.04, 0.1, -0.14)
@@ -147,7 +147,7 @@ export function buildPlanet(board: Board, list: Country[], dead: boolean): THREE
   }
   const merged = mergeGeometries(parts)!
   for (const x of parts) x.dispose()
-  merged.userData = { owners, base: (merged.getAttribute('color').array as Float32Array).slice() }
+  merged.userData = { bare: p.count, owners, base: (merged.getAttribute('color').array as Float32Array).slice() }
   return merged
 }
 

@@ -1,6 +1,6 @@
 .crt-screen { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
 /* The interface is drawn by the same beam as the scene: lines 3px apart, brightest in the middle. */
-.crt-screen, html[data-crt] .sheet::after { background: repeating-linear-gradient(#00000038 0, #0000 1.1px 1.9px, #00000038 3px), repeating-linear-gradient(90deg, #ff003c0b 0 1px, #00ff6e08 1px 2px, #0050ff0d 2px 3px); }
+.crt-screen, html[data-crt] .sheet::after { background: repeating-linear-gradient(#00000038 0, #0000 1.1px 1.9px, #00000038 3px); }
 html[data-crt] .sheet::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
 /* Curved glass: black outside the picture, with a soft inner edge. */
 .crt-screen svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #000; filter: drop-shadow(0 0 9px #000); }
@@ -12,6 +12,7 @@ html[data-crt] .panel { left: 38px; top: 84px; bottom: 34px; } html[data-crt] .n
 @keyframes beam { from { transform: translateY(-26vh); } to { transform: translateY(126vh); } }
 html[data-crt] .panel :is(h1, h2), html[data-crt] .board-label { text-shadow: 0 0 .5em #bfe6ff59, -1px 0 #ff2b4a66, 1px 0 #2bb8ff66; }
 html[data-crt] .panel p, html[data-crt] .chip { text-shadow: 0 0 .6em #bfe6ff40; }
+html[data-crt] .sheet { --line: #ffffff2e; }
 html[data-crt] .panel-body > * { animation-name: tune; }
 @keyframes tune { 0% { opacity: 0; transform: translateX(-26px) skewX(-14deg); filter: blur(3px); } 45% { opacity: .8; transform: translateX(7px) skewX(5deg); } 60% { opacity: .35; } 100% { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .crt-screen i { display: none; } }

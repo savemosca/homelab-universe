@@ -86,7 +86,7 @@ function Rig({ space, focus }: { space: Space; focus?: string }) {
     const target = one ? place(one) : new THREE.Vector3()
     const points = one
       ? [[1.42, 0], [-1.42, 0], [0, 1.42], [0, -1.55]].map(([a, b]) => new THREE.Vector3(a * one.r, b * one.r, 0))
-      : [...space.planets.values()].flatMap((p) => [[1.3, 0, 0], [-1.3, 0, 0], [0, 0, -1.5], [0, 0, 2]].map(([a, b, c]) => new THREE.Vector3(p.x + a * p.r, b, p.z + c * p.r)))
+      : [...space.planets.values()].flatMap((p) => [[1.3, 0, 0], [-1.3, 0, 0], [0, 0, -1.5], [0, 0, 2]].map(([a, b, c]) => new THREE.Vector3(p.x + a * p.r + Math.sign(a) * 1.3, b, p.z + c * p.r)))
         .concat([[x, 0], [-x, 0], [0, -z], [0, z]].map(([a, b]) => new THREE.Vector3(a, 0, b)))
     return { target, tilt: one ? CLOSE : TILT, points, reach: new THREE.Box3(new THREE.Vector3(-x, -6, -z), new THREE.Vector3(x, 6, z)), ground: !one, centre: !one }
   }, [space, focus])
@@ -215,6 +215,8 @@ function Planet({ board, at, list, order }: { board: Board; at: Place; list: Cou
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => light(geometry, (n) => all || !!lit[n]), [geometry, all, picked])
   const air = useDispose(useMemo(airMaterial, []))
+  // From afar trees and houses are only specks.
+  useEffect(() => { geometry.setDrawRange(0, focused ? Infinity : geometry.userData.bare) }, [geometry, focused])
   const seed = hash(board.id) % 9973
   const ground = useMemo<Ground>(() => ({ position: place(at), turn: new THREE.Quaternion().setFromAxisAngle(X, -TILT), scale: 0.001 }), [board.id]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { grounds.set(board.id, ground); return () => { grounds.delete(board.id) } }, [board.id, ground])
@@ -305,7 +307,7 @@ const streak = new THREE.CylinderGeometry(0.022, 0.002, 0.5, 5).translate(0, 0.2
 const from = new THREE.Vector3(), to = new THREE.Vector3(), normal = new THREE.Vector3(), parent = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0)
 
 /** The flag of an app stands in its country, and flies to another planet when the app moves. */
-function Flag({ tile, country, board }: { tile: Tile; country: Country; board: string }) {
+function Flag({ tile, country, board, tall }: { tile: Tile; country: Country; board: string; tall: boolean }) {
   const { body } = tile
   const { travel } = useStore.getState()
   const selected = useStore((s) => s.focus.bodyId === body.id)
@@ -363,7 +365,7 @@ function Flag({ tile, country, board }: { tile: Tile; country: Country; board: s
     }
     if (ship.current) ship.current.visible = flying && p > 0
     const facing = normal.dot(from.subVectors(camera.position, to).normalize()) > 0.02
-    const visible = !flying && facing && !muted && ground.scale > 0.05 && (here || hot || ((!anywhere || wide) && attention))
+    const visible = !flying && facing && !muted && ground.scale > 0.05 && ((here && (tall || attention || selected)) || hot || ((!anywhere || wide) && attention))
     shown.current += (Number(visible) - shown.current) * ease(6, dt)
     flag.current.visible = shown.current > 0.02
     const s = (here ? size : Math.max(size, 0.3)) * shown.current * (selected ? 1.45 : hot ? 1.2 : 1)
@@ -413,6 +415,13 @@ function Flag({ tile, country, board }: { tile: Tile; country: Country; board: s
   )
 }
 
+/** Things move under a pointer that rests: ask again what is there, so that a click does what the tip says. */
+function Pointer() {
+  const last = useRef(0)
+  useFrame(({ clock, events }) => { if (clock.elapsedTime - last.current > 0.15) { last.current = clock.elapsedTime; events.update?.() } })
+  return null
+}
+
 function World() {
   const view = useStore((s) => s.view)
   const layout = useStore((s) => s.layout)
@@ -424,17 +433,20 @@ function World() {
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, countries(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
   if (!layout) return null
   const near = !!focus && !wide
+  // Names of the largest only: the rest answer when pointed at, and are all in the list.
+  const tall = new Set([...maps].flatMap(([id, list]) => { const board = view.boards.find((b) => b.id === id)!; return [...list].filter((c) => c.tile).sort((a, b) => b.w * b.h - a.w * a.h).slice(0, board.capacity ? 9 : 16).map((c) => c.key) }))
   return (
     <>
       <color attach="background" args={['#020308']} />
       <Rig space={space} focus={near ? focus : undefined} />
       <CameraLight />
+      <Pointer />
       <Sky />
-      {space.orbit && !near && <Ellipse {...space.orbit} color="#9fb4ff" opacity={0.22} />}
+      {!near && space.orbits.map((o, i) => <Ellipse key={i} {...o} color="#9fb4ff" opacity={0.16} />)}
       {space.border && !near && <Ellipse {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
       {view.host && space.sun > 0 && <Sun space={space} />}
       {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} list={maps.get(b.id) ?? []} order={i} />)}
-      {view.boards.flatMap((b) => (maps.get(b.id) ?? []).flatMap((c) => (c.tile ? [<Flag key={c.key} tile={c.tile} country={c} board={b.id} />] : [])))}
+      {view.boards.flatMap((b) => (maps.get(b.id) ?? []).flatMap((c) => (c.tile ? [<Flag key={c.key} tile={c.tile} country={c} board={b.id} tall={tall.has(c.key)} />] : [])))}
       <Cables color={LIME} />
       <Effects bloom={0.7} threshold={0.85} />
     </>

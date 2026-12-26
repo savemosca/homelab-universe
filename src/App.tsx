@@ -1,4 +1,5 @@
 import { Component, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { playMusic } from './core/music.ts'
 import { connect, useStore } from './core/store.ts'
 import { Scene } from './scene/Scene.tsx'
 import { themeById } from './themes/index.ts'
@@ -28,13 +29,21 @@ export function App() {
   const [scene, setScene] = useState<{ id: string; parts: ThemeScene }>()
 
   useEffect(connect, [])
+  useEffect(playMusic, [])
   useEffect(() => {
     const root = document.documentElement
     root.style.colorScheme = theme.scheme
     for (const [k, v] of Object.entries(theme.vars)) root.style.setProperty(k, v)
     let live = true
     setFailed(false)
-    void theme.scene().then((m) => { if (live) setScene({ id: theme.id, parts: m.default }) }, () => { if (live) setFailed(true) })
+    void theme.scene().then((m) => { if (live) setScene({ id: theme.id, parts: m.default }) }, () => {
+      if (!live) return
+      // Usually the app was updated while this page was open, and its files are gone. One reload settles that.
+      const last = Number(sessionStorage.getItem('reloaded') ?? 0)
+      if (Date.now() - last < 30000) return setFailed(true)
+      sessionStorage.setItem('reloaded', String(Date.now()))
+      location.reload()
+    })
     return () => { live = false }
   }, [theme])
   const done = useCallback(() => set({ phase: 'explore' }), [set])

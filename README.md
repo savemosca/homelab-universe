@@ -4,7 +4,8 @@ See where everything in a homelab runs, how much room it takes, and what happens
 
 ![A demo homelab as planets around their host](docs/planets.jpg)
 
-The physical machine is a sun, and what runs on it goes round it inside the dashed line. Every node is a planet, and every
+The physical machine is a sun, and what runs on it goes round it inside the dashed line, the control plane
+closest. Every node is a planet, and every
 app is a country on it.
 
 | Sign | Means |
@@ -18,6 +19,8 @@ app is a country on it.
 | Smoke | down |
 | Shooting star | restarted in the last 24 hours |
 | Craft in orbit | more apps, more craft; more CPU, more speed |
+
+Close to a planet the largest apps fly a flag with their name. Point at any country to read the others.
 
 Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
@@ -57,7 +60,11 @@ to return to the whole picture.
 | --- | --- |
 | `←` `→` | previous or next node or group, or app inside it |
 | `Esc` | go back one level |
+| `M` | music on or off |
 | `/` or `⌘K` | search by name, node, share, address or status |
+
+The music is written by the app while it plays (`src/core/music.ts`): wide and slow over the whole picture, busier close to a
+machine, dark during a simulated failure. Browsers let it start at the first click. Volume, CRT and theme are under Appearance.
 
 ## What the data comes from
 

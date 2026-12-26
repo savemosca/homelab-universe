@@ -23,7 +23,7 @@ export function bend(x: number, y: number): [number, number] {
 
 /**
  * A colour tube: curved glass, guns that miss each other towards the corners, colour that smears more than
- * light, a beam that widens with brightness, phosphor stripes, mains hum, noise, and lost sync on demand.
+ * light, a beam that widens with brightness, mains hum, noise, and lost sync on demand.
  */
 export class Tube extends Effect {
   private left = 0
@@ -61,10 +61,8 @@ export class Tube extends Effect {
         float light=clamp(dot(pow(col,vec3(.4545)),Y),0.,1.);
         // The beam: a thin line in the dark, touching its neighbours in the light.
         float d=abs(fract(line)-.5)*2.;
-        float beam=exp(-d*d*mix(1.5,.3,light));
-        float m=mod(floor(uv.x*resolution.x*3./uPitch),3.);
-        vec3 grille=mix(vec3(.74),vec3(1.1),vec3(m<.5,m>.5&&m<1.5,m>1.5));
-        col*=beam*mix(grille,vec3(.95),light*.5)*1.42;
+        float beam=exp(-d*d*mix(1.7,.35,light));
+        col*=beam*1.24;
         col*=1.+(1.-uStill)*(.04*sin(uv.y*5.-t*1.9)+.01*sin(t*61.));
         col+=(r1(uv*resolution+fract(t)*91.)-.5)*(.008*(1.-uStill)+.2*uForce);
         // Thick glass: darker corners, and a lamp reflected at the top left.

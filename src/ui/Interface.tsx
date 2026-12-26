@@ -35,6 +35,7 @@ export function Interface({ theme }: { theme: Theme }) {
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); s.set({ panel: 'search' }) }
       else if (e.key === 'Escape') s.up()
       else if (typing || s.panel || e.metaKey || e.ctrlKey || e.altKey) return
+      else if (e.key === 'm') s.set({ music: !s.music })
       else if (e.key === 'ArrowRight') s.step(1)
       else if (e.key === 'ArrowLeft') s.step(-1)
     }
@@ -65,6 +66,7 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
   const { title, mode, sources, generatedAt } = useStore((s) => s.universe)!
   const host = useStore((s) => s.view.host)
   const connection = useStore((s) => s.connection)
+  const music = useStore((s) => s.music)
   const { travel, set } = useStore.getState()
   const broken = sources.filter((s) => !s.ok)
   const inside = board?.inside && host && board.machine?.id !== host.id
@@ -82,6 +84,7 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
             {connection === 'lost' ? `Offline, data from ${ago(generatedAt)}` : broken[0].id === 'vsphere' ? `vSphere ${broken[0].message}` : `${broken[0].name} not answering`}
           </span>
         )}
+        <button className="chip" onClick={() => set({ music: !music })} aria-label="Music" aria-pressed={music}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={music ? 'M2 6h3l4-3.500v11L5 10H2zM11 5.500a3.500 3.500 0 0 1 0 5M12.800 3.500a6.300 6.300 0 0 1 0 9' : 'M2 6h3l4-3.500v11L5 10H2zM11.500 6l4 4M15.500 6l-4 4'} fill="none" stroke="currentColor" strokeWidth="1.5" /></svg></button>
         <button className="chip" onClick={() => set({ panel: 'search' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
         <button className="chip" onClick={() => set({ panel: 'themes' })} aria-label="Appearance"><span className="wide">Appearance</span><i className="swatch" aria-hidden="true" /></button>
       </div>
@@ -249,40 +252,37 @@ function Simulation({ impact, compact }: { impact: Impact; compact: boolean }) {
   )
 }
 
-function Sheet({ title, children }: { title: string; children: React.ReactNode }) {
+function Sheet({ title, wide, children }: { title: string; wide?: boolean; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const set = useStore((s) => s.set)
   useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus() }, [])
   return (
-    <dialog ref={ref} className="sheet" onClose={() => { if (useStore.getState().panel) set({ panel: undefined }) }} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation() }} onClick={(e) => { if (e.target === ref.current) ref.current?.close() }}>
-      <div className="sheet-body"><header><h2>{title}</h2><button className="close" aria-label="Close" onClick={() => ref.current?.close()}>×</button></header>{children}</div>
+    <dialog ref={ref} className={wide ? 'sheet broad' : 'sheet'} onClose={() => { if (useStore.getState().panel) set({ panel: undefined }) }} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation() }} onClick={(e) => { if (e.target === ref.current) ref.current?.close() }}>
+      <div className="sheet-body"><header><h2>{title}</h2><button className="close" aria-label="Close" onClick={() => ref.current?.close()}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></button></header>{children}</div>
     </dialog>
   )
 }
 
-function Preview({ theme: { look, swatch: [back, block, accent] } }: { theme: Theme }) {
-  return (
-    <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill={back} />
-      {look
-        ? <g transform="matrix(1 .12 -.35 .8 34 8)"><rect width="104" height="76" fill={look.board} stroke={look.boardEdge} /><rect x="6" y="6" width="34" height="64" fill={block} /><rect x="44" y="6" width="26" height="36" fill={accent} /><rect x="44" y="46" width="26" height="24" fill={look.grass} /></g>
-        : <><circle cx="24" cy="14" r="16" fill="#ff9d3c" /><circle cx="86" cy="50" r="22" fill="#3f7be0" /><path d="M70 40q10-12 22-6t4 16-18 4z" fill={block} /><circle cx="86" cy="50" r="31" fill="none" stroke={accent} strokeWidth="4" strokeDasharray="140 60" /><circle cx="140" cy="68" r="9" fill="#a667e8" /></>}
-    </svg>
-  )
+function Switch({ label, note, on, set }: { label: string; note: string; on: boolean; set: (on: boolean) => void }) {
+  return <button role="switch" aria-checked={on} className="option" onClick={() => set(!on)}><span className="grow">{label}<small>{note}</small></span><i className="switch" /></button>
 }
 
 function Themes({ current }: { current: string }) {
-  const set = useStore((s) => s.set)
-  const crt = useStore((s) => s.crt)
+  const { crt, music, volume, set } = useStore()
   return (
-    <Sheet title="Appearance">
-      <div className="themes">{themes.map((t) => (
+    <Sheet title="Appearance" wide>
+      <div className="themes" role="group" aria-label="Theme">{themes.map((t) => (
         <button key={t.id} aria-pressed={t.id === current} onClick={() => set({ themeId: t.id })}>
-          <Preview theme={t} />
-          <strong>{t.name}</strong><span>{t.blurb}</span>
+          <span className="shot" style={{ backgroundColor: t.swatch[0], backgroundImage: `url(/art/theme-${t.id}.webp)` }} />
+          <strong>{t.name}</strong><span className="blurb">{t.blurb}</span>
         </button>
       ))}</div>
-      {themes.find((t) => t.id === current)?.Screen && <label className="check"><input type="checkbox" checked={crt} onChange={(e) => set({ crt: e.target.checked })} />CRT screen: scan lines, glow and curved glass</label>}
-      <div className="actions"><button className="button ghost" onClick={() => set({ panel: undefined, phase: 'intro' })}>Replay the intro</button></div>
+      <div className="options">
+        {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
+        <Switch label="Music" note="Changes with what you look at" on={music} set={(on) => set({ music: on })} />
+        {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}
+        <button className="option" onClick={() => set({ panel: undefined, phase: 'intro' })}><span className="grow">Replay the intro</span><Arrow /></button>
+      </div>
     </Sheet>
   )
 }
