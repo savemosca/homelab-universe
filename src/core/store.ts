@@ -146,12 +146,23 @@ const stopsNow = ({ view, universe, bodies }: State, mode: TourMode) =>
   universe ? stopsOf(mode, view, universe, (id) => { const b = bodies.get(id); return !!b && restartedToday(b) }) : []
 
 let noticeId = 0
+const query = new URLSearchParams(location.search)
+/** Every visit begins at the desk, also after a reload; but not when the page has reloaded itself. */
+function begunBefore() {
+  const own = sessionStorage.getItem('own-reload')
+  sessionStorage.removeItem('own-reload')
+  return !!own
+}
+export function reloadMyself() {
+  sessionStorage.setItem('own-reload', '1')
+  location.reload()
+}
 
 export const useStore = create<State>((set, get) => ({
   bodies: new Map(),
   view: { boards: [], purposes: [], homes: new Map() },
   connection: 'connecting',
-  phase: sessionStorage.getItem('introSeen') || new URLSearchParams(location.search).has('tour') ? 'explore' : 'intro',
+  phase: begunBefore() || ['tour', 'sky'].some((k) => query.has(k)) || query.get('intro') === 'off' ? 'explore' : 'intro',
   focus: {},
   notices: [],
   themeId: localStorage.getItem('look') ?? 'planets',
@@ -182,7 +193,7 @@ export const useStore = create<State>((set, get) => ({
     if (previous) note(beats(previous, universe))
     if (previous && !impact && get().themeId === 'planets') for (const e of news(previous, universe)) useSky.getState().add(e)
     const next = derive(universe, impact?.source.id)
-    set({ universe, ...next, connection: 'open', focus: valid(previous ? focus : parseHash(), next.view), notices: [...notices, ...changes].slice(-4) })
+    set({ universe, ...next, connection: 'open', focus: valid(focus, next.view), notices: [...notices, ...changes].slice(-4) })
   },
 
   travel(next, byTour) {
@@ -262,7 +273,6 @@ export const useStore = create<State>((set, get) => ({
     if (partial.track) localStorage.setItem('track', partial.track)
     if (partial.volume !== undefined) localStorage.setItem('volume', String(partial.volume))
     if (partial.themeId) localStorage.setItem('look', partial.themeId)
-    if (partial.phase === 'explore') sessionStorage.setItem('introSeen', '1')
     set(partial)
   },
   dismiss: (id) => set({ notices: get().notices.filter((n) => n.id !== id) }),
@@ -290,10 +300,12 @@ async function renew() {
   const mine = document.querySelector<HTMLScriptElement>('script[type=module][src]')?.getAttribute('src')
   if (!mine?.startsWith('/assets/') || !useStore.getState().tour) return
   const page = await fetch('/', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : ''), () => '')
-  if (page.includes('/assets/') && !page.includes(mine)) location.reload()
+  if (page.includes('/assets/') && !page.includes(mine)) reloadMyself()
 }
 
 export function connect(): () => void {
+  // It always opens on the whole, whatever the address says.
+  if (parseHash().boardId) history.replaceState(null, '', location.pathname + location.search)
   let events: EventSource, again: ReturnType<typeof setTimeout> | undefined, lost = false
   // Taking in a reading costs a moment, which would be seen on the way from one place to another.
   let waiting: Universe | undefined, since = 0

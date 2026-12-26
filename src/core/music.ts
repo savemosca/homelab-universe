@@ -1,3 +1,4 @@
+import { audio } from './boot.ts'
 import { useSky } from './sky.ts'
 import { useStore } from './store.ts'
 
@@ -333,14 +334,14 @@ export function playMusic(): () => void {
   // Every visit begins with a piece at random, but not the one heard last.
   const others = pieces.filter((p) => p.id !== useStore.getState().track)
   useStore.getState().set({ track: others[Math.floor(Math.random() * others.length)].id })
-  let ctx: AudioContext | undefined, master: GainNode, score: Score, timer: ReturnType<typeof setInterval> | undefined
+  let ctx: AudioContext | undefined, master: GainNode | undefined, score: Score, timer: ReturnType<typeof setInterval> | undefined
   const moodOf = (s: ReturnType<typeof useStore.getState>): Mood => (s.impact ? 'dark' : s.focus.boardId ? 'near' : 'calm')
   const apply = () => {
     const { music, volume } = useStore.getState(), on = music && !document.hidden
     if (!ctx) return
     if (on) void ctx.resume()
-    master.gain.cancelScheduledValues(ctx.currentTime)
-    master.gain.setTargetAtTime(on ? volume ** 2 * 1.6 : 0, ctx.currentTime, on ? 0.6 : 0.15)
+    master!.gain.cancelScheduledValues(ctx.currentTime)
+    master!.gain.setTargetAtTime(on ? volume ** 2 * 1.6 : 0, ctx.currentTime, on ? 0.6 : 0.15)
     clearInterval(timer)
     // Silent also means idle: nothing is written or computed.
     timer = on ? setInterval(tick, 400) : undefined
@@ -350,7 +351,7 @@ export function playMusic(): () => void {
   /** Lets the piece that plays fade while the chosen one begins. */
   const change = (seconds: number) => {
     const now = ctx!.currentTime, { track } = useStore.getState(), old = score as Score | undefined
-    score = new Score(ctx!, master, pieces.find((p) => p.id === track))
+    score = new Score(ctx!, master!, pieces.find((p) => p.id === track))
     since = now
     if (!old) return
     old.out.gain.setTargetAtTime(0, now, seconds / 4)
@@ -363,9 +364,10 @@ export function playMusic(): () => void {
     score.advance(ctx!.currentTime + 1.5)
   }
   const begin = () => {
-    if (!useStore.getState().music) return
+    // The old computer has sounds of its own.
+    if (!useStore.getState().music || useStore.getState().phase === 'intro') return
     if (!ctx) {
-      ctx = new AudioContext()
+      ctx = audio()
       master = new GainNode(ctx, { gain: 0 })
       master.connect(ctx.destination)
       change(0)
@@ -374,6 +376,8 @@ export function playMusic(): () => void {
     } else if (ctx.state !== 'running' && !document.hidden) void ctx.resume()
   }
   const off = useStore.subscribe((now, before) => {
+    // Only if something was pressed: without that a browser stays silent, and the first press begins.
+    if (now.phase !== before.phase && navigator.userActivation?.hasBeenActive !== false) begin()
     if (now.music !== before.music || now.volume !== before.volume) { begin(); apply() }
     if (ctx && now.track !== before.track) { change(ctx.currentTime - since > 200 ? 10 : 2.5); if (now.music) tick() }
     if (ctx && now.music && now.impact && now.impact.source.id !== before.impact?.source.id) score.fall()
@@ -385,6 +389,6 @@ export function playMusic(): () => void {
   return () => {
     off(); heard(); clearInterval(timer)
     removeEventListener('pointerdown', begin); removeEventListener('keydown', begin); document.removeEventListener('visibilitychange', apply)
-    void ctx?.close()
+    master?.disconnect()
   }
 }

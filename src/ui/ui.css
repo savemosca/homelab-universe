@@ -29,7 +29,7 @@ button { cursor: pointer; }
 .dot[data-status='dormant'] { background: none; box-shadow: inset 0 0 0 2px var(--dormant); }
 
 
-.panel { position: absolute; left: max(22px, env(safe-area-inset-left)); top: 74px; bottom: 22px; width: min(400px, 32vw); overflow-y: auto; pointer-events: auto; padding: 6px 14px 10px 4px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.panel { position: absolute; left: calc(max(22px, env(safe-area-inset-left)) - 4px); top: 74px; bottom: 22px; width: min(404px, 32vw + 4px); overflow-y: auto; pointer-events: auto; padding: 6px 14px 10px 4px; mask-image: linear-gradient(transparent, #000 6px); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .ui::before { content: ''; position: absolute; inset: 0 auto 0 0; width: min(520px, 42vw); background: linear-gradient(90deg, var(--bg) 78%, transparent); pointer-events: none; }
 .panel-body > * { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; } .panel-body > :nth-child(2) { animation-delay: .05s; } .panel-body > :nth-child(3) { animation-delay: .1s; } .panel-body > :nth-child(n+4) { animation-delay: .15s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
@@ -121,14 +121,14 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
 @media (max-width: 759px) and (orientation: portrait) {
   .ui::before { display: none; }
   .sky-note { bottom: calc(var(--fold) + 8px); right: 14px; font-size: 11px; }
-  .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: var(--fold); padding: 0 18px max(26px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+  .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: var(--fold); padding: 0 18px max(26px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); mask-image: none; }
   .chip { height: 42px; } .path { height: 42px; } .path > :not([aria-current='true']):not(:nth-last-child(2)), .path > * + *::before { display: none; } .path > :nth-last-child(2) { font-size: 0; } .path > :nth-last-child(2)::before { display: block !important; content: '‹' !important; margin: 0 !important; opacity: 1 !important; font-size: 24px; line-height: 18px; }
   .board-label { font-size: 11px; padding: 1px; } .board-label.planet b { grid-column: 1 / -1; max-width: 66px; white-space: normal; text-align: center; line-height: 1.05; } .board-label em { font-size: 10px; } .board-label span, .board-label:not(.host) small, .board-label.host small { display: none; } .board-label.host { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 .broad header { position: sticky; top: -18px; z-index: 1; background: var(--bg); }
 /* Moving about. */
-.moves { display: flex; gap: 6px; margin-bottom: 14px; } .moves button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--dim); font: 500 13px/1 var(--mono); } .moves button:hover { border-color: var(--accent); color: var(--ink); } .moves .out { margin-right: auto; min-width: 0; overflow: hidden; white-space: nowrap; } .moves svg { flex: none; }
+.moves { position: sticky; top: -6px; z-index: 1; display: flex; gap: 6px; margin: -12px 0 4px -4px; padding: 12px 0 10px 4px; background: linear-gradient(var(--bg) 54px, transparent); } .moves button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--dim); font: 500 13px/1 var(--mono); } .moves button:hover { border-color: var(--accent); color: var(--ink); } .moves .out { margin-right: auto; min-width: 0; overflow: hidden; white-space: nowrap; } .moves svg { flex: none; }
 /* In the column of the panel, which makes room: over the scene it would hide names. */
 .tour { position: absolute; z-index: 3; left: max(22px, env(safe-area-inset-left)); bottom: 22px; display: flex; align-items: center; gap: 2px; padding: 5px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); font: 500 13px/1.3 var(--mono); overflow: hidden; pointer-events: auto; animation: rise .4s; }
 .tour button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--radius); background: none; } @media (hover: hover) { .tour button:hover { background: var(--raise); color: var(--accent); } }
@@ -168,8 +168,9 @@ html[data-idle]:has(.ui[data-bare='true']), html[data-idle]:has(.ui[data-bare='t
 .fold { display: none; } .ui { --fold: 44dvh; }
 @media (max-width: 759px) and (orientation: portrait) {
   .ui[data-folded='true'] { --fold: 132px; } .ui[data-folded='true'] .panel { overflow: hidden; }
-  .fold { position: sticky; top: 0; z-index: 2; display: block; width: calc(100% + 36px); height: 30px; margin: 0 -18px; padding: 0; border: 0; background: var(--panel); touch-action: none; }
+  .fold { position: sticky; top: 0; z-index: 2; display: block; width: calc(100% + 36px); height: 30px; margin: 0 -18px; padding: 0; border: 0; background: linear-gradient(var(--panel) 0 0), var(--bg); touch-action: none; }
   .fold::after { content: ''; display: block; width: 44px; height: 5px; margin: 0 auto; border-radius: 3px; background: color-mix(in srgb, var(--ink) 45%, var(--bg)); }
+  .moves { top: 30px; margin-top: 0; padding-top: 0; background: linear-gradient(var(--panel) 0 0), var(--bg); }
   .moves button { height: 44px; min-width: 48px; } .purposes button { min-height: 46px; }
   .panel h1 { font-size: 28px; } .ui[data-folded='true'] .panel h1 { white-space: nowrap; overflow: hidden; }
   .ui[data-tour='true'][data-folded='true'] .moves, .ui[data-folded='true'] .panel-body > h1 ~ * { display: none; } .ui[data-tour] .tour { bottom: max(14px, calc(env(safe-area-inset-bottom) - 8px)); }
@@ -178,7 +179,7 @@ html[data-idle]:has(.ui[data-bare='true']), html[data-idle]:has(.ui[data-bare='t
 /* A phone on its side: little height, so smaller type and less air. */
 @media (max-height: 480px) and (orientation: landscape) {
   .panel h1 { font-size: 24px; } .stats dd { font-size: 24px; } .stats { gap: 16px; margin-top: 10px; } .stats dt { font-size: 12px; } .panel p { font-size: 14px; margin-top: 6px; } .panel { padding-top: 0; }
-  .tour span { display: none; } .board-label.sun.host { font-size: 10px; } .moves { margin-bottom: 8px; } .purposes button { font-size: 14px; } .sheet { max-height: calc(100dvh - 20px); }
+  .tour span { display: none; } .board-label.sun.host { font-size: 10px; } .moves { margin-bottom: 0; } .purposes button { font-size: 14px; } .sheet { max-height: calc(100dvh - 20px); }
 }
 /* White products of UniFi. As DARK in labels.ts. */
 img.icon[src$='on=dark'], .plate img[src$='on=dark'] { background: #2a3550; }

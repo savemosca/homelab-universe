@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import desk from './desk.json'
+import { Boot } from '../../core/boot.ts'
 import { attention, plural } from '../../core/format.ts'
 import { reducedMotion, useStore } from '../../core/store.ts'
 import './intro.css'
 
 const COMMAND = 'homelab --map'
 
-/** Desk, then the terminal reads the real homelab and waits for a press of its button, then the glass becomes the window, or the start of a way in. */
+/** A dark computer on a desk that somebody has to switch on, as browsers allow no sound before that. Then the terminal reads the real homelab and waits for a press of its button, then the glass becomes the window, or the start of a way in. */
 export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: ComponentType<{ onDone: () => void }> }) {
   const universe = useStore((s) => s.universe)
   const connection = useStore((s) => s.connection)
-  const [stage, setStage] = useState<'desk' | 'type' | 'scan' | 'ready' | 'enter'>('desk')
+  const [stage, setStage] = useState<'off' | 'desk' | 'type' | 'scan' | 'ready' | 'enter'>('off')
   const [typed, setTyped] = useState(0)
   const [shown, setShown] = useState(0)
 
@@ -32,9 +33,17 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
 
   useEffect(() => {
     if (reducedMotion()) return onDone()
-    const t = setTimeout(() => setStage('type'), 1300)
+    if (stage !== 'desk') return
+    const t = setTimeout(() => setStage('type'), 3600)
     return () => clearTimeout(t)
-  }, [onDone])
+  }, [onDone, stage])
+  const boot = useRef<Boot>(undefined), leaving = useRef(false)
+  const start = useCallback(() => { boot.current ??= new Boot(); boot.current.power(); setStage('desk') }, [])
+  const enter = useCallback(() => { boot.current?.press(); boot.current?.warp(); leaving.current = true; setStage('enter') }, [])
+  useEffect(() => () => { boot.current?.end(!leaving.current); boot.current = undefined }, [])
+  useEffect(() => { if (stage === 'type' && typed) boot.current?.key() }, [stage, typed])
+  useEffect(() => { if (stage === 'scan' && shown && shown <= lines.length) boot.current?.line() }, [stage, shown]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (stage === 'ready') boot.current?.title() }, [stage])
   useEffect(() => {
     if (stage !== 'type') return
     const t = setTimeout(() => (typed < COMMAND.length ? setTyped(typed + 1) : setStage('scan')), typed ? 38 : 1100)
@@ -51,10 +60,10 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
     return () => clearTimeout(t)
   }, [stage, onDone, Way])
   useEffect(() => {
-    const skip = (e: KeyboardEvent) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); if (stage === 'ready' && e.key !== 'Escape') setStage('enter'); else onDone() } }
+    const skip = (e: KeyboardEvent) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); if (e.key === 'Escape') onDone(); else if (stage === 'off') start(); else if (stage === 'ready') enter(); else if (stage !== 'enter') onDone() } }
     addEventListener('keydown', skip)
     return () => removeEventListener('keydown', skip)
-  }, [onDone, stage])
+  }, [onDone, stage, start, enter])
 
   const { x, y, w, h } = desk.screen
   const ratio = desk.width / desk.height
@@ -71,9 +80,10 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
       >
         <img src="/art/macintosh.webp" alt="" />
         <div className="crt" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }} role="status">
-          {stage === 'desk' ? (
+          {stage === 'off' ? <span className="crt-hint">Press to start<i className="caret" /></span> : stage === 'desk' ? (<>
             <svg className="crt-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6" /><ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" /></svg>
-          ) : (
+            <span className="crt-load" aria-hidden="true"><i /></span>
+          </>) : (
             <>
               <p><b>root@homelab</b> ~ % {COMMAND.slice(0, typed)}{stage === 'type' && <i className="caret" />}</p>
               {stage !== 'type' && !universe && (
@@ -83,15 +93,16 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
                 <>
                   <p className="bar"><span>mapping your homelab</span><span className="track"><i style={{ width: `${done * 100}%` }} /></span><span>{Math.round(done * 100)}%</span></p>
                   <ul>{lines.slice(0, shown).map(([a, b]) => <li key={a}><b>✓</b> {a}<span>{b}</span></li>)}</ul>
-                  {(stage === 'ready' || stage === 'enter') && <button className="crt-enter" onClick={() => setStage('enter')}>{Way ? 'Enter the universe' : 'Enter the homelab'}<i className="caret" /></button>}
+                  {(stage === 'ready' || stage === 'enter') && <button className="crt-enter" onClick={enter}>{Way ? 'Enter the universe' : 'Enter the homelab'}<i className="caret" /></button>}
                 </>
               )}
             </>
           )}
         </div>
       </div>
+      {stage === 'off' && <button className="intro-on" aria-label="Switch the computer on" onClick={start} autoFocus />}
       {stage === 'enter' && Way && <Way onDone={onDone} />}
-      {stage !== 'ready' && <button className="button ghost intro-skip" onClick={onDone}>Skip</button>}
+      {stage !== 'ready' && stage !== 'enter' && <button className="button ghost intro-skip" onClick={onDone}>Skip</button>}
     </div>
   )
 }

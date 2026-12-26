@@ -1,6 +1,6 @@
 import { Component, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { playMusic } from './core/music.ts'
-import { connect, useStore } from './core/store.ts'
+import { connect, reloadMyself, useStore } from './core/store.ts'
 import { Scene } from './scene/Scene.tsx'
 import { themeById } from './themes/index.ts'
 import type { ThemeScene } from './themes/types.ts'
@@ -44,7 +44,8 @@ export function App() {
       const last = Number(sessionStorage.getItem('reloaded') ?? 0)
       if (Date.now() - last < 30000) return setFailed(true)
       sessionStorage.setItem('reloaded', String(Date.now()))
-      location.reload()
+      if (useStore.getState().phase === 'intro') location.reload()
+      else reloadMyself()
     })
     return () => { live = false }
   }, [theme])
