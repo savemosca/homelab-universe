@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Body } from '../../shared/universe.ts'
-import type { Group } from '../core/arrange.ts'
-import { ago, attention, bytes, cores, headline, needsAttention, percent, plural, statusLabel, systemSummary } from '../core/format.ts'
+import type { Board } from '../core/arrange.ts'
+import { ago, bytes, cores, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Impact } from '../core/impact.ts'
-import { tourOrder, useStore } from '../core/store.ts'
+import { bySize, restartedToday, useStore, type Filter } from '../core/store.ts'
 import { themes } from '../themes/index.ts'
 import type { Theme } from '../themes/types.ts'
 
@@ -22,26 +22,21 @@ const StatusDot = ({ status }: { status: Body['status'] }) => <i className="dot"
 export function Interface({ theme }: { theme: Theme }) {
   const universe = useStore((s) => s.universe)
   const connection = useStore((s) => s.connection)
-  const focus = useStore((s) => s.focus)
+  const { boardId, bodyId } = useStore((s) => s.focus)
+  const board = useStore((s) => s.view.boards.find((b) => b.id === s.focus.boardId))
   const body = useStore((s) => (s.focus.bodyId ? s.bodies.get(s.focus.bodyId) : undefined))
-  const groups = useStore((s) => s.view.groups)
-  const lens = useStore((s) => s.lens)
   const impact = useStore((s) => s.impact)
   const panel = useStore((s) => s.panel)
-  const details = useStore((s) => s.details)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = useStore.getState()
       const typing = e.target instanceof HTMLInputElement
-      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) {
-        e.preventDefault(); s.set({ panel: 'search', searchQuery: '' })
-      } else if (e.key === 'Escape') s.up()
+      if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); s.set({ panel: 'search' }) }
+      else if (e.key === 'Escape') s.up()
       else if (typing || s.panel || e.metaKey || e.ctrlKey || e.altKey) return
       else if (e.key === 'ArrowRight') s.step(1)
       else if (e.key === 'ArrowLeft') s.step(-1)
-      else if (e.key === 'v') s.look(s.lens === 'where' ? 'purpose' : 'where')
-      else if (e.key === '?') s.set({ panel: 'legend' })
     }
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
@@ -50,247 +45,207 @@ export function Interface({ theme }: { theme: Theme }) {
   if (!universe) {
     return <main className="waiting"><h1>{connection === 'lost' ? 'The server is not answering' : 'Reading the homelab'}</h1><p>{connection === 'lost' ? 'Trying again on its own.' : 'The first reading takes a few seconds.'}</p></main>
   }
-  const system = groups.find((g) => g.id === focus.systemId)
-  const subject = body ?? system?.star
   return (
-    <div className="ui" data-details={details && !!subject}>
-      <TopBar system={system} />
-      <main key={`${lens}/${focus.bodyId ?? focus.systemId ?? 'all'}`} className="caption">
-        {body ? <BodyCaption body={body} /> : system ? <SystemCaption system={system} /> : <UniverseCaption />}
+    <div className="ui">
+      <TopBar board={board} body={body} />
+      <main className="panel">
+        {impact && <Simulation impact={impact} />}
+        <div className="panel-body" key={bodyId ?? boardId ?? 'all'}>
+          {body ? <BodyPanel body={body} /> : board ? <BoardPanel board={board} /> : !impact && <Overview />}
+        </div>
       </main>
-      {impact && <Simulation impact={impact} />}
-      {subject && details && <Details body={subject} />}
       <Notices />
       {panel === 'search' && <Search />}
-      {panel === 'legend' && <Sheet title="Reading the sky"><dl className="legend">{theme.legend.map((l) => <div key={l.sign}><dt>{l.sign}</dt><dd>{l.meaning}</dd></div>)}</dl><p className="keys"><kbd>←</kbd> <kbd>→</kbd> travel, <kbd>Esc</kbd> go back, <kbd>/</kbd> search, <kbd>V</kbd> change view, drag to look around, scroll to zoom</p></Sheet>}
       {panel === 'themes' && <Themes current={theme.id} />}
     </div>
   )
 }
 
-function TopBar({ system }: { system?: Group }) {
-  const { title, systems, mode, sources, generatedAt } = useStore((s) => s.universe)!
-  const groups = useStore((s) => s.view.groups)
-  const lens = useStore((s) => s.lens)
-  const simulating = useStore((s) => !!s.impact)
+function TopBar({ board, body }: { board?: Board; body?: Body }) {
+  const { title, mode, sources, generatedAt } = useStore((s) => s.universe)!
+  const host = useStore((s) => s.view.host)
   const connection = useStore((s) => s.connection)
-  const { travel, set, look } = useStore.getState()
-  const trouble = systems.reduce((n, s) => n + s.bodies.filter(needsAttention).length, 0)
+  const { travel, set } = useStore.getState()
   const broken = sources.filter((s) => !s.ok)
+  const inside = board?.inside && host && board.machine?.id !== host.id
   return (
     <header className="top">
-      <button className="chip" onClick={() => travel({})}>
-        <svg viewBox="0 0 32 32" width="18" height="18" aria-hidden="true"><circle cx="16" cy="16" r="6" fill="var(--accent)" /><ellipse cx="16" cy="16" rx="13" ry="5" fill="none" stroke="var(--accent)" strokeWidth="2" transform="rotate(-24 16 16)" /></svg>
-        <span className="chip-title">{title}</span>
-        {mode === 'demo' && <em>demo</em>}
-      </button>
-      <div className="middle">
-        <div className="lens" role="group" aria-label="View">
-          <button aria-pressed={lens === 'where'} onClick={() => look('where')}>Where it runs</button>
-          <button aria-pressed={lens === 'purpose'} onClick={() => look('purpose')}>What it does</button>
-        </div>
-        <nav className="dots" aria-label="Systems">
-          {groups.map((s) => (
-            <button key={s.id} aria-current={s.id === system?.id} aria-label={s.name} title={s.name} data-alert={s.bodies.some(needsAttention)} onClick={() => travel({ systemId: s.id })}><i /></button>
-          ))}
-        </nav>
-      </div>
+      <nav className="path" aria-label="Where you are">
+        <button onClick={() => travel({})} aria-current={!board}><b>{title}</b>{mode === 'demo' && <em>demo</em>}</button>
+        {inside && <button onClick={() => travel({ boardId: host.id })}>{host.name}</button>}
+        {board && <button onClick={() => travel({ boardId: board.id })} aria-current={!body}>{board.machine?.name ?? board.name}</button>}
+        {body && <span aria-current="true">{body.name}</span>}
+      </nav>
       <div className="tools">
         {(connection === 'lost' || broken.length > 0) && (
           <span className="chip warn" title={broken.map((s) => `${s.name}: ${s.message ?? 'not available'}`).join('\n')}>
             {connection === 'lost' ? `Offline, data from ${ago(generatedAt)}` : `${broken[0].name} not answering`}
           </span>
         )}
-        {trouble > 0 && !simulating && <button className="chip alert" onClick={() => set({ panel: 'search', searchQuery: 'needs attention' })}><StatusDot status="degraded" />{trouble}<span className="wide"> {attention(trouble).slice(String(trouble).length + 1)}</span></button>}
-        <button className="chip" onClick={() => set({ panel: 'search', searchQuery: '' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
-        <button className="chip" onClick={() => set({ panel: 'themes' })}><span className="wide">Theme</span><i className="swatch" aria-hidden="true" /></button>
-        <button className="chip" onClick={() => set({ panel: 'legend' })} aria-label="Reading the sky">?</button>
+        <button className="chip" onClick={() => set({ panel: 'search' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
+        <button className="chip" onClick={() => set({ panel: 'themes' })} aria-label="Appearance"><span className="wide">Appearance</span><i className="swatch" aria-hidden="true" /></button>
       </div>
     </header>
   )
 }
 
-function UniverseCaption() {
-  const { title, systems, sources } = useStore((s) => s.universe)!
-  const { groups, host } = useStore((s) => s.view)
-  const lens = useStore((s) => s.lens)
-  const simulating = useStore((s) => !!s.impact)
+function Meter({ label, ratio, note }: { label: string; ratio: number; note?: string }) {
+  return <div className="meter"><span>{label}</span><span>{note && <small>{note}</small>}{percent(ratio)}</span><i style={{ width: percent(Math.min(1, ratio)) }} data-high={ratio > 0.85} /></div>
+}
+
+function Overview() {
+  const { title, sources } = useStore((s) => s.universe)!
+  const { boards, host, purposes } = useStore((s) => s.view)
+  const bodies = useStore((s) => s.bodies)
+  const filter = useStore((s) => s.filter)
   const blind = useStore((s) => s.connection === 'lost') || sources.some((s) => !s.ok)
-  const { step, simulate } = useStore.getState()
-  const bodies = systems.flatMap((s) => s.bodies)
-  const trouble = bodies.filter(needsAttention).length
-  const health = trouble ? `${attention(trouble)}.` : blind ? 'Some sources are not answering, so this may be out of date.' : 'Everything monitored is healthy.'
-  const nodes = groups.filter((g) => g.star?.memoryRatio !== undefined)
-  const fullest = [...nodes].sort((a, b) => b.star!.memoryRatio! - a.star!.memoryRatio!)[0]
+  const { set, simulate } = useStore.getState()
+  const all = [...bodies.values()]
+  const nodes = boards.filter((b) => b.capacity && !b.machine?.tainted)
+  const free = nodes.reduce((n, b) => n + Math.max(0, b.capacity! - (b.used ?? 0)), 0)
+  const total = nodes.reduce((n, b) => n + b.capacity!, 0)
+  const running = all.filter((b) => b.kind === 'app' && !b.perNode && b.moons.length > 0).length
+  const trouble = all.filter(needsAttention).length
+  const restarted = all.filter(restartedToday).length
+  const same = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter)
+  const chip = (f: Filter, children: React.ReactNode) => <button aria-pressed={same(f)} onClick={() => set({ filter: same(f) ? undefined : f })}>{children}</button>
   return (
     <>
       <h1>{title}</h1>
-      {lens === 'where' && nodes.length > 0
-        ? <p>{plural(bodies.filter((b) => b.kind === 'app' && !b.perNode && b.moons.length > 0).length, 'running app')} on {plural(nodes.length, 'node')}{host && `, all inside one physical machine, ${host.name}`}. {fullest && `${fullest.name} is the fullest, at ${percent(fullest.star!.memoryRatio)} of its memory. `}{health}</p>
-        : <p>{plural(groups.length, 'system')} and {plural(bodies.length, 'world')}. {health}</p>}
-      <div className="actions">
-        <button className="button" onClick={() => step(1)}>Start the tour <Arrow /></button>
-        {host && !simulating && <button className="button ghost" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}
+      <p>{running} apps running{host && ` inside ${host.name}`}. {total > 0 && `The ordinary workers have ${bytes(free)} of ${bytes(total)} free. `}{trouble ? '' : blind ? 'Some sources are not answering, so this may be out of date.' : 'Everything monitored is healthy.'}</p>
+      <ul className="key" aria-label="How to read the blocks">
+        <li><svg viewBox="0 0 40 24"><rect x="1" y="3" width="21" height="18" rx="2" /><rect x="25" y="12" width="9" height="9" rx="2" /></svg>Size: memory in use</li>
+        <li><svg viewBox="0 0 40 24"><rect x="4" y="2" width="11" height="20" rx="2" /><rect x="21" y="15" width="11" height="7" rx="2" /></svg>Height: CPU</li>
+        <li><svg viewBox="0 0 40 24"><rect x="1" y="2" width="37" height="20" rx="2" className="bare" /><rect x="4" y="5" width="17" height="14" rx="1" /></svg>Bare board: free memory</li>
+      </ul>
+      <div className="purposes" role="group" aria-label="Highlight by purpose">
+        {trouble > 0 && chip('attention', <><StatusDot status="degraded" /><span className="grow">Needs attention</span><small>{trouble}</small></>)}
+        {purposes.map((p) => <span key={p.id} className="row">{chip({ purpose: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
+        {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
+      {host && <div className="actions"><button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button></div>}
     </>
   )
 }
 
-/** A body as a small button that takes you to it. */
-function Place({ body }: { body: Body }) {
-  return <button className="place" onClick={() => useStore.getState().visit(body.id)}><StatusDot status={body.status} />{body.name}</button>
-}
-
-/** Machine under machine, then the storage: the answer to "where is it?". */
-function Whereabouts({ body }: { body: Body }) {
-  const links = useStore((s) => s.universe!.links)
-  const bodies = useStore((s) => s.bodies)
-  const from = (id: string, kind: 'runs-on' | 'depends-on', label?: string) =>
-    links.filter((l) => l.from === id && l.kind === kind && (!label || l.label === label)).flatMap((l) => bodies.get(l.to) ?? [])
-  const machines = from(body.id, 'runs-on')
-  const under = [...new Set(machines.flatMap((m) => from(m.id, 'runs-on')))]
-  const storage = from(body.id, 'depends-on', 'Storage')
-  const local = body.volumes.some((v) => !v.source?.startsWith('//'))
-  const networks = from(body.id, 'depends-on').filter((b) => b.kind === 'network')
-  if (!machines.length && !storage.length && !networks.length) return null
-  return (
-    <dl className="whereabouts">
-      {machines.length > 0 && <div><dt>Runs on</dt><dd>{body.perNode && machines.length > 3 ? <span>all {machines.length} nodes</span> : machines.map((m) => <Place key={m.id} body={m} />)}{under.map((m) => <span key={m.id} className="inside">inside <Place body={m} /></span>)}</dd></div>}
-      {(storage.length > 0 || body.volumes.length > 0) && <div><dt>Data on</dt><dd>{storage.map((m) => <Place key={m.id} body={m} />)}{local && <span>{storage.length ? 'and ' : ''}its own disk{under[0] && ` on ${under[0].name}`}</span>}</dd></div>}
-      {networks.length > 0 && <div><dt>Network</dt><dd>{networks.map((m) => <Place key={m.id} body={m} />)}</dd></div>}
-      {body.url && <div><dt>Address</dt><dd><span>{new URL(body.url).host}</span></dd></div>}
-    </dl>
-  )
-}
-
-/** Machines and storage carry others; for an app the question is only interesting when something leans on it. */
-function WhatIf({ body, primary }: { body: Body; primary?: boolean }) {
+/** Machines and storage carry others; for the rest the question has no answer here. */
+function WhatIf({ body }: { body: Body }) {
   const carries = useStore((s) => s.universe!.links.some((l) => l.to === body.id && l.kind !== 'shares-storage'))
   const current = useStore((s) => s.impact?.source.id === body.id)
-  const { simulate } = useStore.getState()
-  if (!carries || body.kind === 'network') return null
-  return <button className={primary ? 'button' : 'button ghost'} onClick={() => simulate(current ? undefined : body.id)}>{current ? 'End simulation' : 'What if it stops?'}</button>
+  if (!carries || body.kind === 'network' || current) return null
+  return <button className="button" onClick={() => useStore.getState().simulate(body.id)}>What if it stops?</button>
 }
 
-function SystemCaption({ system }: { system: Group }) {
-  const { travel, step, set } = useStore.getState()
-  const details = useStore((s) => s.details)
-  const simulating = useStore((s) => !!s.impact)
-  const first = tourOrder(system)[0]
-  const trouble = system.bodies.filter(needsAttention)
-  const memory = system.bodies.reduce((n, b) => n + (b.kind === 'app' ? b.memoryBytes ?? 0 : 0), 0)
-  const { star } = system
+function BoardPanel({ board }: { board: Board }) {
+  const { travel } = useStore.getState()
+  const { machine } = board
+  const list = bySize(board)
+  const biggest = Math.max(1, ...list.map((t) => t.bytes))
+  const free = board.capacity ? Math.max(0, board.capacity - (board.used ?? 0) - (board.incoming ?? 0)) : undefined
   return (
     <>
-      <h1>{star?.icon && <Icon body={star} />}{system.name}</h1>
-      <h2>{star?.memoryRatio !== undefined ? headline(star) : `${systemSummary(system)}${memory > 0 ? `, ${bytes(memory)}` : ''}`}</h2>
-      <p>{trouble.length && !simulating ? `Needs attention: ${trouble.slice(0, 3).map((b) => b.name).join(', ')}${trouble.length > 3 ? ` and ${trouble.length - 3} more` : ''}.` : system.tagline}</p>
-      {star && <Whereabouts body={star} />}
-      <div className="actions">
-        {(trouble[0] ?? first) && <button className="button" onClick={() => travel({ systemId: system.id, bodyId: (trouble[0] ?? first).id })}>{trouble.length && !simulating ? 'Go to the problem' : 'Visit the worlds'} <Arrow /></button>}
-        {star && <WhatIf body={star} />}
-        {star && <button className="button ghost" aria-expanded={details} onClick={() => set({ details: !details })}>{details ? 'Hide details' : 'Details'}</button>}
-        <button className="button ghost" onClick={() => step(1)}>Next</button>
-      </div>
+      <h1>{machine?.icon && <Icon body={machine} />}{machine?.name ?? board.name}</h1>
+      <p>{machine?.status === 'down' ? machine.statusReason : board.tagline}</p>
+      {free !== undefined && machine?.status !== 'down' && <Meter label="Memory" ratio={1 - free / board.capacity!} note={`${bytes(free)} free`} />}
+      {machine?.cpuRatio !== undefined && machine.status !== 'down' && <Meter label="CPU" ratio={machine.cpuRatio} />}
+      {machine && <div className="actions"><WhatIf body={machine} />{machine.url && <a className="button ghost" href={machine.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>}
+      <ul className="list">
+        {list.map(({ key, body, bytes: used, color }) => (
+          <li key={key}><button onClick={() => travel({ boardId: board.id, bodyId: body.id })}>
+            <Icon body={body} /><span className="grow">{body.name}{used > 0 && <i className="bar"><u style={{ width: percent(used / biggest), background: color }} /></i>}</span>
+            {needsAttention(body) && <StatusDot status={body.status} />}<small>{used > 0 ? bytes(used) : body.facts[0]?.value ?? statusLabel[body.status]}</small>
+          </button></li>
+        ))}
+      </ul>
+      {board.agents.length > 0 && <details><summary>{plural(board.agents.length, 'node agent')}, one copy on every node</summary><div className="related">{board.agents.map((b) => <Place key={b.id} body={b} />)}</div></details>}
+      {machine && machine.facts.length > 0 && <Facts rows={machine.facts.map((f) => [f.label, f.value])} />}
     </>
   )
 }
 
-function BodyCaption({ body }: { body: Body }) {
-  const { step, set } = useStore.getState()
-  const details = useStore((s) => s.details)
+const Facts = ({ rows }: { rows: [string, string][] }) => <dl className="facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+
+const Place = ({ body }: { body: Body }) => <button className="place" onClick={() => useStore.getState().visit(body.id)}><StatusDot status={body.status} />{body.name}</button>
+
+function BodyPanel({ body }: { body: Body }) {
+  const links = useStore((s) => s.universe!.links)
+  const bodies = useStore((s) => s.bodies)
+  const to = (id: string, kind: 'runs-on' | 'depends-on') => links.filter((l) => l.from === id && l.kind === kind)
+  const get = (id: string) => bodies.get(id) ?? []
+  const machines = to(body.id, 'runs-on').flatMap((l) => get(l.to))
+  const under = [...new Set(machines.flatMap((m) => to(m.id, 'runs-on').flatMap((l) => get(l.to))))]
+  const needs = to(body.id, 'depends-on')
+  const storage = needs.filter((l) => l.label === 'Storage').flatMap((l) => get(l.to))
+  const networks = needs.flatMap((l) => get(l.to)).filter((b) => b.kind === 'network')
+  const others = needs.filter((l) => l.label !== 'Storage').flatMap((l) => get(l.to)).filter((b) => b.kind !== 'network')
+  const users = [...new Set(links.filter((l) => l.to === body.id && l.kind !== 'shares-storage').flatMap((l) => get(l.from)))]
+  const disk = body.volumes.some((v) => !v.source?.startsWith('//'))
+  const row = (label: string, content: React.ReactNode, show: unknown = true) => show ? <div><dt>{label}</dt><dd>{content}</dd></div> : null
   return (
     <>
       <h1><Icon body={body} />{body.name}</h1>
-      <h2>{headline(body)}</h2>
+      <h2>{headline(body)}{body.cpuCores !== undefined && body.moons.length > 0 && `, ${cores(body.cpuCores)}`}</h2>
       <p>
         {body.status !== 'healthy' && body.status !== 'dormant' && <span className="state"><StatusDot status={body.status} />{statusLabel[body.status]}. </span>}
         {body.statusReason ?? body.description ?? (body.namespace && `Part of the ${body.namespace} namespace.`)}
       </p>
-      <Whereabouts body={body} />
       <div className="actions">
         {body.url && <a className="button" href={body.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}
         <WhatIf body={body} />
-        <button className={body.url ? 'button ghost' : 'button'} onClick={() => step(1)}>Next</button>
-        <button className="button ghost" aria-expanded={details} onClick={() => set({ details: !details })}>{details ? 'Hide details' : 'Details'}</button>
       </div>
+      <dl className="facts where">
+        {row('Runs on', <>{body.perNode && machines.length > 3 ? `all ${machines.length} nodes` : machines.map((m) => <Place key={m.id} body={m} />)}{under.map((m) => <span key={m.id}>inside <Place body={m} /></span>)}</>, machines.length)}
+        {row('Data on', <>{storage.map((m) => <Place key={m.id} body={m} />)}{disk && <span>{storage.length > 0 && 'and '}its own disk{under[0] && ` on ${under[0].name}`}</span>}</>, storage.length || body.volumes.length)}
+        {row('Needs', others.map((m) => <Place key={m.id} body={m} />), others.length)}
+        {row('Used by', users.slice(0, 30).map((m) => <Place key={m.id} body={m} />), users.length)}
+        {row('Network', networks.map((m) => <Place key={m.id} body={m} />), networks.length)}
+        {row('Address', body.url && new URL(body.url).host, body.url)}
+        {row('Replicas', `${body.replicas?.ready} of ${body.replicas?.desired} ready`, body.moons.length)}
+        {row('Namespace', body.namespace, body.namespace)}
+        {row('Created', ago(body.createdAt), body.createdAt)}
+        {body.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
+      </dl>
+      {body.moons.length > 0 && <section><h3>{plural(body.moons.length, 'pod')}</h3><ul className="rows">{body.moons.map((m) => (
+        <li key={m.id}><StatusDot status={m.status} /><span className="grow">{m.name}<small>on {bodies.get(m.nodeId ?? '')?.name ?? 'no node yet'}{m.restarts > 0 && `, ${plural(m.restarts, 'restart')}${m.lastRestart ? `, last ${ago(m.lastRestart)}` : ''}`}</small></span><small>{m.memoryBytes !== undefined && bytes(m.memoryBytes)}</small></li>
+      ))}</ul></section>}
+      {body.volumes.length > 0 && <section><h3>Storage</h3><ul className="rows">{body.volumes.map((v) => <li key={v.name}><span className="grow">{v.name}<small>{v.source?.startsWith('//') ? v.source : v.source && `disk, class ${v.source}`}{v.shared && ', shared'}</small></span><small>{bytes(v.capacityBytes)}</small></li>)}</ul></section>}
+      {body.schedules.length > 0 && <section><h3>Scheduled jobs</h3><ul className="rows">{body.schedules.map((s) => <li key={s.name}><span className="grow">{s.name}<small>{s.cron}</small></span><small>{s.suspended ? 'suspended' : `worked ${ago(s.lastSuccess)}`}</small></li>)}</ul></section>}
     </>
   )
 }
 
 function Simulation({ impact }: { impact: Impact }) {
-  const { set, simulate } = useStore.getState()
-  const { source, stopped, reduced, notes } = impact
-  // An app whose share disappears keeps running, without its files.
-  const files = stopped.length > 0 && stopped.every((b) => impact.hits.get(b.id)!.reason.startsWith('Its data'))
-  return (
-    <aside className="simulation" role="status">
-      <h2>If {source.name} stopped</h2>
-      <p><strong>{plural(stopped.length, 'app')} would {files ? 'lose access to files' : 'stop'}</strong>{reduced.length > 0 && `, ${reduced.length} would lose a copy`}.</p>
-      {notes.map((n) => <p key={n}>{n}</p>)}
-      <div className="actions">
-        <button className="button" onClick={() => simulate()}>End simulation</button>
-        {stopped.length + reduced.length > 0 && <button className="button ghost" onClick={() => set({ panel: 'search', searchQuery: 'needs attention' })}>See the list</button>}
-      </div>
-    </aside>
-  )
-}
-
-function Meter({ label, ratio }: { label: string; ratio: number }) {
-  return <div className="meter"><span>{label}</span><span>{percent(ratio)}</span><i style={{ width: percent(Math.min(1, ratio)) }} data-high={ratio > 0.85} /></div>
-}
-
-function Details({ body }: { body: Body }) {
-  const links = useStore((s) => s.universe!.links)
+  const { simulate, visit } = useStore.getState()
   const bodies = useStore((s) => s.bodies)
-  const { visit, set } = useStore.getState()
-  const related = useMemo(() => {
-    const text = { 'runs-on': ['Runs on', 'Hosts'], 'shares-storage': ['Shares storage with', 'Shares storage with'], 'depends-on': ['Depends on', 'Used by'] }
-    const groups = new Map<string, Body[]>()
-    for (const l of links) {
-      const out = l.from === body.id
-      const other = bodies.get(out ? l.to : l.from)
-      if ((!out && l.to !== body.id) || !other) continue
-      const key = text[l.kind][out ? 0 : 1]
-      const list = groups.get(key) ?? groups.set(key, []).get(key)!
-      if (!list.includes(other)) list.push(other)
-    }
-    return [...groups]
-  }, [links, bodies, body.id])
-  const facts: [string, string][] = [
-    ['Status', statusLabel[body.status]],
-    ...(body.replicas ? [['Replicas', `${body.replicas.ready} of ${body.replicas.desired} ready`] as [string, string]] : []),
-    ...(body.cpuCores !== undefined ? [['CPU', cores(body.cpuCores)] as [string, string]] : []),
-    ...(body.memoryBytes !== undefined ? [['Memory', bytes(body.memoryBytes)] as [string, string]] : []),
-    ...(body.moons.length ? [['Restarts', String(body.restarts)] as [string, string]] : []),
-    ...(body.namespace ? [['Namespace', body.namespace] as [string, string]] : []),
-    ...(body.createdAt ? [['Created', ago(body.createdAt)] as [string, string]] : []),
-    ...body.facts.map((f) => [f.label, f.value] as [string, string]),
-  ]
+  const { source, stopped, reduced, moves, notes, hits } = impact
+  const placed = moves.filter((m) => m.to).length
+  // An app whose share disappears keeps running, without its files.
+  const files = stopped.length > 0 && stopped.every((b) => hits.get(b.id)!.reason.startsWith('Its data'))
+  const list = (title: string, apps: Body[]) => apps.length > 0 && (
+    <details open={apps.length <= 12}><summary>{title}</summary><div className="related">{apps.map((b) => <button key={b.id} className="place" title={hits.get(b.id)?.reason} onClick={() => visit(b.id)}><StatusDot status={bodies.get(b.id)?.status ?? 'down'} />{b.name}</button>)}</div></details>
+  )
   return (
-    <aside className="details" aria-label={`Details of ${body.name}`}>
-      <button className="close" onClick={() => set({ details: false })} aria-label="Close details">×</button>
-      {body.cpuRatio !== undefined && <Meter label="CPU" ratio={body.cpuRatio} />}
-      {body.memoryRatio !== undefined && <Meter label="Memory" ratio={body.memoryRatio} />}
-      <dl>{facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
-      {body.moons.length > 0 && <section><h3>{plural(body.moons.length, 'pod')}</h3><ul>{body.moons.map((m) => (
-        <li key={m.id}><StatusDot status={m.status} /><span className="grow">{m.name}{m.nodeId && <small className="on">on {bodies.get(m.nodeId)?.name ?? m.nodeId}</small>}</span><small>{m.memoryBytes !== undefined && bytes(m.memoryBytes)}{m.restarts > 0 && `, ${plural(m.restarts, 'restart')}`}</small></li>
-      ))}</ul></section>}
-      {body.volumes.length > 0 && <section><h3>Storage</h3><ul>{body.volumes.map((v) => <li key={v.name}><span className="grow">{v.name}{v.source && <small className="on">{v.source.startsWith('//') ? v.source : `disk, class ${v.source}`}</small>}</span><small>{bytes(v.capacityBytes)}{v.shared && ', shared'}</small></li>)}</ul></section>}
-      {body.schedules.length > 0 && <section><h3>Scheduled jobs</h3><ul>{body.schedules.map((s) => <li key={s.name}><span className="grow">{s.name}<br /><code>{s.cron}</code></span><small>{s.suspended ? 'suspended' : `last success ${ago(s.lastSuccess)}`}</small></li>)}</ul></section>}
-      {related.map(([label, list]) => (
-        <section key={label}><h3>{label}</h3><div className="related">{list.map((b) => <button key={b.id} onClick={() => visit(b.id)}><StatusDot status={b.status} />{b.name}</button>)}</div></section>
-      ))}
-    </aside>
+    <section className="simulation" role="status">
+      <h1>If {source.name} stopped</h1>
+      {moves.length > 0
+        ? <h2>{placed < moves.length ? `${moves.length - placed} of ${plural(moves.length, 'app')} would have no room` : `All ${plural(moves.length, 'app')} would find room elsewhere`}</h2>
+        : <h2>{plural(stopped.length, 'app')} would {files ? 'lose access to files' : 'stop'}{reduced.length > 0 && `, ${reduced.length} would lose a copy`}</h2>}
+      {moves.length > 0 && stopped.length < moves.length - placed && <p>{stopped.length} would stop; the others keep a copy on another node.</p>}
+      {notes.map((n) => <p key={n}>{n}</p>)}
+      {moves.length > 0 && <p className="fine">Estimated on memory in use. Kubernetes also weighs requests, GPUs and node rules.</p>}
+      <div className="actions"><button className="button" onClick={() => simulate()}>End simulation</button></div>
+      {list(files ? 'Without files' : 'Would stop', stopped)}
+      {list(moves.length ? 'Would restart or keep a copy elsewhere' : 'Would lose a copy', reduced)}
+    </section>
   )
 }
 
 function Sheet({ title, children }: { title: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const set = useStore((s) => s.set)
-  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector('input')?.focus() }, [])
+  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus() }, [])
   return (
-    <dialog ref={ref} className="sheet" onClose={() => set({ panel: undefined })} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation() }} onClick={(e) => { if (e.target === ref.current) ref.current?.close() }}>
+    <dialog ref={ref} className="sheet" onClose={() => { if (useStore.getState().panel) set({ panel: undefined }) }} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation() }} onClick={(e) => { if (e.target === ref.current) ref.current?.close() }}>
       <div className="sheet-body"><header><h2>{title}</h2><button className="close" aria-label="Close" onClick={() => ref.current?.close()}>×</button></header>{children}</div>
     </dialog>
   )
@@ -300,10 +255,10 @@ function Themes({ current }: { current: string }) {
   const set = useStore((s) => s.set)
   const crt = useStore((s) => s.crt)
   return (
-    <Sheet title="Theme">
+    <Sheet title="Appearance">
       <div className="themes">{themes.map((t) => (
         <button key={t.id} aria-pressed={t.id === current} onClick={() => set({ themeId: t.id })}>
-          <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill={t.swatch[0]} /><ellipse cx="80" cy="45" rx="56" ry="20" fill="none" stroke={t.swatch[1]} opacity=".5" /><circle cx="80" cy="45" r="17" fill={t.swatch[1]} /><circle cx="128" cy="55" r="6" fill={t.swatch[2]} /></svg>
+          <svg viewBox="0 0 160 90" aria-hidden="true"><rect width="160" height="90" fill={t.swatch[0]} /><g transform="matrix(1 .12 -.35 .8 34 8)"><rect width="104" height="76" fill={t.look.board} stroke={t.look.boardEdge} /><rect x="6" y="6" width="34" height="64" fill={t.swatch[1]} /><rect x="44" y="6" width="26" height="36" fill={t.swatch[2]} /><rect x="44" y="46" width="26" height="24" fill={t.look.overhead} /></g></svg>
           <strong>{t.name}</strong><span>{t.blurb}</span>
         </button>
       ))}</div>
@@ -314,27 +269,27 @@ function Themes({ current }: { current: string }) {
 }
 
 function Search() {
-  const universe = useStore((s) => s.universe)!
-  const query = useStore((s) => s.searchQuery)
   const bodies = useStore((s) => s.bodies)
-  const { set, visit } = useStore.getState()
+  const systems = useStore((s) => s.universe!.systems)
+  const { visit } = useStore.getState()
+  const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const results = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    return universe.systems.flatMap((s) => s.bodies.map((real) => {
-      const b = bodies.get(real.id) ?? real
-      const places = [...new Set(b.moons.flatMap((m) => bodies.get(m.nodeId ?? '')?.name ?? []))]
-      const text = `${b.name} ${b.namespace ?? ''} ${b.kind} ${b.description ?? ''} ${b.url ?? ''} ${s.name} ${places.join(' ')} ${statusLabel[b.status]} ${needsAttention(b) ? 'needs attention' : ''} ${b.facts.map((f) => f.value).join(' ')}`.toLowerCase()
-      const starts = b.name.toLowerCase().startsWith(words[0] ?? '')
-      return { body: b, system: s, place: b.perNode ? 'every node' : places.join(', '), hit: words.every((w) => text.includes(w)), rank: (words.length && starts ? 0 : 2) + (needsAttention(b) ? 0 : 1) }
-    })).filter((r) => r.hit).sort((a, b) => a.rank - b.rank || a.body.name.localeCompare(b.body.name)).slice(0, 60)
-  }, [universe, bodies, query])
+    const purpose = new Map(systems.map((s) => [s.id, s.name]))
+    return [...bodies.values()].map((b) => {
+      const names = [...new Set(b.moons.flatMap((m) => bodies.get(m.nodeId ?? '')?.name ?? []))]
+      const place = b.perNode ? 'every node' : names.join(', ')
+      const text = `${b.name} ${b.namespace ?? ''} ${b.kind} ${b.description ?? ''} ${b.url ?? ''} ${purpose.get(b.systemId)} ${place} ${statusLabel[b.status]} ${b.volumes.map((v) => v.source).join(' ')} ${b.facts.map((f) => f.value).join(' ')}`.toLowerCase()
+      return { body: b, place: place ? `on ${place}` : purpose.get(b.systemId), hit: words.every((w) => text.includes(w)), rank: (words.length && b.name.toLowerCase().startsWith(words[0]) ? 0 : 2) + (needsAttention(b) ? 0 : 1) }
+    }).filter((r) => r.hit).sort((a, b) => a.rank - b.rank || a.body.name.localeCompare(b.body.name)).slice(0, 60)
+  }, [bodies, systems, query])
   const go = (i: number) => { const r = results[i]; if (r) visit(r.body.id) }
   return (
-    <Sheet title="Find a world">
+    <Sheet title="Find">
       <input
-        type="search" value={query} placeholder="Name, node, namespace, address or status" aria-label="Search" aria-controls="results"
-        onChange={(e) => { set({ searchQuery: e.target.value }); setIndex(0) }}
+        type="search" value={query} placeholder="Name, node, share, address or status" aria-label="Search" aria-controls="results"
+        onChange={(e) => { setQuery(e.target.value); setIndex(0) }}
         onKeyDown={(e) => {
           const move = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
           if (move) {
@@ -345,8 +300,8 @@ function Search() {
         }}
       />
       <ul id="results" className="results">
-        {results.map(({ body, system, place }, i) => (
-          <li key={body.id} id={`result-${i}`}><button data-on={i === index} onClick={() => go(i)} onPointerMove={() => setIndex(i)}><Icon body={body} /><span className="grow">{body.name}<small>{place ? `${system.name}, on ${place}` : system.name}</small></span><StatusDot status={body.status} /><small>{statusLabel[body.status]}</small></button></li>
+        {results.map(({ body, place }, i) => (
+          <li key={body.id} id={`result-${i}`}><button data-on={i === index} onClick={() => go(i)} onPointerMove={() => setIndex(i)}><Icon body={body} /><span className="grow">{body.name}<small>{place}</small></span><StatusDot status={body.status} /><small>{statusLabel[body.status]}</small></button></li>
         ))}
         {!results.length && <li className="empty">Nothing matches “{query}”.</li>}
       </ul>

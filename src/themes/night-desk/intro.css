@@ -1,6 +1,6 @@
 .intro { position: fixed; inset: 0; z-index: 50; overflow: hidden; display: grid; place-items: center; background: #050403; }
-.intro[data-stage='tunnel'] { background: transparent; }
-.intro[data-stage='tunnel'] .intro-desk { animation: sink .5s ease-in forwards; }
+.intro[data-stage='enter'] { background: transparent; }
+.intro[data-stage='enter'] .intro-desk { animation: sink .65s ease-in forwards; }
 @keyframes sink { to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(calc(var(--zoom) * 2.2)); } }
 .intro-desk { position: absolute; width: max(100vw, 100dvh * var(--ratio)); transition: transform 1.5s cubic-bezier(.65,0,.2,1); animation: wake 1s ease-out both; }
 .intro-desk img { width: 100%; height: 100%; display: block; }
@@ -24,5 +24,4 @@
 .caret { display: inline-block; width: .55em; height: 1.05em; margin-left: .2em; vertical-align: -.18em; background: #c8ff1f; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (max-width: 760px) { .intro-desk img { mask-image: linear-gradient(transparent, #000 14%, #000 86%, transparent); } }
-.tunnel { position: absolute; inset: 0; width: 100%; height: 100%; }
 .intro-skip { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }

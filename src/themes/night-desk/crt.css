@@ -7,8 +7,8 @@ html[data-crt] .sheet::after { content: ''; position: absolute; inset: 0; pointe
 /* The beam crossing the tube. */
 .crt-screen i { position: absolute; left: 0; right: 0; top: 0; height: 24vh; background: linear-gradient(#0000, #d8f4ff0b 60%, #d8f4ff0f 80%, #0000); animation: beam 7s linear infinite; will-change: transform; }
 @keyframes beam { from { transform: translateY(-26vh); } to { transform: translateY(126vh); } }
-html[data-crt] .caption :is(h1, h2), html[data-crt] .system-label strong { text-shadow: 0 0 .5em #bfe6ff59, -1px 0 #ff2b4a66, 1px 0 #2bb8ff66; }
-html[data-crt] .caption p, html[data-crt] .chip { text-shadow: 0 0 .6em #bfe6ff40; }
-html[data-crt] .caption > * { animation-name: tune; }
+html[data-crt] .panel :is(h1, h2), html[data-crt] .board-label { text-shadow: 0 0 .5em #bfe6ff59, -1px 0 #ff2b4a66, 1px 0 #2bb8ff66; }
+html[data-crt] .panel p, html[data-crt] .chip { text-shadow: 0 0 .6em #bfe6ff40; }
+html[data-crt] .panel-body > * { animation-name: tune; }
 @keyframes tune { 0% { opacity: 0; transform: translateX(-26px) skewX(-14deg); filter: blur(3px); } 45% { opacity: .8; transform: translateX(7px) skewX(5deg); } 60% { opacity: .35; } 100% { opacity: 1; transform: none; filter: none; } }
 @media (prefers-reduced-motion: reduce) { .crt-screen i { display: none; } }

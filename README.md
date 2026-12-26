@@ -1,16 +1,24 @@
 # homelab-universe
 
-Explore a homelab as a living 3D universe, and see where everything runs.
+See where everything in a homelab runs, how much room it takes, and what happens when a machine stops.
 
-- **Where it runs**: every node is a star, and the apps orbiting it are the ones running on it now. A dashed circle
-  encloses all that shares one physical machine. When a pod moves, its planet flies to the new node.
-- **What it does**: the same worlds grouped by purpose.
-- **What if it stops?** Pick a node, a hypervisor or a file server and see which apps stop, which lose a copy, and
-  whether the other workers have the memory to take over. It only simulates; nothing is touched.
+Every machine is a board as wide as its memory, and every app is a block on the board it runs on.
 
-Everything that moves means something, and themes are swappable.
+| Sign | Means |
+| --- | --- |
+| Size of a block | memory in use (the smallest apps are drawn a little larger, to stay clickable) |
+| Height of a block | CPU |
+| Bare board | free memory, with the amount written on it |
+| Colour | purpose; red is down, pulsing amber is degraded, grey is not running |
+| Small lamps on a block | one per pod, blinking faster with more CPU |
+| Frame around the boards | they share one physical machine |
 
-![Every node of a homelab as a solar system, inside the machine they share](docs/system.jpg)
+- **Select an app** to see its node, the host under it, where its data lives and what it needs, with cables to each.
+- **What if it stops?** On a worker, its apps fly to the free space of the other workers, and those with no room are left
+  out. On a host or a file server, everything that depends on it goes dark. It only simulates; nothing is touched.
+- When a pod really moves, its block flies to the new board.
+
+![Simulated loss of a node in the demo homelab: apps with no room are left out in red](docs/boards.jpg)
 
 ## Run
 
@@ -29,23 +37,21 @@ Open <http://localhost:8420>. For the real one, copy `config/universe.example.ya
 
 ## Use
 
-Click a system, then a world, or press **Start the tour**. The address bar always holds the current place, so any view
-can be bookmarked.
+Click a board, then a block. Click a purpose in the list to highlight its apps. The address bar always holds the current
+place, so any view can be bookmarked.
 
 | Key | Does |
 | --- | --- |
-| `←` `→` | previous or next system or world |
+| `←` `→` | previous or next board, or app on the board |
 | `Esc` | go back one level |
-| `/` or `⌘K` | search by name, namespace, address or status |
-| `V` | switch between where it runs and what it does |
-| `?` | what each sign in the sky means |
+| `/` or `⌘K` | search by name, node, share, address or status |
 
 ## What the data comes from
 
 - **Kubernetes**, read only: workloads, pods, nodes, volumes, CronJobs, HTTPRoutes and metrics. It only lists, and never
   reads Secrets. Names, icons and descriptions come from the `gethomepage.dev/*` annotations when present.
 - **Inventory**: machines, devices and networks written in the config, with an optional TCP check. Without a check a
-  world is shown as "Not monitored", never as healthy.
+  machine is shown as "Not monitored", never as healthy.
 
 The kubeconfig must be named in the config. The current `kubectl` context is never used on its own, because it may point
 to a different cluster.
@@ -54,7 +60,8 @@ to a different cluster.
 
 It follows pod placement, share servers named in `storageHosts`, and the `links` in the config. A dependency nobody
 declared, such as an app that needs a database, is not seen. The room left on other workers is judged on memory in use,
-while Kubernetes schedules on requests, node selectors and GPUs.
+while Kubernetes schedules on requests, node selectors and GPUs. Apps are placed largest first, each on the worker with the
+most free memory.
 
 ## Access
 
@@ -65,9 +72,9 @@ There is no login. The server listens on `127.0.0.1` only; put an authenticating
 ```
 shared/universe.ts   the contract: all that a theme knows about the homelab
 server/              collectors, snapshot loop, icon proxy, live events
-src/core/            layout of the universe, state, navigation
-src/scene/           camera, orbits, picking, labels: the same for every theme
-src/ui/              captions, details, search; coloured by the theme
+src/core/            what goes on which board, layout, failure simulation, state
+src/scene/           boards, blocks, cables, camera: the same for every theme
+src/ui/              side panel, search; coloured by the theme
 src/themes/          one folder per theme
 ```
 

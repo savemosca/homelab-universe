@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import desk from './desk.json'
 import { attention, plural } from '../../core/format.ts'
 import { reducedMotion, useStore } from '../../core/store.ts'
 import './intro.css'
 
-const COMMAND = 'universe --scan homelab'
+const COMMAND = 'homelab --map'
 
-/** Desk, then the terminal reads the real homelab, then a fall into the screen. */
+/** Desk, then the terminal reads the real homelab, then the glass becomes the window. */
 export default function Intro({ onDone }: { onDone: () => void }) {
   const universe = useStore((s) => s.universe)
   const connection = useStore((s) => s.connection)
-  const [stage, setStage] = useState<'desk' | 'type' | 'scan' | 'tunnel'>('desk')
+  const [stage, setStage] = useState<'desk' | 'type' | 'scan' | 'enter'>('desk')
   const [typed, setTyped] = useState(0)
   const [shown, setShown] = useState(0)
 
@@ -26,7 +26,7 @@ export default function Intro({ onDone }: { onDone: () => void }) {
       ['finding machines', plural(count((b) => b.kind === 'vm'), 'virtual machine')],
       ['tracing networks', plural(count((b) => b.kind === 'network' || b.kind === 'device'), 'network and device', 'networks and devices')],
       ['checking health', trouble ? attention(trouble) : 'all clear'],
-      ['placing planets', plural(universe.systems.length, 'system')],
+      ['laying out boards', plural(count((b) => b.kind === 'node'), 'board')],
     ]
   }, [universe])
 
@@ -42,9 +42,14 @@ export default function Intro({ onDone }: { onDone: () => void }) {
   }, [stage, typed])
   useEffect(() => {
     if (stage !== 'scan' || !lines.length) return
-    const t = setTimeout(() => (shown <= lines.length ? setShown(shown + 1) : setStage('tunnel')), shown <= lines.length ? 230 : 700)
+    const t = setTimeout(() => (shown <= lines.length ? setShown(shown + 1) : setStage('enter')), shown <= lines.length ? 230 : 700)
     return () => clearTimeout(t)
   }, [stage, shown, lines])
+  useEffect(() => {
+    if (stage !== 'enter') return
+    const t = setTimeout(onDone, 650)
+    return () => clearTimeout(t)
+  }, [stage, onDone])
   useEffect(() => {
     const skip = (e: KeyboardEvent) => { if (['Escape', 'Enter', ' '].includes(e.key)) { e.preventDefault(); onDone() } }
     addEventListener('keydown', skip)
@@ -75,7 +80,7 @@ export default function Intro({ onDone }: { onDone: () => void }) {
               )}
               {stage !== 'type' && universe && (
                 <>
-                  <p className="bar"><span>compiling your universe</span><span className="track"><i style={{ width: `${done * 100}%` }} /></span><span>{Math.round(done * 100)}%</span></p>
+                  <p className="bar"><span>mapping your homelab</span><span className="track"><i style={{ width: `${done * 100}%` }} /></span><span>{Math.round(done * 100)}%</span></p>
                   <ul>{lines.slice(0, shown).map(([a, b]) => <li key={a}><b>✓</b> {a}<span>{b}</span></li>)}</ul>
                   {shown > lines.length && <p>starting <b>{universe.title}</b>…</p>}
                 </>
@@ -84,59 +89,7 @@ export default function Intro({ onDone }: { onDone: () => void }) {
           )}
         </div>
       </div>
-      {stage === 'tunnel' && <Tunnel onDone={onDone} />}
       <button className="button ghost intro-skip" onClick={onDone}>Skip</button>
     </div>
   )
-}
-
-/** A wireframe wormhole; its far end opens on the scene already drawn behind. */
-function Tunnel({ onDone }: { onDone: () => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
-  const finish = useCallback(onDone, [onDone])
-  useEffect(() => {
-    const el = canvas.current!, c = el.getContext('2d')!
-    const start = performance.now(), DURATION = 2300
-    let frame = 0
-    const draw = (now: number) => {
-      const p = (now - start) / DURATION
-      if (p >= 1) return finish()
-      const k = Math.min(devicePixelRatio, 2), W = (el.width = innerWidth * k), H = (el.height = innerHeight * k)
-      const cx = W / 2, cy = H / 2, reach = Math.hypot(cx, cy)
-      const ease = p * p
-      c.fillStyle = '#010203'; c.fillRect(0, 0, W, H)
-      c.lineWidth = k
-      const ring = (z: number) => (reach * 0.075) / z
-      const point = (z: number, a: number) => {
-        const r = ring(z), twist = a + 0.9 / (z + 0.35) + p * 1.6
-        const sway = Math.sin(p * 5 + z * 2) * reach * 0.05 * z
-        return [cx + Math.cos(twist) * r + sway, cy + Math.sin(twist) * r] as const
-      }
-      for (let i = 0; i < 24; i++) {
-        const z = (((i / 24 - ease * 3.4) % 1) + 1) % 1 + 0.05
-        c.strokeStyle = `rgba(120,215,225,${Math.min(0.75, (1.05 - z) * 0.8)})`
-        c.beginPath()
-        for (let j = 0; j <= 48; j++) { const [x, y] = point(z, (j / 48) * Math.PI * 2); if (j) c.lineTo(x, y); else c.moveTo(x, y) }
-        c.stroke()
-      }
-      c.strokeStyle = 'rgba(105,170,215,.5)'
-      for (let j = 0; j < 14; j++) {
-        c.beginPath()
-        for (let i = 0; i <= 26; i++) { const [x, y] = point(0.05 + (i / 26) ** 1.6, (j / 14) * Math.PI * 2); if (i) c.lineTo(x, y); else c.moveTo(x, y) }
-        c.stroke()
-      }
-      const hole = p < 0.55 ? 0 : ((p - 0.55) / 0.45) ** 2.4 * reach * 1.25
-      if (hole) {
-        c.globalCompositeOperation = 'destination-out'
-        const g = c.createRadialGradient(cx, cy, hole * 0.55, cx, cy, hole)
-        g.addColorStop(0, '#000'); g.addColorStop(1, 'transparent')
-        c.fillStyle = g; c.fillRect(0, 0, W, H)
-        c.globalCompositeOperation = 'source-over'
-      }
-      frame = requestAnimationFrame(draw)
-    }
-    frame = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(frame)
-  }, [finish])
-  return <canvas ref={canvas} className="tunnel" />
 }

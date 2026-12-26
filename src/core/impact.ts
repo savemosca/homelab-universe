@@ -2,10 +2,14 @@ import type { Body, Status, Universe } from '../../shared/universe.ts'
 
 export interface Hit { status: Extract<Status, 'down' | 'degraded'>; reason: string }
 
+/** One app that has to leave a node; `to` is missing when no worker has room. */
+export interface Move { bodyId: string; bytes: number; to?: string }
+
 export interface Impact {
   source: Body
+  moves: Move[]
   hits: Map<string, Hit>
-  /** Apps with nothing left running, and apps that keep some copies. */
+  /** Apps with nothing left running, and apps that move or keep some copies. */
   stopped: Body[]
   reduced: Body[]
   /** What the reader should know beyond the counts, most important first. */
@@ -46,12 +50,41 @@ export function impactOf(universe: Universe, id: string): Impact | undefined {
       else hit(b, { status: 'degraded', reason: `${b.moons.length - lost.length} of ${b.moons.length} copies are left.` })
     }
   }
+  const moves = relocate(source, bodies)
+  for (const m of moves) {
+    hits.set(m.bodyId, m.to
+      ? { status: 'degraded', reason: `Would restart on ${bodies.get(m.to)!.name}.` }
+      : bodies.get(m.bodyId)!.moons.some((p) => p.nodeId !== source.id && p.status === 'healthy')
+        ? { status: 'degraded', reason: 'Keeps running on another node, but this copy has no room.' }
+        : { status: 'down', reason: 'No other worker has enough free memory for it.' })
+  }
   const apps = [...hits].flatMap(([key, h]) => { const b = bodies.get(key)!; return key !== id && b.kind === 'app' && !b.perNode ? [{ b, h }] : [] })
   return {
-    source, hits, notes: notes(universe, source, bodies, down),
+    source, hits, moves, notes: notes(universe, source, bodies, down),
     stopped: apps.filter((a) => a.h.status === 'down').map((a) => a.b),
     reduced: apps.filter((a) => a.h.status === 'degraded').map((a) => a.b),
   }
+}
+
+/**
+ * Where the apps of a lost worker could go: biggest first, each to the worker with
+ * the most free memory. Kubernetes decides on requests, so this is an estimate.
+ */
+function relocate(source: Body, bodies: Map<string, Body>): Move[] {
+  if (source.kind !== 'node' || isControlPlane(source)) return []
+  const free = new Map([...bodies.values()]
+    .filter((b) => b.kind === 'node' && b.id !== source.id && !b.tainted && b.status !== 'down' && b.memoryCapacityBytes)
+    .map((b) => [b.id, b.memoryCapacityBytes! - (b.memoryBytes ?? 0)]))
+  return [...bodies.values()]
+    .filter((b) => b.kind === 'app' && !b.perNode && b.moons.some((m) => m.nodeId === source.id))
+    .map((b) => ({ bodyId: b.id, bytes: b.moons.reduce((n, m) => n + (m.nodeId === source.id ? m.memoryBytes ?? 0 : 0), 0) }))
+    .sort((a, b) => b.bytes - a.bytes || a.bodyId.localeCompare(b.bodyId))
+    .map((m) => {
+      const [to, room] = [...free].sort((a, b) => b[1] - a[1])[0] ?? []
+      if (!to || room! < m.bytes) return m
+      free.set(to, room! - m.bytes)
+      return { ...m, to }
+    })
 }
 
 const gb = (n: number) => `${(n / 1024 ** 3).toFixed(1)} GB`
@@ -67,14 +100,11 @@ function notes(universe: Universe, source: Body, bodies: Map<string, Body>, down
       : 'The Kubernetes control plane stops, so nothing can be restarted.')
   }
   if (source.kind === 'node' && !isControlPlane(source)) {
-    // The scheduler decides on requests; memory in use is what decides whether it hurts.
-    const moving = [...bodies.values()].filter((b) => !b.perNode).flatMap((b) => b.moons).filter((m) => m.nodeId === source.id)
-    const needed = moving.reduce((n, m) => n + (m.memoryBytes ?? 0), 0)
     const free = nodes.filter((n) => !n.tainted && !down(n.id)).reduce((n, b) => n + Math.max(0, (b.memoryCapacityBytes ?? 0) - (b.memoryBytes ?? 0)), 0)
-    if (needed && nodes.some((n) => n.memoryCapacityBytes)) {
-      out.push(free > needed * 1.15
-        ? `Kubernetes can restart them elsewhere: they use ${gb(needed)}, the other workers have ${gb(free)} free.`
-        : `Restarting them elsewhere would not fit: they use ${gb(needed)}, the other workers have only ${gb(free)} free.`)
+    const needed = [...bodies.values()].filter((b) => !b.perNode).flatMap((b) => b.moons).reduce((n, m) => n + (m.nodeId === source.id ? m.memoryBytes ?? 0 : 0), 0)
+    out.push(`Its apps use ${gb(needed)}; the other workers have ${gb(free)} free.`)
+    for (const n of nodes.filter((n) => n.tainted && !isControlPlane(n) && n.id !== source.id && !down(n.id))) {
+      out.push(`${n.name} has ${gb((n.memoryCapacityBytes ?? 0) - (n.memoryBytes ?? 0))} free too, but is reserved by a taint.`)
     }
   }
   const machines = universe.links.filter((l) => l.kind === 'runs-on' && l.to === source.id && bodies.get(l.from)?.kind !== 'app').length

@@ -1,7 +1,7 @@
 import type { Body, BodyKind, Link, System, Universe } from '../shared/universe.ts'
 
 const groups = [
-  ['orbit', 'Orbital Yard', 'Compute and network', '#61cafa',
+  ['orbit', 'Machine Yard', 'Compute and network', '#61cafa',
     'Juniper,Elm,Maple,Willow,Cedar,Gatehouse,Switchboard,Cold Store,Weather Vane'],
   ['media', 'Lantern', 'The family archive', '#f7ac69',
     'Lantern Cinema,Lightbox,Soundstage,Reel Index,Waveform,Subtitles,Transcoder,Reading Room,Scan Desk'],
@@ -30,9 +30,9 @@ export function demo(now = Date.now()): Universe {
         body.facts.push({ label: 'IP', value: '192.0.2.' + (10 + i) })
         if (kind === 'node') {
           body.cpuRatio = 0.17 + i * 0.15 + drift
-          body.memoryRatio = 0.32 + i * 0.13
           body.cpuCores = body.cpuRatio * 16
-          body.memoryBytes = Math.round(body.memoryRatio * 64 * 2 ** 30)
+          body.memoryCapacityBytes = (i === 3 ? 12 : 8) * 2 ** 30
+          body.tainted = !i
           body.facts.push({ label: 'Role', value: i ? 'Worker' : 'Control plane' }, { label: 'OS', value: 'Talos Linux' })
         }
         if (i === 8) body.status = 'unknown'
@@ -56,7 +56,7 @@ export function demo(now = Date.now()): Universe {
         body.moons.push({
           id: body.id + '-' + j, name: slug + '-' + j, nodeId,
           status: j < ready ? 'healthy' : 'down', restarts: j < ready ? i % 3 : 17,
-          cpuCores: (busy ? 4.7 : 0.08 + i * 0.023) + drift, memoryBytes: (busy ? 4096 : 72 + 33 * i) * 2 ** 20,
+          cpuCores: (busy ? 4.7 : 0.08 + i * 0.023) + drift, memoryBytes: (busy ? 900 : 90 + ((i * 7 + group * 5) % 9) * 70) * 2 ** 20,
         })
         links.push({ from: body.id, to: nodeId, kind: 'runs-on' })
       }
@@ -80,6 +80,11 @@ export function demo(now = Date.now()): Universe {
   })
   links.push({ from: 'tools/build-runner', to: 'tools/forge', kind: 'depends-on' })
   const yard = systems.flatMap(s => s.bodies)
+  for (const node of yard.filter(b => b.kind === 'node')) {
+    const pods = yard.flatMap(b => b.moons).filter(m => m.nodeId === node.id)
+    node.memoryBytes = (node.tainted ? 3.2 : 0.9) * 2 ** 30 + pods.reduce((n, m) => n + m.memoryBytes!, 0)
+    node.memoryRatio = node.memoryBytes / node.memoryCapacityBytes!
+  }
   const host = yard.find(b => b.kind === 'device')
   // Every node and virtual machine shares one physical box.
   if (host) for (const b of yard) if (b.kind === 'node' || b.kind === 'vm') links.push({ from: b.id, to: host.id, kind: 'runs-on' })

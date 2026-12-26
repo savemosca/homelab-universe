@@ -1,166 +1,142 @@
 import { create } from 'zustand'
 import type { Body, Status, Universe } from '../../shared/universe.ts'
-import { layoutKey, layoutUniverse, type Layout } from './layout.ts'
-import { arrange, type Arrangement, type Group, type Lens } from './arrange.ts'
-import { statusLabel } from './format.ts'
+import { arrange, type Arrangement, type Board } from './arrange.ts'
+import { needsAttention, statusLabel } from './format.ts'
 import { impactOf, type Impact } from './impact.ts'
+import { layoutBoards, Settled, type Layout } from './layout.ts'
 
-export interface Focus { systemId?: string; bodyId?: string }
+export interface Focus { boardId?: string; bodyId?: string }
 export interface Notice { id: number; bodyId: string; status: Status; text: string }
+/** A purpose id, or one of the fixed questions. */
+export type Filter = { purpose: string } | 'attention' | 'restarted'
 
 interface State {
   universe?: Universe
-  /** The universe as the current lens and simulation show it. */
+  /** Bodies and boards as shown, simulation included. */
+  bodies: Map<string, Body>
   view: Arrangement
   layout?: Layout
-  lens: Lens
   impact?: Impact
-  crt: boolean
-  bodies: Map<string, Body>
   connection: 'connecting' | 'open' | 'lost'
   phase: 'intro' | 'explore'
   focus: Focus
   hovered?: string
-  panel?: 'search' | 'legend' | 'themes'
-  searchQuery: string
-  details: boolean
+  filter?: Filter
+  panel?: 'search' | 'themes'
   notices: Notice[]
   themeId: string
+  crt: boolean
   receive(u: Universe): void
   travel(focus: Focus): void
-  /** Go to a body wherever the current lens shows it. */
+  /** Go to a body wherever it is. */
   visit(bodyId: string): void
-  look(lens: Lens): void
   /** Pretend that a body stops; no argument ends it. */
   simulate(bodyId?: string): void
   up(): void
   step(by: 1 | -1): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'details' | 'phase' | 'connection' | 'searchQuery' | 'themeId' | 'crt'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'connection' | 'themeId' | 'crt' | 'filter'>>): void
   dismiss(id: number): void
 }
 
-/** The tour visits the busiest planets first. */
-export const tourOrder = (s: Group) =>
-  [...s.bodies].sort((a, b) => (b.memoryBytes ?? 0) - (a.memoryBytes ?? 0) || a.name.localeCompare(b.name))
+export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && Date.now() - Date.parse(m.lastRestart) < 864e5)
 
-const parseHash = (): Focus & { lens: Lens } => {
-  const [lens, systemId, bodyId] = location.hash.replace(/^#\/?/, '').split('/').map((p) => {
+export const matches = (b: Body, f: Filter) =>
+  f === 'attention' ? needsAttention(b) : f === 'restarted' ? restartedToday(b) : b.systemId === f.purpose
+
+export const bySize = (b: Board) => [...b.tiles].sort((x, y) => y.bytes - x.bytes || x.body.name.localeCompare(y.body.name))
+
+const parseHash = (): Focus => {
+  const [boardId, bodyId] = location.hash.replace(/^#\/?/, '').split('/').map((p) => {
     try { return decodeURIComponent(p) } catch { return '' }
   })
-  return { lens: lens === 'purpose' ? 'purpose' : 'where', systemId: systemId || undefined, bodyId: bodyId || undefined }
+  return { boardId: boardId || undefined, bodyId: bodyId || undefined }
 }
-const toHash = (lens: Lens, f: Focus) => `#/${[lens, f.systemId, f.bodyId].filter(Boolean).map((p) => encodeURIComponent(p!)).join('/')}`
+const toHash = (f: Focus) => `#/${[f.boardId, f.bodyId].filter(Boolean).map((p) => encodeURIComponent(p!)).join('/')}`
 
+/** An app may have moved since: follow the app, not the place. */
 const valid = (f: Focus, view: Arrangement): Focus => {
-  const group = view.groups.find((g) => g.id === f.systemId)
-  if (!group) return {}
-  return group.bodies.some((b) => b.id === f.bodyId) ? { systemId: group.id, bodyId: f.bodyId } : { systemId: group.id }
+  const homes = f.bodyId ? view.homes.get(f.bodyId) : undefined
+  const boardId = homes && !homes.includes(f.boardId ?? '') ? homes[0] : f.boardId
+  const board = view.boards.find((b) => b.id === boardId)
+  if (!board) return {}
+  return homes && f.bodyId !== board.machine?.id ? { boardId: board.id, bodyId: f.bodyId } : { boardId: board.id }
 }
 
-/** Everything that follows from the data, the lens and the simulation. */
-function derive(universe: Universe, lens: Lens, simulated: string | undefined, layout: Layout | undefined) {
+let settled = new Settled()
+function derive(universe: Universe, simulated: string | undefined) {
   const impact = simulated ? impactOf(universe, simulated) : undefined
   const shown = impact
     ? { ...universe, systems: universe.systems.map((s) => ({ ...s, bodies: s.bodies.map((b) => { const h = impact.hits.get(b.id); return h ? { ...b, status: h.status, statusReason: h.reason } : b }) })) }
     : universe
-  const view = arrange(shown, lens)
+  const view = arrange(shown, impact)
   return {
-    impact, view, lens,
+    impact, view,
     bodies: new Map(shown.systems.flatMap((s) => s.bodies.map((b) => [b.id, b] as const))),
-    layout: layout?.key === layoutKey(view.groups) ? layout : layoutUniverse(view.groups, innerWidth < 760),
+    layout: layoutBoards(view, settled, innerWidth < 760),
   }
-}
-
-/** A pod may have moved to another node since: follow the app, not the place. */
-const refocus = (f: Focus, view: Arrangement): Focus => {
-  const next = valid(f, view)
-  const home = f.bodyId && !next.bodyId ? view.homes.get(f.bodyId)?.[0] : undefined
-  return home ? valid({ systemId: home, bodyId: f.bodyId }, view) : next
 }
 
 let noticeId = 0
 
 export const useStore = create<State>((set, get) => ({
   bodies: new Map(),
-  view: { groups: [], homes: new Map() },
-  lens: parseHash().lens,
-  crt: localStorage.getItem('crt') !== 'off',
+  view: { boards: [], purposes: [], homes: new Map() },
   connection: 'connecting',
   phase: sessionStorage.getItem('introSeen') ? 'explore' : 'intro',
   focus: {},
-  searchQuery: '',
-  details: false,
   notices: [],
-  themeId: localStorage.getItem('theme') ?? 'deep-space',
+  themeId: localStorage.getItem('theme') ?? 'night-desk',
+  crt: localStorage.getItem('crt') !== 'off',
 
   receive(universe) {
-    const { layout, focus, notices, universe: previous, lens, impact } = get()
+    const { focus, notices, universe: previous, impact } = get()
     const before = new Map(previous?.systems.flatMap((s) => s.bodies.map((b) => [b.id, b] as const)))
     const changes: Notice[] = []
     for (const b of universe.systems.flatMap((s) => s.bodies)) {
       const old = before.get(b.id)
-      if (old && old.status !== b.status) {
-        changes.push({ id: ++noticeId, bodyId: b.id, status: b.status, text: `${b.name}: ${statusLabel[b.status].toLowerCase()}` })
-      }
+      if (!old) continue
+      const moved = old.moons.length === 1 && b.moons.length === 1 && b.moons[0].nodeId && old.moons[0].nodeId !== b.moons[0].nodeId
+      const text = old.status !== b.status ? statusLabel[b.status].toLowerCase()
+        : moved ? `moved to ${before.get(b.moons[0].nodeId!)?.name ?? 'another node'}` : undefined
+      if (text) changes.push({ id: ++noticeId, bodyId: b.id, status: b.status, text: `${b.name}: ${text}` })
     }
-    const next = derive(universe, lens, impact?.source.id, layout)
-    set({
-      universe, ...next,
-      connection: 'open',
-      focus: refocus(previous ? focus : parseHash(), next.view),
-      notices: [...notices, ...changes].slice(-4),
-    })
+    const next = derive(universe, impact?.source.id)
+    set({ universe, ...next, connection: 'open', focus: valid(previous ? focus : parseHash(), next.view), notices: [...notices, ...changes].slice(-4) })
   },
 
   travel(next) {
-    const { view, lens, details } = get()
-    const focus = valid(next, view)
-    set({ focus, panel: undefined, hovered: undefined, details: focus.systemId ? details : false })
-    if (location.hash !== toHash(lens, focus)) history.pushState(null, '', toHash(lens, focus))
+    const focus = valid(next, get().view)
+    set({ focus, panel: undefined, hovered: undefined, filter: undefined })
+    if (location.hash !== toHash(focus)) history.pushState(null, '', toHash(focus))
   },
-
   visit(bodyId) {
-    const { view, travel, look, lens, focus } = get()
+    const { view, travel, focus } = get()
     const homes = view.homes.get(bodyId)
-    if (homes) return travel({ systemId: homes.includes(focus.systemId ?? '') ? focus.systemId : homes[0], bodyId })
-    // Node agents have no planet in the "where" lens.
-    if (lens === 'where') { look('purpose'); get().visit(bodyId) }
+    if (homes) travel({ boardId: homes.includes(focus.boardId ?? '') ? focus.boardId : homes[0], bodyId })
   },
-
-  look(lens) {
-    const { universe, impact, focus, layout, view } = get()
-    if (!universe || lens === get().lens) return
-    const subject = focus.bodyId ?? view.groups.find((g) => g.id === focus.systemId)?.star?.id
-    set({ ...derive(universe, lens, impact?.source.id, layout), focus: {} })
-    if (subject) get().visit(subject)
-    else get().travel({})
-  },
-
   simulate(bodyId) {
-    const { universe, lens, layout } = get()
-    if (universe) set({ ...derive(universe, lens, bodyId, layout), panel: undefined })
+    const { universe, travel, focus } = get()
+    if (!universe) return
+    set({ ...derive(universe, bodyId), panel: undefined, filter: undefined })
+    // The answer is spread over the whole table: step back to see it.
+    travel(bodyId ? {} : focus)
   },
-
   up() {
-    const { focus, travel, panel, details, impact, simulate } = get()
+    const { focus, travel, panel, impact, simulate, filter } = get()
     if (panel) set({ panel: undefined })
-    else if (details) set({ details: false })
-    else if (!focus.systemId && impact) simulate()
-    else travel(focus.bodyId ? { systemId: focus.systemId } : {})
+    else if (filter) set({ filter: undefined })
+    else if (!focus.boardId && impact) simulate()
+    else travel(focus.bodyId ? { boardId: focus.boardId } : {})
   },
-
   step(by) {
-    const { view, focus, travel } = get()
-    const systems = view.groups
-    if (!systems.length) return
-    const i = systems.findIndex((s) => s.id === focus.systemId)
-    const neighbour = systems[(i + by + systems.length) % systems.length] ?? systems[0]
-    if (!focus.bodyId) return travel({ systemId: i < 0 ? systems[0].id : neighbour.id })
-    const tour = tourOrder(systems[i])
-    const next = tour[tour.findIndex((b) => b.id === focus.bodyId) + by]
-    travel(next ? { systemId: systems[i].id, bodyId: next.id } : { systemId: neighbour.id })
+    const { view: { boards }, focus, travel } = get()
+    if (!boards.length) return
+    const i = boards.findIndex((b) => b.id === focus.boardId)
+    if (!focus.bodyId) return travel({ boardId: boards[i < 0 ? (by > 0 ? 0 : boards.length - 1) : (i + by + boards.length) % boards.length].id })
+    const list = bySize(boards[i])
+    const next = list[(list.findIndex((t) => t.body.id === focus.bodyId) + by + list.length) % list.length]
+    if (next) travel({ boardId: boards[i].id, bodyId: next.body.id })
   },
-
   set(partial) {
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
     if (partial.themeId) localStorage.setItem('theme', partial.themeId)
@@ -170,11 +146,12 @@ export const useStore = create<State>((set, get) => ({
   dismiss: (id) => set({ notices: get().notices.filter((n) => n.id !== id) }),
 }))
 
-window.addEventListener('popstate', () => {
-  const { universe, lens, impact, layout, view } = useStore.getState()
-  const target = parseHash()
-  const next = universe && target.lens !== lens ? derive(universe, target.lens, impact?.source.id, layout) : undefined
-  useStore.setState({ ...next, focus: valid(target, next?.view ?? view), panel: undefined })
+window.addEventListener('popstate', () => useStore.setState({ focus: valid(parseHash(), useStore.getState().view), panel: undefined, filter: undefined }))
+// Crossing the phone width changes how the boards are stacked.
+matchMedia('(max-width: 759px)').addEventListener('change', () => {
+  const { universe, impact } = useStore.getState()
+  settled = new Settled()
+  if (universe) useStore.setState(derive(universe, impact?.source.id))
 })
 
 export function connect(): () => void {
