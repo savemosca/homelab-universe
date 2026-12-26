@@ -54,8 +54,6 @@ export interface Theme {
   blurb: string
   /** Background, block, accent: drawn in the theme picker. */
   swatch: [string, string, string]
-  /** Drawing for the browser tab, in a 32 by 32 square. */
-  tab: string
   scheme: 'dark' | 'light'
   /** CSS custom properties read by the interface, see src/ui/ui.css. */
   vars: Record<`--${string}`, string>
