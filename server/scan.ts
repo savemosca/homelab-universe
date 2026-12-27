@@ -3,26 +3,34 @@
  * What is in an image never changes, so that list is kept on a volume, and only new images are downloaded.
  */
 import { execFile } from 'node:child_process'
-import { mkdir, readdir, rename, rm, stat } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { CoreV1Api, KubeConfig, type V1Pod } from '@kubernetes/client-node'
 import type { Findings, Hole } from '../shared/findings.ts'
+import { placesOf, publish } from './reports.ts'
 
 const run = promisify(execFile)
 const KEV = 'https://raw.githubusercontent.com/cisagov/kev-data/develop/known_exploited_vulnerabilities.json'
 /** Enough to act on; the counts tell the rest. */
 const SHOWN = 12
 
+/** The image that a container really runs: where to read it, and its content. */
+export function digestOf(pod: V1Pod, container: string) {
+  const ref = [...pod.status?.containerStatuses ?? [], ...pod.status?.initContainerStatuses ?? []].find(s => s.name === container)?.imageID?.replace(/^[\w-]+:\/\//, '')
+  const digest = ref?.match(/^[\w.-]+(?::\d+)?\/.+@sha256:([\da-f]{64})$/)?.[1]
+  return ref && digest ? { ref, digest } : undefined
+}
+
 /** What runs, by content: each image with the names pods use for it. */
 export function imagesOf(pods: V1Pod[]) {
   const found = new Map<string, { ref: string; names: Set<string> }>()
   for (const p of pods) {
     if (p.status?.phase === 'Succeeded' || p.status?.phase === 'Failed') continue
-    const states = [...p.status?.containerStatuses ?? [], ...p.status?.initContainerStatuses ?? []]
     for (const c of [...p.spec?.containers ?? [], ...p.spec?.initContainers ?? []]) {
-      const ref = states.find(s => s.name === c.name)?.imageID?.replace(/^[\w-]+:\/\//, ''), digest = ref?.match(/^[\w.-]+(?::\d+)?\/.+@sha256:([\da-f]{64})$/)?.[1]
-      if (!c.image || !ref || !digest) continue
+      const is = digestOf(p, c.name)
+      if (!c.image || !is) continue
+      const { ref, digest } = is
       const one = found.get(digest) ?? { ref, names: new Set<string>() }
       found.set(digest, one)
       one.names.add(c.image)
@@ -31,7 +39,7 @@ export function imagesOf(pods: V1Pod[]) {
   return found
 }
 
-type Report = { Results?: { Vulnerabilities?: { VulnerabilityID: string; PkgName: string; InstalledVersion: string; FixedVersion?: string; Severity: string; Title?: string }[] }[] }
+export type Report = { Metadata?: { OS?: { Family?: string; Name?: string } }; Results?: { Target?: string; Vulnerabilities?: { VulnerabilityID: string; PkgName: string; InstalledVersion: string; FixedVersion?: string; Severity: string; Title?: string; PrimaryURL?: string; PublishedDate?: string }[] }[] }
 /** Only what matters: used by attackers, or critical with a fix to install. */
 export function worst(report: Report, known: Set<string>) {
   const holes = new Map<string, Hole>()
@@ -58,15 +66,18 @@ export function counts({ images, failed }: Findings) {
 }
 
 async function main() {
-  const { SCAN_DIR = '/scan', TRIVY = 'trivy', NAMESPACE, RESULT = 'homelab-universe-findings', METRICS_URL, ONLY } = process.env
+  const { SCAN_DIR = '/scan', TRIVY = 'trivy', NAMESPACE, RESULT = 'homelab-universe-findings', METRICS_URL, ONLY, REPORTS } = process.env
   if (!NAMESPACE) throw new Error('NAMESPACE is not set')
-  const boms = join(SCAN_DIR, 'sbom'), part = join(SCAN_DIR, 'part.json')
+  const boms = join(SCAN_DIR, 'sbom'), part = join(SCAN_DIR, 'part.json'), full = join(SCAN_DIR, 'full')
   await mkdir(boms, { recursive: true })
+  // Every hole of this run, for the reports: on the volume, as together they do not fit in memory.
+  await rm(full, { recursive: true, force: true })
+  await mkdir(full)
   const trivy = async (...args: string[]) => (await run(TRIVY, ['--cache-dir', join(SCAN_DIR, 'cache'), '--quiet', ...args], { maxBuffer: 256 * 2 ** 20, timeout: 20 * 60000 })).stdout
   const kc = new KubeConfig()
   if (process.env.KUBERNETES_SERVICE_HOST) kc.loadFromCluster(); else kc.loadFromFile(process.env.KUBECONFIG!)
   const core = kc.makeApiClient(CoreV1Api)
-  const images = imagesOf((await core.listPodForAllNamespaces()).items)
+  const pods = (await core.listPodForAllNamespaces()).items, images = imagesOf(pods)
   if (ONLY) for (const [d, i] of images) if (![...i.names].some(n => new RegExp(ONLY).test(n))) images.delete(d)
 
   const reply = await fetch(KEV, { signal: AbortSignal.timeout(60000) })
@@ -86,7 +97,8 @@ async function main() {
         await rename(part, bom)
         console.log(`Read ${ref}`)
       }
-      const found = worst(JSON.parse(await trivy('sbom', '--skip-db-update', '--skip-java-db-update', '--cache-backend', 'memory', '--format', 'json', bom)) as Report, known)
+      const text = await trivy('sbom', '--skip-db-update', '--skip-java-db-update', '--cache-backend', 'memory', '--format', 'json', bom), found = worst(JSON.parse(text) as Report, known)
+      if (REPORTS) await writeFile(join(full, digest), text)
       for (const n of names) result.images[n] = found
     } catch (error) {
       result.failed.push(...names)
@@ -106,6 +118,13 @@ async function main() {
     if ((error as { code?: number }).code !== 404) throw error
     return core.createNamespacedConfigMap({ namespace: NAMESPACE, body })
   })
+  if (REPORTS) {
+    const version = (JSON.parse(await trivy('version', '--format', 'json')) as { Version: string }).Version
+    // An extra: the map has its result already.
+    await publish(kc, placesOf(pods), async d => JSON.parse(await readFile(join(full, d), 'utf8').catch(() => 'null')) as Report ?? undefined, version)
+      .then(d => console.log(`Reports: ${d.written} written, ${d.same} unchanged, ${d.removed} removed, ${d.failed} not possible, ${Math.round(d.bytes / 1024)} KB in all`), error => console.warn(`The reports were not written: ${(error as { code?: number }).code ?? (error as Error).message}`))
+  }
+  await rm(full, { recursive: true, force: true })
   if (METRICS_URL) await fetch(new URL('/api/v1/import/prometheus', METRICS_URL), { method: 'POST', body: text, signal: AbortSignal.timeout(10000) })
     .then(r => { if (!r.ok) console.warn(`The metrics store answered ${r.status}`) }, () => console.warn('The metrics store is not answering'))
 }

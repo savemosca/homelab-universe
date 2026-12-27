@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 import { mapKubernetes } from './collectors/kubernetes-map.ts'
 import { plainImage, waiting } from './collectors/renovate.ts'
 import { parseConfig } from './config.ts'
+import { placesOf, publish, reportOf } from './reports.ts'
 import { counts, imagesOf, worst } from './scan.ts'
 
 const D = (c: string) => 'sha256:' + c.repeat(64)
@@ -40,4 +41,26 @@ it('puts holes and updates on the apps they are about', () => {
   Object.assign(waits.spec.template.spec, { initContainers: [{ name: 'wait', image: 'x/one:1' }] })
   expect(mapKubernetes({ deployments: [waits], updates: [{ title: '', names: ['x/one'] }] }, config).bodies[0].update).toBeUndefined()
   expect(bodies.map(b => [b.risk?.holes[0].id, b.update])).toEqual([['CVE-1', 'v2'], [undefined, 'a newer version'], [undefined, undefined]])
+})
+it('writes one report for each image in a namespace, small, and only when it changes', async () => {
+  const pod = (kind: string, owner: string, image: string, d: string, labels = {}, helper = false): V1Pod => {
+    const c = { name: 'c', image }, state = { name: 'c', imageID: `docker.io/x@${D(d)}`, image, ready: true, restartCount: 0 }
+    return { metadata: { name: 'p', namespace: 'n', labels, ownerReferences: [{ kind, name: owner, controller: true, apiVersion: '', uid: '' }] }, spec: helper ? { containers: [], initContainers: [c] } : { containers: [c] }, status: { phase: 'Running', containerStatuses: [state] } }
+  }
+  const places = placesOf([pod('DaemonSet', 'a', 'x/y:1', '1', {}, true), pod('ReplicaSet', 'web-5d9', 'x/y:1', '1', { 'pod-template-hash': '5d9' }), pod('Job', 'scan-29000000', 'r.io:5000/z:2@sha256:0', '2')])
+  expect(places.map(p => p.name)).toEqual(['deployment-web-c', 'cronjob-scan-c'])
+  const v = (n: number, Severity: string) => ({ VulnerabilityID: `CVE-${n}`, PkgName: 'p', InstalledVersion: '1', Severity, Title: 'long '.repeat(40) })
+  const many = { Results: [{ Vulnerabilities: [...Array.from({ length: 3000 }, (_, i) => v(i, 'HIGH')), v(9001, 'LOW'), v(9002, 'CRITICAL')] }] }
+  const { report, metadata } = reportOf(places[1], many, '1')
+  expect([report.registry.server, report.artifact.repository, report.artifact.tag]).toEqual(['r.io:5000', 'z', '2'])
+  expect(report.summary).toMatchObject({ criticalCount: 1, highCount: 3000, lowCount: 1 })
+  expect([report.vulnerabilities[0].vulnerabilityID, report.vulnerabilities.some(h => h.severity === 'LOW')]).toEqual(['CVE-9002', false])
+  expect(JSON.stringify(report).length).toBeLessThan(260_000)
+  const calls: string[] = [], call = (what: string, reply = {}) => async (o: { name?: string }) => { calls.push(`${what} ${o.name ?? ''}`.trim()); return reply }
+  const kc = { makeApiClient: () => ({
+    listCustomObjectForAllNamespaces: call('list', { items: [{ metadata: { name: 'cronjob-scan-c', namespace: 'n', annotations: metadata.annotations } }, { metadata: { name: 'gone', namespace: 'n' } }] }),
+    createNamespacedCustomObject: call('create'), replaceNamespacedCustomObject: call('replace'), deleteNamespacedCustomObject: call('delete') }) } as unknown as Parameters<typeof publish>[0]
+  expect(await publish(kc, places, async () => many, '1')).toMatchObject({ written: 1, same: 1, removed: 1, failed: 0 })
+  expect(calls).toEqual(['list', 'create', 'delete gone'])
+  expect((await publish(kc, places, async () => many, '1', 100_000)).bytes).toBeLessThan(110_000)
 })

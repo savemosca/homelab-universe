@@ -102,6 +102,11 @@ renovate: { repo: owner/repository, secret: secret/github/renovate-reader }
 Kernel headers are left out, as a container runs on the kernel of its node. Of the rest, only two kinds are kept: holes on the CISA list of those that attackers use, and critical ones with a fix. The map marks the first everywhere, the second only on apps open to the internet.
 The server needs to `get` that one ConfigMap.
 
+With `REPORTS=true` the scan also writes everything it found as `VulnerabilityReport` objects, the format of [Trivy Operator](https://github.com/aquasecurity/trivy-operator),
+so that a web page made for it, such as [trivy-ui](https://github.com/locustbaby/trivy-ui), can show them without the operator and without a second scan. The cluster needs that
+resource definition, and the scan needs to list, create, update and delete `vulnerabilityreports.aquasecurity.github.io` everywhere. There is one report for each image in a namespace: it is
+rewritten only when it changes, and removed when the image is gone. They live in etcd, so there are limits: 250 KB for each, 20 MB in all, and low and unknown holes are counted but not listed.
+
 `renovate` reads the dashboard issue every 15 minutes with a fine-grained token (`token` in the secret, or a file in `credentialsDir`) that has only **Issues: read** on that repository.
 An update is matched to an app by image, workload name or chart. Updates that were turned down are left out.
 
