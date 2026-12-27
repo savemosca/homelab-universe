@@ -2,7 +2,7 @@
  * What the model is told: the facts that a question is about, and no more. Whatever can be worked out is worked out
  * here, by the same rules as on the map, because a small model explains well and counts badly.
  */
-import type { Body, Universe } from '../shared/universe.ts'
+import type { Body, Universe, Volume } from '../shared/universe.ts'
 import { faultsOf } from '../src/core/cause.ts'
 import { ago, bytes, cores, daysLeft, fullness, needsAttention, percent, plural, statusLabel } from '../src/core/format.ts'
 import { impactOf } from '../src/core/impact.ts'
@@ -98,8 +98,12 @@ const sections: Record<Exclude<Subject, 'stop'>, { name: string; text: (u: Unive
     `Reserved and never used in a week: ${wasteful(all).slice(0, 10).map((b) => `${b.name} ${bytes(spareReserve(b))}`).join('; ') || 'nothing worth it'}`] },
   cpu: { name: 'processors', text: (_, all) => [`Most processor used: ${all.filter((b) => running(b) && b.cpuCores).sort((x, y) => y.cpuCores! - x.cpuCores!).slice(0, 10).map((b) => `${b.name} ${cores(b.cpuCores)}`).join('; ')}`, ...all.filter((b) => b.gpuRatio !== undefined).map((b) => `GPU of ${b.name}: ${percent(b.gpuRatio)} busy`)] },
   disks: { name: 'disks', text: (u, all) => {
-    const seen = new Set<string>(), full = all.flatMap((b) => b.volumes.map((v) => ({ b, v }))).filter(({ b, v }) => v.usedBytes !== undefined && !seen.has(`${b.namespace}/${v.name}`) && !!seen.add(`${b.namespace}/${v.name}`)).sort((x, y) => (x.v.fullInDays ?? 9999) - (y.v.fullInDays ?? 9999) || fullness(y.v) - fullness(x.v))
-    return [...(u.stores ?? []).map((s) => `Datastore ${s.name}: ${bytes(s.freeBytes)} free of ${bytes(s.capacityBytes)}`), ...full.slice(0, 12).map(({ b, v }) => `${b.name}, ${v.name}: ${percent(fullness(v))} of ${bytes(v.capacityBytes)}${v.fullInDays !== undefined ? `, full in about ${plural(v.fullInDays, 'day')}` : ''}`)]
+    // Many claims are often folders of one share: it fills once.
+    const seen = new Set<string>(), share = (v: Volume) => v.source?.match(/^\/\/([^/.]+)/)?.[1], full = all.flatMap((b) => b.volumes.map((v) => ({ b, v, share: share(v) })))
+      .filter(({ b, v, share }) => { const key = share ? `${share} ${v.capacityBytes}` : `${b.namespace}/${v.name}`; return v.usedBytes !== undefined && !seen.has(key) && !!seen.add(key) })
+      .sort((x, y) => (x.v.fullInDays ?? 9999) - (y.v.fullInDays ?? 9999) || fullness(y.v) - fullness(x.v))
+    const users = (s: string) => all.filter((b) => b.volumes.some((v) => share(v) === s))
+    return [...(u.stores ?? []).map((s) => `Datastore ${s.name}: ${bytes(s.freeBytes)} free of ${bytes(s.capacityBytes)}`), ...full.slice(0, 12).map(({ b, v, share }) => `${share ? `The share on ${share}, used by ${list(users(share), 8)}` : `${v.name} of ${b.name}`}: ${percent(fullness(v))} full of ${bytes(v.capacityBytes)}${v.fullInDays !== undefined ? `, full in about ${plural(v.fullInDays, 'day')}` : ''}`)]
   } },
   backups: { name: 'backups', text: (_, all) => {
     const vms = all.filter((b) => b.kind === 'vm' && b.status !== 'dormant'), loose = all.filter((b) => b.volumes.some((v) => v.unsaved))
@@ -123,7 +127,7 @@ const voices: Record<string, string> = {
 }
 
 const rules = `You answer questions about one homelab for its owner, from the FACTS that come with each question. They are read from the live systems and are exact.
-- Answer in the language of the question.
+- Answer in the language of the question, and only in it: translate what the facts say, except names and commands.
 - Use only the facts. If they do not hold the answer, say what is missing. Never invent names, numbers, versions or commands.
 - What the facts have already worked out (causes, simulations, plans, what to do first) is right: explain it, do not work it out again.
 - Begin with the answer. Then the reason, and what to do if something should be done. At most 120 words, unless more is asked for.

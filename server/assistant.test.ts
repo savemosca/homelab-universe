@@ -51,6 +51,10 @@ it('gives the facts that a question is about, and stays small', () => {
   // The subject of the question before holds on.
   expect(brief(u, ask('and if it stops?', { turns: [{ question: `How is ${sick.name}?`, answer: 'Down.' }] })).about).toContain(sick.id)
   expect(brief(u, ask('quali dischi si riempiono?')).read).toContain('disks')
+  // Folders of one share are one disk.
+  const shared = structuredClone(u), two = shared.systems.flatMap((x) => x.bodies).filter((b) => b.kind === 'app').slice(0, 2)
+  two.forEach((b, i) => { b.volumes = [{ name: `media-${i}`, capacityBytes: 1e12, usedBytes: 9e11, source: `//nas.lan/folder-${i}`, fullInDays: 1, shared: true }] })
+  expect(brief(shared, ask('which disk is full?')).user.match(/The share on nas, used by/g)).toHaveLength(1)
   expect(brief(u, ask('hello')).read).toEqual(['the list of things to do'])
   // An item of the list by its title, and a simulation that is on the map.
   const item = todosOf(u)[0], how = brief(u, ask(`${item.title}: what does it mean?`))
