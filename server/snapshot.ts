@@ -36,13 +36,16 @@ export function keeper({ id, name, open }: Source, settings: unknown, lab: Lab) 
   })().finally(() => { pending = undefined }))
   return {
     async refresh() {
-      if (!pending && Date.now() - tried < (reader.every ?? 0)) return
+      // One that was waited for already is not waited for again.
+      if (pending || Date.now() - tried < (reader.every ?? 0)) return
       let timer: NodeJS.Timeout | undefined
       await Promise.race([read(), new Promise<void>((go) => { timer = setTimeout(go, PATIENCE) })])
       clearTimeout(timer)
     },
     write(draft: Draft): SourceState {
-      const remark = good?.change(draft) || undefined
+      let remark: string | undefined
+      // One source that trips must not take the others with it.
+      try { remark = good?.change(draft) || undefined } catch (e) { console.warn(`${name}: ${describe(e)}`); return { id, name, ok: false, message: 'What it sent was not understood.' } }
       const late = !error && pending ? 'It is taking long to answer' : error
       if (!late) return { id, name, ok: true, message: remark }
       const age = good ? `Showing data from ${Math.floor((Date.now() - good.at) / 1000)} seconds ago.` : 'No successful reading yet.'
@@ -58,7 +61,7 @@ export function grouped(bodies: Body[]): Universe['systems'] {
   // In the order of their names, so that a new app does not change every colour.
   const large = own.sort(([a], [b]) => a.localeCompare(b)).map(([name, list], i) => ({ id: name, name: name.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase()), tagline: '', color: palette[i], bodies: list }))
   const taken = new Set(large.flatMap((s) => s.bodies)), rest = bodies.filter((b) => !taken.has(b)), apps = rest.filter((b) => b.kind === 'app'), machines = rest.filter((b) => b.kind !== 'app')
-  const systems = [{ id: MACHINES, name: 'Machines and networks', tagline: '', color: '#7db8ff', bodies: machines }, ...large, { id: 'other-apps', name: 'Other apps', tagline: '', color: '#9fb0c3', bodies: apps }].filter((s) => s.bodies.length)
+  const systems = [{ id: MACHINES, name: 'Machines and networks', tagline: '', color: '#7db8ff', bodies: machines }, ...large, { id: '_apps', name: 'Other apps', tagline: '', color: '#9fb0c3', bodies: apps }].filter((s) => s.bodies.length)
   for (const s of systems) for (const b of s.bodies) b.systemId = s.id
   return systems
 }

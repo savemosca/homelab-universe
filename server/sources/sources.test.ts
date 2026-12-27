@@ -5,11 +5,11 @@ import { parseConfig } from '../config.ts'
 import { grouped, snapshots } from '../snapshot.ts'
 import { Trouble } from '../trouble.ts'
 import { sources } from './index.ts'
-import { makeBody, type Reader, type Source } from './source.ts'
+import { MACHINES, makeBody, type Reader, type Source } from './source.ts'
 
 const config = parseConfig('title: T\niconHosts: []\nlinks: [{ from: a, to: nowhere, kind: depends-on }]')
 const fake = (id: string, order: number, reader: Reader): Source => ({ id, name: id.toUpperCase(), order, schema: z.any(), open: () => reader })
-const app = (id: string) => makeBody({ id, systemId: 'machines', kind: 'app', name: id, status: 'healthy' })
+const app = (id: string) => makeBody({ id, systemId: MACHINES, kind: 'app', name: id, status: 'healthy' })
 const all = (list: Source[]) => snapshots({ ...config, ...Object.fromEntries(list.map((s) => [s.id, {}])) }, list)
 
 it('finds every folder, each with the ID that is its name', () => {
@@ -41,6 +41,11 @@ it('keeps a good reading while a source fails, unless old ones mislead, and repe
   expect(u.sources.map((s) => s.message)).toEqual([undefined, 'The box is off. Showing data from 20 seconds ago.', 'The reading failed. No successful reading yet.'])
   vi.useRealTimers()
 })
+it('goes on when a source trips over its own answer', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const u = await all([fake('odd', 1, { read: async () => () => { throw new TypeError('x') } }), fake('fine', 2, { read: async () => (d) => d.add([app('a')]) })]).refresh()
+  expect([u.systems[0].bodies.length, u.sources.map((s) => s.ok)]).toEqual([1, [true, false, true]])
+})
 it('does not wait for ever, and reads each source at its own pace', async () => {
   vi.useFakeTimers()
   const read = vi.fn(async () => () => {}), store = all([fake('slow', 1, { read: () => new Promise(() => {}) }), fake('rare', 2, { read, every: 60000 })])
@@ -55,8 +60,8 @@ it('does not wait for ever, and reads each source at its own pace', async () => 
   vi.useRealTimers()
 })
 it('makes groups of its own when the config names none', () => {
-  const many = Array.from({ length: 10 }, (_, i) => makeBody({ id: `n${i}/a`, systemId: 'machines', kind: 'app', name: 'a', namespace: `n${i}` })), box = makeBody({ id: 'box', systemId: 'machines', kind: 'vm', name: 'box' })
-  const groups = grouped([box, makeBody({ id: 'n9/b', systemId: 'machines', kind: 'app', name: 'b', namespace: 'n9' }), ...many])
-  expect(groups.map((g) => [g.id, g.bodies.length])).toEqual([['machines', 1], ...[0, 1, 2, 3, 4, 5].map((i) => [`n${i}`, 1]), ['n9', 2], ['other-apps', 3]])
+  const many = Array.from({ length: 10 }, (_, i) => makeBody({ id: `n${i}/a`, systemId: MACHINES, kind: 'app', name: 'a', namespace: `n${i}` })), box = makeBody({ id: 'box', systemId: MACHINES, kind: 'vm', name: 'box' })
+  const groups = grouped([box, makeBody({ id: 'n9/b', systemId: MACHINES, kind: 'app', name: 'b', namespace: 'n9' }), ...many])
+  expect(groups.map((g) => [g.id, g.bodies.length])).toEqual([[MACHINES, 1], ...[0, 1, 2, 3, 4, 5].map((i) => [`n${i}`, 1]), ['n9', 2], ['_apps', 3]])
   expect(groups.every((g) => g.bodies.every((b) => b.systemId === g.id))).toBe(true)
 })
