@@ -36,7 +36,7 @@ export function StreetLamps({ w, d, night, dead }: { w: number; d: number; night
     <group key={spots.length} ref={all} position={[0, GROUND + 0.03, 0]}>
       <instancedMesh args={[flat, light, spots.length]} frustumCulled={false} raycast={() => null} />
       <instancedMesh args={[post, undefined, spots.length]} frustumCulled={false} raycast={() => null}><meshStandardMaterial color="#56617c" roughness={0.8} /></instancedMesh>
-      <instancedMesh args={[head, bulb, spots.length]} frustumCulled={false} raycast={() => null} />
+      <instancedMesh userData={{ lamp: light }} args={[head, bulb, spots.length]} frustumCulled={false} raycast={() => null} />
     </group>
   )
 }

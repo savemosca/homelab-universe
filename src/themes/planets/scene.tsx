@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../../shared/rules/arrange.ts'
 import { aside, bytes, cores, cpuLevel, expiring, fullness, holed, headline, needsAttention, percent } from '../../../shared/rules/format.ts'
+import { drawn } from '../../core/drawn.ts'
 import { spaceRoom, panelSize } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../../shared/rules/random.ts'
@@ -79,7 +80,7 @@ function Sky() {
   useFrame(({ camera, clock, gl }, dt) => {
     if (!sky.current) return
     if (!reducedMotion()) twinkle.uniforms.uTime.value = clock.elapsedTime
-    twinkle.uniforms.uScale.value = gl.getPixelRatio()
+    twinkle.uniforms.uScale.value = gl.getPixelRatio() * drawn.scale
     sky.current.position.copy(camera.position)
     if (!reducedMotion()) sky.current.rotation.y += dt * 0.0015
   })

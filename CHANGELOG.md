@@ -6,6 +6,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ### New
 
+- **Ray tracing** on the night island, off unless you switch it on under *Appearance*: soft shadows, dark corners, windows and alarms that light the walls and the ground around them, and islands that stand in the water. Where it is not smooth, *Automatic* detail switches it off again.
+- **Take a photo**: hold the view still and it develops by path tracing, then save it as PNG.
+- **Upscaling** with AMD FSR 1, for graphics chips of any make: a smaller picture is drawn and sharpened.
+- **Frame rate**: a switch shows how many pictures a second are drawn.
 - **Aquarium**, a theme in low poly, seen from inside the tank. The host is a wreck. Machines are shoals, each round an
   impossible leader, with a ring of light for memory. Apps are their fish: databases are octopuses, networks jellyfish, and what is down is bones. Whatever happens in the cluster
   happens in the water. One dives in through the screen of the old computer, and sees the tank, in a room at night, from outside only then. A shoal shows its details when it is chosen.

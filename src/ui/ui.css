@@ -256,5 +256,12 @@ html[data-headset] a[target='_blank'] { opacity: .5; }
 .worn { display: flex; align-items: center; gap: 6px; padding: 6px; white-space: nowrap; } .worn b { padding: 0 14px; font-weight: 600; text-transform: uppercase; color: var(--healthy); } .worn b:is([data-state='past'], [data-state='offline']) { color: var(--degraded); } .worn b[data-state='simulation'] { color: var(--down); }
 .worn button, .keys button { min-height: 56px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); } :is(.worn, .keys) button:disabled { opacity: .4; } .worn [aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
 .keys { display: grid; gap: 6px; width: 680px; padding: 10px; z-index: 7; } .keys div { display: flex; gap: 6px; } .keys button { flex: 1; padding: 0 6px; font-size: 20px; } .keys div:last-child button { font-size: 16px; } .keys .wide { flex: 3; }
+
+/* A photo is taken: only its own bar is left. */
+html[data-photo] .labels { visibility: hidden; }
+.photo-bar { position: fixed; z-index: 40; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: min(480px, calc(100vw - 24px)); padding: 12px 14px 12px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); }
+.photo-bar small { display: block; color: var(--dim); } .photo-bar :disabled { opacity: .45; }
+html:has(.frames) .sky-note { bottom: 46px; }
+.frames { position: fixed; z-index: 40; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); padding: 3px 8px; border-radius: 4px; background: var(--panel); color: var(--ink); font: 12px var(--mono); font-variant-numeric: tabular-nums; pointer-events: none; }
 /* On a console the keys are made of something: here is only what is written on them. */
 html[data-console] .worn > * { display: grid; place-items: center; width: 108px; min-height: 56px; padding: 0 6px; border: 0; background: none; white-space: normal; text-align: center; line-height: 1.15; } html[data-console] .worn b[data-state='simulation'] { font-size: 14px; }

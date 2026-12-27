@@ -6,6 +6,7 @@ import { bytes, cores, expiring, fullness, headline, holed } from '../../../shar
 import { landmarksOf } from '../../../shared/rules/landmarks.ts'
 import { flowing, recent, working, type Pulse } from '../../../shared/rules/pulse.ts'
 import { hash, seeded } from '../../../shared/rules/random.ts'
+import { drawn } from '../../core/drawn.ts'
 import { matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, Label, slack } from '../../scene/shared.tsx'
 import { cloudTexture, glowTexture } from '../planets/materials.ts'
@@ -64,7 +65,7 @@ function Plankton({ clients, wireless, busy, seed }: { clients: number; wireless
   const material = useDispose(useMemo(() => new THREE.ShaderMaterial({ ...additive, uniforms: { uTime: { value: 0 }, uScale: { value: 1 } },
     vertexShader: 'attribute float blue;uniform float uTime,uScale;varying vec3 vC;void main(){float a=position.x*37.;vC=mix(vec3(1.,.9,.68),vec3(.35,.75,1.)*(.55+.45*sin(uTime*(3.+fract(a)*3.)+a)),blue);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=uScale*min(18.,220./-m.z);}',
     fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vC*(exp(-r*4.)*(1.-smoothstep(.6,1.,r))+exp(-r*r*30.)),1.);\n#include <colorspace_fragment>\n}' }), []))
-  useFrame(({ clock, gl }, dt) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (reducedMotion()) return; material.uniforms.uTime.value = clock.elapsedTime; if (points.current) points.current.rotation.y += Math.min(dt, 0.1) * (0.06 + busy * 1.4) })
+  useFrame(({ clock, gl }, dt) => { material.uniforms.uScale.value = gl.getPixelRatio() * drawn.scale; if (reducedMotion()) return; material.uniforms.uTime.value = clock.elapsedTime; if (points.current) points.current.rotation.y += Math.min(dt, 0.1) * (0.06 + busy * 1.4) })
   return n ? <points ref={points} geometry={geometry} material={material} raycast={nothing} frustumCulled={false} /> : null
 }
 
