@@ -1,9 +1,11 @@
 import { homedir } from 'node:os'
 import { afterEach, expect, test, vi } from 'vitest'
 import { loadConfig, parseConfig } from './config.ts'
+import { z } from 'zod'
 import { demo } from './demo.ts'
 import { allowedIcon, iconUrl, Icons } from './icons.ts'
 import { buildServer, summary } from './index.ts'
+import type { KubernetesSettings } from './sources/kubernetes/index.ts'
 import { snapshots } from './snapshot.ts'
 
 afterEach(() => {
@@ -45,10 +47,10 @@ test('never selects ambient kubectl context outside a cluster', () => {
   vi.stubEnv('KUBERNETES_SERVICE_HOST', undefined)
   vi.stubEnv('KUBECONFIG', '/unused')
   expect(() => parseConfig(yaml + cluster)).toThrow('kubeconfig')
-  const k = parseConfig(yaml + cluster.replace('{', '{ kubeconfig: ~/lab,')).kubernetes
-  expect(k?.kubeconfig).toBe(homedir() + '/lab')
+  const k = parseConfig(yaml + cluster.replace('{', '{ kubeconfig: ~/lab,')).kubernetes as KubernetesSettings
+  expect(k.kubeconfig).toBe(homedir() + '/lab')
   vi.stubEnv('KUBERNETES_SERVICE_HOST', '192.0.2.1')
-  expect(parseConfig(yaml + cluster).kubernetes?.enabled).toBe(true)
+  expect((parseConfig(yaml + cluster).kubernetes as KubernetesSettings).enabled).toBe(true)
 })
 
 test('icon sources, normalization and literal host guard', () => {
@@ -87,7 +89,7 @@ test('refresh coalesces, retains good data and reports its age', async () => {
   const body = { ...demo().systems[1].bodies[0], systemId: 'lab', icon: 'https://example.com/icon.png' }
   const collect = vi.fn().mockResolvedValueOnce({ bodies: [body], links: [], message: 'Unavailable: HTTPRoutes.' })
     .mockRejectedValue(new Error('private'))
-  const store = snapshots(config, collect)
+  const store = snapshots(config, [{ id: 'kubernetes', name: 'Kubernetes', order: 10, schema: z.any(), open: () => ({ async read() { const { bodies, message } = await collect(); return d => { d.add(bodies); return message } } }) }])
   const first = store.refresh()
   expect(store.refresh()).toBe(first)
   const result = await first

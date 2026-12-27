@@ -1,7 +1,7 @@
 import { Socket } from 'node:net'
-import type { Body } from '../../shared/universe.ts'
-import type { Config } from '../config.ts'
-import { iconUrl } from '../icons.ts'
+import type { Body } from '../shared/universe.ts'
+import type { Config } from './config.ts'
+import { iconUrl } from './icons.ts'
 
 function probe(host: string, port: number): Promise<boolean> {
   return new Promise(resolve => {

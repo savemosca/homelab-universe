@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import type { Body } from '../shared/universe.ts'
 import { Catalogue } from './catalogue.ts'
-import { mergeUnifi } from './collectors/unifi.ts'
-import { systemName } from './collectors/vsphere.ts'
+import { mergeUnifi } from './sources/unifi/index.ts'
+import { systemName } from './sources/vsphere/index.ts'
 import { Icons, iconUrl } from './icons.ts'
 
 const HA = 'https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/'

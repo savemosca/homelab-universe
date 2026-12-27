@@ -70,14 +70,17 @@ export class Icons {
 
   private hosts: string[]
   readonly catalogue: Catalogue
-  constructor(hosts: string[] = [], catalogue = new Catalogue()) { this.hosts = hosts; this.catalogue = catalogue }
+  private remote: boolean
+  constructor(hosts: string[] = [], catalogue = new Catalogue(), remote = true) { this.hosts = hosts; this.catalogue = catalogue; this.remote = remote }
+  /** Without the public catalogues, only the hosts that the config names. */
+  private allowed(url: string) { return allowedIcon(url, this.hosts) && (this.remote || this.hosts.includes(new URL(url).hostname)) }
 
   publish(bodies: Body[]) {
     this.upstream.clear()
     for (const body of bodies) {
-      const gone = !body.icon || !allowedIcon(body.icon, this.hosts) || this.catalogue.has(body.icon) === false || (this.missing.get(body.icon) ?? 0) > Date.now()
+      const gone = !body.icon || !this.allowed(body.icon) || this.catalogue.has(body.icon) === false || (this.missing.get(body.icon) ?? 0) > Date.now()
       if (gone && (body.kind === 'app' || body.kind === 'vm' || body.kind === 'device')) body.icon = this.catalogue.suggest(body) ?? (body.icon && this.catalogue.has(body.icon) === false ? undefined : body.icon)
-      if (body.icon && allowedIcon(body.icon, this.hosts)) {
+      if (body.icon && this.allowed(body.icon)) {
         this.upstream.set(body.id, body.icon)
         if ((this.missing.get(body.icon) ?? 0) > Date.now()) delete body.icon
         else body.icon = this.address(body.id)

@@ -1,11 +1,17 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import type { Body, Link, Traffic } from '../../shared/universe.ts'
-import type { Config } from '../config.ts'
-import type { Product } from '../catalogue.ts'
-import type { SecretStore } from '../openbao.ts'
+import { z } from 'zod'
+import type { Body, Link, Traffic } from '../../../shared/universe.ts'
+import { PRODUCTS, type Product } from '../../catalogue.ts'
+import { Trouble } from '../../trouble.ts'
+import { credentials, id, makeBody, ONE, oneOf, secure, source, text, type Lab } from '../source.ts'
 
-type Settings = NonNullable<Config['unifi']>
+const schema = z.strictObject({
+  url: secure, site: text.default('default'), system: id.optional(),
+  /** Body that stands for the gateway, if the config has one. */
+  gateway: id.optional(),
+  /** `api_key`. */
+  ...credentials,
+}).refine(oneOf, ONE)
+type Settings = z.infer<typeof schema>
 type Rates = Record<string, unknown>
 
 /** Only what is used of the long answers of UniFi. */
@@ -38,9 +44,9 @@ function age(seconds: number) {
  * Adds the devices of UniFi, and gives networks and devices their clients and traffic. No client gets a body: they are
  * counted where they are plugged in. What the config already names is completed, not repeated.
  */
-export function mergeUnifi(bodies: Body[], { devices, clients, networks }: Unifi, { system, gateway }: Pick<Settings, 'system' | 'gateway'>, product: (sysid?: number) => Product | undefined = () => undefined): { bodies: Body[]; links: Link[] } {
+export function mergeUnifi(bodies: Body[], { devices, clients, networks }: Unifi, { system, gateway }: { system: string; gateway?: string }, product: (sysid?: number) => Product | undefined = () => undefined): { bodies: Body[]; links: Link[] } {
   const added: Body[] = [], links: Link[] = []
-  const blank = (id: string, name: string, kind: Body['kind']): Body => ({ id, systemId: system, kind, name, status: 'healthy', restarts: 0, moons: [], volumes: [], schedules: [], facts: [] })
+  const blank = (id: string, name: string, kind: Body['kind']): Body => makeBody({ id, systemId: system, kind, name, status: 'healthy' })
   const tell = (b: Body, label: string, value: string | undefined) => { if (value && !b.facts.some(f => f.label === label)) b.facts.push({ label, value }) }
   const count = (list: UnifiClient[]): Traffic => ({
     clients: list.length, wireless: list.filter(c => !c.is_wired).length,
@@ -104,31 +110,21 @@ export function mergeUnifi(bodies: Body[], { devices, clients, networks }: Unifi
   return { bodies: added, links }
 }
 
-/** The key as a file `api_key`, the way Kubernetes mounts a Secret. */
-export const fileKey: SecretStore = {
-  async renew() {},
-  async read(folder) {
-    const key = await readFile(join(folder, 'api_key'), 'utf8').catch(() => { throw new Error('no UniFi key in the folder') })
-    return { data: { api_key: key.trim() }, version: '' }
-  },
-}
-
 /** The gateway has better things to do: it is asked once a minute, whatever the pace of the rest. */
-const PAUSE = 55000
+const EVERY = 55000
 
 /** Reads devices, clients and networks with an API key, and nothing else. */
-export function unifiCollector(config: Settings, secrets: SecretStore) {
-  let last: { at: number; data?: Unifi; error?: Error } | undefined, networks: { at: number; list: UnifiNetwork[] } | undefined
-  async function ask(): Promise<Unifi> {
-    const { data: { api_key: key } } = await secrets.read((config.credentialsDir ?? config.secret)!)
-    if (!key) throw new Error('the UniFi key is missing')
+export function unifiCollector(config: Settings, lab: Pick<Lab, 'secrets'>) {
+  let networks: { at: number; list: UnifiNetwork[] } | undefined
+  async function ask(signal: AbortSignal): Promise<Unifi> {
+    const { data: { api_key: key } } = await lab.secrets(config, 'api_key')
     async function list<T>(path: string): Promise<T[]> {
-      const reply = await fetch(new URL(`/proxy/network/api/s/${encodeURIComponent(config.site)}/${path}`, config.url), { headers: { 'x-api-key': key, accept: 'application/json' }, redirect: 'error', signal: AbortSignal.timeout(10000) })
-        .catch(() => { throw new Error('UniFi is not answering') })
-      if (reply.status === 401 || reply.status === 403) throw new Error('UniFi refused the key')
-      if (!reply.ok) throw new Error(`UniFi answered ${reply.status}`)
+      const reply = await fetch(new URL(`/proxy/network/api/s/${encodeURIComponent(config.site)}/${path}`, config.url), { headers: { 'x-api-key': key, accept: 'application/json' }, redirect: 'error', signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]) })
+        .catch(() => { throw new Trouble('UniFi is not answering') })
+      if (reply.status === 401 || reply.status === 403) throw new Trouble('UniFi refused the key')
+      if (!reply.ok) throw new Trouble(`UniFi answered ${reply.status}`)
       const { data } = await reply.json().catch(() => ({})) as { data?: T[] }
-      if (!Array.isArray(data)) throw new Error('UniFi sent something else')
+      if (!Array.isArray(data)) throw new Trouble('UniFi sent something else')
       return data
     }
     // Networks hardly change.
@@ -148,11 +144,23 @@ export function unifiCollector(config: Settings, secrets: SecretStore) {
       if (before && bytes > before.bytes) { uplink['rx_bytes-r'] = (bytes - before.bytes) / ((now - before.at) / 1000); uplink['tx_bytes-r'] = 0 }
     }
   }
-  /** The last good reading stays, with the error beside it. */
-  return async (): Promise<{ data?: Unifi; error?: Error }> => {
-    if (last && Date.now() - last.at < PAUSE) return last
-    try { last = { at: Date.now(), data: await ask() } }
-    catch (error) { last = { at: Date.now(), data: last?.data, error: error instanceof Error ? error : new Error('unknown error') } }
-    return last
-  }
+  return ask
 }
+
+export default source({
+  id: 'unifi', name: 'UniFi', order: 40, schema, iconHosts: [new URL(PRODUCTS).hostname], systems: ({ system }) => ({ system }),
+  open(settings, lab) {
+    const ask = unifiCollector(settings, lab), system = settings.system ?? lab.config.systems[0].id
+    return {
+      every: EVERY,
+      async read(signal) {
+        const [data] = await Promise.all([ask(signal), lab.config.remoteIcons && lab.catalogue.loadProducts()])
+        return (draft) => {
+          const { bodies, links } = mergeUnifi(draft.bodies, data, { system, gateway: settings.gateway }, sysid => lab.catalogue.product(sysid))
+          draft.add(bodies)
+          draft.link(links)
+        }
+      },
+    }
+  },
+})

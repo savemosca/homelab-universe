@@ -2,11 +2,12 @@ import type {
   V1Deployment, V1StatefulSet, V1DaemonSet, V1Pod, V1Node, V1Service, V1CronJob,
   V1PersistentVolume, V1Container, V1PodSpec, V1Taint, V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta, V1PodTemplateSpec } from '@kubernetes/client-node'
 import { discover } from './discover.ts'
-import type { Body, Link, Moon, Schedule, Volume } from '../../shared/universe.ts'
-import type { Findings, Hole } from '../../shared/findings.ts'
-import { plainImage, type Update } from './renovate.ts'
-import type { Config } from '../config.ts'
-import { iconUrl } from '../icons.ts'
+import type { Body, Link, Moon, Schedule, Volume } from '../../../shared/universe.ts'
+import type { Findings, Hole } from '../../../shared/findings.ts'
+import type { Config } from '../../config.ts'
+import type { Draft } from '../source.ts'
+import type { KubernetesSettings } from './index.ts'
+import { iconUrl } from '../../icons.ts'
 
 type Resource = { metadata?: V1ObjectMeta }
 type Usage = { cpu?: string; memory?: string }
@@ -27,7 +28,6 @@ export interface Lists {
   nodeMetrics?: (Resource & { usage: Usage })[]
   snapshots?: (Resource & { spec?: { source?: { persistentVolumeClaimName?: string } }; status?: { readyToUse?: boolean; creationTime?: string } })[]
   findings?: Findings
-  updates?: Update[]
 }
 
 const scales = new Map<string, number>([['', 1], ['n', 1e-9], ['u', 1e-6], ['m', 1e-3]])
@@ -183,13 +183,6 @@ function risk(images: string[], { images: known }: Findings): Body['risk'] {
   if (holes.length) return { exploited: found.reduce((n, f) => n + f.exploited, 0), critical: found.reduce((n, f) => n + f.critical, 0), holes: holes.slice(0, 12) }
 }
 
-/** An update names images, or a chart; then the chart's name is on what it installed. */
-function updateFor(updates: Update[], images: string[], names: (string | undefined)[]) {
-  const plain = images.map(plainImage)
-  const u = updates.find(u => u.names.some(n => plain.includes(plainImage(n)) || names.includes(n.toLowerCase())))
-  return u && (u.to ?? 'a newer version')
-}
-
 /** registry:5000/name:tag@sha256:… */
 const tag = (image?: string) => image?.split('@')[0].split('/').at(-1)?.split(':')[1]
 
@@ -254,13 +247,13 @@ function assignRoutes(apps: App[], routes: Route[], services: V1Service[], publi
   }
 }
 
-export function mapKubernetes(lists: Lists, config: Config) {
-  const k = config.kubernetes!
+export function mapKubernetes(lists: Lists, config: Config, k: KubernetesSettings) {
+  const first = config.systems[0].id, runs: Draft['runs'] = new Map()
   const systems = new Map(config.systems.flatMap(s => s.namespaces.map(n => [n, s.id] as const)))
-  const system = (r: Resource) => systems.get(ns(r)) ?? k.defaultSystem
+  const system = (r: Resource) => systems.get(ns(r)) ?? k.defaultSystem ?? first
   const ignored = (r: Resource) => k.ignoreNamespaces.includes(ns(r)) || k.ignoreWorkloads.includes(key(r))
   const nodeMetrics = new Map(lists.nodeMetrics?.map(m => [name(m), m.usage]))
-  const bodies = (lists.nodes ?? []).map(n => nodeBody(n, k.nodesSystem, nodeMetrics.get(name(n))))
+  const bodies = (lists.nodes ?? []).map(n => nodeBody(n, k.nodesSystem ?? first, nodeMetrics.get(name(n))))
   const nodes = new Set(bodies.map(b => b.id)), usual = bodies.filter(b => !b.tainted).map(b => b.id).join()
   const held = Map.groupBy((lists.pods ?? []).filter(p => !['Succeeded', 'Failed'].includes(p.status?.phase ?? '')), p => 'node/' + p.spec?.nodeName)
   for (const b of bodies) if (lists.pods) b.reservedBytes = sum(held.get(b.id)?.map(reserved) ?? []) ?? 0
@@ -306,7 +299,7 @@ export function mapKubernetes(lists: Lists, config: Config) {
     const images = [...new Set([...template?.spec?.containers ?? [], ...template?.spec?.initContainers ?? []].flatMap(c => c.image ?? []))], labels = { ...r.metadata?.labels, ...template?.metadata?.labels }
     if (lists.findings) body.risk = risk(images, lists.findings)
     // What only prepares the start, often the client of a database, is not the app.
-    if (lists.updates) body.update = updateFor(lists.updates, (template?.spec?.containers ?? []).flatMap(c => c.image ?? []), [name(r), labels['app.kubernetes.io/name'], labels['helm.sh/chart']?.replace(/-v?\d.*$/, '')])
+    runs.set(body.id, { images: (template?.spec?.containers ?? []).flatMap(c => c.image ?? []), names: [name(r), labels['app.kubernetes.io/name'], labels['helm.sh/chart']?.replace(/-v?\d.*$/, '')].flatMap(n => n ?? []) })
     if (kind === 'DaemonSet') body.perNode = true
     else if (template?.spec) {
       const allowed = (lists.nodes ?? []).filter(n => admits(n, template.spec!)).map(n => 'node/' + name(n))
@@ -370,5 +363,5 @@ export function mapKubernetes(lists: Lists, config: Config) {
     }
     bodies.push(body)
   }
-  return { bodies, links }
+  return { bodies, links, runs }
 }

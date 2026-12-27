@@ -1,5 +1,5 @@
 import type { V1PodTemplateSpec, V1Service } from '@kubernetes/client-node'
-import type { Link } from '../../shared/universe.ts'
+import type { Link } from '../../../shared/universe.ts'
 
 export interface Speaker { id: string; namespace: string; labels?: Record<string, string>; template?: V1PodTemplateSpec; host?: string }
 

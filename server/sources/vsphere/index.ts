@@ -1,9 +1,7 @@
-import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import type { Body, Link, Universe } from '../../shared/universe.ts'
-import type { Config } from '../config.ts'
-import type { SecretStore } from '../openbao.ts'
+import { z } from 'zod'
+import type { Body, Link, Universe } from '../../../shared/universe.ts'
+import { Trouble, wordsOf } from '../../trouble.ts'
+import { credentials, id, makeBody, ONE, oneOf, secure, source, type Lab } from '../source.ts'
 
 export interface Machine { vm: string; name: string; power_state: string; cpu_count?: number; memory_size_MiB?: number; ip?: string; os?: string }
 
@@ -38,11 +36,11 @@ export function mergeMachines(bodies: Body[], machines: Machine[], { system, run
       continue
     }
     const id = `vm/${m.vm}`
-    added.push({
+    added.push(makeBody({
       id, systemId: system, kind: 'vm', name: m.name, status: off ? 'dormant' : 'healthy',
       statusReason: off ? 'Powered off in vSphere.' : undefined, memoryBytes, cpuCores: m.cpu_count,
-      restarts: 0, moons: [], volumes: [], schedules: [], facts: facts(m),
-    })
+      facts: facts(m),
+    }))
     if (runsOn) links.push({ from: id, to: runsOn, kind: 'runs-on' })
   }
   return { bodies: added, links }
@@ -53,35 +51,29 @@ export const systemName = (id?: string) => id && !/^OTHER/.test(id) ? id.replace
 
 const PAUSE = 60000, DETAILS = 10 * 60000
 
-/** Credentials as two files, `username` and `password`, the way Kubernetes mounts a Secret. Read again at every login. */
-export const fileSecrets: SecretStore = {
-  async renew() {},
-  async read(folder) {
-    const [username, password] = await Promise.all(['username', 'password'].map(f => readFile(join(folder, f), 'utf8').then(t => t.trim())))
-      .catch(() => { throw new Error('no credentials in the folder') })
-    return { data: { username, password }, version: createHash('sha256').update(`${username}\n${password}`).digest('hex') }
-  },
-}
+const schema = z.strictObject({
+  url: secure, system: id.optional(), runsOn: id.optional(),
+  /** `username` and `password`. */
+  ...credentials,
+}).refine(oneOf, ONE)
 
 /** Reads the virtual machines, and nothing else. The session is reused until vCenter drops it. */
-export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets: SecretStore) {
-  const source = (config.credentialsDir ?? config.secret)!
+export function vsphereCollector(config: z.infer<typeof schema>, lab: Pick<Lab, 'secrets' | 'renew'>) {
   let session: string | undefined, entering: Promise<string> | undefined
   /** Version of the credentials that vCenter refused: using them again could lock the account. */
   let refused: string | undefined
   let quiet = { until: 0, reason: '' }
   const guests = new Map<string, { at: number; on: boolean; ip?: string; os?: string }>()
   const call = (path: string, init: RequestInit) => fetch(new URL(path, config.url), { ...init, redirect: 'error', signal: AbortSignal.timeout(10000) })
-    .catch(() => { throw new Error('vCenter is not answering') })
+    .catch(() => { throw new Trouble('vCenter is not answering') })
   async function login() {
-    const { data: { username, password }, version } = await secrets.read(source)
-    if (!username || !password) throw new Error('the vCenter credentials are incomplete')
-    if (version === refused) throw new Error('login refused; waiting for new credentials')
+    const { data: { username, password }, version } = await lab.secrets(config, 'username', 'password')
+    if (version === refused) throw new Trouble('login refused; waiting for new credentials')
     const reply = await call('/api/session', { method: 'POST', headers: { authorization: `Basic ${Buffer.from(`${username}:${password}`).toString('base64')}` } })
     if (reply.ok) return await reply.json() as string
-    if (reply.status !== 401) throw new Error(`login answered ${reply.status}`)
+    if (reply.status !== 401) throw new Trouble(`login answered ${reply.status}`)
     refused = version
-    throw new Error('login refused; waiting for new credentials')
+    throw new Trouble('login refused; waiting for new credentials')
   }
   async function get(path: string) {
     for (let attempt = 0; ; attempt++) {
@@ -116,11 +108,11 @@ export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets
     return disks.list
   }
   return Object.assign(async (): Promise<Machine[]> => {
-    if (Date.now() < quiet.until) throw new Error(quiet.reason)
+    if (Date.now() < quiet.until) throw new Trouble(quiet.reason)
     try {
-      void secrets.renew()
+      lab.renew()
       const reply = await get('/api/vcenter/vm')
-      if (!reply.ok) throw new Error(`the list of machines answered ${reply.status}`)
+      if (!reply.ok) throw new Trouble(`the list of machines answered ${reply.status}`)
       const machines = (await reply.json() as Machine[]).filter(m => !internal.test(m.name))
       const there = new Set(machines.map(m => m.vm)), out: Machine[] = [...machines], left = [...machines.keys()]
       for (const vm of guests.keys()) if (!there.has(vm)) guests.delete(vm)
@@ -128,8 +120,26 @@ export function vsphereCollector(config: NonNullable<Config['vsphere']>, secrets
       await Promise.all([1, 2, 3, 4].map(async () => { for (let i; (i = left.shift()) !== undefined;) out[i] = await describe(machines[i]).catch(() => machines[i]) }))
       return out
     } catch (error) {
-      quiet = { until: Date.now() + PAUSE, reason: error instanceof Error ? error.message : 'unknown error' }
+      quiet = { until: Date.now() + PAUSE, reason: wordsOf(error, 'the reading failed') }
       throw error
     }
   }, { stores })
 }
+
+export default source({
+  id: 'vsphere', name: 'vSphere', order: 20, schema, systems: ({ system }) => ({ system }),
+  open(settings, lab) {
+    const list = vsphereCollector(settings, lab), system = settings.system ?? lab.config.systems[0].id
+    return {
+      async read() {
+        const machines = await list(), stores = await list.stores()
+        return (draft) => {
+          const { bodies, links } = mergeMachines(draft.bodies, machines, { system, runsOn: settings.runsOn })
+          draft.add(bodies)
+          draft.link(links)
+          if (stores.length) draft.whole.stores = [...draft.whole.stores ?? [], ...stores]
+        }
+      },
+    }
+  },
+})

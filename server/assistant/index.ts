@@ -1,6 +1,4 @@
 /** Puts a question about the homelab to a language model behind an OpenAI-compatible address, and passes the answer on as it comes. */
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { z } from 'zod'
 import type { Universe } from '../../shared/universe.ts'
@@ -9,7 +7,8 @@ import { todosOf } from '../../shared/rules/todo.ts'
 import { actOf, done, inOrder, plainAct, sieve, wantsAct } from './acts.ts'
 import { brief } from './brief.ts'
 import type { Config } from '../config.ts'
-import type { SecretStore } from '../openbao.ts'
+import { readSecrets, type SecretStore } from '../openbao.ts'
+import { Trouble } from '../trouble.ts'
 import { guard, languageOf, verdictsOf } from './verdicts.ts'
 
 const text = (most: number) => z.string().trim().min(1).max(most)
@@ -23,17 +22,14 @@ export type Ask = z.infer<typeof askSchema>
 const WAITING = 3
 const FIRST = 150_000, WHOLE = 300_000
 
-/** What went wrong, in words for the reader. Answers of the other side may hold addresses and keys: they are never passed on. */
-export class Trouble extends Error {}
+/** Answers of the other side may hold addresses and keys: they are never passed on. */
 const refusal = (status: number) => new Trouble(status === 401 || status === 403 ? 'The model does not accept the key of this map.' : status === 429 ? 'The model has too much to do, or its budget is used up. Try again later.' : status === 400 || status === 413 ? 'The question was too long for the model.' : 'The model is not answering. It may be starting, or its computer may be off.')
 
 export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pick<SecretStore, 'read'>) {
   let turn: Promise<unknown> = Promise.resolve(), waiting = 0
   const key = async () => {
-    try {
-      if (config.credentialsDir) return (await readFile(join(config.credentialsDir, 'key'), 'utf8')).trim()
-      return config.secret ? (await secrets!.read(config.secret)).data.key : undefined
-    } catch { throw new Trouble('The key of the model is missing.') }
+    if (!config.secret && !config.credentialsDir) return
+    try { return (await readSecrets(secrets)(config, 'key')).data.key } catch { throw new Trouble('The key of the model is missing.') }
   }
   async function* answer(universe: () => Universe, ask: Ask, gone: AbortSignal, lately: () => string[] = () => []): AsyncGenerator<Part> {
     const quick = plainAct(universe(), ask.question)

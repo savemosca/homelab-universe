@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import type { Body } from '../shared/universe.ts'
-import { mergeMachines, vsphereCollector } from './collectors/vsphere.ts'
+import type { Body } from '../../../shared/universe.ts'
+import { mergeMachines, vsphereCollector } from './index.ts'
 
 const body = (id: string, extra: Partial<Body>): Body => ({ id, systemId: 's', kind: 'vm', name: id, status: 'unknown', restarts: 0, moons: [], volumes: [], schedules: [], facts: [], ...extra })
 afterEach(() => { vi.unstubAllGlobals() })
@@ -26,7 +26,7 @@ it('reuses its session, renews it once, and does not repeat a refused login unti
     if (init.method === 'POST') return refuse ? new Response('', { status: 401 }) : Response.json(next)
     return new Headers(init.headers).get('vmware-api-session-id') === valid ? Response.json([]) : new Response('', { status: 401 })
   })
-  const read = vsphereCollector({ url: 'https://vc.example.com', system: 's', secret: 'secret/vc' }, { read: async () => ({ data: { username: 'u', password: 'p' }, version }), renew: async () => {} })
+  const read = vsphereCollector({ url: 'https://vc.example.com', system: 's', secret: 'secret/vc' }, { secrets: async () => ({ data: { username: 'u', password: 'p' }, version }), renew() {} })
   await read(); await read()
   expect(calls).toEqual(['POST /api/session', 'GET /api/vcenter/vm', 'GET /api/vcenter/vm'])
   valid = next = 'b'

@@ -14,8 +14,9 @@ import type { Part } from '../shared/ask.ts'
 import type { Universe } from '../shared/universe.ts'
 import { accessRoutes, forScreens, gate, type Gate } from './access.ts'
 import { chronicle } from './assistant/signs.ts'
-import { askSchema, assistant, pretend, Trouble } from './assistant/index.ts'
+import { askSchema, assistant, pretend } from './assistant/index.ts'
 import { openbao } from './openbao.ts'
+import { Trouble } from './trouble.ts'
 
 const policy = [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
@@ -208,8 +209,9 @@ export async function buildServer(config?: Config) {
 
 if (import.meta.main) {
   const config = loadConfig()
-  if (config) {
-    await catalogue.load()
+  if (config?.remoteIcons) {
+    // The map does not wait for its pictures.
+    void catalogue.load()
     setInterval(() => void catalogue.load(), 864e5).unref()
   }
   const app = await buildServer(config)

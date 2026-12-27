@@ -1,4 +1,7 @@
-import type { Body, Universe } from '../../shared/universe.ts'
+import { z } from 'zod'
+import type { Body, Universe } from '../../../shared/universe.ts'
+import { Trouble } from '../../trouble.ts'
+import { address, source } from '../source.ts'
 
 type Sample = { metric: Record<string, string>; value: [number, string] }
 /** Everything asked of a Prometheus-compatible store. What it does not know is left out of the picture. */
@@ -29,12 +32,12 @@ export function streak(values: [number, string][], perDay = 288): number {
   return days
 }
 
-export function metricsCollector({ url }: { url: string }) {
+function collector({ url }: { url: string }) {
   let rare: { at: number; peaks: Sample[]; growth: Sample[] } | undefined
   let long: { day: number; days?: number } | undefined
   async function get(path: string, params: Record<string, string>) {
-    const reply = await fetch(new URL(`/api/v1/${path}?${new URLSearchParams(params)}`, url), { redirect: 'error', signal: AbortSignal.timeout(8000) }).catch(() => { throw new Error('the metrics store is not answering') })
-    if (!reply.ok) throw new Error(`the metrics store answered ${reply.status}`)
+    const reply = await fetch(new URL(`/api/v1/${path}?${new URLSearchParams(params)}`, url), { redirect: 'error', signal: AbortSignal.timeout(8000) }).catch(() => { throw new Trouble('the metrics store is not answering') })
+    if (!reply.ok) throw new Trouble(`the metrics store answered ${reply.status}`)
     return (await reply.json() as { data: { result: unknown[] } }).data.result
   }
   return async (now = Date.now()): Promise<Readings> => {
@@ -89,3 +92,12 @@ export function mergeMetrics(bodies: Body[], r: Readings): Pick<Universe, 'power
     streakDays: r.streakDays,
   }
 }
+
+export default source({
+  id: 'metrics', name: 'Metrics', order: 50, schema: z.strictObject({ url: address }),
+  open(settings) {
+    const measure = collector(settings)
+    // Old numbers would tell of a battery or an attack that is over.
+    return { forget: true, async read() { const readings = await measure(); return ({ bodies, whole }) => void Object.assign(whole, mergeMetrics(bodies, readings)) } }
+  },
+})

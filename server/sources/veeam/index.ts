@@ -1,6 +1,13 @@
-import type { Body } from '../../shared/universe.ts'
-import type { Config } from '../config.ts'
-import type { SecretStore } from '../openbao.ts'
+import type { Body } from '../../../shared/universe.ts'
+import { z } from 'zod'
+import { Trouble } from '../../trouble.ts'
+import { credentials, ONE, oneOf, secure, source, type Lab } from '../source.ts'
+
+const schema = z.strictObject({
+  url: secure, maxAgeHours: z.number().positive().default(48),
+  /** `username` and `password`. */
+  ...credentials,
+}).refine(oneOf, ONE)
 
 export interface Saved { name: string; at?: string; failed: boolean }
 type Page<T> = { data: T[] }
@@ -16,32 +23,22 @@ export function gather(objects: { name: string; lastRunFailed?: boolean; restore
 }
 
 /** Reads what Veeam has saved, and nothing else. Logs in every ten minutes and out again. */
-export function veeamCollector(config: NonNullable<Config['veeam']>, secrets: SecretStore) {
-  const source = (config.credentialsDir ?? config.secret)!
-  let last: { at: number; list: Saved[]; error?: Error } | undefined
+function collector(config: z.infer<typeof schema>, lab: Lab) {
   /** Version of the credentials that were refused: using them again could lock the account. */
   let refused: string | undefined
   const call = (path: string, init: RequestInit = {}) => fetch(new URL(path, config.url), { ...init, headers: { 'x-api-version': '1.3-rev1', ...init.headers }, redirect: 'error', signal: AbortSignal.timeout(15000) })
-    .catch(() => { throw new Error('Veeam is not answering') })
-  async function read(): Promise<Saved[]> {
-    const { data: { username, password }, version } = await secrets.read(source)
-    if (!username || !password) throw new Error('the Veeam credentials are incomplete')
-    if (version === refused) throw new Error('login refused; waiting for new credentials')
+    .catch(() => { throw new Trouble('Veeam is not answering') })
+  return async (): Promise<Saved[]> => {
+    const { data: { username, password }, version } = await lab.secrets(config, 'username', 'password')
+    if (version === refused) throw new Trouble('login refused; waiting for new credentials')
     const reply = await call('/api/oauth2/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'password', username, password }) })
-    if (reply.status === 400 || reply.status === 401) { refused = version; throw new Error('login refused; waiting for new credentials') }
-    if (!reply.ok) throw new Error(`login answered ${reply.status}`)
+    if (reply.status === 400 || reply.status === 401) { refused = version; throw new Trouble('login refused; waiting for new credentials') }
+    if (!reply.ok) throw new Trouble(`login answered ${reply.status}`)
     const headers = { authorization: `Bearer ${(await reply.json() as { access_token: string }).access_token}` }
     try {
-      const get = async <T>(path: string) => { const r = await call(path, { headers }); if (!r.ok) throw new Error(`Veeam answered ${r.status}`); return (await r.json() as Page<T>).data }
+      const get = async <T>(path: string) => { const r = await call(path, { headers }); if (!r.ok) throw new Trouble(`Veeam answered ${r.status}`); return (await r.json() as Page<T>).data }
       return gather(...await Promise.all([get<{ name: string }>('/api/v1/backupObjects?limit=500'), get<{ name: string; creationTime: string }>('/api/v1/restorePoints?limit=500&orderColumn=CreationTime&orderAsc=false')]))
     } finally { await call('/api/oauth2/logout', { method: 'POST', headers }).catch(() => {}) }
-  }
-  return async () => {
-    if (!last || Date.now() - last.at > EVERY) {
-      const list = await read().catch((error: Error) => error)
-      last = list instanceof Error ? { at: Date.now(), list: last?.list ?? [], error: list } : { at: Date.now(), list }
-    }
-    return last
   }
 }
 
@@ -54,3 +51,11 @@ export function mergeBackups(bodies: Body[], list: Saved[], maxAgeHours: number,
     if (s) b.backup = { at: s.at, failed: s.failed, good: !s.failed && !!s.at && now - Date.parse(s.at) < maxAgeHours * 36e5 }
   }
 }
+
+export default source({
+  id: 'veeam', name: 'Veeam', order: 50, schema,
+  open(settings, lab) {
+    const read = collector(settings, lab)
+    return { every: EVERY, async read() { const list = await read(); return ({ bodies }) => mergeBackups(bodies, list, settings.maxAgeHours) } }
+  },
+})

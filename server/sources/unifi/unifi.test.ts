@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import type { Body } from '../shared/universe.ts'
-import { discover } from './collectors/discover.ts'
-import { mergeUnifi, unifiCollector } from './collectors/unifi.ts'
+import type { Body } from '../../../shared/universe.ts'
+import { discover } from '../kubernetes/discover.ts'
+import { mergeUnifi, unifiCollector } from './index.ts'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 const body = (b: Partial<Body>): Body => ({ id: 'x', systemId: 'n', kind: 'device', name: 'x', status: 'unknown', restarts: 0, moons: [], volumes: [], schedules: [], facts: [], ...b })
@@ -31,18 +31,18 @@ it('hangs devices on their uplinks and counts clients where they are, without na
   for (const secret of ['phone-of-somebody', 'cc:0', '203.0.113.7']) expect(told).not.toContain(secret)
 })
 
-it('asks once a minute, and keeps the last reading when UniFi fails', async () => {
+it('asks for what it needs, measures the traffic, and keeps the text of a refusal to itself', async () => {
   vi.useFakeTimers()
   let status = 200, calls = 0, bytes = 1000
   vi.stubGlobal('fetch', async (url: URL, init: RequestInit) => { calls++; expect(new Headers(init.headers).get('x-api-key')).toBe('k'); return status === 200 ? Response.json({ data: url.pathname.endsWith('device') ? [{ mac: 'aa', state: 1, uplink: { rx_bytes: bytes, tx_bytes: 0, 'rx_bytes-r': 0 } }] : [] }) : new Response('private text', { status }) })
-  const read = unifiCollector({ url: 'https://u.example.com', site: 'default', system: 'n', secret: 'secret/u' }, { read: async () => ({ data: { api_key: 'k' }, version: '1' }), renew: async () => {} })
-  await read(); await read()
+  const read = unifiCollector({ url: 'https://u.example.com', site: 'default', system: 'n', secret: 'secret/u' }, { secrets: async () => ({ data: { api_key: 'k' }, version: '1' }) }), now = AbortSignal.timeout(1e6)
+  await read(now)
   expect(calls).toBe(3)
   vi.advanceTimersByTime(60000); bytes += 60000
-  expect((await read()).data?.devices[0].uplink?.['rx_bytes-r']).toBe(1000)
-  vi.advanceTimersByTime(60000); status = 401
-  const { data, error } = await read()
-  expect([data?.devices.length, error?.message]).toEqual([1, 'UniFi refused the key'])
+  expect((await read(now)).devices[0].uplink?.['rx_bytes-r']).toBe(1000)
+  expect(calls).toBe(5)
+  status = 401
+  await expect(read(now)).rejects.toThrow('UniFi refused the key')
 })
 
 it('finds who calls whom, and lets no value out', () => {

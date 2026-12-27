@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
-import { parseConfig } from './config.ts'
-import { gpuOf, gpuText, mapKubernetes, quantity } from './collectors/kubernetes-map.ts'
-import type { Lists } from './collectors/kubernetes-map.ts'
+import { parseConfig } from '../../config.ts'
+import type { KubernetesSettings } from './index.ts'
+import { gpuOf, gpuText, mapKubernetes as map, quantity } from './map.ts'
+import type { Lists } from './map.ts'
 
 const config = parseConfig(`
 title: Lab
@@ -16,6 +17,7 @@ kubernetes:
   ignoreWorkloads: [lab/ignored]
 `)
 
+const mapKubernetes = (lists: Lists, c = config) => map(lists, c, c.kubernetes as KubernetesSettings)
 const meta = (name: string, namespace = 'lab') => ({ name, namespace })
 function workload(name: string, desired = 1, ready = desired, namespace = 'lab') {
   const labels = { app: name }

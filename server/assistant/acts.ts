@@ -10,7 +10,7 @@ const asks = /\b(apr[ei]\w*|mostr\w+|fa(mmi|cci|i)|va[id]\w*|port[ai]\w*|selezio
 export const wantsAct = (question: string) => asks.test(question)
 
 /** By its name or its ID. */
-const themeNamed = (what: string) => what && themes.find((t) => t.id === what || t.name.toLowerCase().includes(what))
+const themeNamed = (what: string) => themes.find((t) => t.id === what || (!!what && t.name.toLowerCase().includes(what)))
 const tours = toursOf([]), plainNames = (some: { id: string }[]) => some.map((x) => x.id).join(', ')
 export const actRules = `You can handle the map for the reader, only when asked to. Then, and only then, the answer begins with a line like these, alone. One is almost always enough:
 >>open NAME (go to a machine, an app or a device)
