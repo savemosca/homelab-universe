@@ -12,6 +12,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - With *Detail* on *Automatic*, ray tracing that is not smooth first casts fewer rays, then draws a less sharp picture, and is switched off only if neither helps. So it stays on more often on large screens and with the CRT screen.
 
+### Fixed
+
+- With the CRT screen the edge of the glass no longer cuts off the frame rate.
+
 ## 0.33.0
 
 ### New
