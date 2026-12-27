@@ -109,7 +109,8 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
 .themes button:hover .shot, .themes [aria-pressed='true'] .shot { opacity: 1; }
 .themes strong, .blurb { display: block; padding: 0 14px; } .blurb { margin-top: 2px; color: var(--dim); font-size: 14px; line-height: 1.4; }
 .themes [aria-pressed='true'] { box-shadow: 0 0 0 2px var(--accent); } .themes [aria-pressed='true'] strong { color: var(--accent); }
-.jump { position: sticky; top: 0; z-index: 1; margin: 0 -20px; padding: 6px 20px 10px; background: var(--panel); } .jump ~ .signs { scroll-margin-top: 44px; }
+/* Right below the title, which is as high as this says; panels let light through, so the ground is under both. */
+.jump { position: sticky; top: 28px; z-index: 1; margin: 0 -20px; padding: 6px 20px 10px; background: linear-gradient(var(--panel) 0 0), var(--bg); }
 @media (max-width: 860px) and (min-width: 641px) { .themes { grid-template-columns: repeat(2, 1fr); } }
 .options { margin-top: 18px; }
 .option { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 54px; padding: 6px 4px; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; font-weight: 600; } .option small { display: block; } button.option:hover { background: var(--raise); }
@@ -135,7 +136,8 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
   .board-label { font-size: 11px; padding: 1px; } .board-label.planet b { grid-column: 1 / -1; max-width: 66px; white-space: normal; text-align: center; line-height: 1.05; } .board-label em { font-size: 10px; } .board-label span, .board-label:not(.host) small, .board-label.host small { display: none; } .board-label.host { font-size: 17px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
-.broad header { position: sticky; top: -18px; z-index: 1; background: var(--bg); }
+.broad header { position: sticky; top: -18px; z-index: 2; height: 46px; box-sizing: border-box; background: var(--bg); }
+.broad .sheet-body { scrollbar-color: color-mix(in srgb, var(--ink) 40%, transparent) transparent; }
 /* Moving about. */
 .moves { position: sticky; top: -6px; z-index: 1; display: flex; gap: 6px; margin: -12px 0 4px -4px; padding: 12px 0 10px 4px; background: linear-gradient(var(--bg) 54px, transparent); } .moves button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 38px; height: 38px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--dim); font: 500 13px/1 var(--mono); } .moves button:hover { border-color: var(--accent); color: var(--ink); } .moves .out { margin-right: auto; min-width: 0; overflow: hidden; white-space: nowrap; } .moves svg { flex: none; }
 /* In the column of the panel, which makes room: over the scene it would hide names. */

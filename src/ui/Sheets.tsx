@@ -45,12 +45,17 @@ const worn = [
 const marks = [['worker', 'Does the work in the background'], ['api', 'Answers other programs'], ['schedule', 'Starts work at set times'], ['webhook', 'Is called when something happens'], ['metrics', 'Measures'], ['alert', 'Warns'], ['setup', 'Prepares the rest'], ['control', 'Steers the rest'], ['agent', 'Runs on every machine'], ['server', 'The server behind it'], ['auth', 'Checks who comes in'], ['search', 'Indexes and finds'], ['sync', 'Passes data on'], ['clean', 'Tidies up'], ['sandbox', 'Closed off, to try things']]
 
 const at = (title: string) => `legend-${title.toLowerCase().replaceAll(' ', '-')}`
+/** Scrolls a part to right below the bar, which takes one line or more. */
+function show(button: HTMLElement, id: string) {
+  const bar = button.parentElement!, body = bar.parentElement!, part = document.getElementById(id)
+  if (part) body.scrollBy({ top: part.getBoundingClientRect().top - body.getBoundingClientRect().top - parseFloat(getComputedStyle(body).paddingTop) - parseFloat(getComputedStyle(bar).top) - bar.offsetHeight, behavior: reducedMotion() ? 'auto' : 'smooth' })
+}
 /** What is on the map comes first: that is what one opens it for. */
 export function Legend({ groups }: { groups: LegendGroup[] }) {
   const on = useHeadset((s) => !!s.on)
   return (
     <Sheet title="Legend" wide>
-      <nav className="jump tracks" aria-label="Parts of the legend">{[...groups.map((g) => g.title), 'Marks on icons', 'Getting around'].map((t) => <button key={t} onClick={() => document.getElementById(at(t))?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' })}>{t}</button>)}</nav>
+      <nav className="jump tracks" aria-label="Parts of the legend">{[...groups.map((g) => g.title), 'Marks on icons', 'Getting around'].map((t) => <button key={t} onClick={(e) => show(e.currentTarget, at(t))}>{t}</button>)}</nav>
       {groups.map((g) => (
         <section className="signs" id={at(g.title)} key={g.title}>
           <h3>{g.title}</h3>
@@ -113,7 +118,7 @@ export function Themes({ current }: { current: string }) {
         </button>
       ))}</div>
       <div className="options">
-        <Switch label="Day and night" note="Planets turn in the light of their star. The other themes follow the clock" on={daylight} set={(on) => set({ daylight: on })} />
+        <Switch label="Day and night" note="Planets turn in the light of their star. The aquarium follows the real sunrise and sunset of your time zone, the other themes the clock" on={daylight} set={(on) => set({ daylight: on })} />
         {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
         {themeById(current).cruise && <Switch label="Moving camera" note="Swims along while you touch nothing" on={cruise} set={(on) => set({ cruise: on })} />}
         {headset && place && <Switch label={place.name} note={place.note} on={placed} set={(on) => set({ placed: on })} />}

@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import { useEffect } from 'react'
 import * as THREE from 'three'
 import { reducedMotion } from '../../core/store.ts'
-import { ground, stone, weed } from './water.ts'
+import { coral, ground, stone, weed } from './water.ts'
 
 export const CORAL = '#ff9d7c', LIME = '#d9ff6a', RED = '#ff4a2a', AMBER = '#ffb038'
 export const ease = (rate: number, dt: number) => (reducedMotion() ? 1 : 1 - Math.exp(-rate * Math.min(dt, 0.1)))
@@ -16,7 +16,7 @@ export const places = new Map<string, { position: THREE.Vector3; scale: number }
 export const turned = new Map<string, number>()
 export const nothing = () => null
 /** One of each for the whole bay. */
-export const rocky = ground(), leafy = weed(), /** Large enough to hide a shoal. */ cliff = stone()
+export const rocky = ground(), leafy = weed(), /** Large enough to hide a shoal. */ cliff = stone(), reef = coral()
 export const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending } as const
 export const bubble = new THREE.IcosahedronGeometry(1, 1), plane = new THREE.PlaneGeometry(1, 1)
 /** Air under water: clear, with a bright edge. */

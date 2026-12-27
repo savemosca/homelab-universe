@@ -18,7 +18,7 @@ Everything that lives or happens in the tank follows a reading of the cluster. T
 | Attacks were turned away | Sharks, one for each, up to five |
 | A backup of a virtual machine has finished | A crab carries a pearl across the sand |
 | The images were looked at for security holes | A squid passes with its lamps |
-| The mains are out | The eel rises and sparks, the lamps of the wreck are red, and it is dusk |
+| The mains are out | The eel rises and sparks, the lamps of the wreck are red, and the light is low at any hour |
 | A machine stops | Its leader sinks, its ring goes dark and red |
 
 ## States
@@ -67,3 +67,7 @@ Dragging turns the view, the right button moves it. `Walls` keeps the eye in the
 and rises over the dunes. The city is only for whoever follows a shoal into it.
 
 The legend in the app has the rest. The city, its inhabitants, the diver and what it does, the two bronzes and the column, the eyes in the grotto, the large shadow and whoever looks in through the glass mean nothing.
+
+**The hour.** `Night.tsx` sets `sea.night`, `sea.glow` and `sea.lit` from the height of the sun (`shared/rules/sun.ts`), and every shader in `water.ts` reads them. They are scenery: state is in `sea.light`, which goes down with the host,
+and then the lanterns go out too. Animals lose the least light, as each of them is an app.
+The tank stands in a house, so the light comes from there: the low sun and the moon through the two windows behind it, and at night a lamp on the table before it. `buildRoom` is lit for the same hour.

@@ -5,7 +5,7 @@ import { themes } from './index.ts'
 
 const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
 const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
-/** Planets use starlight. Aquarium lighting follows host and battery status. */
+/** Planets use starlight. The aquarium follows the real sun, see `sun.ts`, and the state of its host. */
 const lit = themes.flatMap((t) => (t.look?.hours ? [{ t, h: t.look.hours as Hours }] : []))
 
 it('knows night from day, and changes without a jump', () => {

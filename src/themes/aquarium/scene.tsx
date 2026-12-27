@@ -20,6 +20,7 @@ import { glowTexture } from '../planets/materials.ts'
 import { hull } from './solids.ts'
 import { Home } from './Home.tsx'
 import { buildRoom, onTable } from './room.ts'
+import { hourHere, Night } from './Night.tsx'
 import { Names } from './Names.tsx'
 import { Residents } from './Residents.tsx'
 import { closeUp, Shoal } from './Shoal.tsx'
@@ -58,8 +59,8 @@ function Eye({ bay }: { bay: Bay }) {
   const kept = useRef<{ x: number; y: number }>(undefined)
   useFrame((_, dt) => {
     const { phase, impact, view, universe } = useStore.getState(), intro = phase === 'intro' && !reducedMotion()
-    // The day goes with the machine that carries everything; on battery it is dusk.
-    const day = view.host?.status === 'down' ? 0.1 : universe?.power?.battery ? 0.5 : impact ? 0.72 : 1
+    // The day goes with the machine that carries everything; on battery the light is low. Not much lower at night, when there is little of it.
+    const day = view.host?.status === 'down' ? 0.1 : universe?.power?.battery ? 0.5 + 0.25 * sea.night.value : impact ? 0.72 : 1
     sea.light.value += (day - sea.light.value) * ease(1.4, dt)
     if (!reducedMotion()) sea.time.value += Math.min(dt, 0.1)
     if (controls && !intro) {
@@ -89,14 +90,14 @@ function Eye({ bay }: { bay: Bay }) {
 /** The room in which the tank stands. Nobody sees it again once they are in. */
 function Room({ bay }: { bay: Bay }) { return useStore((s) => s.phase === 'intro') ? <Around bay={bay} /> : null }
 function Around({ bay }: { bay: Bay }) {
-  const { tank } = bay, all = useRef<THREE.Group>(null), room = useMemo(() => buildRoom(bay), [bay]), w = tank.x * 2, h = tank.top - tank.floor, y = (tank.top + tank.floor) / 2, U = room.size
+  const { tank } = bay, all = useRef<THREE.Group>(null), hour = useStore((s) => s.daylight), at = useMemo(() => (hour ? hourHere() : undefined), [hour]), room = useMemo(() => buildRoom(bay, at), [bay, at]), w = tank.x * 2, h = tank.top - tank.floor, y = (tank.top + tank.floor) / 2, U = room.size
   useDispose(room.things); useDispose(room.lights)
   useFrame(() => { if (all.current) all.current.visible = dive.p < dive.glass + 0.12 })
   return (
     <group ref={all}>
       <mesh geometry={room.things} raycast={nothing}><meshBasicMaterial vertexColors fog={false} /></mesh>
       <mesh geometry={room.lights} raycast={nothing}><meshBasicMaterial vertexColors fog={false} toneMapped={false} side={THREE.DoubleSide} /></mesh>
-      <sprite position={room.lamp} scale={U * 0.75} raycast={nothing}><spriteMaterial map={glowTexture()} color="#ffb765" opacity={0.5} fog={false} {...additive} /></sprite>
+      <sprite position={room.lamp} scale={U * 0.75} raycast={nothing}><spriteMaterial map={glowTexture()} color="#ffb765" opacity={at ? 0.5 * Math.max(at.night, at.glow) : 0.5} fog={false} {...additive} /></sprite>
       {/* The light of the tank on the desk before it. */}
       <mesh position={[0, room.table + 0.15, tank.front + U * 0.24]} rotation={[-Math.PI / 2, 0, 0]} raycast={nothing}><planeGeometry args={[w * 1.15, U * 0.36]} /><shaderMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} vertexShader="varying vec2 vP;void main(){vP=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}" fragmentShader={'varying vec2 vP;void main(){float g=smoothstep(0.,.16,vP.x)*smoothstep(1.,.84,vP.x)*vP.y*vP.y;gl_FragColor=vec4(vec3(.03,.2,.21)*g,1.);\n#include <colorspace_fragment>\n}'} /></mesh>
       <mesh position={[0, y, tank.front + 0.2]} raycast={nothing}><planeGeometry args={[w, h]} /><shaderMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} vertexShader="varying vec2 vP;void main(){vP=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}" fragmentShader={'varying vec2 vP;void main(){float x=vP.x+vP.y*.45;float s=smoothstep(.2,.24,x)*smoothstep(.42,.38,x)+.5*smoothstep(.46,.47,x)*smoothstep(.52,.51,x);gl_FragColor=vec4(vec3(.5,.8,.9)*s*.045*vP.y,1.);\n#include <colorspace_fragment>\n}'} /></mesh>
@@ -160,7 +161,7 @@ function World() {
     <>
       <color attach="background" args={['#030506']} />{!indoors && <fogExp2 attach="fog" args={[HAZE, FOG]} />}
       <Swim bay={bay} posts={solid} /><Rig bay={bay} home={home} /><Cruise bay={bay} posts={posts} />{!home && <Walls bay={bay} />}<Eye bay={bay} />{home && place ? <Home bay={bay} metre={home.metre} ground={home.ground} place={place} /> : <Room bay={bay} />}<Fry bay={bay} /><Fingers bay={bay} />
-      <hemisphereLight args={['#a9f0f5', '#16434f', 1.5]} /><directionalLight intensity={2.2} color="#f2fff4" position={[-18, 40, 24]} /><group userData={{ rays }} />
+      <Night bay={bay} indoors={indoors} /><group userData={{ rays }} />
       {!indoors && <><Water bay={bay} /><City bay={bay} city={city} /></>}
       {view.host && bay.wreck && <Wreck spot={bay.wreck} />}
       {view.boards.map((b) => { const spot = bay.shoals.get(b.id); return spot && <Shoal key={b.id} ground={(p) => bottom(p.x, p.z, bay.wreck)} board={b} spot={spot} free={shoals.get(b.id)!.free} leader={b.kind === 'node' ? leaderOf(nodes.indexOf(b.id), !!b.machine && isControlPlane(b.machine)) : undefined} away={!!focus && focus !== b.id && focus !== view.host?.id} /> })}

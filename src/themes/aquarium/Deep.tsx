@@ -20,7 +20,7 @@ import { bathysphere, buildCity, buildRocks, buildFloor, buildWreck, crate, onHu
 import { standing } from './solids.ts'
 import { Moray } from './Residents.tsx'
 import { glassMaterial, glowMaterial, sea, shaftMaterial, surfaceMaterial } from './water.ts'
-import { additive, air, bodies, bubble, cliff, ease, leafy, nothing, places, plane, rocky, useDispose } from './shared.ts'
+import { additive, air, bodies, bubble, cliff, ease, leafy, nothing, places, plane, reef, rocky, useDispose } from './shared.ts'
 
 const dummy = new THREE.Object3D(), a = new THREE.Vector3(), b = new THREE.Vector3(), smooth = THREE.MathUtils.smoothstep
 const say = (text: string) => (e: { stopPropagation(): void; delta: number }) => { if (e.delta < slack()) { e.stopPropagation(); useSky.getState().say(text) } }
@@ -44,7 +44,7 @@ export function Water({ bay }: { bay: Bay }) {
     <>
       <mesh material={glass} position={[0, (tank.top + tank.floor) / 2, mid + on / 2]} scale={[tank.x * 2, high, deep + on]} raycast={nothing}><boxGeometry /></mesh>
       <mesh material={top} position={[0, tank.top - 0.4, mid + on / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[tank.x * 2, deep + on, 1]} geometry={plane} raycast={nothing} />
-      <mesh geometry={parts.floor} material={rocky} raycast={nothing} /><mesh geometry={parts.cut} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} fog={false} color="#8fa3a0" /></mesh><mesh geometry={parts.stones} material={rocky} raycast={nothing} /><mesh geometry={parts.garden} material={cliff} raycast={nothing} /><mesh geometry={parts.weeds} material={leafy} raycast={nothing} frustumCulled={false} />
+      <mesh geometry={parts.floor} material={rocky} raycast={nothing} /><mesh geometry={parts.cut} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} fog={false} color="#8fa3a0" /></mesh><mesh geometry={parts.stones} material={rocky} raycast={nothing} /><mesh geometry={parts.garden} material={reef} raycast={nothing} /><mesh geometry={parts.weeds} material={leafy} raycast={nothing} frustumCulled={false} />
       {shafts.map((s, i) => <mesh key={i} geometry={plane} material={shaft} position={[s.x, tank.top * 0.44, s.z]} rotation={[0, 0.15, s.lean]} scale={[s.w, tank.top * 1.2, 1]} raycast={nothing} renderOrder={3} />)}
       <points geometry={snow} material={flakes} raycast={nothing} frustumCulled={false} />
     </>
@@ -240,8 +240,10 @@ export function City({ bay, city: { towers, lights, windows } }: { bay: Bay; cit
   useDispose(towers); useDispose(lights); useDispose(stone.rocks); useDispose(stone.lights); useDispose(stone.den); useDispose(stone.shade)
   const lit = useStore((s) => { const on = new Set<string>(); if (s.view.host?.status !== 'down') for (const b of s.view.boards) if (b.kind !== 'stranded' && b.machine?.status !== 'down') for (const t of b.tiles) if (t.body.kind === 'app' && t.body.status !== 'down' && t.body.status !== 'dormant') on.add(t.body.id); return Math.min(windows.length, on.size * ROW) })
   useEffect(() => { if (!mesh.current) return; for (let i = 0; i < windows.length; i++) { dummy.position.set(...windows[i]); dummy.rotation.set(0, 0, 0); dummy.scale.set(0.26, 0.62, 0.1); dummy.updateMatrix(); mesh.current.setMatrixAt(i, dummy.matrix) } mesh.current.instanceMatrix.needsUpdate = true }, [windows])
-  useFrame(() => { if (mesh.current) mesh.current.count = lit })
-  return <><mesh geometry={towers} material={cliff} raycast={nothing} />{on && <mesh geometry={lights} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} /></mesh>}<instancedMesh ref={mesh} args={[undefined, undefined, windows.length]} frustumCulled={false} raycast={nothing}><boxGeometry /><meshBasicMaterial color="#ffc56a" toneMapped={false} /></instancedMesh>
+  const strips = useRef<THREE.MeshBasicMaterial>(null)
+  // The same windows at every hour, as they count the apps; at night they are brighter.
+  useFrame(() => { const k = 1 + sea.lit.value * 0.9; strips.current?.color.setScalar(k); if (mesh.current) { mesh.current.count = lit; (mesh.current.material as THREE.MeshBasicMaterial).color.set('#ffc56a').multiplyScalar(k) } })
+  return <><mesh geometry={towers} material={cliff} raycast={nothing} />{on && <mesh geometry={lights} raycast={nothing}><meshBasicMaterial ref={strips} vertexColors toneMapped={false} /></mesh>}<instancedMesh ref={mesh} args={[undefined, undefined, windows.length]} frustumCulled={false} raycast={nothing}><boxGeometry /><meshBasicMaterial color="#ffc56a" toneMapped={false} /></instancedMesh>
     <mesh geometry={stone.rocks} material={cliff} raycast={nothing} /><mesh geometry={stone.den} raycast={nothing}><meshBasicMaterial vertexColors fog={false} /></mesh><mesh geometry={stone.shade} raycast={nothing}><meshBasicMaterial vertexColors transparent depthWrite={false} fog={false} side={THREE.DoubleSide} /></mesh><mesh geometry={stone.lights} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} /></mesh><Dweller x={stone.grotto.x} y={stone.grotto.y} z={stone.grotto.z} way={stone.grotto.way} /></>
 }
 
