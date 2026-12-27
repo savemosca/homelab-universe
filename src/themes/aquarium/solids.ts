@@ -12,34 +12,37 @@ export const ARCH = { long: 2, inner: 5, wall: 1.7, roof: 1.9 }
 export function standing(bay: Bay) {
   const X = bay.half.x, w = bay.wreck?.x ?? 0, g = grotto(X), gate = archOf(X)
   return {
-    eel: { x: w - 4.5, z: 3.6, long: 9 }, disk: (i: number) => ({ x: w + 6.6 + i * 2.2, z: 3.4 }), urchin: (i: number) => ({ x: w - 9.9 + (i % 4) * 1.15, z: 0.2 + Math.floor(i / 4) * 1.3 + (i % 2) * 0.3 }), source: (i: number, disks: number) => ({ x: w + 6.9 + disks * 2.2 + i * 1.5, z: 3 + (i % 2) * 0.8 }),
+    eel: { x: w - 4.5, z: 3.6, long: 9 }, /** Crabs are at home here and there, and stroll about it. */ disk: (i: number) => { const [x, z] = [[6.9, 3.5], [10.3, 5.4], [13.6, 3.1], [16.2, 6], [8, 6.1]][i % 5]; return { x: w + x, z } }, urchin: (i: number) => { const [x, z] = [[-9.8, 0.3], [-8.5, 1.1], [-10.9, 1.5], [-7.2, 0.4], [-9.3, 2.3], [-6.4, 1.7], [-11.6, 0.1]][i % 7]; return { x: w + x, z } }, /** Two tufts, as anemones grow. */ source: (i: number) => { const [x, z] = [[19.6, 3.4], [21, 4.3], [20.3, 2.1], [25.2, 5.9], [18.5, 4.5], [26.5, 5.1], [24.4, 4.6], [26.1, 6.9]][i % 8]; return { x: w + x, z } },
     box: { x: w - 8.6, z: 5.8, r: 1.6 }, radio: { x: X * 0.8, z: 8.6, r: 0.8 }, cap: { x: X * 0.7, z: 15.5, r: 0.6 }, mac: { x: -X - 9.5, z: 13, r: 1.6 }, pot: { x: -X - 12, z: 4, r: 1.4 }, probe: { x: X + 9, z: -7, r: 3 },
     /** The round of the diver. */
-    walk: { x: w + 2, z: Math.max(14.4, ...[...bay.shoals.values()].map((q) => (q.still ? q.z + q.r + 3.8 : 0))), rx: X * 0.4, rz: 1.7 }, /** Where a backup is carried across. */ carry: { z: 9.6, from: X * 1.02, to: w - 5 },
+    walk: { x: w + 2, z: Math.max(14.4, ...[...bay.shoals.values()].map((q) => (q.still ? q.z + q.r + 3.8 : 0))), rx: X * 0.4, rz: 1.7 }, /** Where a backup is carried across. */ /** Two bronzes and what is left of a temple. */ temple: { x: X * 0.36, z: Math.max(14.4, ...[...bay.shoals.values()].map((q) => (q.still ? q.z + q.r + 3.8 : 0))) + 9.2, r: 5.2 }, carry: { z: 9.6, from: X * 1.02, to: w - 5 },
     grotto: { x: g.x, z: g.z, r: CAVE.inner + CAVE.wall + 1.7 }, legs: [-1, 1].map((q) => ({ x: gate.x + gate.way.z * q * (ARCH.inner + 1.1), z: gate.z - gate.way.x * q * (ARCH.inner + 1.1), r: 1.9 })),
   }
 }
 /** The same as circles, for whatever still looks for a place. */
 export function grounds(bay: Bay): { name: string; x: number; z: number; r: number }[] {
   const s = standing(bay), out = [{ name: 'grotto', ...s.grotto }, { name: 'leg', ...s.legs[0] }, { name: 'leg', ...s.legs[1] }], w = bay.wreck
-  for (const name of ['box', 'radio', 'cap', 'mac', 'pot', 'probe'] as const) out.push({ name, ...s[name] })
-  if (w) { for (const x of [-9, -6, -2.5, 1, 4.5, 8]) out.push({ name: 'wreck', x: w.x + x, z: w.z, r: 3.4 }); for (let i = 0; i <= 6; i++) out.push({ name: 'eel', x: s.eel.x + (i / 6) * s.eel.long, z: s.eel.z, r: 0.8 }); for (let i = 0; i < 5; i++) out.push({ name: 'disk', ...s.disk(i), r: 0.8 }); for (let i = 0; i < 7; i++) out.push({ name: 'urchin', ...s.urchin(i), r: 0.5 }) }
+  for (const name of ['box', 'radio', 'cap', 'mac', 'pot', 'probe', 'temple'] as const) out.push({ name, ...s[name] })
+  if (w) { for (const x of [-9, -6, -2.5, 1, 4.5, 8]) out.push({ name: 'wreck', x: w.x + x, z: w.z, r: 3.4 }); for (let i = 0; i <= 6; i++) out.push({ name: 'eel', x: s.eel.x + (i / 6) * s.eel.long, z: s.eel.z, r: 0.8 }); for (let i = 0; i < 5; i++) out.push({ name: 'disk', ...s.disk(i), r: 1.2 }); for (let i = 0; i < 7; i++) out.push({ name: 'urchin', ...s.urchin(i), r: 0.5 }) }
   for (const [id, b] of bay.shoals) if (b.still) out.push({ name: id, x: b.x, z: b.z, r: b.r })
   return out
 }
 const lost = new WeakMap<Bay, { x: number; z: number }[]>()
-/** Where those lie who are down: in a row before the wreck, each at a place that is free. */
+/** Where those lie who are down: here and there before the wreck, each at a place that is free. */
 export function graves(bay: Bay) {
   const kept = lost.get(bay); if (kept) return kept
   const all = grounds(bay), out: { x: number; z: number }[] = []
-  for (const z of [7, 9.2]) for (let x = bay.half.x * 0.72; x > -bay.half.x * 0.3; x -= 2.6) if (all.every((q) => Math.hypot(q.x - x, q.z - z) > q.r + 1.3)) out.push({ x, z })
+  for (const row of [7, 9.2]) for (let q0 = bay.half.x * 0.72, n = 0; q0 > -bay.half.x * 0.3; q0 -= 2.6, n++) { const x = q0 + Math.sin(n * 5.3 + row) * 0.6, z = row + Math.sin(n * 3.7 + row) * 0.45; if (all.every((q) => Math.hypot(q.x - x, q.z - z) > q.r + 1.3)) out.push({ x, z }) }
   lost.set(bay, out); return out
 }
 
-/** The hull, its castle and its masts, as upright posts. */
-export function hull({ wreck: w }: Bay): Post[] {
-  if (!w) return []
-  return [[-9, 1.7, 6.4], [-6, 2.6, 5], [-2.5, 3.3, 4.6], [1, 3.3, 4.6], [4.6, 3.2, 5], [8.2, 3.2, 9.2], [-3, 0.4, 12], [3, 0.4, 16.4]].map(([x, r, top]) => ({ x: w.x + x, z: w.z, r, top: w.y + top }))
+/** What stands in the temple, from its middle: the two bronzes and the column. */
+export const TEMPLE = [[-2.5, 0.9, 0.9, 5.4], [1.1, 1.5, 0.9, 5.4], [3.1, -1.7, 1.1, 8]] as const
+/** The hull, its castle and its masts, and the temple, as upright posts. */
+export function hull(bay: Bay): Post[] {
+  const { wreck: w } = bay, { x: tx, z: tz } = standing(bay).temple, foot = bottom(tx, tz, w), temple = TEMPLE.map(([x, z, r, top]) => ({ x: tx + x, z: tz + z, r, top: foot + top }))
+  if (!w) return temple
+  return [...temple, ...[[-9, 1.7, 6.4], [-6, 2.6, 5], [-2.5, 3.3, 4.6], [1, 3.3, 4.6], [4.6, 3.2, 5], [8.2, 3.2, 9.2], [-3, 0.4, 12], [3, 0.4, 16.4]].map(([x, r, top]) => ({ x: w.x + x, z: w.z, r, top: w.y + top }))]
 }
 
 /** Moves `p`, with `r` round it, out of whatever is solid there. `from` is where its shoal is: on that side of a wall it stays. */

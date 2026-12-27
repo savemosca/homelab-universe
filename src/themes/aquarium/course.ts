@@ -15,6 +15,34 @@ type Tank = Pick<Bay, 'half' | 'high' | 'wreck'>
 const N = 1000
 /** Room to either side in open water. A large shoal needs all of it. */
 const OPEN = 9
+/**
+ * Moves `eye`, which looks at `look`, to where it is in the water. At the glass, at `posts` and under the surface it comes closer; over a
+ * dune it rises and stays as far away as it was, or nobody could step back from the sand. `back` and `front` are how far it may go.
+ */
+export function inWater({ tank, wreck }: Pick<Bay, 'tank' | 'wreck'>, posts: Post[], look: THREE.Vector3, eye: THREE.Vector3, back = tank.back + 3, front = tank.front - 3): THREE.Vector3 {
+  const near = () => {
+    let k = 1
+    for (const [from, to, least, most] of [[look.x, eye.x, 2 - tank.x, tank.x - 2], [look.z, eye.z, back, front], [look.y, eye.y, -Infinity, tank.top - 2]]) {
+      if (to > most) k = Math.min(k, (most - from) / (to - from)); else if (to < least) k = Math.min(k, (least - from) / (to - from))
+    }
+    if (k < 1) eye.sub(look).multiplyScalar(Math.max(0, k)).add(look)
+  }
+  near()
+  for (let i = 0; i < 6; i++) {
+    const least = bottom(eye.x, eye.z, wreck) + SAND
+    if (eye.y >= least) break
+    const d = eye.distanceTo(look), up = Math.min(d * 0.95, least + 0.05 - look.y), flat = Math.max(1e-3, Math.hypot(eye.x - look.x, eye.z - look.z)), k = Math.sqrt(Math.max(0, d * d - up * up)) / flat
+    eye.set(look.x + (eye.x - look.x) * k, look.y + up, look.z + (eye.z - look.z) * k); near()
+  }
+  // Not inside of anything: on this side of it, if there is a place.
+  const inside = (p: THREE.Vector3) => posts.some((q) => p.y < q.top + 1 && Math.hypot(p.x - q.x, p.z - q.z) < q.r + 1)
+  if (inside(eye)) for (let i = 1; i < 40; i++) { step.lerpVectors(eye, look, i / 40); if (!inside(step) && step.y > bottom(step.x, step.z, wreck) + SAND) { eye.copy(step); break } }
+  return eye
+}
+const step = new THREE.Vector3()
+/** The eye keeps so far above the sand, and so does what it looks at. */
+export const SAND = 1.4
+
 /** Where the grotto lies: beside the wreck, with its mouth turned to the middle of the tank, so that one looks into it. */
 export const grotto = (x: number) => ({ x: -0.7 * x, z: -0.5, way: new THREE.Vector3(Math.sin(0.5), 0, Math.cos(0.5)) })
 /** From the middle of a passage: how far to its side, and how far along it. */
@@ -53,13 +81,14 @@ export function routeOf(tank: Tank, seed: number): Course {
   for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [names[i], names[j]] = [names[j], names[i]] }
   for (const name of names) { const list = all[name]; const side = r() < 0.5 ? -1 : 1; stops.push(...(r() < 0.5 && !ONE_WAY.has(name) ? [...list].reverse() : list), open(side), open(-side)) }
   const curve = new THREE.CatmullRomCurve3(stops.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal'); curve.arcLengthDivisions = 1400
-  const length = curve.getLength(), spots = Array.from({ length: N }, (_, i) => curve.getPointAt(i / N)), marks = stops.map((_, k) => (curve.getLengths()[Math.round((k / stops.length) * 1400)] / length) * N)
+  const length = curve.getLength(), spots = Array.from({ length: N }, (_, i) => curve.getPointAt(i / N)), ways = spots.map((_, i) => new THREE.Vector3().subVectors(spots[(i + 1) % N], spots[(i + N - 1) % N]).normalize()), marks = stops.map((_, k) => (curve.getLengths()[Math.round((k / stops.length) * 1400)] / length) * N)
   const room = spots.map((_, i) => { let k = marks.length - 1; while (k > 0 && marks[k] > i) k--; const a = marks[k], b = k + 1 < marks.length ? marks[k + 1] : N; return THREE.MathUtils.lerp(stops[k][3], stops[(k + 1) % stops.length][3], (i - a) / Math.max(1e-6, b - a)) })
   return {
     length,
     at(s, place, dir) {
       const f = ((((s / length) % 1) + 1) % 1) * N, i = Math.floor(f) % N, j = (i + 1) % N, t = f - Math.floor(f)
-      place.lerpVectors(spots[i], spots[j], t); dir?.subVectors(spots[(j + 1) % N], spots[(i + N - 1) % N]).normalize()
+      // The direction turns as evenly as the way does: whoever swims far to the side would jump at every step of it.
+      place.lerpVectors(spots[i], spots[j], t); dir?.lerpVectors(ways[i], ways[j], t).normalize()
       return room[i] + (room[j] - room[i]) * t
     },
   }

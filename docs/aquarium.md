@@ -53,7 +53,7 @@ is means nothing. What does not depend on the host, such as networks and devices
 
 The tank is wider and deeper than the overview shows, so that there is room to swim: some of it is seen only by whoever goes there, or on a tour.
 In the city the shoals swim along streets between the rows of towers (`ROWS` and `STREETS` in `course.ts`), all in the same direction, because two cannot pass there.
-The grotto has one small mouth, turned to the middle of the tank, and is dark behind it. The arch is the only rock that one can swim through.
+The grotto has one small mouth, turned to the middle of the tank, and is dark behind it: its inside is a mesh of its own (`den`), which takes neither light nor haze. The arch is the only rock that one can swim through.
 
 Nothing goes through anything else. `solids.ts` gives whatever stands on the sand a place of its own, plants and stones take what is left, and whoever swims
 keeps clear of towers, hull, rock and one another. A new thing on the bottom belongs in `standing`; the test then finds what it would touch.
@@ -63,4 +63,7 @@ A shoal or an app that is chosen is followed by the camera. In the overview the 
 anything for a while, and to whatever happens. Any input stops it. *Moving camera* under Appearance turns this off, and so does the
 setting of the system for less motion. Rock and weeds that would hide what the camera follows dissolve.
 
-The legend in the app has the rest. The city, its inhabitants, the eyes in the grotto, the large shadow and whoever looks in through the glass mean nothing.
+Dragging turns the view, the right button moves it. `Walls` keeps the eye in the water (`inWater` in `course.ts`): it comes closer at the glass and at what is solid,
+and rises over the dunes. The city is only for whoever follows a shoal into it.
+
+The legend in the app has the rest. The city, its inhabitants, the diver and what it does, the two bronzes and the column, the eyes in the grotto, the large shadow and whoever looks in through the glass mean nothing.

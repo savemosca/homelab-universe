@@ -4,6 +4,9 @@ body { margin: 0; background: var(--bg, #020304); color: var(--ink, #f4f6f2); fo
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Inside, where the box round it would cut the line off; and in the colour of the words where the ground has that of the line. */
+:is(.path, .lenses, .purposes, .list, .todos, .since, .reveal, .rows) :focus-visible { outline-offset: -2px; border-radius: 4px; }
+:is(.button, .lenses [aria-checked='true']):focus-visible { outline-color: var(--ink); } .lenses [aria-checked='true']:focus-visible { outline-color: var(--on-accent); outline-offset: -5px; }
 .canvas { position: fixed !important; inset: 0; animation: appear .8s ease-out; }
 .curtain { position: fixed; inset: 0; background: var(--bg); }
 @keyframes appear { from { opacity: 0; } }
@@ -30,7 +33,7 @@ button { cursor: pointer; }
 
 
 .panel { position: absolute; left: calc(max(22px, env(safe-area-inset-left)) - 4px); top: 74px; bottom: 22px; width: min(404px, 32vw + 4px); overflow-y: auto; pointer-events: auto; padding: 6px 14px 10px 4px; mask-image: linear-gradient(transparent, #000 6px); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.ui::before { content: ''; position: absolute; inset: 0 auto 0 0; width: min(520px, 42vw); background: linear-gradient(90deg, var(--bg) 78%, transparent); pointer-events: none; }
+.ui::before { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(max(22px, env(safe-area-inset-left)) + min(404px, 32vw + 4px) + 100px); background: linear-gradient(90deg, var(--bg) calc(100% - 90px), transparent); pointer-events: none; }
 .panel-body > * { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; } .panel-body > :nth-child(2) { animation-delay: .05s; } .panel-body > :nth-child(3) { animation-delay: .1s; } .panel-body > :nth-child(n+4) { animation-delay: .15s; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 .panel h1 { display: flex; align-items: center; gap: 13px; margin: 0; font-size: clamp(30px, 3vw, 44px); font-weight: 750; line-height: 1.05; letter-spacing: -.02em; overflow-wrap: anywhere; }
@@ -116,7 +119,7 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
 .option input { appearance: none; -webkit-appearance: none; flex: none; width: min(220px, 50%); height: 24px; margin: 0; padding: 0; border: 0; background: linear-gradient(90deg, var(--accent) var(--at), var(--line) var(--at)) center / 100% 4px no-repeat; }
 .option input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--ink); } .option input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--ink); }
 @media (max-width: 1430px) { .board-label.planet[data-focus='false'] span { display: none; } .board-label.planet[data-kind='group'] small { display: none; } .board-label.planet b { grid-column: auto; max-width: 84px; white-space: normal; text-align: center; line-height: 1.05; } .board-label.sun { font-size: 15px; } }
-@media (max-width: 640px) { .signs dl { grid-template-columns: 1fr; } .board-label.sun.host { font-size: 12px; } .themes { grid-template-columns: 1fr; } .themes button { display: grid; grid-template-columns: 112px 1fr; padding: 0; align-content: center; } .shot { grid-row: 1 / 3; margin: 0; } .themes strong { align-self: end; } }
+@media (max-width: 640px) { .signs dl { grid-template-columns: 1fr; } .board-label.sun.host { font-size: 12px; } .themes { grid-template-columns: 1fr; } .themes button { display: grid; grid-template-columns: 112px 1fr; padding: 0; align-content: center; } /* As tall as the words beside it. With its own shape it would grow wider with them, and under them. */ .shot { grid-row: 1 / 3; margin: 0; aspect-ratio: auto; min-height: 72px; } .themes strong { align-self: end; padding-top: 9px; } .themes .blurb { padding-bottom: 10px; } }
 .sky-note { position: absolute; right: 24px; bottom: 20px; margin: 0; padding: 4px 0; border: 0; background: none; color: #ffdf9e; font: 500 13px var(--mono); text-shadow: 0 0 6px #000; pointer-events: auto; animation: sky-note 9s both; } button.sky-note:hover { text-decoration: underline; animation-play-state: paused; }
 @keyframes sky-note { 0% { opacity: 0; transform: translateY(6px); } 10%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; visibility: hidden; } }
 .notices { position: absolute; top: 72px; right: 22px; display: grid; gap: 8px; justify-items: end; }
@@ -126,6 +129,8 @@ img.icon { background: #fbf8f0; border-radius: 22%; padding: .1em; }
   .ui::before { display: none; }
   .sky-note { bottom: calc(var(--fold) + 8px); right: 14px; font-size: 11px; }
   .panel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: var(--fold); padding: 0 18px max(26px, env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); mask-image: none; }
+  /* What is wrong stands below the bar, which has no room for it. */
+  .tools { gap: 6px; } .tools .chip { padding: 0 11px; } .tools .chip.warn { position: absolute; left: 0; top: calc(100% + 8px); height: 30px; max-width: 100%; padding: 0 10px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
   .chip { height: 42px; } .path { height: 42px; } .path > :not([aria-current='true']):not(:nth-last-child(2)), .path > * + *::before { display: none; } .path > :nth-last-child(2) { font-size: 0; } .path > :nth-last-child(2)::before { display: block !important; content: '‹' !important; margin: 0 !important; opacity: 1 !important; font-size: 24px; line-height: 18px; }
   .board-label { font-size: 11px; padding: 1px; } .board-label.planet b { grid-column: 1 / -1; max-width: 66px; white-space: normal; text-align: center; line-height: 1.05; } .board-label em { font-size: 10px; } .board-label span, .board-label:not(.host) small, .board-label.host small { display: none; } .board-label.host { font-size: 17px; }
 }

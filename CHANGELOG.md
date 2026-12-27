@@ -2,6 +2,30 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- The aquarium has eleven pieces of music, as many as the planets.
+- Two bronze warriors and what is left of a Greek temple stand in the aquarium, before the wreck. They mean nothing.
+- The diver has a day of its own: it walks slowly, stops, bores into the sand until it rises in a cloud, sees to its drill, looks about, or stares back.
+
+### Changed
+
+- In the aquarium dragging turns the view, all the way round, and the right button or two fingers move it. Glass, sand, wreck and rock hold the eye. With a shoal chosen the view stays as you turned it, while it swims along.
+- With many apps the animals of the aquarium are smaller in the overview, and keep more room between them.
+- The grotto is dark inside, and its mouth is a gap in a heap of rock.
+- What lives on the bottom no longer stands in rows: crabs stroll, anemones grow in tufts, and animals that are not running lie asleep wherever they came to rest.
+
+### Fixed
+
+- Fish no longer jerk in the bends of their route.
+- After the camera had moved by itself, it could be taken under the sand and out of the tank.
+- On a Mac, pressing the right button on empty space left the machine you had chosen.
+- The dark ground of the panel ends beside its text, not under it.
+- On a phone the pictures of the themes no longer lie under their names, a source that does not answer no longer pushes the buttons at the top off the screen, and in the aquarium the water reaches the top.
+- The outline of what the keyboard is on is whole on the tabs, the lists and the path, and can be seen on the tab that is on.
+
 ## 0.31.0
 
 ### New

@@ -147,6 +147,8 @@ export interface Framing {
   reach: THREE.Box3
   /** Dragging up moves along the ground instead of up. */
   ground?: boolean
+  /** One is in the middle of it: dragging turns the view, all the way round, and the right button moves it. */
+  round?: boolean
   /** Centre the view on the points instead of the target. */
   centre?: boolean
   /** The world goes on past what is framed, as a sea does. On the table of a headset it ends at the edge. */
@@ -162,7 +164,7 @@ const TOP = 64
 /** Frames what is in focus. In a headset the head is the camera, and it is the map that moves. */
 export const CameraRig = (props: { frame: Framing; id: string }) => (useHeadset((s) => !!s.on) ? <TableRig {...props} /> : <WindowRig {...props} />)
 
-/** Drag moves the view, right drag or two fingers turn it, the wheel zooms where it points. */
+/** Drag moves the view, right drag or two fingers turn it, the wheel zooms where it points. With `round` it is the other way about. */
 function WindowRig({ frame, id }: { frame: Framing; id: string }) {
   const controls = useRef<CameraControls>(null)
   const { width, height } = useThree((s) => s.size)
@@ -175,13 +177,13 @@ function WindowRig({ frame, id }: { frame: Framing; id: string }) {
   useEffect(() => {
     const c = controls.current
     if (!c) return
-    c.mouseButtons.left = frame.ground ? ACTION.SCREEN_PAN : ACTION.TRUCK
-    c.mouseButtons.right = ACTION.ROTATE
+    c.mouseButtons.left = frame.round ? ACTION.ROTATE : frame.ground ? ACTION.SCREEN_PAN : ACTION.TRUCK
+    c.mouseButtons.right = frame.round ? ACTION.TRUCK : ACTION.ROTATE
     c.mouseButtons.middle = ACTION.ROTATE
-    c.touches.one = frame.ground ? ACTION.TOUCH_SCREEN_PAN : ACTION.TOUCH_TRUCK
-    c.touches.two = ACTION.TOUCH_DOLLY_ROTATE
+    c.touches.one = frame.round ? ACTION.TOUCH_ROTATE : frame.ground ? ACTION.TOUCH_SCREEN_PAN : ACTION.TOUCH_TRUCK
+    c.touches.two = frame.round ? ACTION.TOUCH_DOLLY_TRUCK : ACTION.TOUCH_DOLLY_ROTATE
     c.dollyToCursor = true
-  }, [frame.ground])
+  }, [frame.ground, frame.round])
 
   useEffect(() => {
     const c = controls.current
@@ -260,7 +262,7 @@ function WindowRig({ frame, id }: { frame: Framing; id: string }) {
     c?.addEventListener('control', take)
     return () => { c?.removeEventListener('controlstart', take); c?.removeEventListener('control', take); take() }
   }, [])
-  return <CameraControls ref={controls} makeDefault minPolarAngle={0.1} maxPolarAngle={1.45} minAzimuthAngle={-1.2} maxAzimuthAngle={1.2} draggingSmoothTime={0.08} dollySpeed={0.6} />
+  return <CameraControls ref={controls} makeDefault minPolarAngle={0.1} maxPolarAngle={1.45} minAzimuthAngle={frame.round ? -Infinity : -1.2} maxAzimuthAngle={frame.round ? Infinity : 1.2} azimuthRotateSpeed={frame.round ? 0.6 : 1} polarRotateSpeed={frame.round ? 0.6 : 1} draggingSmoothTime={0.08} dollySpeed={0.6} />
 }
 
 /** From the selected block to what it needs, with traffic running along it. */

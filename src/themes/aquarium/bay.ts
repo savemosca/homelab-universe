@@ -45,13 +45,15 @@ export function layoutBay(boards: Board[], host: boolean, aspect: number): Bay {
   for (const b of riders) shoals.set(b.id, { x: 0, y: high / 2, z: 0, r: Math.min(6, radiusOf(b)), roams: true })
   // Wider than one sees at once, so that there is room to swim: the ends of the tank are for whoever goes there.
   const need = Math.max(high * 0.9, (half.x * 2 * (host ? 0.74 : 1)) / aspect) + 1
-  return { shoals, wreck, half, high, eye: need * 1.5, routes: new Map(riders.map((b) => [b.id, routeOf({ half, high, wreck }, hash(b.id) % 9973)])), tank: { x: half.x + 22, front: need * 1.6 + 16, back: -76, floor: -10, top: high + need * 0.2 + 7 } }
+  return { shoals, wreck, half, high, eye: need * 1.5, routes: new Map(riders.map((b) => [b.id, routeOf({ half, high, wreck }, hash(b.id) % 9973)])), tank: { x: half.x + 22, front: Math.max(need * 1.6 + 16, (half.x * 3.3) / aspect + 6), back: -76, floor: -10, top: high + need * 0.2 + 7 } }
 }
 
 /** The place of one in its shoal: on a ring, at an angle and a height. In radii of the shoal, the length too. */
 export interface Slot { a: number; ring: number; y: number; length: number }
 /** How long an animal is, by what its app uses. The same measure in every shoal. */
 export const lengthOf = ({ bytes, body }: Tile) => (body.kind === 'app' ? 1.5 : 2.3) + Math.min(1.7, Math.sqrt(bytes / 1024 ** 3) * 1.15)
+/** With many animals in the tank each is drawn smaller in the overview, all by the same measure. */
+export const crowded = (animals: number) => Math.max(0.62, Math.min(1, Math.cbrt(60 / Math.max(1, animals))))
 /**
  * Everyone has a place on a ring, and all rings turn together: they swim all the time, and cannot meet.
  * Places without an owner are free memory; they come after the others, side by side.

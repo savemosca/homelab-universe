@@ -176,7 +176,9 @@ export const ROW = 8
 interface Frame { x: number; y: number; z: number; /** Across. */ nx: number; nz: number; /** Out of the mouth at the far end. */ fx: number; fz: number; foot: number }
 interface Vault { long: number; /** Radius of the room in it, and how high that is, as a share. */ inner: number; flat: number; wall: number; roof: number; /** Without a way out at its end. */ blind: boolean; frame: (u: number) => Frame }
 /** One mass of rock with a room in it: an outer skin, the wall inside, and a lip that joins the two at every mouth. */
-function vault(s: Solid, lights: Solid, wreck: Bay['wreck'], { long, inner, flat, wall, roof, blind, frame }: Vault, seed: number): Post {
+/** What is inside a grotto: next to nothing to see, and nothing at all far in. It takes no light and no haze, or the haze would fill the hole with the colour of open water. */
+const gloom = (u: number) => { const k = Math.min(1, Math.max(0, (u - 0.1) / 0.9)); return `#${new THREE.Color('#010304').lerp(new THREE.Color('#12262c'), k * k).getHexString()}` }
+function vault(s: Solid, lights: Solid, den: Solid | undefined, wreck: Bay['wreck'], { long, inner, flat, wall, roof, blind, frame }: Vault, seed: number): Post {
   const S = Math.max(4, Math.round(long * 1.5)), A = 20, r = seeded(seed), lit = blind, rough = (p: P, k: number, f: number): number => (fbm(p[0] * f + seed, p[1] * f, p[2] * f, 5) - 0.5) * 2 * k
   // A grotto closes like half an egg, and its mouth is small in a large face of rock: from outside one sees that it goes in, not how far.
   const wide = (u: number) => (blind ? caveWide(u) : 1 + 0.14 * Math.abs(u) ** 3), slim = (u: number) => (blind ? (u < 0 ? Math.sqrt(Math.max(0, 1 - u * u)) : 1 - 0.1 * u * u) : 0.8 + 0.2 * Math.sqrt(Math.max(0, 1 - u * u)))
@@ -187,9 +189,16 @@ function vault(s: Solid, lights: Solid, wreck: Bay['wreck'], { long, inner, flat
     const m = pts.reduce((n, p) => n + p[1], 0) / pts.length, [a, b, d] = pts.map((p) => new THREE.Vector3(...p)), up = Math.abs(b.clone().sub(a).cross(d.clone().sub(a)).normalize().y), grain = rough([pts[0][0], m, pts[0][2]], 1, 0.9)
     if (within) tint.set(lit ? '#0c181d' : '#27343a').lerp(new THREE.Color('#2f8f92'), lit ? 0.6 * Math.max(0, -u - 0.05) ** 1.3 : 0.1).multiplyScalar(1 + grain * 0.25)
     else tint.set('#4c6166').lerp(new THREE.Color(up > 0.72 ? '#5f8f6c' : '#71858a'), up > 0.72 ? 0.65 : 0.4 + grain * 0.5).multiplyScalar(0.92 + grain * 0.2)
+    if (within && den) {
+      // Seen from inside only, so that it never stands before somebody whom one follows through the rock.
+      const f = frame(0), mid = a.clone().add(b).add(d).divideScalar(3), out = b.clone().sub(a).cross(d.clone().sub(a)).dot(mid.clone().sub(new THREE.Vector3(f.x, f.y, f.z))) > 0
+      den.fan(out ? [...pts].reverse() : pts, c(gloom(u))); return
+    }
     s.fan(pts, c(`#${tint.getHexString()}`))
   }
   for (let i = 0; i < S; i++) for (let j = 0; j < A; j++) { const u0 = (i / S) * 2 - 1, u1 = ((i + 1) / S) * 2 - 1, v0 = j / A, v1 = (j + 1) / A; for (const [skin, within] of [[shell, 0], [tunnel, 1]] as const) { const [p, q, t, w] = [skin(u0, v0), skin(u1, v0), skin(u1, v1), skin(u0, v1)]; if (p[1] === q[1] && q[1] === t[1]) continue; stone([p, q, t], within, u0); stone([p, t, w], within, u0) } }
+  // Under the walls too: towards the closed end the gap between their feet rises out of the sand.
+  if (den) for (let i = 0; i < S; i++) { const u0 = (i / S) * 2 - 1, u1 = ((i + 1) / S) * 2 - 1, [p, q, t, w] = [tunnel(u0, 1), tunnel(u1, 1), tunnel(u1, 0), tunnel(u0, 0)]; stone([p, q, t], 1, u0); stone([p, t, w], 1, u0) }
   for (const u of blind ? [1] : [-1, 1]) {
     const f = frame(u), lip = (v: number): P => { const a = tunnel(u, v), b = shell(u, v), k = 0.9 + rough(b, 0.7, 0.6); return [(a[0] * 0.45 + b[0] * 0.55) + f.fx * u * k, a[1] * 0.45 + b[1] * 0.55, (a[2] * 0.45 + b[2] * 0.55) + f.fz * u * k] }
     for (let j = 0; j < A; j++) { const v0 = j / A, v1 = (j + 1) / A, [a, b, d, e, g, h] = [tunnel(u, v0), tunnel(u, v1), lip(v0), lip(v1), shell(u, v0), shell(u, v1)]; stone([a, b, e], 0, u); stone([a, e, d], 0, u); stone([d, e, h], 0, u); stone([d, h, g], 0, u) }
@@ -199,18 +208,27 @@ function vault(s: Solid, lights: Solid, wreck: Bay['wreck'], { long, inner, flat
     if (blind) for (let n = 0; n < 15; n++) { const a = -0.1 + (n / 14) * (Math.PI + 0.2), k = 1.1 + r() * 0.8, out = inner * wide(1) + k + 0.7 + r() * 1.6, y = Math.max(f.foot + 1.2, f.y + Math.sin(a) * out * 0.92), ahead = 0.4 + r() * 1.3 + (y < f.y ? 0.8 : 0); s.add(rock(k, 1).scale(1.2, 0.85, 1).rotateY(r() * 6).rotateZ(r() - 0.5).translate(f.x + f.nx * Math.cos(a) * out + f.fx * ahead, y, f.z + f.nz * Math.cos(a) * out + f.fz * ahead), c(['#54686c', '#5f7478', '#4a5d62', '#55705f'][n % 4])) }
     if (lit) for (const v of [0.34, 0.42, 0.47, 0.56, 0.65]) { const [x, y, z] = tunnel(u * 0.94, v), h = 0.7 + r() * 0.9; s.add(new THREE.ConeGeometry(0.26, h, 5).rotateX(Math.PI).translate(x, y - h / 2 + 0.25, z), c('#5d7276')) }
   }
-  // Crystals in clusters along the walls, never where somebody swims, and only far in: the front is dark.
-  if (lit) for (let n = 0; n < 9; n++) { const u = -0.88 + (n / 8) * 0.8, v = n % 2 ? 0.12 + r() * 0.14 : 0.88 - r() * 0.14, root = new THREE.Vector3(...tunnel(u, v)), f = frame(u), aim = new THREE.Vector3(f.x, f.y + 0.6, f.z).sub(root).normalize(); for (let q = 0; q < 5; q++) { const h = 0.8 + r() * 1.3, lean = aim.clone().add(new THREE.Vector3(r() - 0.5, r() * 0.6, r() - 0.5).multiplyScalar(0.9)).normalize(); lights.add(new THREE.CylinderGeometry(0.04, 0.2, h, 5).translate(0, h / 2 - 0.1, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), lean)).translate(root.x, root.y, root.z), c(['#58e6f0', '#8f9cff', '#62f0b8'][n % 3])) } }
+  // The brow hangs over the mouth, and a slab leans on one side of it: a crack in a heap, not a gate.
+  if (blind) { const f = frame(1), at = (side: number, up: number, ahead: number): P => [f.x + f.nx * side + f.fx * ahead, f.foot + 1.2 + up, f.z + f.nz * side + f.fz * ahead]; for (const [side, up, ahead, k, wide, high, tilt] of [[-0.6, 11.1, 1.3, 2.5, 1.9, 0.75, 0.12], [3.6, 9.6, 1.2, 1.9, 1.2, 0.9, -0.5], [-4.4, 9.1, 1.1, 2, 1.1, 1, 0.55], [5.4, 3.6, 1.5, 2, 0.8, 2.1, 0.22], [-5.9, 2.4, 1.2, 2.3, 0.9, 1.5, -0.15], [6.6, 1, 2.6, 1.9, 1.3, 0.8, 0]]) s.add(rock(k, 1).scale(wide, high, 1).rotateZ(tilt).rotateY(Math.atan2(f.fx, f.fz)).translate(...at(side, up, ahead)), c(['#4a5d62', '#54686c', '#465a55'][Math.round(k * 10) % 3])) }
+  // A few crystals on the walls, never where somebody swims, and only at the far end: they show that it goes on, and nothing else.
+  if (lit) for (let n = 0; n < 4; n++) { const u = -0.9 + (n / 3) * 0.4, v = n % 2 ? 0.12 + r() * 0.14 : 0.88 - r() * 0.14, root = new THREE.Vector3(...tunnel(u, v)), f = frame(u), aim = new THREE.Vector3(f.x, f.y + 0.6, f.z).sub(root).normalize(); for (let q = 0; q < 5; q++) { const h = 0.8 + r() * 1.3, lean = aim.clone().add(new THREE.Vector3(r() - 0.5, r() * 0.6, r() - 0.5).multiplyScalar(0.9)).normalize(); lights.add(new THREE.CylinderGeometry(0.04, 0.2, h, 5).translate(0, h / 2 - 0.1, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), lean)).translate(root.x, root.y, root.z), c(['#1d6d78', '#3c4390', '#1f6b52'][n % 3])) } }
   // What has settled on its back.
   for (let n = 0; n < (lit ? 16 : 8); n++) { const [x, y, z] = shell((r() - 0.5) * 1.5, 0.22 + r() * 0.56), hue = ['#ff8f6b', '#e86f8f', '#ffc65c', '#b68cf0'][n % 4]; for (let b = 0; b < 4; b++) { const h = 0.5 + r() * 0.8, a = (b / 4) * 6.28 + r(); s.add(tube(0.06, 0.13, h, 5).translate(0, h / 2 - 0.1, 0).rotateZ(0.25 + r() * 0.4).rotateY(a).translate(x, y, z), c(n % 3 ? hue : '#3fae72')) } }
   const { x, y, z } = frame(0); return { x, z, r: inner + wall * 0.5, top: y + inner * flat + roof }
 }
-/** The grotto beside the wreck, dark, with one mouth and a glimmer far in, and a bare arch behind the wreck. The shoals go into the one and through the other. */
+/** The dark on the sand in the grotto. It runs out a little before the mouth. */
+function shadeOf(wreck: Bay['wreck'], { x, z, way }: { x: number; z: number; way: THREE.Vector3 }) {
+  const pos: number[] = [], color: number[] = [], U = 22, W = 8, tint = new THREE.Color()
+  const at = (i: number, j: number) => { const u = -1 + (i / U) * 2.3, q = ((j / W) * 2 - 1) * CAVE.inner * Math.max(0.05, caveWide(u)) * 1.08, px = x + way.x * u * CAVE.long + way.z * q, pz = z + way.z * u * CAVE.long - way.x * q; pos.push(px, bottom(px, pz, wreck) + 0.09, pz); tint.set(gloom(u)); color.push(tint.r, tint.g, tint.b, 0.98 * (1 - THREE.MathUtils.smoothstep(u, 0.55, 1.28)) * (u > 0.9 ? 1 - Math.abs((j / W) * 2 - 1) ** 3 : 1)) }
+  for (let i = 0; i < U; i++) for (let j = 0; j < W; j++) for (const [a, b] of [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]) at(i + a, j + b)
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(color, 4))
+}
+/** The grotto beside the wreck, dark, with one mouth and hardly a glimmer far in, and a bare arch behind the wreck. The shoals go into the one and through the other. */
 export function buildRocks({ wreck, half }: Bay) {
-  const s = new Solid(), lights = new Solid(), { x: g, z: gz, way } = grotto(half.x), gate = archOf(half.x), foot = bottom(g, 0, wreck)
-  const cave = vault(s, lights, wreck, { ...CAVE, blind: true, frame: (u) => ({ x: g + way.x * u * CAVE.long, y: foot + CAVE.up, z: gz + way.z * u * CAVE.long, nx: way.z, nz: -way.x, fx: way.x, fz: way.z, foot: foot - 1.2 }) }, 88)
-  const arch = vault(s, lights, wreck, { ...ARCH, flat: 1, blind: false, frame: (u) => ({ x: gate.x + gate.way.x * u * 2, y: gate.y, z: gate.z + gate.way.z * u * 2, nx: gate.way.z, nz: -gate.way.x, fx: gate.way.x, fz: gate.way.z, foot: bottom(gate.x, gate.z, wreck) - 0.8 }) }, 31)
-  return { rocks: s.build(), lights: lights.build(), posts: [cave, arch], grotto: { ...cave, y: foot + CAVE.up, way } }
+  const s = new Solid(), lights = new Solid(), den = new Solid(), { x: g, z: gz, way } = grotto(half.x), gate = archOf(half.x), foot = bottom(g, 0, wreck)
+  const cave = vault(s, lights, den, wreck, { ...CAVE, blind: true, frame: (u) => ({ x: g + way.x * u * CAVE.long, y: foot + CAVE.up, z: gz + way.z * u * CAVE.long, nx: way.z, nz: -way.x, fx: way.x, fz: way.z, foot: foot - 1.2 }) }, 88)
+  const arch = vault(s, lights, undefined, wreck, { ...ARCH, flat: 1, blind: false, frame: (u) => ({ x: gate.x + gate.way.x * u * 2, y: gate.y, z: gate.z + gate.way.z * u * 2, nx: gate.way.z, nz: -gate.way.x, fx: gate.way.x, fz: gate.way.z, foot: bottom(gate.x, gate.z, wreck) - 0.8 }) }, 31)
+  return { rocks: s.build(), lights: lights.build(), den: den.build(), shade: shadeOf(wreck, { x: g, z: gz, way }), posts: [cave, arch], grotto: { ...cave, y: foot + CAVE.up, way } }
 }
 
 export const bathysphere = one(() => { const s = new Solid(), brass = '#b5853f'
