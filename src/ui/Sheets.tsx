@@ -14,14 +14,14 @@ export const about = __ABOUT__
 export const moves = matchMedia('(hover: none)').matches ? [
   ['Tap', 'Opens a machine, then an app on it.'],
   ['Tap on empty space', 'One step out: from the app to its machine, from the machine to everything.'],
-  ['Drag', 'Moves the view, or turns the planet you chose.'],
+  ['Drag', 'Moves the view, or turns the planet you chose. In the aquarium one finger looks round and two move.'],
   ['Two fingers', 'Closer or further away.'],
   ['The bar on top of the panel', 'On a phone held upright, folds the panel and brings it back.'],
 ] : [
   ['Click', 'Opens a machine, then an app on it.'],
   ['Click on empty space, or Esc', 'One step out: from the app to its machine, from the machine to everything.'],
   ['← and →', 'The next app on the same machine, or the next machine.'],
-  ['Drag', 'Moves the view, or turns the planet you chose.'],
+  ['Drag', 'Moves the view, or turns the planet you chose; with the right button it turns the view. In the aquarium it is the other way about.'],
   ['H', 'During a tour, hides everything but the scene.'],
   ['/', 'Finds anything by name, address or status.'],
   ['A', 'Asks a question, where a language model is connected.'],

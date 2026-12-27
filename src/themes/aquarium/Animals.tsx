@@ -19,7 +19,7 @@ import { chest, hook } from './props.ts'
 import { skin } from './water.ts'
 import { additive, air, AMBER, bodies, bubble, CORAL, ease, gathered, heads, nothing, RED, rocky, turned, useDispose } from './shared.ts'
 
-const touch = new THREE.IcosahedronGeometry(0.6, 1), goal = new THREE.Vector3(), ahead = new THREE.Vector3(), fallen = new THREE.Vector3(), from = new THREE.Vector3(), wish = new THREE.Vector3(), shove = new THREE.Vector3(), dummy = new THREE.Object3D(), tint = new THREE.Color(), CROSSING = 3.4
+const touch = new THREE.IcosahedronGeometry(0.6, 1), goal = new THREE.Vector3(), ahead = new THREE.Vector3(), fallen = new THREE.Vector3(), from = new THREE.Vector3(), wish = new THREE.Vector3(), shove = new THREE.Vector3(), dummy = new THREE.Object3D(), tint = new THREE.Color(), sideways = new THREE.Vector2(), CROSSING = 3.4, /** What animals keep between them in open water. */ APART = 6
 /** The one under the pointer, for its plate and its ground. */
 export const hot = { key: undefined as string | undefined, tell: new Set<() => void>() }
 export const point = (key?: string) => { if (hot.key === key) return; hot.key = key; document.body.style.cursor = key ? 'pointer' : ''; for (const f of hot.tell) f() }
@@ -76,7 +76,7 @@ function Band({ good }: { good: boolean }) {
   return <group rotation={[Math.PI / 2, 0, 0]}>{(good ? [0] : [0, 1, 2, 3]).map((i) => <mesh key={i} rotation={[0, 0, (i * Math.PI) / 2]} raycast={nothing}><torusGeometry args={[0.62, 0.013, 5, good ? 40 : 9, good ? Math.PI * 2 : 1]} /><meshBasicMaterial color={good ? '#6fe6ff' : '#ff4a32'} toneMapped={false} /></mesh>)}</group>
 }
 
-export function Animal({ tile, nth, of: many0, slot, spot, bay, posts, board, dead }: { tile: Tile; nth: number; /** How many there are in its shoal. */ of: number; slot: Slot; spot: Spot; bay: Bay; posts: Post[]; board: string; dead: boolean }) {
+export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, board, dead }: { tile: Tile; nth: number; /** How many there are in its shoal. */ of: number; /** How much smaller it is from afar. */ small: number; slot: Slot; spot: Spot; bay: Bay; posts: Post[]; board: string; dead: boolean }) {
   const { body } = tile, { travel } = useStore.getState(), light = useStore((s) => s.light)
   const sights = useMemo(() => landmarksOf(tile), [tile]), has = (k: string) => sights.some((s) => s.kind === k)
   const species = speciesOf(tile, has('database')), seed = hash(tile.key)
@@ -95,7 +95,7 @@ export function Animal({ tile, nth, of: many0, slot, spot, bay, posts, board, de
   // A whole bay with every sign at once is a mess: afar only the animals and what is wrong, and all about one when it is pointed at.
   const close = here && (pointed || chosen), related = useStore((s) => (s.filter ? matches(body, s.filter) : !!s.focus.bodyId && (s.focus.bodyId === body.id || relatedTo(s.universe, s.focus.bodyId).has(body.id)))), elsewhere = useStore((s) => !!s.focus.boardId && s.focus.boardId !== s.view.host?.id && s.focus.boardId !== board), seen = here || related || !elsewhere
   const size = spot.roams ? (down ? 2.6 : lengthOf(tile)) : (down ? Math.max(slot.length, 0.5) : slot.length) * spot.r
-  const swim = useRef({ a: slot.a, ring: slot.ring, y: slot.y, room: 3, was: new THREE.Vector3(), push: new THREE.Vector3(), body: undefined as { at: THREE.Vector3; r: number } | undefined, dart: seed % 6, yaw: 0, pitch: 0, sunk: 0, heel: 0, dim: 0, size: 0.001, puff: 1 }), flight = useRef({ board, start: -10, from: new THREE.Vector3() }), change = useRef({ status: body.status, at: -10 })
+  const swim = useRef({ a: slot.a, ring: slot.ring, y: slot.y, room: 3, was: new THREE.Vector3(), side: new THREE.Vector2(), push: new THREE.Vector3(), body: undefined as { at: THREE.Vector3; r: number } | undefined, dart: seed % 6, yaw: 0, pitch: 0, sunk: 0, heel: 0, dim: 0, size: 0.001, puff: 1 }), flight = useRef({ board, start: -10, from: new THREE.Vector3() }), change = useRef({ status: body.status, at: -10 })
   const [act, setAct] = useState<{ kind: Pulse; at: number }>()
   const anchor = `${body.id}@${board}`
   useEffect(() => () => { bodies.delete(tile.key); anchors.delete(anchor); if (hot.key === tile.key) point() }, [anchor, tile.key])
@@ -110,11 +110,12 @@ export function Animal({ tile, nth, of: many0, slot, spot, bay, posts, board, de
     let shift = (slot.a - s.a) % (Math.PI * 2)
     if (shift > Math.PI) shift -= Math.PI * 2; else if (shift < -Math.PI) shift += Math.PI * 2
     s.a += shift * ease(1.2, dt); s.ring += (slot.ring - s.ring) * ease(1.2, dt); s.y += (slot.y - s.y) * ease(1.2, dt)
-    uniforms.uPhase.value += step * (resting ? 0 : (species === 'jelly' ? 1.5 : 2.6) + pace * 28)
+    uniforms.uPhase.value += step * (asleep ? 0.45 : resting ? 0 : (species === 'jelly' ? 1.5 : 2.6) + pace * 28)
     // Who is down has fallen out of the shoal; who sleeps lies where it is.
     s.sunk += (Number(down || (dead && !!spot.roams)) - s.sunk) * ease(1.6, dt)
     s.heel += ((down ? 0.4 : dead ? 1.9 : 0) - s.heel) * ease(2.2, dt)
-    s.size += (size - s.size) * ease(2.4, dt)
+    const afar = spot.roams && !down ? THREE.MathUtils.lerp(small, 1, gathered.get(board) ?? 0) : spot.roams || here ? 1 : (1 + small) / 2
+    s.size += (size * afar - s.size) * ease(2.4, dt)
     s.dim += (muted * Number(!pointed) - s.dim) * ease(6, dt)
     s.puff += ((species !== 'puffer' ? 1 : blown ? 1.3 + (calm ? 0 : Math.sin(now * 1.3 + seed) * 0.05) : 0.8) - s.puff) * ease(3, dt)
     const k = THREE.MathUtils.clamp((now - f.start) / CROSSING, 0, 1), bob = calm || spot.still ? 0 : Math.sin(now * 0.8 + seed) * 0.018
@@ -130,19 +131,30 @@ export function Animal({ tile, nth, of: many0, slot, spot, bay, posts, board, de
       const roomy = THREE.MathUtils.lerp(Math.min(s.room, 5, 1.2 + many * 1.15) * (1 - close * 0.18), 2 + many * 2.3, loose), stray = s.room > 3 ? 1 + 1.3 * Math.max(0, Math.sin(t * (0.07 + w * 0.05) + seed)) ** 4 * (1 - close) : 1
       // Not in the ring itself, where the leader is.
       const angle = nth * 2.4 + Math.sin(t * 0.11 + w * 6) * 1.1 + t * 0.02 * (seed % 2 ? 1 : -1), off = Math.max(Math.abs(back) < 3.4 ? Math.min(2.5, s.room) : 0, roomy * (0.25 + 0.75 * Math.sqrt(v)) * stray), flat = Math.max(1e-3, Math.hypot(ahead.x, ahead.z))
-      goal.x += (ahead.z / flat) * Math.cos(angle) * off; goal.z -= (ahead.x / flat) * Math.cos(angle) * off; goal.y = Math.min(bay.tank.top - 2, Math.max(bottom(goal.x, goal.z, bay.wreck) + 0.9, goal.y + Math.sin(angle) * off * 0.7 + Math.sin(t * 0.5 + seed) * 0.25))
+      // Which way is sideways follows by and by: in a bend those far out would have to race round it.
+      if (s.side.lengthSq() < 1e-6) s.side.set(ahead.z / flat, -ahead.x / flat); else s.side.lerp(sideways.set(ahead.z / flat, -ahead.x / flat), ease(0.6 + tight * 3, dt))
+      goal.x += s.side.x * Math.cos(angle) * off; goal.z += s.side.y * Math.cos(angle) * off; goal.y = Math.min(bay.tank.top - 2, Math.max(bottom(goal.x, goal.z, bay.wreck) + 0.9, goal.y + Math.sin(angle) * off * 0.7 + Math.sin(t * 0.5 + seed) * 0.25))
       // Out of the way of rock, wood and of one another. All of it by and by, so that nobody is thrown about.
       const r = s.size * 0.3; from.copy(fallen); wish.copy(goal).add(s.push)
-      shove.set(0, 0, 0); for (const [key, b] of bodies) { if (key === tile.key) continue; const far = b.r + r * 1.25; dummy.position.subVectors(wish, b.at); const d = dummy.position.length(); if (d < far && d > 1e-3) shove.addScaledVector(dummy.position, ((far - d) / d) * 0.6) }
-      wish.add(shove); avoid(bay, posts, wish, r, from); s.push.lerp(wish.sub(goal).clampLength(0, 7), ease(5, dt)); goal.add(s.push)
+      shove.set(0, 0, 0); for (const [key, b] of bodies) { if (key === tile.key) continue; const far = b.r + r * 1.25; dummy.position.subVectors(wish, b.at); const d = dummy.position.length(); if (d < far && d > 1e-3) shove.addScaledVector(dummy.position, ((far - d) / d) * 0.6); /* And in open water some room besides. */ if (d < APART && d > 1e-3) shove.addScaledVector(dummy.position, ((1 - d / APART) / d) * 0.5 * loose) }
+      wish.add(shove); avoid(bay, posts, wish, r, from); s.push.lerp(wish.sub(goal).multiplyScalar(0.97).clampLength(0, 9), ease(3, dt)); goal.add(s.push)
       if (!s.body) s.body = { at: new THREE.Vector3(), r }; s.body.at.copy(goal); s.body.r = r * 1.25; if (down || dead) bodies.delete(tile.key); else bodies.set(tile.key, s.body)
       // Its nose goes where it really goes, not where the shoal does.
       const drift = fallen.subVectors(goal, s.was), sped = drift.length() / Math.max(1e-3, dt); if (sped > 0.25 && sped < 30) ahead.lerp(drift.normalize(), 0.75); s.was.copy(goal)
       let turnBy = (Math.atan2(ahead.x, ahead.z) - s.yaw) % (Math.PI * 2); if (turnBy > Math.PI) turnBy -= Math.PI * 2; else if (turnBy < -Math.PI) turnBy += Math.PI * 2
       s.yaw += turnBy * ease(2.6, dt); s.pitch += (-Math.asin(THREE.MathUtils.clamp(ahead.y, -1, 1)) * 0.8 - s.pitch) * ease(2.6, dt)
     } else {
-      const p = placeAt({ ...slot, a: s.a, ring: s.ring, y: s.y }, spot.still ? 0.6 : turned.get(board) ?? 0, spot.still ? 0 : TIP)
-      goal.set(spot.x + p.x * spot.r, spot.y + (spot.still ? -0.4 : (p.y + bob) * spot.r), spot.z + p.z * spot.r); s.yaw = p.yaw; s.pitch = p.pitch
+      if (spot.still) {
+        // Asleep on the sand wherever each came to rest, and nobody the same way round. They breathe, and turn in their sleep.
+        const a = nth * 2.4 + (seed % 10) * 0.05, r = Math.sqrt((nth + 0.6) / Math.max(1, many0)) * spot.r * 0.95, t = calm ? 0 : now
+        goal.set(spot.x + Math.cos(a) * r, 0, spot.z + Math.sin(a) * r); goal.y = bottom(goal.x, goal.z, bay.wreck) + s.size * 0.32 + 0.12 + Math.sin(t * 0.7 + seed) * 0.05
+        s.yaw = (seed % 628) / 100 + Math.sin(t * 0.06 + seed) * 0.5; s.pitch = 0
+      } else {
+      const p = placeAt({ ...slot, a: s.a, ring: s.ring, y: s.y }, turned.get(board) ?? 0, TIP)
+      // Each drifts about its place by itself: on the ring alone they would hang in rows.
+      const t = calm ? 0 : now, m = spot.r * 0.2, n = seed % 97
+      goal.set(spot.x + p.x * spot.r + Math.sin(t * 0.23 + n) * m, spot.y + (p.y + bob) * spot.r + (Math.sin(t * 0.17 + n * 2) + Math.sin(n * 5)) * m * 0.7, spot.z + p.z * spot.r + Math.cos(t * 0.19 + n * 3) * m); s.yaw = p.yaw + Math.sin(t * 0.3 + n) * 0.35; s.pitch = p.pitch
+      }
     }
     if (s.sunk > 0.001) {
       // Always at the same place, in the garden before everything, where one finds it.
@@ -163,7 +175,7 @@ export function Animal({ tile, nth, of: many0, slot, spot, bay, posts, board, de
       // After a restart it turns head over heels, now and then, all day.
       const q = restarted && !resting && !calm ? ((now + (seed % 90) / 10) % 9) / 1.3 : 2
       if (q < 1) flip = -THREE.MathUtils.smootherstep(q, 0, 1) * Math.PI * 2
-      t.rotation.set((species === 'jelly' || resting ? 0 : s.pitch) + flip, species === 'jelly' ? now * 0.1 : down ? 1.3 : spot.still ? 0.4 + (seed % 7) * 0.1 : s.yaw, s.heel, 'YXZ')
+      t.rotation.set((species === 'jelly' || resting ? 0 : s.pitch) + flip, species === 'jelly' ? now * 0.1 : down ? 1.3 : s.yaw, s.heel + (spot.still ? Math.sin(seed) * 0.35 : 0), 'YXZ')
     }
     if (wave.current) {
       if (change.current.status !== body.status) change.current = { status: body.status, at: now }

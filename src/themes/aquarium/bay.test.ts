@@ -3,10 +3,12 @@ import { demo } from '../../../server/demo.ts'
 import { arrange } from '../../../shared/rules/arrange.ts'
 import { bottom, freePlaces, layoutBay, leaderOf, lengthOf, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
 import { Box3, Vector3 } from 'three'
-import { clear, grotto, starts, within } from './course.ts'
+import { clear, grotto, inWater, starts, within } from './course.ts'
 import { buildCity, ROW } from './props.ts'
 import { avoid, graves, grounds, hull, standing } from './solids.ts'
 import { pieces } from './music.ts'
+import shared from '../../core/music.ts?raw'
+import { choreAt, CHORES, stroll } from './stroll.ts'
 import { onTable } from './room.ts'
 
 const view = arrange(demo())
@@ -121,4 +123,32 @@ it('puts large groups beside the wreck, not before it', () => {
   const group = view.boards.find((b) => b.kind === 'group' && !b.inside && b.tiles.some((t) => t.body.status !== 'dormant'))!, tiles = Array.from({ length: 25 }, () => group.tiles[0])
   const bay = layoutBay([{ ...group, id: 'a', tiles }, { ...group, id: 'b', tiles: tiles.slice(0, 17) }], true, 1.5)
   for (const id of ['a', 'b']) expect(bay.shoals.get(id)!.x).toBeGreaterThan(10)
+})
+it('has as much music as the planets', () => {
+  // Read as text: the module needs a browser.
+  const usual = [...shared.matchAll(/^ {4}id: '([^']+)'/gm)].map((m) => m[1])
+  expect(usual.length).toBeGreaterThan(5); expect(pieces).toHaveLength(usual.length); expect(new Set([...pieces.map((p) => p.id), ...usual]).size).toBe(usual.length * 2)
+})
+it('keeps the eye in the water, wherever one turns, moves or zooms', () => {
+  for (const aspect of [0.6, 1.2, 2.4]) {
+    const bay = layoutBay(view.boards, true, aspect), { tank, half } = bay, eye = new Vector3(), p = new Vector3()
+    for (const x of [-half.x, 0, half.x]) for (const z of [-40, 0, 20]) for (const up of [1.7, 9]) {
+      const look = new Vector3(x, bottom(x, z, bay.wreck) + up, z)
+      for (let a = 0; a < 6.3; a += 0.35) for (const tilt of [-1.2, -0.2, 0, 0.4, 1.4]) for (const d of [3, 30, 200]) {
+        eye.set(Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt)).multiplyScalar(d).add(look); inWater(bay, hull(bay), look, p.copy(eye))
+        expect(p.y).toBeGreaterThan(bottom(p.x, p.z, bay.wreck) + 1); expect(p.y).toBeLessThan(tank.top); expect(Math.abs(p.x)).toBeLessThan(tank.x); expect(p.z).toBeLessThan(tank.front); expect(p.z).toBeGreaterThan(tank.back)
+      }
+    }
+  }
+})
+it('lets crabs stroll near their home, without jumps', () => {
+  for (let who = 0; who < 5; who++) for (let t = 0, was = stroll(0, who); t < 90; t += 0.05) {
+    const at = stroll(t, who), turn = Math.abs(Math.sin((at.yaw - was.yaw) / 2)); expect(Math.hypot(at.x, at.z)).toBeLessThanOrEqual(0.76); expect(Math.hypot(at.x - was.x, at.z - was.z)).toBeLessThan(0.12); expect(turn).toBeLessThan(0.15); was = at
+  }
+})
+it('gives the diver more to do than to walk', () => {
+  const day = CHORES.reduce((n, [, s]) => n + s, 0), at = (kind: string) => CHORES.reduce((n, [k, s]) => n + (k === kind ? s : 0), 0)
+  expect(at('walk')).toBeLessThan(day * 0.6); expect(at('drill')).toBeGreaterThan(day * 0.15)
+  expect(choreAt(0)).toEqual({ kind: 'walk', since: 0 }); expect(choreAt(14)).toEqual({ kind: 'drill', since: 1 }); expect(choreAt(day + 14).kind).toBe('drill')
+  CHORES.forEach(([k], i) => expect(k).not.toBe(CHORES[(i + 1) % CHORES.length][0]))
 })

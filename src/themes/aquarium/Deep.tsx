@@ -8,10 +8,13 @@ import { birthdays, lasts, showerOn, useSky, type SkyKind } from '../../core/sky
 import { boardInFocus, reducedMotion, useStore } from '../../core/store.ts'
 import { anchors, Label, slack } from '../../scene/shared.tsx'
 import { dotScale } from '../../scene/Headset.tsx'
-import { glowTexture } from '../planets/materials.ts'
+import { usePlace } from '../../core/headset.ts'
+import { cloudTexture, glowTexture } from '../planets/materials.ts'
 import { shapeOf, shark } from './animals.ts'
 import { bottom, type Bay, type Spot } from './bay.ts'
 import { diver, JOINTS, portholes } from './diver.ts'
+import { temple } from './bronzes.ts'
+import { choreAt } from './stroll.ts'
 import { girl } from './girl.ts'
 import { bathysphere, buildCity, buildRocks, buildFloor, buildWreck, crate, onHull, radio, ROW, starfish, submarine } from './props.ts'
 import { standing } from './solids.ts'
@@ -25,6 +28,8 @@ const say = (text: string) => (e: { stopPropagation(): void; delta: number }) =>
 /** Glass, sand, weeds, the light from above and what floats in it. */
 export function Water({ bay }: { bay: Bay }) {
   const { tank } = bay, high = tank.top - tank.floor, deep = tank.front - tank.back, mid = (tank.front + tank.back) / 2
+  // On a narrow screen the overview is taken from before the front glass. The water goes on to there, or one would see where it ends.
+  const place = usePlace(), on = useStore((s) => s.phase !== 'intro') && !place ? 260 : 0
   const parts = useMemo(() => buildFloor(bay), [bay])
   useEffect(() => () => { parts.floor.dispose(); parts.cut.dispose(); parts.weeds.dispose(); parts.stones.dispose(); parts.garden.dispose() }, [parts])
   const glass = useDispose(useMemo(() => glassMaterial(tank.floor, tank.top), [tank.floor, tank.top])), top = useDispose(useMemo(surfaceMaterial, [])), shaft = useDispose(useMemo(shaftMaterial, []))
@@ -37,8 +42,8 @@ export function Water({ bay }: { bay: Bay }) {
   const shafts = useMemo(() => { const r = seeded(11); const span = tank.x > bay.half.x + 20 ? bay.half.x * 2.6 : tank.x * 2 - 46; return Array.from({ length: detail.light ? 4 : 9 }, (_, i) => ({ x: (i / 8 - 0.5) * span + r() * 6, z: -bay.half.z - 8 + r() * (bay.half.z * 2 + 14), w: 14 + r() * 16, lean: 0.25 + r() * 0.12 })) }, [bay])
   return (
     <>
-      <mesh material={glass} position={[0, (tank.top + tank.floor) / 2, mid]} scale={[tank.x * 2, high, deep]} raycast={nothing}><boxGeometry /></mesh>
-      <mesh material={top} position={[0, tank.top - 0.4, mid]} rotation={[Math.PI / 2, 0, 0]} scale={[tank.x * 2, deep, 1]} geometry={plane} raycast={nothing} />
+      <mesh material={glass} position={[0, (tank.top + tank.floor) / 2, mid + on / 2]} scale={[tank.x * 2, high, deep + on]} raycast={nothing}><boxGeometry /></mesh>
+      <mesh material={top} position={[0, tank.top - 0.4, mid + on / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[tank.x * 2, deep + on, 1]} geometry={plane} raycast={nothing} />
       <mesh geometry={parts.floor} material={rocky} raycast={nothing} /><mesh geometry={parts.cut} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} fog={false} color="#8fa3a0" /></mesh><mesh geometry={parts.stones} material={rocky} raycast={nothing} /><mesh geometry={parts.garden} material={cliff} raycast={nothing} /><mesh geometry={parts.weeds} material={leafy} raycast={nothing} frustumCulled={false} />
       {shafts.map((s, i) => <mesh key={i} geometry={plane} material={shaft} position={[s.x, tank.top * 0.44, s.z]} rotation={[0, 0.15, s.lean]} scale={[s.w, tank.top * 1.2, 1]} raycast={nothing} renderOrder={3} />)}
       <points geometry={snow} material={flakes} raycast={nothing} frustumCulled={false} />
@@ -155,34 +160,52 @@ function Cat({ bay, age }: { bay: Bay; age: () => number }) {
   return <group ref={all} scale={11}><mesh geometry={shape} onClick={say('It has been there for hours. It wants the whale.')}><meshBasicMaterial color="#02151f" fog={false} side={THREE.DoubleSide} /></mesh>{[-0.42, 0.42].map((x) => <mesh key={x} position={[x, 0.22, 0.02]} raycast={nothing}><circleGeometry args={[1, 24]} /><meshBasicMaterial color="#d8f04a" fog={false} toneMapped={false} /></mesh>)}{[-0.42, 0.42].map((x) => <mesh key={`p${x}`} position={[x, 0.22, 0.03]} scale={[0.04, 0.14, 1]} raycast={nothing}><circleGeometry args={[1, 16]} /><meshBasicMaterial color="#04100a" fog={false} /></mesh>)}</group>
 }
 
-/** It walks its round and hums. Yellow eyes: all is well. Red: somebody is attacking. Green: it has noticed you, and does not mind. */
-/** Goes its round on the sand before everything, step by step. Now and then it stands still and looks at whoever looks at it. */
+/** What the drill throws up: a cloud that hangs over the hole and drifts off, and grains that fall back. `at.w` is how hard it digs. */
+function Dust({ at }: { at: THREE.Vector4 }) {
+  const puffs = useRef<THREE.Group>(null), grains = useRef<THREE.InstancedMesh>(null), born = useRef(Array.from({ length: 22 }, () => ({ age: 9, k: 0, x: 0, y: 0, z: 0 }))), next = useRef({ n: 0, wait: 0 }), N = 18
+  useFrame(({ clock }, dt) => {
+    const d = Math.min(dt, 0.1), t = clock.elapsedTime, q = next.current; q.wait -= d
+    if (at.w > 0.6 && q.wait < 0) { const p = born.current[q.n++ % 22]; p.age = 0; p.k = at.w; p.x = at.x; p.y = at.y; p.z = at.z; q.wait = 0.19 }
+    puffs.current?.children.forEach((m, i) => { const p = born.current[i], k = p.age / 4.2, s = m as THREE.Sprite; p.age += d; s.visible = k < 1; if (!s.visible) return; const a = i * 2.4; s.position.set(p.x + Math.cos(a) * (0.2 + k * 1.3) + k * 0.7, p.y + 0.15 + (1 - (1 - k) ** 2) * 1.5, p.z + Math.sin(a) * (0.2 + k * 1.1)); s.scale.setScalar(1.2 + k * 3); s.material.opacity = Math.min(1, k * 7) * (1 - k) * (i % 2 ? 1 : 0.5) * p.k })
+    const m = grains.current; if (!m) return
+    m.visible = at.w > 0.6; if (m.visible) { for (let i = 0; i < N; i++) { const k = (t * 1.1 + i / N) % 1, a = i * 2.4 + Math.floor(t * 1.1 + i / N) * 1.7, r = 0.15 + k * (0.7 + (i % 4) * 0.2); dummy.position.set(at.x + Math.cos(a) * r, at.y + Math.sin(k * Math.PI) * (0.5 + (i % 3) * 0.25), at.z + Math.sin(a) * r); dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(0.06 + (i % 3) * 0.025); dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix) } dummy.scale.setScalar(1); m.instanceMatrix.needsUpdate = true }
+  })
+  return <><group ref={puffs}>{born.current.map((_, i) => <sprite key={i} visible={false} raycast={nothing}><spriteMaterial map={i % 2 ? cloudTexture() : glowTexture()} color="#cfc09a" transparent depthWrite={false} opacity={0} /></sprite>)}</group><instancedMesh ref={grains} args={[bubble, undefined, N]} visible={false} frustumCulled={false} raycast={nothing}><meshStandardMaterial color="#a4966f" flatShading /></instancedMesh></>
+}
+
+/** Yellow eyes: all is well. Red: somebody is attacking. Green: it has noticed you, and does not mind. */
+/** It has a day of its own, see `CHORES`: some heavy steps along its round, then it bores into the sand, looks about, sees to its drill, or stares back. */
 function Guardian({ bay }: { bay: Bay }) {
   const all = useRef<THREE.Group>(null), trunk = useRef<THREE.Group>(null), legs = useRef<(THREE.Group | null)[]>([]), arm = useRef<THREE.Group>(null), sleeve = useRef<THREE.Group>(null), drill = useRef<THREE.Mesh>(null), glass = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false }), [])), glow = useRef<THREE.SpriteMaterial>(null)
-  const near = useRef(false), color = useMemo(() => new THREE.Color(), []), go = useRef({ a: 2.2, pace: 1, step: 0, yaw: 0, spin: 0 }), SIZE = 1.45
+  const near = useRef(false), color = useMemo(() => new THREE.Color(), []), go = useRef({ a: 2.2, pace: 1, step: 0, yaw: 0, spin: 0, day: 0, dig: 0, check: 0, bore: 0 }), SIZE = 1.45, dust = useMemo(() => new THREE.Vector4(), [])
   const shape = useMemo(() => ({ at: new THREE.Vector3(), r: 2.1 }), [])
   useEffect(() => { bodies.set('diver', shape); return () => { bodies.delete('diver') } }, [shape, bay])
   useFrame(({ clock, camera }, dt) => {
     const g = all.current, s = go.current, calm = reducedMotion(), t = calm ? 0 : clock.elapsedTime, d = calm ? 0 : Math.min(dt, 0.1), angry = useSky.getState().event?.kind === 'ward', { x: mx, z: mz, rx, rz } = standing(bay).walk
     if (!g) return
-    const rest = near.current || angry || Math.sin(t * 0.13) > 0.8
-    s.pace += (Number(!rest) - s.pace) * ease(2, dt)
+    // Whoever disturbs it finds it where it was, and it goes on from there.
+    const stop = near.current || angry; if (!stop) s.day += d
+    const { kind, since } = choreAt(s.day), does = stop ? 'watch' : kind
+    s.pace += (Number(does === 'walk') - s.pace) * ease(does === 'walk' ? 0.9 : 1.6, dt); s.dig += (Number(does === 'drill') - s.dig) * ease(1.1, dt); s.check += (Number(does === 'check') - s.check) * ease(1.3, dt)
     // The same length of step everywhere on the oval.
-    const speed = Math.hypot(Math.sin(s.a) * rx, Math.cos(s.a) * rz), v = 0.95 * s.pace; s.a += (v / speed) * d; s.step += v * d * 2.5
-    const x = mx + Math.cos(s.a) * rx, z = mz + Math.sin(s.a) * rz, ahead = Math.atan2(-Math.sin(s.a) * rx, Math.cos(s.a) * rz), to = s.pace < 0.5 ? Math.atan2(camera.position.x - x, camera.position.z - z) : ahead
+    const speed = Math.hypot(Math.sin(s.a) * rx, Math.cos(s.a) * rz), v = 0.46 * s.pace * (0.55 + 0.9 * Math.sin(s.step) ** 2); s.a += (v / speed) * d; s.step += 0.46 * s.pace * d * 2.5
+    const x = mx + Math.cos(s.a) * rx, z = mz + Math.sin(s.a) * rz, ahead = Math.atan2(-Math.sin(s.a) * rx, Math.cos(s.a) * rz), to = does === 'watch' ? Math.atan2(camera.position.x - x, camera.position.z - z) : does === 'look' ? ahead + Math.sin(since * 1.05) * 0.9 : ahead
     let turn = (to - s.yaw) % (Math.PI * 2); if (turn > Math.PI) turn -= Math.PI * 2; else if (turn < -Math.PI) turn += Math.PI * 2
-    s.yaw += turn * ease(1.6, dt); s.spin += d * (angry ? 26 : 1.2 + s.pace)
+    s.yaw += turn * ease(0.9, dt)
+    // It turns only once the point is on the sand, and stutters where the ground is hard.
+    s.bore += (Number(angry || (s.dig > 0.85 && does === 'drill') || (s.check > 0.8 && since % 2.2 < 0.7)) - s.bore) * ease(3, dt); s.spin += d * s.bore * (angry ? 26 : 17 + Math.sin(t * 5) * 4)
     const w = Math.sin(s.step), k = s.pace
     g.position.set(x, bottom(x, z, bay.wreck) + 0.06, z); g.rotation.y = s.yaw; shape.at.set(x, g.position.y + 2, z)
     legs.current.forEach((l, i) => { if (!l) return; const q = i ? -w : w, up = Math.max(0, i ? -Math.cos(s.step) : Math.cos(s.step)); l.rotation.x = -q * 0.5 * k; l.position.y = JOINTS.hip[1] + up * 0.13 * k })
     // It rolls from one foot to the other, and breathes.
-    trunk.current?.position.set(0, Math.abs(w) * -0.05 * k + Math.sin(t * 1.3) * 0.012, 0); trunk.current?.rotation.set(0.1 + (angry ? 0.12 : 0), w * 0.09 * k, Math.cos(s.step) * 0.055 * k)
-    if (arm.current) arm.current.rotation.set(w * 0.4 * k, 0, 0.16)
-    if (sleeve.current) sleeve.current.rotation.set((angry ? -0.75 : -0.12) - w * 0.22 * k, 0, -0.14)
-    if (drill.current) drill.current.rotation.z = s.spin
+    trunk.current?.position.set(0, Math.abs(w) * -0.05 * k + Math.sin(t * 1.3) * 0.012, 0); const shake = s.dig * s.bore
+    trunk.current?.rotation.set(0.1 + (angry ? 0.12 : 0) + s.dig * 0.27 + shake * (Math.sin(t * 31) * 0.006 + Math.sin(t * 1.7) * 0.025), w * 0.09 * k + s.check * 0.22, Math.cos(s.step) * 0.055 * k + shake * Math.sin(t * 27) * 0.006)
+    if (arm.current) arm.current.rotation.set(w * 0.4 * k - s.dig * 0.5 - s.check * 1.0, 0, 0.16 - s.check * 0.3)
+    if (sleeve.current) sleeve.current.rotation.set((angry ? -0.75 : -0.12) * (1 - s.dig) - w * 0.22 * k + s.dig * 0.8 - s.check * 0.75, s.check * 0.35, -0.14)
+    if (drill.current) { drill.current.rotation.z = s.spin; a.set(0, 0, 1.25); drill.current.localToWorld(a); dust.set(a.x, bottom(a.x, a.z, bay.wreck), a.z, calm ? 0 : shake) }
     color.set(angry ? '#ff2a12' : near.current ? '#5dff8a' : '#ffd23f'); glass.color.lerp(color, ease(6, dt)); glow.current?.color.copy(glass.color)
   })
-  return <group ref={all} scale={SIZE} onClick={say('The caretaker. The glass does not clean itself.')} onPointerOver={() => { near.current = true }} onPointerOut={() => { near.current = false }}>
+  return <><Dust at={dust} /><group ref={all} scale={SIZE} onClick={say('The caretaker. The glass does not clean itself.')} onPointerOver={() => { near.current = true }} onPointerOut={() => { near.current = false }}>
     {[1, -1].map((x, i) => <group key={x} ref={(g) => { legs.current[i] = g }} position={[x * JOINTS.hip[0], JOINTS.hip[1], 0]}><mesh geometry={diver.leg()} material={rocky} /></group>)}
     <group ref={trunk}>
       <mesh geometry={diver.body()} material={rocky} />
@@ -191,44 +214,46 @@ function Guardian({ bay }: { bay: Bay }) {
       <group ref={sleeve} position={[-JOINTS.shoulder[0], JOINTS.shoulder[1], JOINTS.shoulder[2]]}><mesh geometry={diver.sleeve()} material={rocky} /><group position={JOINTS.drill}><mesh ref={drill} geometry={diver.drill()} material={rocky} /></group></group>
       <sprite position={[0, 1.91, 1.3]} scale={1.6} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#ffd23f" opacity={0.28} {...additive} /></sprite>
     </group>
-  </group>
+  </group></>
 }
 
 /** What lives at the end of the grotto. Nobody knows: there is a glimmer that breathes, and there are eyes, which close when somebody comes near. */
 function Dweller({ x, y, z, way }: { x: number; y: number; z: number; way: THREE.Vector3 }) {
-  const eyes = useRef<(THREE.Group | null)[]>([]), glow = useRef<THREE.SpriteMaterial>(null), open = useRef([0, 0, 0]), at = useMemo(() => [[-2.9, 1.5, -6.6, 0.3], [2.6, -1.3, -7.3, 0.22], [0.3, 2.9, -7, 0.17]].map(([a, b, d, size]) => ({ p: new THREE.Vector3(x + way.z * a + way.x * d, y + b, z - way.x * a + way.z * d), size })), [x, y, z, way]), turn = Math.atan2(way.x, way.z)
+  const eyes = useRef<(THREE.Group | null)[]>([]), glow = useRef<THREE.SpriteMaterial>(null), open = useRef([0, 0, 0, 0]), at = useMemo(() => [[-2.9, 1.5, -6.6, 0.3], [2.6, -1.3, -7.3, 0.22], [0.3, 2.9, -7, 0.17], [-0.4, 0.9, -5.6, 0.62]].map(([a, b, d, size]) => ({ p: new THREE.Vector3(x + way.z * a + way.x * d, y + b, z - way.x * a + way.z * d), size })), [x, y, z, way]), turn = Math.atan2(way.x, way.z)
   useFrame(({ clock }, dt) => {
     const t = reducedMotion() ? 4 : clock.elapsedTime
-    if (glow.current) glow.current.opacity = 0.3 + 0.1 * Math.sin(t * 0.6)
+    if (glow.current) glow.current.opacity = 0.05 + 0.03 * Math.sin(t * 0.6)
     at.forEach(({ p }, i) => {
       let shy = false; for (const b of bodies.values()) if (b.at.distanceToSquared(p) < 30) { shy = true; break }
-      const awake = !shy && Math.sin(t * 0.21 + i * 2.1) > -0.35 && (t + i * 1.7) % 5.3 > 0.16
+      // The large ones open once in a while, look, and are gone.
+      const awake = i === 3 ? t % 41 > 34 && t % 41 < 39 && (t % 41) % 2.6 > 0.18 : !shy && Math.sin(t * 0.21 + i * 2.1) > -0.35 && (t + i * 1.7) % 5.3 > 0.16
       open.current[i] += (Number(awake) - open.current[i]) * ease(awake ? 2 : 14, dt); eyes.current[i]?.scale.set(1, Math.max(0.001, open.current[i]), 1); if (eyes.current[i]) eyes.current[i]!.visible = open.current[i] > 0.08
     })
   })
-  return <><sprite position={[x - way.x * 6, y - 0.6, z - way.z * 6]} scale={[10, 8, 1]} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#2fd0d8" opacity={0.3} {...additive} /></sprite>
-    {at.map(({ p, size }, i) => <group key={i} ref={(g) => { eyes.current[i] = g }} position={p} rotation={[0, turn, 0]}>{[-1, 1].map((q) => <mesh key={q} position={[q * size * 1.5, 0, 0]} rotation={[0, 0, q * 0.35]} scale={[size, size * 0.6, size * 0.4]} geometry={bubble} raycast={nothing}><meshBasicMaterial color="#d9ff8a" toneMapped={false} /></mesh>)}</group>)}</>
+  return <><sprite position={[x - way.x * 6, y - 0.6, z - way.z * 6]} scale={[10, 8, 1]} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#2b4a8c" opacity={0.05} {...additive} /></sprite>
+    {at.map(({ p, size }, i) => <group key={i} ref={(g) => { eyes.current[i] = g }} position={p} rotation={[0, turn, 0]}>{[-1, 1].map((q) => <mesh key={q} position={[q * size * 1.5, 0, 0]} rotation={[0, 0, q * 0.35]} scale={[size, size * 0.6, size * 0.4]} geometry={bubble} raycast={nothing}><meshBasicMaterial color={i === 3 ? '#c8892e' : '#a9c46a'} fog={false} toneMapped={false} /></mesh>)}</group>)}</>
 }
 
 /** Far off in the haze, a city that cannot be there. A window is lit for every app that runs. */
 export function City({ bay, city: { towers, lights, windows } }: { bay: Bay; city: ReturnType<typeof buildCity> }) {
   const on = useStore((s) => s.view.host?.status !== 'down'), mesh = useRef<THREE.InstancedMesh>(null), stone = useMemo(() => buildRocks(bay), [bay])
-  useDispose(towers); useDispose(lights); useDispose(stone.rocks); useDispose(stone.lights)
+  useDispose(towers); useDispose(lights); useDispose(stone.rocks); useDispose(stone.lights); useDispose(stone.den); useDispose(stone.shade)
   const lit = useStore((s) => { const on = new Set<string>(); if (s.view.host?.status !== 'down') for (const b of s.view.boards) if (b.kind !== 'stranded' && b.machine?.status !== 'down') for (const t of b.tiles) if (t.body.kind === 'app' && t.body.status !== 'down' && t.body.status !== 'dormant') on.add(t.body.id); return Math.min(windows.length, on.size * ROW) })
   useEffect(() => { if (!mesh.current) return; for (let i = 0; i < windows.length; i++) { dummy.position.set(...windows[i]); dummy.rotation.set(0, 0, 0); dummy.scale.set(0.26, 0.62, 0.1); dummy.updateMatrix(); mesh.current.setMatrixAt(i, dummy.matrix) } mesh.current.instanceMatrix.needsUpdate = true }, [windows])
   useFrame(() => { if (mesh.current) mesh.current.count = lit })
   return <><mesh geometry={towers} material={cliff} raycast={nothing} />{on && <mesh geometry={lights} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} /></mesh>}<instancedMesh ref={mesh} args={[undefined, undefined, windows.length]} frustumCulled={false} raycast={nothing}><boxGeometry /><meshBasicMaterial color="#ffc56a" toneMapped={false} /></instancedMesh>
-    <mesh geometry={stone.rocks} material={cliff} raycast={nothing} /><mesh geometry={stone.lights} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} /></mesh><Dweller x={stone.grotto.x} y={stone.grotto.y} z={stone.grotto.z} way={stone.grotto.way} /></>
+    <mesh geometry={stone.rocks} material={cliff} raycast={nothing} /><mesh geometry={stone.den} raycast={nothing}><meshBasicMaterial vertexColors fog={false} /></mesh><mesh geometry={stone.shade} raycast={nothing}><meshBasicMaterial vertexColors transparent depthWrite={false} fog={false} side={THREE.DoubleSide} /></mesh><mesh geometry={stone.lights} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} /></mesh><Dweller x={stone.grotto.x} y={stone.grotto.y} z={stone.grotto.z} way={stone.grotto.way} /></>
 }
 
 /** Things that somebody lost, or that were never here. They mean nothing at all, and are in no legend. */
 function Lost({ bay }: { bay: Bay }) {
   const { half, tank } = bay, duck = useRef<THREE.Group>(null), keeper = useRef<THREE.Group>(null), gold = useRef<THREE.Group>(null)
-  const spots = useMemo(() => { const at = ({ x, z }: { x: number; z: number }): [number, number, number] => [x, bottom(x, z, bay.wreck), z], home = standing(bay); return { mac: at(home.mac), pot: at(home.pot), probe: at(home.probe), box: at(home.box), radio: at(home.radio), cap: at(home.cap) } }, [bay])
+  const spots = useMemo(() => { const at = ({ x, z }: { x: number; z: number }): [number, number, number] => [x, bottom(x, z, bay.wreck), z], home = standing(bay); return { mac: at(home.mac), pot: at(home.pot), probe: at(home.probe), box: at(home.box), radio: at(home.radio), cap: at(home.cap), temple: at(home.temple) } }, [bay])
   useFrame(({ clock }) => { const t = reducedMotion() ? 0 : clock.elapsedTime; keeper.current?.rotation.set(Math.sin(t * 0.5) * 0.06, Math.sin(t * 0.37) * 0.45, Math.sin(t * 0.8) * 0.07); duck.current?.position.set(-half.x * 0.3 + Math.sin(t * 0.03) * half.x * 0.6, tank.top - 0.5 + Math.sin(t) * 0.12, -half.z * 0.8 + Math.cos(t * 0.021) * 5); duck.current?.rotation.set(Math.sin(t * 1.1) * 0.08, t * 0.1, Math.cos(t * 0.9) * 0.08); if (gold.current) { gold.current.position.set(Math.sin(t * 0.7) * 0.36, 1.62 + Math.sin(t * 1.9) * 0.07, 0.56); gold.current.rotation.y = Math.cos(t * 0.7) > 0 ? Math.PI / 2 : -Math.PI / 2 } })
   const M = (p: { color: string; glow?: string }) => <meshStandardMaterial color={p.color} emissive={p.glow ?? '#000'} flatShading roughness={0.7} />
   return (
     <>
+      <mesh geometry={temple()} material={rocky} position={spots.temple} onClick={say('They waited two thousand years for somebody to find them.')} />
       {/* An old computer, with a goldfish where the desktop was. */}
       <group position={spots.mac} rotation={[0.08, 0.6, -0.12]} onClick={say('Hello again. The fish came with it.')}><mesh position={[0, 1.2, 0]}><boxGeometry args={[1.9, 2.5, 1.7]} /><M color="#d9cfb2" /></mesh><mesh position={[0, 1.6, 0.8]}><boxGeometry args={[1.45, 1.1, 0.16]} /><M color="#0e6a86" glow="#0a5a78" /></mesh><mesh position={[0.35, 0.65, 0.86]}><boxGeometry args={[0.7, 0.07, 0.03]} /><M color="#4a4436" /></mesh><group ref={gold}><mesh geometry={shapeOf('clown')} scale={0.4}><meshStandardMaterial color="#ff8a1e" emissive="#a03c00" vertexColors flatShading /></mesh></group></group>
       <group position={spots.pot} rotation={[0.3, 0.8, 0.45]} scale={0.7} onClick={say('So this is where it came down.')}><mesh position={[0, 0.6, 0]} scale={[1.1, 0.85, 1.1]}><sphereGeometry args={[1, 12, 8]} /><M color="#fbf8f0" /></mesh><mesh position={[1.3, 0.85, 0]} rotation={[0, 0, -0.9]}><cylinderGeometry args={[0.1, 0.26, 1, 8]} /><M color="#fbf8f0" /></mesh><mesh position={[-1.05, 0.65, 0]} rotation={[0, 0, Math.PI / 2]}><torusGeometry args={[0.5, 0.11, 6, 12, Math.PI]} /><M color="#fbf8f0" /></mesh><mesh position={[0, 1.52, 0]}><sphereGeometry args={[0.18, 8, 6]} /><M color="#4a7fd0" /></mesh></group>

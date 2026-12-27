@@ -176,7 +176,7 @@ Click a node, then an app. Click a purpose in the list to highlight its apps. Ev
 starts at the desk and then shows the whole homelab; `?intro=off` skips the desk. The rack on the desk, with its lights, is there for the look: it says nothing of your homelab.
 
 Drag to move, drag with the right button (or two fingers) to turn, scroll to zoom where you point. Click the name at the top left
-to return to the whole picture.
+to return to the whole picture. In the aquarium one is in the middle of it, so there dragging turns the view and the right button (or two fingers) moves it.
 
 | Key | Does |
 | --- | --- |

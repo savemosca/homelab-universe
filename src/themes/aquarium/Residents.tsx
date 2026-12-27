@@ -10,6 +10,7 @@ import { bottom, type Bay } from './bay.ts'
 import { anemone, crab, dolphin, morayHead, squid, urchin } from './creatures.ts'
 import { standing } from './solids.ts'
 import { chest, GASH } from './props.ts'
+import { stroll } from './stroll.ts'
 import { additive, bodies, nothing, rocky, useDispose } from './shared.ts'
 import { isPink, tides, type Visit, type Visitor } from './tides.ts'
 import { skin } from './water.ts'
@@ -70,12 +71,12 @@ function Bottom({ bay }: { bay: Bay }) {
   const stores = useStore((s) => s.universe?.stores), shield = useStore((s) => s.universe?.shield), sources = useStore((s) => s.universe?.sources), all = useRef<THREE.Group>(null), home = standing(bay)
   const at = ({ x, z }: { x: number; z: number }): [number, number, number] => [x, bottom(x, z, bay.wreck), z], kept = shield?.banned ? Math.min(7, 1 + Math.floor(Math.log2(shield.banned))) : 0
   const pink = useDispose(useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff9fc0', emissive: '#b8456e', emissiveIntensity: 0.35, flatShading: true }), [])), grey = useDispose(useMemo(() => new THREE.MeshStandardMaterial({ color: '#66777a', flatShading: true }), []))
-  useFrame(({ clock }) => { const t = reducedMotion() ? 0 : clock.elapsedTime; all.current?.children.forEach((g, i) => { g.rotation.y = Math.sin(t * 0.5 + i * 2) * 0.3; const crown = g.getObjectByName('crown'); if (crown) crown.rotation.set(Math.sin(t * 0.9 + i) * 0.1, 0, Math.cos(t * 0.7 + i) * 0.1) }) })
+  useFrame(({ clock }) => { const t = reducedMotion() ? 0 : clock.elapsedTime; all.current?.children.forEach((g, i) => { if (g.name === 'crab') { const p = stroll(t, i), h = home.disk(i), x = h.x + p.x, z = h.z + p.z; g.position.set(x, bottom(x, z, bay.wreck) + p.going * Math.abs(Math.sin(t * 8)) * 0.05, z); g.rotation.set(0, p.yaw, p.going * Math.sin(t * 8) * 0.05); return } g.rotation.y = Math.sin(t * 0.5 + i * 2) * 0.3; const crown = g.getObjectByName('crown'); if (crown) crown.rotation.set(Math.sin(t * 0.9 + i) * 0.1, 0, Math.cos(t * 0.7 + i) * 0.1) }) })
   return (
     <group ref={all}>
-      {stores?.slice(0, 5).map((s, i) => { const full = s.capacityBytes ? 1 - s.freeBytes / s.capacityBytes : 0; return <group key={s.name} position={at(home.disk(i))} scale={1.05} onClick={(e) => say(`${s.name}: ${percent(full)} full`)(e)} {...hand}><mesh geometry={crab()} material={rocky} /><mesh geometry={chest()} material={rocky} position={[0, 0.36, -0.06]} scale={0.95} />{full > 0.85 && <sprite position={[0, 0.8, 0.1]} scale={2} raycast={nothing}><spriteMaterial map={glowTexture()} color="#ffb038" opacity={0.75} {...additive} /></sprite>}</group> })}
+      {stores?.slice(0, 5).map((s, i) => { const full = s.capacityBytes ? 1 - s.freeBytes / s.capacityBytes : 0; return <group key={s.name} name="crab" position={at(home.disk(i))} scale={1.05} onClick={(e) => say(`${s.name}: ${percent(full)} full`)(e)} {...hand}><mesh geometry={crab()} material={rocky} /><mesh geometry={chest()} material={rocky} position={[0, 0.36, -0.06]} scale={0.95} />{full > 0.85 && <sprite position={[0, 0.8, 0.1]} scale={2} raycast={nothing}><spriteMaterial map={glowTexture()} color="#ffb038" opacity={0.75} {...additive} /></sprite>}</group> })}
       {Array.from({ length: kept }, (_, i) => <mesh key={`u${i}`} geometry={urchin()} material={rocky} position={((p) => [p[0], p[1] + 0.12, p[2]] as [number, number, number])(at(home.urchin(i)))} scale={1 + (i % 3) * 0.18} onClick={(e) => say(`${shield!.banned} addresses are kept out`)(e)} {...hand} />)}
-      {sources?.slice(0, 8).map((s, i) => <group key={s.id} position={at(home.source(i, Math.min(5, stores?.length ?? 0)))} scale={1.3} onClick={(e) => say(`${s.name}: ${s.ok ? 'answering' : 'not answering'}`)(e)} {...hand}><mesh geometry={anemone.foot()} material={s.ok ? rocky : grey} /><group name="crown" position={[0, 0.44, 0]} scale={s.ok ? 1 : [0.3, 0.35, 0.3]}><mesh geometry={anemone.crown()} material={s.ok ? pink : grey} /></group></group>)}
+      {sources?.slice(0, 8).map((s, i) => <group key={s.id} position={at(home.source(i))} scale={0.95 + ((i * 7) % 5) * 0.14} onClick={(e) => say(`${s.name}: ${s.ok ? 'answering' : 'not answering'}`)(e)} {...hand}><mesh geometry={anemone.foot()} material={s.ok ? rocky : grey} /><group name="crown" position={[0, 0.44, 0]} scale={s.ok ? 1 : [0.3, 0.35, 0.3]}><mesh geometry={anemone.crown()} material={s.ok ? pink : grey} /></group></group>)}
     </group>
   )
 }
