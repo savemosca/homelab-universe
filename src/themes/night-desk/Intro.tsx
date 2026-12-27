@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
-import desk from './desk.json'
+import desks from './desk.json'
 import { Boot } from '../../core/boot.ts'
 import { attention, plural } from '../../core/format.ts'
 import { reducedMotion, useStore } from '../../core/store.ts'
@@ -67,20 +67,28 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
     return () => removeEventListener('keydown', skip)
   }, [onDone, stage, start, enter])
 
+  // An upright window has a picture of its own: the other would leave bands, or lose the computer's sides.
+  const [view, setView] = useState({ width: innerWidth, height: innerHeight })
+  useEffect(() => {
+    const resize = () => setView({ width: innerWidth, height: innerHeight })
+    addEventListener('resize', resize)
+    return () => removeEventListener('resize', resize)
+  }, [])
+  const tall = view.width < view.height, desk = tall ? desks.tall : desks.wide
   const { x, y, w, h } = desk.screen
   const ratio = desk.width / desk.height
   // As --desk in intro.css. Zoom until the glass fills the view, without cutting its edges on a phone.
-  const wide = Math.min(Math.max(innerWidth, innerHeight * ratio), innerWidth * 2), covered = wide / ratio >= innerHeight - 1
-  const zoom = Math.min(3.25, (innerWidth * 0.94) / (wide * w), (innerHeight * 0.94) / ((wide / ratio) * h))
+  const wide = Math.max(view.width, view.height * ratio)
+  const zoom = Math.min(3.25, (view.width * 0.94) / (wide * w), (view.height * 0.94) / ((wide / ratio) * h))
   const done = lines.length ? Math.min(1, shown / lines.length) : 0
   return (
-    <div className="intro" data-stage={stage} style={{ '--ratio': ratio } as React.CSSProperties}>
+    <div className="intro" data-stage={stage} data-tall={tall} style={{ '--ratio': ratio, '--glass-width': w } as React.CSSProperties}>
       <div
         className="intro-desk"
         style={{ transformOrigin: `${(x + w / 2) * 100}% ${(y + h / 2) * 100}%`, aspectRatio: ratio, '--zoom': zoom, '--dx': `${(0.5 - x - w / 2) * 100}%`, // At a low zoom, centring the glass would uncover the wall above the picture.
-          '--dy': covered && zoom < 1.5 ? '0%' : `${(0.5 - y - h / 2) * 100}%` } as React.CSSProperties}
+          '--dy': zoom < 1.5 ? '0%' : `${(0.5 - y - h / 2) * 100}%` } as React.CSSProperties}
       >
-        <img src="/art/macintosh.webp" alt="" />
+        <img key={desk.src} src={desk.src} alt="" />
         <div className="crt" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`, '--glass': GLASS } as React.CSSProperties} role="status">
           {stage === 'off' ? <span className="crt-hint">Press to start<i className="caret" /></span> : stage === 'desk' ? (<>
             <svg className="crt-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6" /><ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" /></svg>

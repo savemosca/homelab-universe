@@ -1,1 +1,24 @@
-{"width":1671,"height":941,"screen":{"x":0.3812,"y":0.1955,"w":0.2136,"h":0.288}}
+{
+  "wide": {
+    "src": "/art/macintosh.webp",
+    "width": 1671,
+    "height": 941,
+    "screen": {
+      "x": 0.3812,
+      "y": 0.1955,
+      "w": 0.2136,
+      "h": 0.288
+    }
+  },
+  "tall": {
+    "src": "/art/macintosh-tall.webp",
+    "width": 1024,
+    "height": 1536,
+    "screen": {
+      "x": 0.3311,
+      "y": 0.3411,
+      "w": 0.335,
+      "h": 0.1667
+    }
+  }
+}
