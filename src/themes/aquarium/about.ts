@@ -54,6 +54,7 @@ export default {
       { name: 'Squid', text: 'Its two lamps pass behind the shoals: the images have just been looked at for security holes.', art: [['M36 12l-9-6-9 3v6l9 3z', '#ff8f7a'], ['M18 10Q10 6 3 9M18 12H4M18 14q-8 4-15 1', '#ff8f7a', 1.8]] },
       { name: 'Sea urchins', text: 'Addresses that the guard keeps out. One more each time their number doubles, up to seven.', art: [[disc(20, 12, 5), '#7a55b0'], ['M20 1v22M9 12h22M12 4l16 16M28 4L12 20', '#a07ae0', 1.6]] },
       { name: 'Sea anemones', text: 'What the readings come from, such as Kubernetes. Closed and grey when it does not answer.', art: [['M15 23v-8h10v8z', '#b8566e'], ['M16 15Q12 9 8 7M18 15q-1-7-4-11M20 15V2M22 15q1-7 4-11M24 15q4-6 8-8', '#ff9fc0', 2]] },
+      { name: 'Lanterns, and corals that shine', text: 'It is night outside of the house in which the tank stands, as it is where you are. They tell nothing, but go out when the machine under everything stops, and burn low on battery.', art: [['M20 23v-9M15 14h10M16 5l4-4 4 4z', '#8fa3a5', 1.8], ['M16.5 6h7v7h-7z', '#ffc27a']] },
     ] },
     { title: 'State', signs: [
       { name: 'Ink', text: 'The app is degraded: amber, in a dark cloud.', art: [[disc(13, 11, 7), '#2a3150'], [disc(25, 13, 8), '#2a3150'], [fish(21, 12), amber]] },
@@ -64,7 +65,7 @@ export default {
       { name: 'Band round the shell', text: 'A machine with a recent backup. Red and in pieces when the copy is old, or the latest run failed.', art: [['M11 14a9 7 0 0 1 18 0z', green], ['M4 14a16 5 0 1 0 32 0a16 5 0 1 0-32 0z', '#6fe6ff', 1.8]] },
       { name: 'Buoys', text: 'A node that takes no new apps, by order of somebody.', art: [['M3 13h34', '#ffb3a0', 1.4], [disc(8, 13, 3.4), '#ff5238'], [disc(20, 13, 3.4), white], [disc(32, 13, 3.4), '#ff5238']] },
       { name: 'Red ring', text: 'The machine is off. Its leader lies on the bottom.', art: [['M4 10a16 6 0 1 0 32 0a16 6 0 1 0-32 0z', red, 2], [fish(21, 20, 0.6), grey]] },
-      { name: 'Red lamps on the wreck', text: 'The mains are out: everything runs on the battery of the UPS, and it is dusk.', art: [['M3 10h34l-6 11H9z', wood], [disc(13, 15, 2.4), red], [disc(21, 15, 2.4), red], [disc(29, 15, 2.4), red]] },
+      { name: 'Red lamps on the wreck', text: 'The mains are out: everything runs on the battery of the UPS, and the light is low at any hour.', art: [['M3 10h34l-6 11H9z', wood], [disc(13, 15, 2.4), red], [disc(21, 15, 2.4), red], [disc(29, 15, 2.4), red]] },
       { name: 'Swim between shoals', text: 'The app has moved to another node.', art: [['M4 20Q18-2 28 8', white, 1.4], [fish(32, 11, 0.7), violet]] },
       { name: 'Whirlpool', text: 'Only in a simulation: apps that would fit nowhere.', art: [['M5 5q15 6 30 0M9 10q11 5 22 0M13 15q7 4 14 0M17 20q3 2 6 0', orange, 2.2]] },
     ] },

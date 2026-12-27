@@ -8,17 +8,17 @@ const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d),
 interface Lamp { at: THREE.Vector3; reach: number; color: THREE.Color }
 
 /** Writes the light into the colours, face by face: the lamps of the scene shine under water, and have no business out here. */
-function shade(g: THREE.BufferGeometry, { tank }: Bay, lamps: Lamp[]) {
+function shade(g: THREE.BufferGeometry, { tank }: Bay, lamps: Lamp[], air: THREE.Color, shining: number) {
   const p = g.getAttribute('position'), color = g.getAttribute('color') as THREE.BufferAttribute, reach = (tank.top - tank.floor) * 0.42, glow = new THREE.Color('#4fd6dd'), sum = new THREE.Color(), tint = new THREE.Color()
   const [a, b, d, n, mid, to] = Array.from({ length: 6 }, () => new THREE.Vector3())
   const add = (light: THREE.Color, k: number) => sum.add(tint.copy(light).multiplyScalar(k))
   for (let i = 0; i < p.count; i += 3) {
     a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); d.fromBufferAttribute(p, i + 2)
     mid.copy(a).add(b).add(d).divideScalar(3); n.copy(b).sub(a).cross(d.sub(a)).normalize()
-    sum.setRGB(0.055, 0.066, 0.09).multiplyScalar(1 + n.y * 0.5)
+    sum.copy(air).multiplyScalar(1 + n.y * 0.5)
     // The tank shines out of its front, on whatever is before it and beside it.
     to.set(THREE.MathUtils.clamp(mid.x, -tank.x, tank.x), THREE.MathUtils.clamp(mid.y, tank.floor + reach * 0.3, tank.top), tank.front).sub(mid); const far = to.length()
-    to.y += reach; to.z += reach * 0.3; add(glow, (0.25 + 0.75 * Math.max(0, n.dot(to.normalize()))) * (0.7 / (1 + (far / reach) ** 2)))
+    to.y += reach; to.z += reach * 0.3; add(glow, (0.25 + 0.75 * Math.max(0, n.dot(to.normalize()))) * ((0.7 * shining) / (1 + (far / reach) ** 2)))
     for (const l of lamps) { to.copy(l.at).sub(mid); const off = to.length(); add(l.color, (0.12 + 0.88 * Math.max(0, n.dot(to.divideScalar(off)))) / (1 + (off / l.reach) ** 2)) }
     for (let k = i; k < i + 3; k++) color.setXYZ(k, Math.min(1, color.getX(k) * sum.r), Math.min(1, color.getY(k) * sum.g), Math.min(1, color.getZ(k) * sum.b))
   }
@@ -26,10 +26,14 @@ function shade(g: THREE.BufferGeometry, { tank }: Bay, lamps: Lamp[]) {
 }
 
 /**
- * The room at night in which the tank stands, the same one as in the picture that the entrance starts from: a window with pines, a desk lamp,
+ * The room in which the tank stands, the same one as in the picture that the entrance starts from: a window with pines, a desk lamp,
  * a plant, books, an old computer, a rack. `things` are lit, `lights` shine by themselves. On a screen nobody sees it again once they are in.
+ * It is lit once, for the hour at which one comes in: by the lamps at night, through the windows by day.
  */
-export function buildRoom(bay: Bay) {
+export function buildRoom(bay: Bay, hour?: { night: number; glow: number }) {
+  // Without an hour it is as it was drawn: night in the room, and the lamp over the tank on.
+  const { night, glow } = hour ?? { night: 1, glow: 0 }
+  const hue = (day: string, low: string, dark: string) => `#${new THREE.Color(day).lerp(new THREE.Color(low), glow).lerp(new THREE.Color(dark), night).getHexString()}`
   const { tank } = bay, s = new Solid(), lights = new Solid(), r = seeded(404), U = tank.top - tank.floor, X = tank.x, F = tank.front, wall = tank.back - U * 0.5, T = tank.floor - U * 0.09, deep = F - tank.back
   const put = (g: THREE.BufferGeometry, hex: string, x: number, y: number, z: number) => s.add(g.translate(x, y, z), c(hex)), shine = (g: THREE.BufferGeometry, hex: string, x: number, y: number, z: number) => lights.add(g.translate(x, y, z), c(hex))
   const WOOD = ['#8a5836', '#7b4c2d', '#94613c', '#70452a'], DARK = '#4a2e1e', BRASS = '#d0a04e', BLACK = '#2a2c30'
@@ -41,7 +45,7 @@ export function buildRoom(bay: Bay) {
   for (const q of [-1, 1]) { put(box(U * 0.026, U, U * 0.026), DARK, q * X, tank.floor + U / 2, F); for (const y of [tank.floor + U * 0.03, tank.top - U * 0.04]) put(box(U * 0.044, U * 0.05, U * 0.044), BRASS, q * X, y, F) }
   for (let i = 0; i < 10; i++) { const w = (X * 1.96) / 10, x = -X * 0.98 + (i + 0.5) * w; put(box(w * 0.985, U * 0.085, deep * 0.5), WOOD[i % 4], x, tank.top + U * 0.15, F - deep * 0.3); put(box(w * 0.985, U * 0.025, deep * 0.53), WOOD[(i + 1) % 4], x, tank.top + U * 0.2, F - deep * 0.3) }
   for (const q of [-1, 1]) for (const z of [F - deep * 0.09, F - deep * 0.5]) put(tube(U * 0.01, U * 0.01, U * 0.1, 6), BRASS, q * X * 0.9, tank.top + U * 0.065, z)
-  shine(box(X * 1.84, U * 0.018, U * 0.05), '#dffffb', 0, tank.top + U * 0.102, F - deep * 0.075)
+  shine(box(X * 1.84, U * 0.018, U * 0.05), hour ? hue('#dffffb', '#ffe6c8', '#3d6fd0') : '#dffffb', 0, tank.top + U * 0.102, F - deep * 0.075)
   put(box(U * 0.3, U * 0.034, U * 0.012), BRASS, 0, tank.floor - U * 0.026, F + U * 0.036)
   // What keeps it going: a filter on the rim with its pipe, a thermometer on the glass, and a net.
   const fx = X * 0.88
@@ -57,7 +61,7 @@ export function buildRoom(bay: Bay) {
   const lx = -X - U * 0.42, lz = F + U * 0.1, elbow: P = [lx - U * 0.17, T + U * 0.42, lz], head: P = [lx + U * 0.06, T + U * 0.6, lz + U * 0.03]
   const rod = ([ax, ay, az]: P, [bx, by, bz]: P, k: number, hex: string) => { const a = new THREE.Vector3(ax, ay, az), way = new THREE.Vector3(bx, by, bz).sub(a), long = way.length(); s.add(tube(k, k, long, 7).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize())).translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2), c(hex)) }
   put(tube(U * 0.1, U * 0.115, U * 0.03, 16), '#3d5a4c', lx - U * 0.05, T + U * 0.015, lz); rod([lx - U * 0.05, T + U * 0.03, lz], elbow, U * 0.011, BRASS); rod(elbow, head, U * 0.011, BRASS); put(new THREE.IcosahedronGeometry(U * 0.022, 1), BRASS, ...elbow)
-  s.add(new THREE.CylinderGeometry(U * 0.035, U * 0.12, U * 0.13, 16, 1, true).rotateZ(0.42).translate(head[0] + U * 0.03, head[1] - U * 0.03, head[2]), c('#4f7a63')); shine(new THREE.IcosahedronGeometry(U * 0.04, 1), '#ffd391', head[0] + U * 0.045, head[1] - U * 0.055, head[2])
+  s.add(new THREE.CylinderGeometry(U * 0.035, U * 0.12, U * 0.13, 16, 1, true).rotateZ(0.42).translate(head[0] + U * 0.03, head[1] - U * 0.03, head[2]), c('#4f7a63')); shine(new THREE.IcosahedronGeometry(U * 0.04, 1), hue('#d8cfb8', '#ffd391', '#ffd391'), head[0] + U * 0.045, head[1] - U * 0.055, head[2])
   let y = T; for (const [w, h, hex, turn] of [[0.26, 0.045, '#8c3b34', 0.1], [0.24, 0.036, '#2f5d73', -0.12], [0.21, 0.04, '#c79a45', 0.2]] as const) { s.add(box(U * w, U * h, U * 0.17).rotateY(turn).translate(-X - U * 0.17, y + (U * h) / 2, F + U * 0.24), c(hex)); s.add(box(U * (w - 0.012), U * h * 0.72, U * 0.172).rotateY(turn).translate(-X - U * 0.162, y + (U * h) / 2, F + U * 0.24), c('#e9dfc6')); y += U * h }
   put(tube(U * 0.04, U * 0.036, U * 0.085, 14), '#e8e2d4', -X - U * 0.18, y + U * 0.0425, F + U * 0.24); put(tube(U * 0.035, U * 0.035, U * 0.004, 14), '#3a2114', -X - U * 0.18, y + U * 0.086, F + U * 0.24); put(new THREE.TorusGeometry(U * 0.024, U * 0.007, 6, 12), '#e8e2d4', -X - U * 0.135, y + U * 0.043, F + U * 0.24)
   put(tube(U * 0.045, U * 0.045, U * 0.1, 14), '#d9573f', -X * 0.62, T + U * 0.05, F + U * 0.25); put(tube(U * 0.0455, U * 0.0455, U * 0.045, 14), '#f3e3b8', -X * 0.62, T + U * 0.05, F + U * 0.25); put(tube(U * 0.047, U * 0.047, U * 0.014, 14), '#f3f0e6', -X * 0.62, T + U * 0.105, F + U * 0.25)
@@ -79,10 +83,10 @@ export function buildRoom(bay: Bay) {
   const z = wall + 1.5
   for (const side of [-1, 1]) {
     const x = side * WX
-    lights.fan([[x - WW / 2, WY - WH / 2, z], [x + WW / 2, WY - WH / 2, z], [x + WW / 2, WY + WH / 2, z], [x - WW / 2, WY + WH / 2, z]], c('#0d2140')).fan([[x - WW / 2, WY - WH / 2, z + 0.1], [x + WW / 2, WY - WH / 2, z + 0.1], [x + WW / 2, WY - WH * 0.1, z + 0.1], [x - WW / 2, WY - WH * 0.1, z + 0.1]], c('#1a3a5c'))
-    for (let i = 0; i < 26; i++) shine(new THREE.OctahedronGeometry(U * (0.003 + r() * 0.004)), '#cfe2ff', x + (r() - 0.5) * WW * 0.94, WY + r() * WH * 0.47, z + 0.3)
-    if (side < 0) shine(new THREE.CircleGeometry(U * 0.075, 18), '#f4ecd2', x + WW * 0.2, WY + WH * 0.26, z + 0.4)
-    for (let i = 0; i < 9; i++) { const h = WH * (0.3 + r() * 0.34), w = h * 0.36, tx = x - WW * 0.44 + (i / 8) * WW * 0.88; for (let q = 0; q < 3; q++) lights.tri([tx - w * (0.5 - q * 0.13), WY - WH / 2 + h * q * 0.27, z + 0.5 + i * 0.02], [tx + w * (0.5 - q * 0.13), WY - WH / 2 + h * q * 0.27, z + 0.5 + i * 0.02], [tx, WY - WH / 2 + h * (0.46 + q * 0.27), z + 0.5 + i * 0.02], c(i % 2 ? '#071520' : '#0a1c2a')) }
+    lights.fan([[x - WW / 2, WY - WH / 2, z], [x + WW / 2, WY - WH / 2, z], [x + WW / 2, WY + WH / 2, z], [x - WW / 2, WY + WH / 2, z]], c(hue('#7db8e6', '#4a4a78', '#0d2140'))).fan([[x - WW / 2, WY - WH / 2, z + 0.1], [x + WW / 2, WY - WH / 2, z + 0.1], [x + WW / 2, WY - WH * 0.1, z + 0.1], [x - WW / 2, WY - WH * 0.1, z + 0.1]], c(hue('#cfe8f4', '#f0955a', '#1a3a5c')))
+    if (night > 0.6) for (let i = 0; i < 26; i++) shine(new THREE.OctahedronGeometry(U * (0.003 + r() * 0.004)), '#cfe2ff', x + (r() - 0.5) * WW * 0.94, WY + r() * WH * 0.47, z + 0.3)
+    if (side < 0 && night > 0.6) shine(new THREE.CircleGeometry(U * 0.075, 18), '#f4ecd2', x + WW * 0.2, WY + WH * 0.26, z + 0.4)
+    for (let i = 0; i < 9; i++) { const h = WH * (0.3 + r() * 0.34), w = h * 0.36, tx = x - WW * 0.44 + (i / 8) * WW * 0.88; for (let q = 0; q < 3; q++) lights.tri([tx - w * (0.5 - q * 0.13), WY - WH / 2 + h * q * 0.27, z + 0.5 + i * 0.02], [tx + w * (0.5 - q * 0.13), WY - WH / 2 + h * q * 0.27, z + 0.5 + i * 0.02], [tx, WY - WH / 2 + h * (0.46 + q * 0.27), z + 0.5 + i * 0.02], c(i % 2 ? hue('#2c5147', '#241f33', '#071520') : hue('#3a6656', '#2d2740', '#0a1c2a'))) }
     for (const [w, h, dx, dy] of [[WW + U * 0.1, U * 0.06, 0, WH / 2], [WW + U * 0.16, U * 0.07, 0, -WH / 2], [U * 0.06, WH, WW / 2, 0], [U * 0.06, WH, -WW / 2, 0], [U * 0.03, WH, 0, 0], [WW, U * 0.03, 0, 0]]) put(box(w, h, U * 0.07), '#8a6243', x + dx, WY + dy, z + 1)
     // Curtains, in folds.
     for (const q of [-1, 1]) for (let i = 0; i < 6; i++) put(tube(U * 0.034, U * 0.04, WH * 1.22, 7), i % 2 ? '#7d4a3a' : '#8f5644', x + q * (WW * 0.5 + U * (0.02 + i * 0.045)), WY - WH * 0.05, z + U * 0.07)
@@ -96,12 +100,14 @@ export function buildRoom(bay: Bay) {
     else { const sx = X * 0.22; s.add(box(U * 0.24, U * 0.045, U * 0.05).translate(sx, sy + U * 0.055, wall + U * 0.13), c('#8a5836')); for (const [dx, h] of [[-0.06, 0.17], [0.03, 0.2]]) { put(tube(U * 0.005, U * 0.005, U * h, 5), DARK, sx + U * dx, sy + U * (0.07 + h / 2), wall + U * 0.13); put(box(U * 0.075, U * h * 0.62, U * 0.008), '#eadfc4', sx + U * (dx + 0.012), sy + U * (0.08 + h * 0.5), wall + U * 0.135) } }
   }
   const warm = new THREE.Color('#ffb05e'), lamps: Lamp[] = [
-    { at: new THREE.Vector3(head[0] + U * 0.05, head[1] - U * 0.12, head[2] + U * 0.06), reach: U * 0.42, color: warm.clone().multiplyScalar(1.5) },
+    { at: new THREE.Vector3(head[0] + U * 0.05, head[1] - U * 0.12, head[2] + U * 0.06), reach: U * 0.42, color: warm.clone().multiplyScalar(1.5 * Math.max(night, glow)) },
     // As if another lamp stood in the room behind the reader, so that the wall is not lost in the dark.
-    { at: new THREE.Vector3(X * 0.3, tank.top + U * 1.1, wall + U * 1.7), reach: U * 1.5, color: warm.clone().multiplyScalar(0.8) },
+    { at: new THREE.Vector3(X * 0.3, tank.top + U * 1.1, wall + U * 1.7), reach: U * 1.5, color: warm.clone().multiplyScalar(0.8 * Math.max(night, glow)) },
+    // What comes in through the windows.
+    ...[-1, 1].map((q): Lamp => ({ at: new THREE.Vector3(q * WX, WY, wall + U * 0.7), reach: U * 1.3, color: new THREE.Color(hue('#eaf4ff', '#ff9a5c', '#000000')).multiplyScalar(0.9) })),
     { at: new THREE.Vector3(px, T + U * 0.35, pz + U * 0.5), reach: U * 0.16, color: new THREE.Color('#58e08e').multiplyScalar(0.5) },
   ]
-  return { things: shade(s.build(), bay, lamps), lights: lights.build(), lamp: [head[0] + U * 0.045, head[1] - U * 0.06, head[2] + U * 0.1] as P, size: U, table: T }
+  return { things: shade(s.build(), bay, lamps, new THREE.Color(0.8, 0.84, 0.88).lerp(new THREE.Color(0.13, 0.1, 0.12), glow).lerp(new THREE.Color(0.055, 0.066, 0.09), night), hour ? 1 - 0.55 * night : 1), lights: lights.build(), lamp: [head[0] + U * 0.045, head[1] - U * 0.06, head[2] + U * 0.1] as P, size: U, table: T }
 }
 
 /** The tank as art/home was built for it, in metres: half its width, how deep and how high it is, and where its bottom is over the floor. */

@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ### New
 
 - **Ray tracing and photos in every theme.** On the planets mountains, towers and moons throw shadows away from the star; in the aquarium light falls through the city, the wreck and the shoals; on the blueprint shadows are washed in with thin ink. There a photo develops the light by path tracing, and the world holds still meanwhile.
+- **Day and night in the aquarium.** The sun rises and sets when it really does in the city of your time zone. At sunset the water turns warm; at night the moon comes in through the windows of the house and a lamp on the table lights the animals, lanterns light the sand, corals shine and the windows of the city are brighter. Names, animals and signs stay as easy to read. The room that one sees on the way in has the same hour. *Appearance*, *Day and night* switches it off.
 
 ### Changed
 
@@ -15,6 +16,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ### Fixed
 
 - With the CRT screen the edge of the glass no longer cuts off the frame rate.
+- In the legend the title and the text no longer show through the bar with the names of its parts, and a part that is chosen there comes to rest right below it, also when the bar takes two lines.
 
 ## 0.33.0
 

@@ -147,7 +147,8 @@ sights as well: add `?sky=comet` (or `nova`, `ward`, `cargo`, `shower`, `probe`,
 of its own, and more instruments join in when you look at one machine.
 
 **Day and night.** The star lights the side of a planet that faces it. As the planet turns, night passes over its countries, and the apps that run light
-their land: more of it with more CPU. The two other themes have no star and follow the clock of your browser: night until 6, sunrise until 8, sunset from 18
+their land: more of it with more CPU. In the aquarium the sun rises and sets when it really does, at every season, in the city after which the time zone of your browser is named, such as Rome; no location is
+asked for. At night lanterns and corals light the bottom. The night island and the blueprint follow the clock: night until 6, sunrise until 8, sunset from 18
 to 20, and while you look back the light of that hour. The island lights its street lamps, except around a machine that has stopped. Nothing is told only at
 night: CPU and state are there at every hour, and colours keep their meaning. *Appearance*, *Day and night* switches it off.
 
