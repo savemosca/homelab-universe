@@ -9,6 +9,7 @@ import { hash } from '../../shared/rules/random.ts'
 import { roomLeft, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import { cutAway } from './edges.ts'
 import { LabelSheet, struck, TableRig, type Beam } from './Headset.tsx'
+import type { Stand } from './table.ts'
 import { lasting, plan, voyage, type View } from './voyage.ts'
 import { airAt, minuteOf, usualAir, type Air, type Hours } from '../../shared/rules/daylight.ts'
 import { time } from '../../shared/rules/clock.ts'
@@ -150,6 +151,8 @@ export interface Framing {
   centre?: boolean
   /** The world goes on past what is framed, as a sea does. On the table of a headset it ends at the edge. */
   endless?: boolean
+  /** In a headset it is as large as in life, and stands on the floor. */
+  stand?: Stand
 }
 
 const { ACTION } = CameraControlsImpl

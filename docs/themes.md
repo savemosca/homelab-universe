@@ -29,20 +29,14 @@ And may have:
 
 - `phrases`: a few turns of phrase in Italian and English for answers that are read out. Two are offered to the model each time.
 - `sound`: how the voice of the assistant sounds when it reads out, such as a radio or a large room. Keep it easy to understand.
+- `sky` and `words` in `about.ts`: with `sky` the theme shows the rare events, and its scene has to end each of them. `words` says what those events and the signs are called there; without it they are named as on the planets.
+- `cruise: true` when the scene moves the camera by itself. It puts a switch under Appearance, and the scene reads `cruise` from the store. The aquarium does it in `Cruise.tsx`.
+- `music`: pieces of its own, played instead of the usual ones. `src/themes/aquarium/music.ts` has three. They are notes, not recordings, and have to be written for this project.
 - `desk`, `voice`, `Badge` and `Wait`: who answers questions, and what is seen while one waits. Without them there is a plain assistant.
 - A `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the scene, `Crt` does the same for the interface. Use both or neither.
 
-**In a headset** every theme works as it is: the map on a table, the panels, the keys and the control room. `headset` in `index.ts` adapts the look, and all of it is optional:
-
-```ts
-headset: {
-  light: '#dde8ff',                      // colour of the light in the control room
-  keys: '#3a3f4a', frames: '#8a8172',    // keys of the table, frames of the screens
-  hall: () => import('./room/index.ts'), // a control room of its own
-},
-```
-
-What is drawn has a few rules there, such as `Label` for names and `useIndoors()` for a sky. [Headsets](headsets.md#what-a-theme-has-to-do) has them, and how to make a room.
+**In a headset** every theme works as it is. With `place` in `index.ts` it may have a place of its own from which the map is seen, such as the control room of the planets or the table at home of the aquarium.
+What is drawn has a few rules there, such as `Label` for names and `useIndoors()` for a sky. [Headsets](headsets.md#what-a-theme-has-to-do) has them, and how to make a place.
 `src/themes/headset.test.ts` checks every theme.
 
 Rules that keep every theme usable:

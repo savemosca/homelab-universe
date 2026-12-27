@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ControlRoom, css, MIDDLE, type Shown } from './controlroom.ts'
-import type { HeadsetLook } from '../themes/types.ts'
+import type { Place } from '../themes/types.ts'
 import { Trim } from './edges.ts'
 import { Mirror } from './mirror.ts'
 import type { Head } from './table.ts'
@@ -62,9 +62,9 @@ export class Console {
   private ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private searched = 0
   private edge = new Trim(EDGES)
-  private look: HeadsetLook
+  private look: Place
 
-  constructor(look: HeadsetLook = {}) {
+  constructor(look: Place) {
     this.look = look
     const { group, deck } = this, ground = new THREE.Color(css('--bg', '#05070d')), accent = new THREE.Color(css('--accent', '#ffffff'))
     this.glow = new THREE.MeshBasicMaterial({ color: accent, toneMapped: false, fog: false })
@@ -92,10 +92,8 @@ export class Console {
   }
 
   /** Puts it before whoever sits there, on the floor. A room of one's own needs no other: `walls` says whether to build one. */
-  lay(seat: Head, floor: number | undefined, walls: boolean) {
+  lay(seat: Head, down: number, walls: boolean) {
     this.group.position.copy(seat.at); this.group.rotation.y = seat.yaw
-    // Not every headset knows its floor, and some have it wrong.
-    const down = THREE.MathUtils.clamp(floor === undefined ? 1.4 : seat.at.y - floor, 1.05, 2.1)
     if (this.room && Math.abs(down - this.down) < 0.02) return
     this.down = down
     this.clear()

@@ -15,6 +15,7 @@ export default {
     '--radius': '4px', '--glow': '0 0 34px #c8ff1f38', '--shade': '#020308',
     '--display': "'Figtree Variable', system-ui, sans-serif", '--mono': "'IBM Plex Mono', ui-monospace, monospace",
   },
+  place: { name: 'Control room', note: 'In the headset: a table that projects the galaxy, in a room round it. Off, you are in the galaxy', hall: () => import('./room/index.ts') },
   Intro: lazy(() => import('./Intro.tsx')),
   scene: () => import('./scene.tsx'),
   Screen: Crt,

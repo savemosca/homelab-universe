@@ -6,10 +6,25 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ### New
 
-- **Themes can adapt the headset**: `headset` in a theme sets the light of the control room, its keys and frames, or brings a room of its own. Every theme, also a future one, works in a headset without it. The blueprint has daylight in its control room. [docs/headsets.md](docs/headsets.md) says how it is built.
+- **Aquarium**, a theme in low poly, seen from inside the tank. The host is a wreck. Machines are shoals, each round an
+  impossible leader, with a ring of light for memory. Apps are their fish: databases are octopuses, networks jellyfish, and what is down is bones. Whatever happens in the cluster
+  happens in the water. One dives in through the screen of the old computer, and sees the tank, in a room at night, from outside only then. A shoal shows its details when it is chosen.
+- In the aquarium the shoals swim through the whole tank, and the camera goes with them: with the one that you choose, or from one to the next when you
+  touch nothing. *Moving camera* under Appearance turns the latter off.
+- The aquarium has animals that are no fish, each with a meaning: a moray when something breaks, dolphins when all is well again, an eel for
+  the battery, crabs for disks and backups. `docs/aquarium.md` lists what stands for what.
+- A theme can name the signs and events in its own words: `words` in its `about.ts`. The assistant uses them too.
+- A theme can bring music of its own: `music` in its `index.ts`. The aquarium has three pieces for under water.
+- **Each theme has its own place in a headset**, with a switch under *Appearance*. The aquarium is **at home**: the tank stands on a table in a room at night, and in AR on a table of yours. Off, you are in the water.
+- Themes to come can bring a place too: [docs/headsets.md](docs/headsets.md) says how headsets work, and a test checks every theme.
+
+### Changed
+
+- The legend starts with what is on the map, and has a row of buttons that go to each of its parts. All themes are in one row under Appearance.
 
 ### Fixed
 
+- The control room belongs to the planets, and is no longer round the other themes. It has to be switched on again once.
 - In AR the foot of the table no longer goes on below the floor.
 
 ## 0.28.0

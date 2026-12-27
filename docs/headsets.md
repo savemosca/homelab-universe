@@ -2,7 +2,16 @@
 
 How VR and AR work, for whoever changes them or writes a theme. How to use them is in the [guide](guide.md#in-a-headset).
 
-![The control room, with the map on its table](control-room.jpg)
+Every theme can be worn as it is, and then one is in the middle of it. A theme may also have a **place**, from which the map is seen: a switch under *Appearance* goes there and back, also while worn.
+
+| Theme | The switch | On, in VR | On, in AR | Off |
+| --- | --- | --- | --- | --- |
+| Planets | *Control room* | a table with keys projects the galaxy, in a hall of the sixties | the table | in the galaxy |
+| Aquarium | *At home* | the tank stands on a table, in a room at night | the tank, for a table of yours | in the water |
+| Night island, Blueprint | none | | | the city before you |
+
+![The control room of the planets](control-room.jpg)
+![The aquarium at home](aquarium-home.jpg)
 
 ```
 page (HTML) ──> Mirror ──> sheets, names, keys ─┐
@@ -14,20 +23,21 @@ It is plain WebXR through the renderer of three.js, without a library for it and
 
 - **The map never changes size. The room does.** Whoever wears the headset is in a `room`, a group in metres, which is laid over the map, larger or smaller. So a theme need not know its scale, and flights, lines and simulation stay as they are.
 - **There is one interface.** The page is not seen in a headset, so `Mirror` draws its elements on sheets in the scene, as the browser has laid them out, and a ray presses the real button. A new panel needs no second version.
-- **Nothing depends on a headset being there.** Without one, no button appears. The models of the control room are fetched only when it is switched on.
+- **Nothing depends on a headset being there.** Without one, no button appears. What a place needs is fetched or built only when one goes there.
 
 ## Where things are
 
 | File | What is in it |
 | --- | --- |
-| `src/core/headset.ts` | what headsets there are, putting on and taking off, `useHeadset`, `useIndoors` |
+| `src/core/headset.ts` | what headsets there are, putting on and taking off, `useHeadset`, `useIndoors`, `usePlace` |
 | `src/scene/Headset.tsx` | the session: eyes, hands, rays, sheets, names, flights of the table |
 | `src/scene/table.ts` | where the map stands and how large, and how hands move it. Only arithmetic, with tests |
 | `src/scene/mirror.ts` | an element of the page as a picture, and what lies where on it |
-| `src/scene/console.ts` | *Control room*: keys on the rim, light, frames of the screens |
-| `src/scene/controlroom.ts` | the room round it, and what shows something in it |
+| `src/scene/console.ts` | a table that projects a map: keys on the rim, light, frames of the screens |
+| `src/scene/controlroom.ts` | the hall round it, and what shows something in it |
 | `src/scene/edges.ts` | ends a world without an end at the edges of the table |
-| `src/scene/room/` | the hall of the sixties as the app loads it, made by [`art/room/`](../art/room/README.md) |
+| `src/themes/planets/room/` | the hall of the sixties as the app loads it, made by [`art/room/`](../art/room/README.md) |
+| `src/themes/aquarium/room.ts` | the room at home, built in code |
 | `src/ui/Worn.tsx` | the bar over the map, which becomes the keys, and the keyboard |
 
 Sizes are in metres from the eyes at the moment the map was put there: x to the right, y up, z behind. Angles go to the left.
@@ -50,7 +60,7 @@ Nothing, if it recolours the city. A world of its own keeps these rules:
 | --- | --- |
 | frame what is in focus with `CameraRig`, with `points` round all that has to fit | the table takes its place and size from them |
 | set `ground` in the framing if the map lies flat, and leave it out for a single round thing | what lies flat leans to the viewer and stands lower |
-| set `endless` if the world goes on past what is framed, such as a sea or streets | in the control room it ends at the table, where it would bury the keys. Shaders written by hand are trimmed too, and need no lines for it |
+| set `endless` if the world goes on past what is framed, such as a sea or streets | in a place with a hall it ends at the table, where it would bury the keys. Shaders written by hand are trimmed too, and need no lines for it |
 | write names with `Label`, not with `Html` | only `Label` is seen in a headset |
 | leave out sky, sea and all else round the map while `useIndoors()` is true | in AR the real room is the backdrop |
 | in a shader, take sizes from `modelViewMatrix`, not from `modelMatrix` | the scale of the room is in the view |
@@ -59,29 +69,33 @@ Nothing, if it recolours the city. A world of its own keeps these rules:
 
 `--bg` is also the glass of the table, on which names are written. `src/themes/headset.test.ts` runs over every theme and checks what can be checked: contrast, colours, the files of a room, and most of the rules above.
 
-### The look
+### A place of its own
 
-`headset` in `index.ts`, `HeadsetLook` in [`types.ts`](../src/themes/types.ts). All of it is optional:
+`place` in `index.ts`, `Place` in [`types.ts`](../src/themes/types.ts). `name` and `note` are on the switch. Say in the note what one gets when it is off. Then there are two ways.
 
-| Option | Is | Without it |
-| --- | --- | --- |
-| `light` | colour of the light in the control room. It multiplies, so it can only take away: stay near white | as painted, warm |
-| `keys` | keys of the table. Their words have the colour `--ink` | grey, mixed with `--bg` |
-| `frames` | frames of the screens | sand, mixed with `--bg` |
-| `hall` | a room of its own | the hall of the sixties |
+**The theme draws it.** `usePlace()` says `'vr'` or `'ar'` while one is there, and nothing otherwise. The aquarium does this:
 
-### A room of its own
+1. Its `Rig` gives a framing with `stand`: how many units of the map are a metre, how high the floor is, and how far off the target. Then the map is as large as in life and stands on the real floor, whoever looks. In VR hands do not move it, as a house does not follow a hand; in AR they do, to put it where there is a table.
+2. In VR it draws what is round it, also behind the viewer and over them: they can turn round.
+3. In AR it draws only the thing itself, without walls or table.
+
+The bar over the map stays, and panels are where they always are.
+
+**A hall with a table that projects the map.** The planets do this. `hall` brings the models, and the app adds keys, screens and lamps:
+
+```ts
+place: {
+  name: 'Control room', note: 'In the headset: …',
+  hall: () => import('./room/index.ts'),
+  light: '#dde8ff',                     // colour of the light: it multiplies, so stay near white
+  keys: '#3a3f4a', frames: '#8a8172',   // keys of the table with words in --ink, frames of the screens
+},
+```
+
+To make one:
 
 1. Copy `art/room/` to `art/<theme>/` and change `build.py`. Its [README](../art/room/README.md) has the steps from there to the files. Take only models that may be given on, best CC0, and name them in [ASSETS.md](../ASSETS.md).
-2. Pack it into `src/themes/<theme>/room/`, and put an `index.ts` there:
-
-   ```ts
-   import type { Hall } from '../../types.ts'
-   import places from './places.json'
-
-   export default { files: import.meta.glob<string>('./*.{glb,webp}', { query: '?url', import: 'default', eager: true }), places } satisfies Hall
-   ```
-3. Set `hall: () => import('./room/index.ts')` in `headset`.
+2. Pack it into `src/themes/<theme>/room/`, and copy the `index.ts` of the planets there.
 
 What the app expects:
 
@@ -96,13 +110,13 @@ What the app expects:
 
 A headset draws everything twice, 72 to 120 times a second, and the map comes first.
 
-| The hall | On a PC | On a headset of its own |
+| The hall of the planets | On a PC | On a headset of its own |
 | --- | --- | --- |
 | to fetch | about 6 MB | about 4 MB |
 | triangles, for each eye | 430,000 | 250,000 |
 | draws, for each eye | 4, about 10 for what shows something, 2 for each key | the same |
 
-`light()` in `controlroom.ts` chooses by the name of the browser. For a room of your own, stay below these.
+`light()` in `controlroom.ts` chooses by the name of the browser. For a hall of your own, stay below these. The room of the aquarium has no files, and some 20,000 triangles.
 
 ## Trying it
 
@@ -111,7 +125,7 @@ A headset draws everything twice, 72 to 120 times a second, and the map comes fi
 
 An emulator shows neither the frame rate nor how it feels, so say in the pull request what you tried it on. Look at:
 
-- [ ] the whole map and one machine, in VR and in AR, with *Control room* on and off
+- [ ] the whole map and one machine, in VR and in AR, at the place of the theme and out of it
 - [ ] names: readable, at the right place, and gone past the edge of the table
 - [ ] every key, *Find* with the keyboard, and the way back from the past
 - [ ] taking, turning and stretching the map, with controllers and with bare hands

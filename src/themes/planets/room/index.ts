@@ -1,4 +1,4 @@
-import type { Hall } from '../../themes/types.ts'
+import type { Hall } from '../../types.ts'
 import places from './places.json'
 
 /** The hall of the sixties, made by art/room. */

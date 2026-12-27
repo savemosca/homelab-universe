@@ -58,7 +58,7 @@ export function App() {
   return (
     <>
       {failed && <p className="no-scene">The 3D view of this theme did not load. <button className="button" onClick={() => location.reload()}>Reload</button></p>}
-      {!failed && scene && <SceneBoundary key={scene.id}><Scene theme={scene.parts} look={theme.look} headset={theme.headset} /></SceneBoundary>}
+      {!failed && scene && <SceneBoundary key={scene.id}><Scene theme={scene.parts} look={theme.look} place={theme.place} /></SceneBoundary>}
       {intro ? <Suspense fallback={<div className="curtain" />}><theme.Intro onDone={done} /></Suspense> : <Interface theme={theme} />}
       {screen && theme.Screen && <theme.Screen />}
     </>

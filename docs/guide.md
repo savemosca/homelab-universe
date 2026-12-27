@@ -104,10 +104,14 @@ A bar over the map says which one you see, **Live**, **Past** or **Simulation**,
 stand; *Find*, with a keyboard in the scene; *Speak*, to ask by voice; and *Leave*. The button of the headset ends it too. Another theme or another *Detail*
 also does, as the picture is made anew: put it on again. A tour waits as soon as you take the map.
 
-With *Control room* under *Appearance* a table projects the map, in a room as the sixties saw the future: the bar becomes keys that go down when pressed, with a lamp that says which map you see, and the panels are screens in frames.
+Two themes have a place of their own, with a switch under *Appearance*. Off, you are in the middle of the map.
 
-On the round boards there is a lamp for every app and machine, in the colour of its state; the desks show how full your machines are, of the two clocks over the window the left one has the hour of the map and the right one that of the world, and the reels turn while readings come in. All other keys and dials are there for the look. In AR only the table is there: the room is yours. The theme stays the one you chose, and you can
+**Planets, *Control room*.** A table projects the galaxy, in a room as the sixties saw the future: the bar becomes keys that go down when pressed, with a lamp that says which map you see, and the panels are screens in frames.
+
+On the round boards there is a lamp for every app and machine, in the colour of its state; the desks show how full your machines are, of the two clocks over the window the left one has the hour of the map and the right one that of the world, and the reels turn while readings come in. All other keys and dials are there for the look. In AR only the table is there: the room is yours. You can
 switch while you wear the headset.
+
+**Aquarium, *At home*.** The tank stands on a table in a room at night, as large as a real one: step up to the glass. In AR there is only the tank, which you can take and put on a table of yours.
 
 - **It needs HTTPS.** Browsers offer headsets to secure pages only, so at `http://192.168.1.10:8420` the buttons do not appear. Put the map behind a
   [proxy](deployment.md#behind-a-proxy) with a certificate that the headset trusts. `localhost` works too.
@@ -122,8 +126,16 @@ How it is built, and how to make a theme for it: [Headsets](headsets.md).
 
 ## Other themes
 
-Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
+Three more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
+**Aquarium** puts you under water. It starts from the same old computer. The host is a wreck, and every machine is a shoal round
+a leader that could live in no tank: a ring of light shows memory in use, and empty bubbles are free places. The shoals swim through the whole tank: a grotto, a city, the wreck, an arch.
+The camera follows the one that you choose. When you touch nothing for a while it goes from one to the next; *Moving camera* under Appearance turns that off.
+Apps are its fish, larger with more memory. An octopus is a
+database, a pufferfish has scheduled jobs, a jellyfish is a network. Ink means degraded, bones mean down, a hook is a security hole.
+A bottle goes up when a job finishes, a submarine brings a new version, sharks are attacks that were turned away. [What stands for what](aquarium.md) lists it all. There are rare
+sights as well: add `?sky=comet` (or `nova`, `ward`, `cargo`, `shower`, `probe`, `cat`, `moray`, `dolphins`, `squid`, `crab`) to the address to see one now. It has music
+of its own, and more instruments join in when you look at one machine.
 
 **Day and night.** The star lights the side of a planet that faces it. As the planet turns, night passes over its countries, and the apps that run light
 their land: more of it with more CPU. The two other themes have no star and follow the clock of your browser: night until 6, sunrise until 8, sunset from 18

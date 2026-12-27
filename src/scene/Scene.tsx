@@ -8,7 +8,7 @@ import { bytes, cores, cpuLevel as load, headline, percent } from '../../shared/
 import { ROAD, type Layout, type Rect } from '../core/layout.ts'
 import { hash } from '../../shared/rules/random.ts'
 import { boardInFocus, matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
-import type { CityParts, HeadsetLook, Look, ThemeScene } from '../themes/types.ts'
+import type { CityParts, Place, Look, ThemeScene } from '../themes/types.ts'
 import { useAir, anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
 import { Headset } from './Headset.tsx'
 import { pool, StreetLamps } from './lamps.tsx'
@@ -448,7 +448,7 @@ function Pace({ light, step, next }: { light: boolean; step: number; next: (step
   return null
 }
 
-export function Scene({ theme, look, headset: worn }: { theme: ThemeScene; look?: Look; headset?: HeadsetLook }) {
+export function Scene({ theme, look, place }: { theme: ThemeScene; look?: Look; place?: Place }) {
   const loaded = useStore((s) => !!s.layout)
   const [ready, setReady] = useState(false)
   const home = useCallback((el: HTMLDivElement | null) => { if (el) { labels.current = el; passThrough(el); setReady(true) } }, [])
@@ -462,7 +462,7 @@ export function Scene({ theme, look, headset: worn }: { theme: ThemeScene; look?
         // Antialiasing is chosen when a canvas is made, so each quality has its own.
         <Canvas key={`${light}/${headset}`} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || headset || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { /* In the air one misses easily: there, a button leads out. */ if (useHeadset.getState().on) return; const s = useStore.getState(); if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
           <Power />
-          <Headset look={worn} />
+          <Headset place={place} />
           <Pace light={light} step={step} next={setStep} />
           {'World' in theme ? <theme.World /> : look && <City theme={theme} look={look} />}
         </Canvas>

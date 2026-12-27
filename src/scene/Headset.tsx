@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import { time } from '../../shared/rules/clock.ts'
 import { stage, takeOff, useHeadset } from '../core/headset.ts'
 import { reducedMotion, useStore } from '../core/store.ts'
-import type { HeadsetLook } from '../themes/types.ts'
+import type { Place } from '../themes/types.ts'
 import { Case, Console } from './console.ts'
 import { cutAway } from './edges.ts'
 import { Mirror } from './mirror.ts'
@@ -146,11 +146,11 @@ class Worn {
   private stop: () => void
   private get: () => RootState
   private session: XRSession
-  private style?: HeadsetLook
+  private home?: Place
 
-  constructor(get: () => RootState, session: XRSession, look?: HeadsetLook) {
+  constructor(get: () => RootState, session: XRSession, home?: Place) {
     this.get = get
-    this.style = look
+    this.home = home
     this.session = session
     room.add(this.eye, this.dot, ...this.sheets.map((s) => s.mirror.mesh))
     get().scene.add(room)
@@ -340,17 +340,22 @@ class Worn {
     x = strong(x); y = strong(y)
     if (!x && !y) return
     if (hand === this.active && this.aimed.on && this.aimed.on.mesh.renderOrder >= 100) { this.aimed.on.scroll(y * dt * 900); return }
+    if (this.fast) return
     this.take()
     this.settle()
     table.size = THREE.MathUtils.clamp(table.size * Math.exp(y * dt * 0.7), ...this.limits())
     table.turn -= x * dt * 0.8
     this.moved.turn -= x * dt * 0.8
   }
+  /** How far the floor is below the eyes. Not every headset knows, and some have it wrong. */
+  private get down() { return THREE.MathUtils.clamp(this.floor === undefined || !this.seat ? 1.4 : this.seat.at.y - this.floor, 1.05, 2.1) }
+  /** A house does not follow a hand. In a real room one puts the thing where there is a table for it. */
+  private get fast() { return !!this.frame?.stand && useHeadset.getState().on === 'vr' }
   private limits(): [number, number] { return [this.size / 6, this.size * 3] }
 
   private holding() {
     const { table, held } = this, hands = [...this.hands.values()].filter((h) => h.holds && h.body.visible).slice(0, 2)
-    if (!table) return
+    if (!table || this.fast) return
     if (hands.length && hands.length === held.hands.length && hands.every((h, i) => h === held.hands[i])) {
       const at = table.at.clone(), { turn } = table
       carry(table, held.at, hands.map((h) => h.grip), this.limits())
@@ -371,9 +376,11 @@ class Worn {
     if (!wish) return
     const { frame, again } = wish
     wish = undefined
+    // What was moved in one place means nothing in another.
+    if (!frame.stand !== !this.frame?.stand) { this.moved.at.set(0, 0, 0); this.moved.turn = 0 }
     this.frame = frame
     if (!this.seat || again) { this.seat = { at: head.at.clone(), yaw: head.yaw }; this.moved.at.set(0, 0, 0); this.moved.turn = 0; this.sit() }
-    const goal = setTable(this.seat, frame, !!this.console), was = this.table
+    const goal = setTable(this.seat, frame, !!this.console, this.down), was = this.table
     this.size = goal.size
     goal.at.add(this.moved.at); goal.turn += this.moved.turn
     const view = (t: Table): View => ({ target: t.target.clone(), dir: new THREE.Vector3(0, 0, 1), d: t.size * 1.3 })
@@ -406,10 +413,10 @@ class Worn {
     document.documentElement.toggleAttribute('data-console', on)
     this.get().gl.localClippingEnabled = on
     if (on) {
-      const c = (this.console = new Console(this.style))
+      const c = (this.console = new Console(this.home!))
       room.add(c.group)
       for (const k of c.keys) mirrors.add(k.label)
-      this.cases = this.sheets.map((s) => new Case(s.order, this.style?.frames))
+      this.cases = this.sheets.map((s) => new Case(s.order, this.home?.frames))
       room.add(...this.cases.map((c) => c.mesh))
     } else this.clear()
     for (const { mirror } of this.sheets) { mirror.lined = on; mirror.redraw() }
@@ -428,7 +435,7 @@ class Worn {
 
   /** Hangs the sheets round the seat. */
   private sit() {
-    this.console?.lay(this.seat!, this.floor, useHeadset.getState().on === 'vr')
+    this.console?.lay(this.seat!, this.down, useHeadset.getState().on === 'vr')
     for (const { mirror: { mesh }, left, up, far } of this.sheets) {
       const a = (left * Math.PI) / 180, seat = this.seat!
       mesh.position.copy(from({ at: seat.at, yaw: seat.yaw + a }, 0, up, -far))
@@ -458,8 +465,8 @@ class Worn {
     for (const hand of [...this.hands.values()]) if (!sources.has(hand.source)) this.drop(hand)
     for (const source of sources) this.place(this.handOf(source), frame)
     const under = this.ground && this.floor === undefined && frame.getPose(this.ground, space)
-    if (under) { this.floor = under.transform.position.y; if (this.seat) this.sit() }
-    this.furnish(useStore.getState().console)
+    if (under) { this.floor = under.transform.position.y; if (this.seat) this.sit(); if (this.frame?.stand) wish ??= { frame: this.frame, again: false } }
+    this.furnish(useStore.getState().placed && !!this.home?.hall)
     this.bring({ at: headAt, yaw: yawOf(headTurn) })
     this.fly(dt)
     if (!this.table) return
@@ -504,21 +511,21 @@ class Worn {
 const turned = new THREE.Quaternion()
 const now: View = { target: new THREE.Vector3(), dir: new THREE.Vector3(), d: 1 }
 
-function Wearing({ session, look }: { session: XRSession; look?: HeadsetLook }) {
+function Wearing({ session, place }: { session: XRSession; place?: Place }) {
   const get = useThree((s) => s.get), worn = useRef<Worn>(undefined)
   useEffect(() => {
     const { gl } = get(), tone = gl.toneMapping
-    const w = (worn.current = new Worn(get, session, look))
+    const w = (worn.current = new Worn(get, session, place))
     document.documentElement.setAttribute('data-headset', '')
     return () => { worn.current = undefined; w.dispose(); gl.toneMapping = tone; document.documentElement.removeAttribute('data-headset') }
-  }, [get, session, look])
+  }, [get, session, place])
   useFrame((_, dt, frame) => worn.current?.before(dt, frame as XRFrame | undefined), -4)
   useFrame(() => worn.current?.render(), 1)
   return null
 }
 
 /** Lets the page find the renderer, and draws for two eyes while a headset is worn. */
-export function Headset({ look }: { look?: HeadsetLook }) {
+export function Headset({ place }: { place?: Place }) {
   const gl = useThree((s) => s.gl), session = useHeadset((s) => s.session), intro = useStore((s) => s.phase === 'intro')
   useEffect(() => {
     stage.gl = gl
@@ -526,5 +533,5 @@ export function Headset({ look }: { look?: HeadsetLook }) {
   }, [gl])
   // The intro is a film for a window.
   useEffect(() => { if (intro) takeOff() }, [intro])
-  return session ? <Wearing key="worn" session={session} look={look} /> : null
+  return session ? <Wearing key="worn" session={session} place={place} /> : null
 }

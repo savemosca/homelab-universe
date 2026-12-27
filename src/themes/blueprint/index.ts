@@ -21,8 +21,6 @@ export default {
     // The paper under the window by day, and under the lamp at night.
     hours: { usual: 'day', night: { background: '#ece8e0' }, glow: { background: '#eeeae6' }, day: { background: '#e9eff5' } },
   },
-  // Daylight from the north, as in a drawing office.
-  headset: { light: '#dde8ff' },
   Intro: lazy(() => import('./Intro.tsx')),
   scene: () => import('./scene.tsx'),
 } satisfies ThemeParts

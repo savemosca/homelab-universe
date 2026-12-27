@@ -1,5 +1,6 @@
 import type { WebGLRenderer } from 'three'
 import { create } from 'zustand'
+import { useStore } from './store.ts'
 
 /**
  * Headsets, by the standard of the browser (WebXR). Nothing here knows a brand: a headset says by itself what it can do.
@@ -19,6 +20,8 @@ export const recall = () => useHeadset.setState((s) => ({ recall: s.recall + 1 }
 
 /** In AR the real room is in view: then a theme leaves out its sky, its sea and all else that lies round the map. */
 export const useIndoors = () => useHeadset((s) => s.on === 'ar')
+/** Whether one is at the place of the theme, see `Place` in themes/types.ts, and how: in AR the real room takes the place of its walls. */
+export const usePlace = () => { const on = useHeadset((s) => s.on), placed = useStore((s) => s.placed); return placed ? on : undefined }
 
 const modes = { vr: 'immersive-vr', ar: 'immersive-ar' } as const
 /** The renderer of the scene on screen. A session belongs to it, and ends with it. */

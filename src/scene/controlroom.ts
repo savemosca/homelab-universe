@@ -3,11 +3,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { percent, statusLabel } from '../../shared/rules/format.ts'
 import type { Body } from '../../shared/universe.ts'
 import { reducedMotion } from '../core/store.ts'
-import type { Hall, HeadsetLook, Places } from '../themes/types.ts'
+import type { Hall, Place, Places } from '../themes/types.ts'
 
 /**
  * A control room as the sixties and seventies saw the future, round the table that projects the map. It is put together
- * from free models in tools/room, with its light painted on: no lamp has to be worked out while it is worn. What shows
+ * from free models in art/room, with its light painted on: no lamp has to be worked out while it is worn. What shows
  * something is added here, and is not made up: a lamp for every app, a screen for a machine, the hour of the map, and reels
  * that turn while readings come in.
  */
@@ -72,7 +72,7 @@ export class ControlRoom {
   private gone = false
   private lamps?: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private places?: Places
-  private look: HeadsetLook
+  private look: Place
   private reels?: THREE.InstancedMesh
   private hands: THREE.Mesh[] = []
   private screens?: THREE.CanvasTexture
@@ -82,7 +82,7 @@ export class ControlRoom {
   private turned = 0
 
   /** `down` is how far the platform is below the eyes. In a room of one's own there is only the table: `walls` says which. */
-  constructor(down: number, walls: boolean, look: HeadsetLook = {}) {
+  constructor(down: number, walls: boolean, look: Place) {
     const { group, room } = this
     this.look = look
     group.position.z = MIDDLE
@@ -95,7 +95,7 @@ export class ControlRoom {
   private async open(down: number, walls: boolean) {
     const { group, room } = this
     // Without it there are still the map and the keys.
-    const hall = await (this.look.hall?.() ?? import('./room/index.ts')).then((m) => m.default as Hall, (e: unknown) => { console.warn('The control room did not load.', e) })
+    const hall = await this.look.hall!().then((m) => m.default, (e: unknown) => { console.warn('The control room did not load.', e) })
     if (!hall || this.gone) return
     if (walls) {
       this.furnish(hall.places)

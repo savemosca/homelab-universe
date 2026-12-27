@@ -1,0 +1,61 @@
+# Aquarium: what stands for what
+
+Everything that lives or happens in the tank follows a reading of the cluster. The few things that mean nothing are at the end.
+
+## Events
+
+| In the cluster | In the tank |
+| --- | --- |
+| An app or a machine has just become degraded or down | The moray shoots out of the hole in the hull |
+| A node is back, or the last thing that was broken works again | Dolphins leap over the shoals |
+| An app moves to another node | It swims to the other shoal |
+| An app that was down is healthy | Amber bloom |
+| A new app | Blue bloom, and eggs for a week |
+| An app has a new version | A submarine brings a crate |
+| A scheduled job has finished | A message in a bottle goes up |
+| A job of once a day or less has finished | Dragon of light |
+| An app suddenly uses much more CPU | Burst of bubbles |
+| Attacks were turned away | Sharks, one for each, up to five |
+| A backup of a virtual machine has finished | A crab carries a pearl across the sand |
+| The images were looked at for security holes | A squid passes with its lamps |
+| The mains are out | The eel rises and sparks, the lamps of the wreck are red, and it is dusk |
+| A machine stops | Its leader sinks, its ring goes dark and red |
+
+## States
+
+| In the cluster | In the tank |
+| --- | --- |
+| Physical host | Wreck |
+| Node | Shoal with a leader; a narwhal is a control plane |
+| Memory of a node | Ring of light; empty bubbles are free places |
+| CPU of a node | The breath of its leader |
+| GPU of a node, and its cards | Light organs of the leader, and pearls |
+| App, its memory and its CPU | Fish, its size and the beat of its tail |
+| Database; app with scheduled jobs | Octopus; pufferfish |
+| Virtual machine, network, device | Turtle, jellyfish, nautilus |
+| Backup of a virtual machine | Band round the shell, red and in pieces when the copy is old |
+| Degraded, scaled to zero | Ink, closed shell |
+| Down | Red bones in the garden before the wreck, with a name |
+| Security hole that counts | Hook |
+| Something is down | The moray keeps its head out |
+| Charge of the UPS | How much of the eel shines |
+| Disks of the hypervisor | Crabs with a chest, amber over 85% |
+| Addresses that the guard keeps out | Sea urchins |
+| Sources of the readings | Sea anemones, closed when one does not answer |
+| Days without a break in the readings | Starfish on the wreck |
+| Apps that run | Lit rows of windows in the city |
+
+## Places, and how one sees them
+
+All that the host carries roams through the whole tank, each shoal on a round of its own: into the grotto and out again, through the streets
+of the city, over the wreck, under the arch and over the garden. In a narrow place a shoal closes up, in open water it spreads. Where one
+is means nothing. What does not depend on the host, such as networks and devices, stays near the bottom.
+
+Nothing goes through anything else. `solids.ts` gives whatever stands on the sand a place of its own, plants and stones take what is left, and whoever swims
+keeps clear of towers, hull, rock and one another. A new thing on the bottom belongs in `standing`; the test then finds what it would touch.
+
+A shoal or an app that is chosen is followed by the camera. In the overview the camera goes from shoal to shoal when nobody has touched
+anything for a while, and to whatever happens. Any input stops it. *Moving camera* under Appearance turns this off, and so does the
+setting of the system for less motion. Rock and weeds that would hide what the camera follows dissolve.
+
+The legend in the app has the rest. The city, its inhabitants, the large shadow and whoever looks in through the glass mean nothing.
