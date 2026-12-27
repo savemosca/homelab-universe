@@ -149,8 +149,12 @@ export interface Framing {
   ground?: boolean
   /** One is in the middle of it: dragging turns the view, all the way round, and the right button moves it. */
   round?: boolean
+  /** The theme turns the view itself, as one that turns the head. */
+  free?: boolean
   /** Height that the eye does not pass on its way from one place to the next. */
   lid?: number
+  /** And the ground under it, which it keeps above. */
+  bed?(x: number, z: number): number
   /** Centre the view on the points instead of the target. */
   centre?: boolean
   /** The world goes on past what is framed, as a sea does. On the table of a headset it ends at the edge. */
@@ -179,13 +183,13 @@ function WindowRig({ frame, id }: { frame: Framing; id: string }) {
   useEffect(() => {
     const c = controls.current
     if (!c) return
-    c.mouseButtons.left = frame.round ? ACTION.ROTATE : frame.ground ? ACTION.SCREEN_PAN : ACTION.TRUCK
+    c.mouseButtons.left = frame.free ? ACTION.NONE : frame.round ? ACTION.ROTATE : frame.ground ? ACTION.SCREEN_PAN : ACTION.TRUCK
     c.mouseButtons.right = frame.round ? ACTION.TRUCK : ACTION.ROTATE
     c.mouseButtons.middle = ACTION.ROTATE
-    c.touches.one = frame.round ? ACTION.TOUCH_ROTATE : frame.ground ? ACTION.TOUCH_SCREEN_PAN : ACTION.TOUCH_TRUCK
+    c.touches.one = frame.free ? ACTION.NONE : frame.round ? ACTION.TOUCH_ROTATE : frame.ground ? ACTION.TOUCH_SCREEN_PAN : ACTION.TOUCH_TRUCK
     c.touches.two = frame.round ? ACTION.TOUCH_DOLLY_TRUCK : ACTION.TOUCH_DOLLY_ROTATE
     c.dollyToCursor = true
-  }, [frame.ground, frame.round])
+  }, [frame.ground, frame.round, frame.free])
 
   useEffect(() => {
     const c = controls.current
@@ -213,7 +217,7 @@ function WindowRig({ frame, id }: { frame: Framing; id: string }) {
       flight.current = undefined
       voyage.p = 1
       c.smoothTime = 0.5
-      c.setBoundary(reach)
+      c.setBoundary(frame.free ? undefined : reach)
       c.minDistance = Math.min(8, d * 0.5)
       c.maxDistance = Math.max(160, d * 1.7)
       if (useStore.getState().moving) useStore.setState({ moving: false })
@@ -254,7 +258,8 @@ function WindowRig({ frame, id }: { frame: Framing; id: string }) {
     // A slow frame delays the flight; it does not make it jump.
     voyage.p = Math.min(1, voyage.p + Math.min(dt, 1 / 24) / f.seconds)
     const { target: t, dir, d } = f.way.at(voyage.p, now)
-    void c.setLookAt(t.x + dir.x * d, Math.min(t.y + dir.y * d, frame.lid ?? Infinity), t.z + dir.z * d, t.x, t.y, t.z, false)
+    const x = t.x + dir.x * d, z = t.z + dir.z * d
+    void c.setLookAt(x, Math.min(Math.max(t.y + dir.y * d, frame.bed?.(x, z) ?? -Infinity), frame.lid ?? Infinity), z, t.x, t.y, t.z, false)
     if (voyage.p >= 1) f.land()
   }, -2)
   // Whoever takes the camera has it.

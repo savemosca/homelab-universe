@@ -9,17 +9,17 @@ import { bottom, type Bay } from './bay.ts'
 import { hash } from '../../../shared/rules/random.ts'
 import { clear, grotto, inWater, SAND, starts, type Post } from './course.ts'
 import { hot } from './Animals.tsx'
+import { hands, idle } from './hands.ts'
 import { aimed, bodies, ease, heads, rooms } from './shared.ts'
 import { avoid, CAVE, hull } from './solids.ts'
 import { sea } from './water.ts'
 
 const place = new THREE.Vector3(), from = new THREE.Vector3(), way = new THREE.Vector3(), eye = new THREE.Vector3(), look = new THREE.Vector3(), toEye = new THREE.Vector3(), toLook = new THREE.Vector3(), step = new THREE.Vector3()
 /** When somebody last did anything. A mouse that lies still over a fish points at nothing. */
-let touched = 0
 /** Units a second. */
 const PACE = 2.3
 /** Nearer than this, two shoals make room for one another. Depth counts for less: one in front of the other cannot be read either. */
-const NEAR = 24
+const NEAR = 32
 const around = (from: number, to: number) => { const d = (to - from) % (Math.PI * 2); return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d }
 
 /** Leads every shoal along its route, now faster and now slower, as animals do. They slow down for a hand that points, and for whoever looks closely. */
@@ -33,7 +33,7 @@ export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
   useLayoutEffect(() => { for (const [id, at] of starts(bay.routes)) { heads.set(id, at); own.current.set(id, { pace: 1, aside: new THREE.Vector3() }); put(id) } }, [bay]) // eslint-disable-line react-hooks/exhaustive-deps
   useFrame(({ clock }, dt) => {
     const { focus, view, phase } = useStore.getState(), near = !!focus.boardId && focus.boardId !== view.host?.id, calm = reducedMotion(), t = clock.elapsedTime
-    pace.current += (((hot.key || aimed.size) && performance.now() - touched < IDLE * 1000 ? 0.12 : near ? 0.6 : phase === 'intro' ? 1.4 : 1) - pace.current) * ease(1.6, dt)
+    pace.current += (((hot.key || aimed.size) && !idle() ? 0.12 : near ? 0.6 : phase === 'intro' ? 1.4 : 1) - pace.current) * ease(1.6, dt)
     const all = [...bay.routes.keys()]
     all.forEach((id, i) => {
       const s = bay.shoals.get(id), o = own.current.get(id), route = bay.routes.get(id)!
@@ -47,11 +47,13 @@ export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
         const dx = s.x - q.x, dy = s.y - q.y, dz = (s.z - q.z) * 0.4, d = Math.max(0.5, Math.hypot(dx, dy * 1.2, dz))
         if (d > NEAR) continue
         // They pass at different heights, and the one behind waits.
-        const k = 1 - d / NEAR; step.x += (dx / d) * k * 9; step.y += (Math.abs(dy) > 0.4 ? Math.sign(dy) : i < j ? 1 : -1) * k * 7; step.z += (dz / d) * k * 3
+        const k = 1 - d / NEAR; step.x += (dx / d) * k * 12; step.y += (Math.abs(dy) > 0.4 ? Math.sign(dy) : i < j ? 1 : -1) * k * 9; step.z += (dz / d) * k * 6
         if (Math.sin(s.yaw ?? 0) * dx + Math.cos(s.yaw ?? 0) * dz < 0) want = Math.min(want, d < 6 ? 0.05 : 0.35 + (i < j ? 0.25 : 0))
       }
       // Not in front of the groups on the bottom either: over them, or beside them.
       for (const [other, q] of bay.shoals) { if (bay.routes.has(other)) continue; const dx = s.x - q.x, dy = s.y - q.y, far = Math.hypot(dx, dy * 1.2, (s.z - q.z) * 0.4), reach = q.r + 9; if (far < reach) { const k = 1 - far / reach; step.x += Math.sign(dx) * k * 5; step.y += k * 12 } }
+      // Nor near the serpent.
+      for (const [key, q] of bodies) if (key.startsWith('serpent')) { const dx = s.x - q.at.x, dz = s.z - q.at.z, d = Math.hypot(dx, s.y - q.at.y, dz); if (d < 14) { const k = (1 - d / 14) * 4; step.x += (dx / d) * k; step.y += k; step.z += (dz / d) * k } }
       if (!calm && !s.held) { o.pace += (Math.max(0.05, want) - o.pace) * ease(want < 0.3 ? 2 : 0.7, dt); o.aside.lerp(step, ease(0.6, dt)); heads.set(id, (heads.get(id)! + Math.min(dt, 0.1) * PACE * o.pace * pace.current) % route.length) }
       put(id)
     })
@@ -62,8 +64,8 @@ export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
 /** The middle of a shoal: a little behind its leader. */
 function middle(bay: Bay, id: string, to: THREE.Vector3) { const s = bay.shoals.get(id)!; bay.routes.get(id)!.at((heads.get(id) ?? 0) - 2.6, to); to.x = (to.x + s.x) / 2; to.y = (to.y + s.y) / 2; to.z = (to.z + s.z) / 2 }
 interface Controls { distance: number; moveTo(x: number, y: number, z: number, move: boolean): Promise<void>; dollyTo(d: number, move: boolean): Promise<void>; rotatePolarTo(a: number, move: boolean): Promise<void>; minDistance: number; maxDistance: number; setBoundary(b?: THREE.Box3): void; getTarget(v: THREE.Vector3, end?: boolean): THREE.Vector3; getPosition(v: THREE.Vector3, end?: boolean): THREE.Vector3; setLookAt(...at: [number, number, number, number, number, number, boolean]): Promise<void>; addEventListener(k: string, f: () => void): void; removeEventListener(k: string, f: () => void): void }
-/** Seconds without a hand on anything before the eye goes on by itself, and how long it stays with each. */
-const IDLE = 9, SHOT = 15, INPUTS = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart']
+/** How long the eye stays with each when it goes on by itself. */
+const SHOT = 15, INPUTS = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart']
 
 /**
  * The eye swims along. With a shoal or an app in focus it keeps at its side; in the overview, when nobody touches anything, it goes from
@@ -71,7 +73,7 @@ const IDLE = 9, SHOT = 15, INPUTS = ['pointermove', 'pointerdown', 'wheel', 'key
  */
 export function Cruise({ bay, posts }: { bay: Bay; posts: Post[] }) {
   const controls = useThree((s) => s.controls) as unknown as Controls | null, held = useRef(-1e9), shot = useRef({ n: 0, since: 0, id: undefined as string | undefined, on: false, seen: 0 }), want = useRef({ key: '', d: 18, since: 0, own: false, set: new THREE.Vector3(), aside: new THREE.Vector3() })
-  useEffect(() => { const f = () => { touched = performance.now() }; f(); for (const k of INPUTS) addEventListener(k, f, { passive: true }); return () => { for (const k of INPUTS) removeEventListener(k, f) } }, [])
+  useEffect(() => { const f = () => { hands.touched = performance.now() }; f(); for (const k of INPUTS) addEventListener(k, f, { passive: true }); return () => { for (const k of INPUTS) removeEventListener(k, f) } }, [])
   useEffect(() => { if (!controls) return; const f = () => { held.current = performance.now() }; for (const k of ['controlstart', 'control', 'controlend']) controls.addEventListener(k, f); return () => { for (const k of ['controlstart', 'control', 'controlend']) controls.removeEventListener(k, f) } }, [controls])
   useFrame((_, dt) => {
     const s = useStore.getState(), c = controls, now = performance.now()
@@ -105,7 +107,7 @@ export function Cruise({ bay, posts }: { bay: Bay; posts: Post[] }) {
         eye.set(look.x + Math.sin(to) * r, eye.y + (toEye.y - eye.y) * q, look.z + Math.cos(to) * r)
       }
     } else {
-      const o = shot.current, free = s.cruise && !s.panel && !s.filter && !s.impact && !s.past && !s.tour && !document.querySelector('.ask[open], dialog[open]') && (now - touched) / 1000 > IDLE
+      const o = shot.current, free = s.cruise && !s.panel && !s.filter && !s.impact && !s.past && !s.tour && !document.querySelector('.ask[open], dialog[open]') && idle(now)
       if (!free) { if (o.on) c.minDistance = 4; o.on = false; return }
       const ids = [...bay.shoals].filter(([, x]) => x.roams && !x.held).map(([id]) => id), event = useSky.getState().event
       if (!ids.length) return
@@ -143,17 +145,14 @@ export function Walls({ bay }: { bay: Bay }) {
   useEffect(() => { far.current.front = bay.tank.front - 3 }, [bay])
   useFrame((_, dt) => {
     const c = controls, s = useStore.getState(), f = far.current, following = !!s.focus.boardId && !!bay.shoals.get(s.focus.boardId)?.roams, back = following ? bay.tank.back : CITY
-    if (!c || s.phase === 'intro' || voyage.p < 1 || s.moving) { f.set = 0; return }
-    // The round that the eye makes by itself keeps clear on its own.
-    if (!following && (performance.now() - touched) / 1000 > IDLE) { f.set = 0; return }
+    // In the overview one swims freely, see `Look`.
+    if (!c || !s.focus.boardId || s.phase === 'intro' || voyage.p < 1 || s.moving) { f.set = 0; return }
     c.getTarget(look); if (within(bay, look, back)) void c.moveTo(look.x, look.y, look.z, false)
     c.getPosition(eye); c.getTarget(look)
-    // On a narrow screen all of the tank is only seen from outside: as far as the overview itself goes, one may go.
-    if (!f.set && !s.focus.boardId) f.front = Math.max(f.front, eye.z)
     const d = eye.distanceTo(look), tilt = Math.acos(THREE.MathUtils.clamp((eye.y - look.y) / Math.max(1e-3, d), -1, 1))
     // Another distance than the one it was given here: somebody has zoomed.
     if (Math.abs(d - f.set) > 0.02) f.wish = d
-    // A followed shoal goes through the grotto, and rock dissolves before it.
+    // Wood and stone dissolve before a shoal that is followed.
     toEye.subVectors(eye, look).multiplyScalar(f.wish / Math.max(1e-3, d)).add(look); inWater(bay, following ? [] : solid, look, toEye, back + 3, f.front)
     const room = Math.max(1, toEye.distanceTo(look)), over = eye.y - bottom(eye.x, eye.z, bay.wreck) < SAND || Math.abs(eye.x) > bay.tank.x - 1.5 || eye.z < back + 2.5 || eye.z > f.front + 0.5, to = over && room < d ? room : d + (room - d) * ease(7, dt)
     if (Math.abs(to - d) > 0.01) { c.minDistance = Math.min(c.minDistance, to); void c.dollyTo(to, false) }
