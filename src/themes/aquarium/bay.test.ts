@@ -102,3 +102,15 @@ it('leads every shoal down into the streets, between towers that are taller', ()
   const bay = layoutBay(view.boards, true, 1.2), { posts } = buildCity(bay), at = new Vector3(), half = bay.half.x
   for (const [id, route] of bay.routes) { let among = 0; for (let s = 0; s < route.length; s += 0.5) { route.at(s, at); if (posts.filter((p) => p.top > at.y + 1 && Math.hypot(p.x - at.x, p.z - at.z) < 6).length > 1) among++ } expect(among * 0.5, id).toBeGreaterThan(half * 1.6) }
 })
+it('leads every shoal through all of the water, not only the middle, where the sights are', () => {
+  const bay = layoutBay(view.boards, true, 1.5), at = new Vector3(), { half, high } = bay
+  for (const [id, route] of bay.routes) {
+    let n = 0, left = 0, right = 0, up = 0; for (let s = 0; s < route.length; s += 1) { route.at(s, at); n++; left += Number(at.x < -half.x / 3); right += Number(at.x > half.x / 3); up += Number(at.y > high * 0.6) }
+    for (const part of [left, right, up]) expect(part / n, id).toBeGreaterThan(0.15)
+  }
+})
+it('puts large groups beside the wreck, not before it', () => {
+  const group = view.boards.find((b) => b.kind === 'group' && !b.inside && b.tiles.some((t) => t.body.status !== 'dormant'))!, tiles = Array.from({ length: 25 }, () => group.tiles[0])
+  const bay = layoutBay([{ ...group, id: 'a', tiles }, { ...group, id: 'b', tiles: tiles.slice(0, 17) }], true, 1.5)
+  for (const id of ['a', 'b']) expect(bay.shoals.get(id)!.x).toBeGreaterThan(10)
+})

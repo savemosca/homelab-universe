@@ -11,6 +11,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ### Changed
 
 - The aquarium is wider and deeper, with streets in the city through which the shoals swim, and a grotto with one mouth.
+- With many apps the aquarium is no longer crowded in the middle: shoals use all of the water, up to the surface, and their animals spread in it. The shoal that you choose gathers.
 
 ### Fixed
 
