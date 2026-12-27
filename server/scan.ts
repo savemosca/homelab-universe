@@ -36,6 +36,8 @@ type Report = { Results?: { Vulnerabilities?: { VulnerabilityID: string; PkgName
 export function worst(report: Report, known: Set<string>) {
   const holes = new Map<string, Hole>()
   for (const v of report.Results?.flatMap(r => r.Vulnerabilities ?? []) ?? []) {
+    // A container runs on the kernel of its node: these are only text to compile against.
+    if (/^linux-(?:libc-dev|headers)/.test(v.PkgName)) continue
     const exploited = known.has(v.VulnerabilityID)
     if (!exploited && !(v.Severity === 'CRITICAL' && v.FixedVersion)) continue
     // One library is often in an image many times.

@@ -99,7 +99,7 @@ kubernetes: { findings: homelab-universe/homelab-universe-findings }
 renovate: { repo: owner/repository, secret: secret/github/renovate-reader }
 ```
 
-Only two kinds are kept: holes on the CISA list of those that attackers use, and critical ones with a fix. The map marks the first everywhere, the second only on apps open to the internet.
+Kernel headers are left out, as a container runs on the kernel of its node. Of the rest, only two kinds are kept: holes on the CISA list of those that attackers use, and critical ones with a fix. The map marks the first everywhere, the second only on apps open to the internet.
 The server needs to `get` that one ConfigMap.
 
 `renovate` reads the dashboard issue every 15 minutes with a fine-grained token (`token` in the secret, or a file in `credentialsDir`) that has only **Issues: read** on that repository.

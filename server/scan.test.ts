@@ -15,6 +15,7 @@ it('keeps holes that attackers use, and critical ones with a fix', () => {
   const v = (VulnerabilityID: string, Severity: string, FixedVersion?: string) => ({ VulnerabilityID, PkgName: 'p', InstalledVersion: '1', Severity, FixedVersion })
   const r = worst({ Results: [{ Vulnerabilities: [v('CVE-1', 'CRITICAL', '2'), v('CVE-2', 'CRITICAL'), v('CVE-3', 'HIGH', '2'), v('CVE-4', 'LOW')] }, { Vulnerabilities: [v('CVE-1', 'CRITICAL', '2')] }, {}] }, new Set(['CVE-4']))
   expect([r.exploited, r.critical, r.holes.map(h => h.id)]).toEqual([1, 1, ['CVE-4', 'CVE-1']])
+  expect(worst({ Results: [{ Vulnerabilities: [{ ...v('CVE-4', 'CRITICAL', '2'), PkgName: 'linux-libc-dev' }] }] }, new Set(['CVE-4'])).holes).toEqual([])
   expect(counts({ at: '', images: { a: r }, failed: ['b'] })).toContain('homelab_images_vulnerable{kind="exploited"} 1\n')
 })
 it('reads the dashboard of Renovate', () => {
