@@ -1,6 +1,6 @@
 import * as THREE from 'three'
-import type { Body } from '../../shared/universe.ts'
-import { ControlRoom, css, MIDDLE, paint, Shape } from './controlroom.ts'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { ControlRoom, css, MIDDLE, paint, Shape, type Shown } from './controlroom.ts'
 import { Mirror } from './mirror.ts'
 import type { Head } from './table.ts'
 
@@ -15,10 +15,12 @@ const box = (() => {
   return g
 })()
 /** Metres for a pixel of a key, whose sizes on the page are in ui.css. */
-const KEY = 0.00105
+const KEY = 0.00132
 const WIDE = 108, HIGH = 56, STEP = 116, SLOTS = 7
 /** How far a key stands out, and how much of that is left under a finger. */
 const OUT = 0.022, DOWN = 0.007
+/** How high the glass is that the map comes from. */
+const GLASS = -0.76
 
 /**
  * A city goes on past the machine one looks at, and would bury the desk. So it ends at the edges of the plate, as a model
@@ -27,7 +29,30 @@ const OUT = 0.022, DOWN = 0.007
 export const cut = { city: false, edges: [] as THREE.Plane[] }
 export const cutAway = (p: THREE.Vector3) => cut.edges.some((e) => e.distanceToPoint(p) < 0)
 /** At the sides, in front and behind, in metres from the seat. */
-const EDGES = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0.62), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.62), new THREE.Plane(new THREE.Vector3(0, 0, -1), -0.92), new THREE.Plane(new THREE.Vector3(0, 0, 1), 1.8)]
+const EDGES = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0.74), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.74), new THREE.Plane(new THREE.Vector3(0, 0, -1), -1), new THREE.Plane(new THREE.Vector3(0, 0, 1), 2.26)]
+
+/** The rim of the table slopes to whoever stands at it, all the way round: from here to there, and how high at each. */
+const RIM = { from: 0.66, to: 0.99, up: -0.495, down: -0.66 }
+const SLOPE = Math.atan2(RIM.up - RIM.down, RIM.to - RIM.from), LEAN = SLOPE - Math.PI / 2
+/** Where the keys are on it, from the middle of the table. */
+const REACH = 0.83
+/** A place on the rim, `turn` round from the viewer, and `out` of it. */
+const onRim = (turn: number, r: number, out = 0): [number, number, number] => {
+  const far = r + Math.sin(SLOPE) * out, y = RIM.up - (r - RIM.from) * Math.tan(SLOPE) + Math.cos(SLOPE) * out
+  return [Math.sin(turn) * far, y, MIDDLE + Math.cos(turn) * far]
+}
+/** A key bent to the curve of the rim. */
+const bent = (() => {
+  const g = new THREE.BoxGeometry(WIDE * KEY, HIGH * KEY, 1, 8, 1, 1), at = g.attributes.position, shade: number[] = []
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), y = at.getY(i), r = REACH / Math.cos(SLOPE)
+    at.setXY(i, x * (1 - y / r), y + (x * x) / (2 * r))
+    const n = g.attributes.normal
+    shade.push(...Array<number>(3).fill(n.getZ(i) > 0.5 ? 1.15 : n.getY(i) > 0.5 ? 0.9 : 0.45))
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(shade, 3))
+  return g
+})()
 
 interface Key { cap: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; label: Mirror; out: number }
 
@@ -36,40 +61,35 @@ export class Console {
   readonly keys: Key[] = []
   private deck = new THREE.Group()
   private lamp: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
-  private body: THREE.MeshBasicMaterial
   private glow: THREE.MeshBasicMaterial
   private beam: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>
-  private ring: THREE.Mesh<THREE.TorusGeometry, THREE.MeshBasicMaterial>
+  private ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private searched = 0
   private clipped = new Set<THREE.Material>()
 
   constructor() {
     const { group, deck } = this, ground = new THREE.Color(css('--bg', '#05070d')), accent = new THREE.Color(css('--accent', '#ffffff'))
-    this.body = new THREE.MeshBasicMaterial({ color: paint().wall, vertexColors: true, toneMapped: false, fog: false })
     this.glow = new THREE.MeshBasicMaterial({ color: accent, toneMapped: false, fog: false })
-    const part = (into: THREE.Object3D, material: THREE.MeshBasicMaterial, size: [number, number, number], at: [number, number, number]) => {
-      const m = new THREE.Mesh(box, material)
-      m.scale.set(...size); m.position.set(...at); into.add(m)
-      return m
-    }
-    const wide = SLOTS * STEP * KEY + 0.05
-    this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.005, 6, 48).rotateX(Math.PI / 2), this.glow)
-    this.ring.position.set(0, -0.774, -1.35)
-    const cone = new THREE.CylinderGeometry(0.52, 0.3, 0.34, 40, 1, true)
+    // Two lines of light: where the map comes from, and along the rim.
+    const lines = [new THREE.TorusGeometry(0.3, 0.005, 6, 48).rotateX(Math.PI / 2).translate(0, GLASS + 0.004, 0), new THREE.TorusGeometry(RIM.from - 0.012, 0.005, 6, 80).rotateX(Math.PI / 2).translate(0, RIM.up + 0.002, 0)]
+    this.ring = new THREE.Mesh(mergeGeometries(lines), this.glow)
+    this.ring.position.z = MIDDLE
+    for (const l of lines) l.dispose()
+    const cone = new THREE.CylinderGeometry(0.6, 0.3, 0.32, 40, 1, true)
     cone.setAttribute('color', new THREE.Float32BufferAttribute(Array.from(cone.attributes.position.array).flatMap((_, i, all) => (i % 3 === 1 ? Array<number>(3).fill(all[i] < 0 ? 1 : 0) : [])), 3))
     this.beam = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: accent, vertexColors: true, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }))
-    this.beam.position.set(0, -0.605, -1.35)
-    // The desk with the keys leans to the viewer.
-    deck.position.set(0, -0.6, -0.78); deck.rotation.x = -0.9
-    part(deck, this.body, [wide, 0.13, 0.05], [0, 0, -0.025])
-    part(deck, this.glow, [wide, 0.002, 0.003], [0, 0.062, 0.001])
+    this.beam.position.set(0, GLASS + 0.165, MIDDLE)
     for (let i = 0; i < SLOTS; i++) {
-      const cap = part(deck, new THREE.MeshBasicMaterial({ color: ground.clone().lerp(new THREE.Color('#8f8370'), 0.2), vertexColors: true, toneMapped: false, fog: false }), [WIDE * KEY, HIGH * KEY, 1], [(i - (SLOTS - 1) / 2) * STEP * KEY, -0.008, 0]) as Key['cap']
+      const holder = new THREE.Group(), turn = ((i - (SLOTS - 1) / 2) * STEP * KEY) / REACH
+      holder.position.set(...onRim(turn, REACH, 0.003)); holder.rotation.set(LEAN, turn, 0, 'YXZ')
+      const cap: Key['cap'] = new THREE.Mesh(bent, new THREE.MeshBasicMaterial({ color: ground.clone().lerp(new THREE.Color('#8f8370'), 0.38), vertexColors: true, toneMapped: false, fog: false }))
       const label = new Mirror(100)
-      deck.add(label.mesh)
+      holder.add(cap, label.mesh); deck.add(holder)
       this.keys.push({ cap, label, out: OUT })
     }
-    this.lamp = part(deck, new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), [WIDE * KEY, 0.009, 0.008], [this.keys[0].cap.position.x, 0.043, 0.002]) as typeof this.lamp
+    this.lamp = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }))
+    this.lamp.scale.set(WIDE * KEY * 0.8, 0.009, 0.01); this.lamp.position.set(0, HIGH * KEY * 0.5 + 0.012, 0.003)
+    deck.children[0].add(this.lamp)
     group.add(deck, this.ring, this.beam)
   }
 
@@ -81,25 +101,40 @@ export class Console {
     if (this.table && Math.abs(down - this.down) < 0.02) return
     this.down = down
     this.clear()
-    const { wall, dark, stripe, accent, white } = paint(), s = new Shape(), tall = down - 0.85
-    // The table: a round top with a rim, on a foot like the stem of a glass.
-    s.add(new THREE.CylinderGeometry(0.76, 0.76, 0.03, 48, 1), white, [0, -0.795, MIDDLE])
-    // Glass in the colour of the theme, as names are written to be read on that.
-    s.add(new THREE.CircleGeometry(0.6, 48).rotateX(-Math.PI / 2), new THREE.Color(css('--bg', '#05070d')), [0, -0.778, MIDDLE])
-    s.add(new THREE.CylinderGeometry(0.76, 0.6, 0.11, 48, 1, true), dark, [0, -0.865, MIDDLE])
-    s.add(new THREE.TorusGeometry(0.76, 0.012, 6, 64).rotateX(Math.PI / 2), stripe, [0, -0.8, MIDDLE])
-    s.add(new THREE.LatheGeometry([[0.62, 1], [0.3, 0.86], [0.2, 0.6], [0.2, 0.3], [0.32, 0.08], [0.55, 0.02], [0.55, 0]].map(([r, y]) => new THREE.Vector2(r, y * tall)).reverse(), 40), dark, [0, -down, MIDDLE])
-    // Dials and switches along its rim, either side of the keys.
-    for (const hand of [-1, 1]) for (let i = 0; i < 5; i++) {
-      const a = hand * (0.72 + i * 0.19), at: [number, number, number] = [Math.sin(a) * 0.67, -0.765, MIDDLE + Math.cos(a) * 0.67]
-      if (i % 2) s.box([0.035, 0.03, 0.06], stripe, at, a, 0.25)
-      else { s.add(new THREE.CylinderGeometry(0.03, 0.036, 0.035, 16), dark, at); s.box([0.006, 0.006, 0.03], wall, [at[0], at[1] + 0.02, at[2]], a + i) }
+    const { wall, dark, stripe, accent, white, wood } = paint(), s = new Shape(), black = dark.clone().multiplyScalar(0.45)
+    const turned = (points: [number, number][], color: THREE.Color, from = 0, round = Math.PI * 2) => s.add(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 96, from, round), color, [0, 0, MIDDLE])
+    // The table, from its foot to the glass sunk in the middle. That has the colour of the theme, as names are written to be read on it.
+    turned([[0.66, -down], [0.66, 0.03 - down], [0.34, 0.12 - down], [0.27, 0.3 - down], [0.3, -0.98], [0.66, -0.84], [0.98, -0.75]], dark)
+    turned([[0.98, -0.75], [1.02, -0.73], [1.03, -0.695], [1.015, -0.665], [RIM.to, RIM.down]], stripe)
+    turned([[RIM.to, RIM.down], [RIM.from, RIM.up]], white)
+    turned([[RIM.from, RIM.up], [0.64, -0.5], [0.625, GLASS]], dark)
+    s.add(new THREE.CircleGeometry(0.625, 64).rotateX(-Math.PI / 2), new THREE.Color(css('--bg', '#05070d')), [0, GLASS, MIDDLE])
+    const strip = (from: number, to: number, a: number, b: number, color: THREE.Color, out = 0.0015) => turned([[b, onRim(0, b, out)[1]], [a, onRim(0, a, out)[1]]], color, from, to - from)
+    strip(-0.73, 0.73, RIM.from + 0.03, RIM.to - 0.03, black)
+    // Instruments all the way round, on both hands of the keys.
+    const put = (g: THREE.BufferGeometry, color: THREE.Color, turn: number, r: number, out: number) => s.add(g, color, onRim(turn, r, out), turn, LEAN)
+    const post = (r: number, r2: number, h: number) => new THREE.CylinderGeometry(r, r2, h, 24).rotateX(Math.PI / 2)
+    for (let i = 0; i < 18; i++) {
+      const t = 0.87 + i * ((Math.PI * 2 - 1.74) / 17), kind = Math.min(i, 17 - i) % 5
+      strip(t - 0.125, t + 0.125, RIM.from + 0.03, RIM.to - 0.03, kind % 2 ? wall : black)
+      if (kind === 0) {
+        // A dial, with its scale.
+        put(post(0.052, 0.06, 0.04), white, t, 0.83, 0.02); put(new THREE.PlaneGeometry(0.008, 0.045).translate(0, 0.022, 0).rotateZ(i * 0.9), stripe, t, 0.83, 0.0415)
+        for (let k = 0; k < 11; k++) put(new THREE.PlaneGeometry(0.004, 0.014).translate(0, 0.08, 0).rotateZ((k - 5) * 0.48), white, t, 0.83, 0.003)
+      } else if (kind === 1) for (let k = 0; k < 12; k++) put(new THREE.BoxGeometry(0.036, 0.036, 0.016), k === 4 ? stripe : k % 5 === 2 ? wood : k % 2 ? dark : white, t + ((k % 4) - 1.5) * 0.056, 0.76 + Math.floor(k / 4) * 0.065, 0.008)
+      else if (kind === 2) {
+        // A round gauge under glass.
+        put(post(0.085, 0.095, 0.03), stripe, t, 0.83, 0.015); put(new THREE.CircleGeometry(0.074, 28), white, t, 0.83, 0.031)
+        for (let k = 0; k < 9; k++) put(new THREE.PlaneGeometry(0.004, 0.014).translate(0, 0.06, 0).rotateZ((k - 4) * 0.3), black, t, 0.83, 0.032)
+        put(new THREE.PlaneGeometry(0.005, 0.058).translate(0, 0.022, 0).rotateZ(0.5), black, t, 0.83, 0.033)
+      } else if (kind === 3) for (const x of [-1, 0, 1]) { put(new THREE.PlaneGeometry(0.01, 0.18), black, t + x * 0.062, 0.83, 0.003); put(new THREE.BoxGeometry(0.034, 0.024, 0.03), x ? white : stripe, t + x * 0.062, 0.8 + x * 0.035, 0.016) }
+      else for (const x of [-1, 1]) for (const r of [0.77, 0.89]) { put(new THREE.BoxGeometry(0.055, 0.07, 0.008), black, t + x * 0.045, r, 0.004); s.add(new THREE.BoxGeometry(0.036, 0.05, 0.022), x === 1 && r > 0.8 ? stripe : white, onRim(t + x * 0.045, r, 0.012), t + x * 0.045, LEAN + 0.2) }
     }
     if (walls) {
       // The screen at the left stands on a pole.
       const a = (40 * Math.PI) / 180
-      s.add(new THREE.CylinderGeometry(0.022, 0.022, down - 0.1, 10), dark, [-Math.sin(a) * 1.3, (-down - 0.1) / 2, -Math.cos(a) * 1.3])
-      s.add(new THREE.CylinderGeometry(0.16, 0.2, 0.03, 20), dark, [-Math.sin(a) * 1.3, -down + 0.015, -Math.cos(a) * 1.3])
+      s.add(new THREE.CylinderGeometry(0.022, 0.022, down - 0.1, 10), dark, [-Math.sin(a) * 1.5, (-down - 0.1) / 2, -Math.cos(a) * 1.5])
+      s.add(new THREE.CylinderGeometry(0.16, 0.2, 0.03, 20), dark, [-Math.sin(a) * 1.5, -down + 0.015, -Math.cos(a) * 1.5])
       this.group.add((this.room = new ControlRoom(down)).group)
     }
     this.table = new THREE.Mesh(s.build(accent), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }))
@@ -115,8 +150,8 @@ export class Console {
   }
 
   /** `held` is what a finger is on. While somebody writes, the keyboard lies where the keys are. */
-  update(dt: number, held: Mirror | undefined, writing: boolean, bodies: ReadonlyMap<string, Body>, live: boolean) {
-    this.room?.update(dt, bodies, live)
+  update(dt: number, held: Mirror | undefined, writing: boolean, shown: Shown) {
+    this.room?.update(dt, shown)
     const at = performance.now()
     if (at - this.searched > 150) {
       this.searched = at
@@ -129,7 +164,7 @@ export class Console {
       const { cap, label } = key, goal = !i || !label.el ? 0.004 : label === held ? DOWN : OUT
       key.out += (goal - key.out) * Math.min(1, dt * 30)
       cap.scale.z = key.out; cap.position.z = key.out / 2
-      label.mesh.position.set(cap.position.x, cap.position.y, key.out + 0.0005)
+      label.mesh.position.z = key.out + 0.0005
       label.mesh.scale.set(Math.max(1, label.width) * KEY, Math.max(1, label.height) * KEY, 1)
     })
   }
@@ -162,7 +197,7 @@ export class Console {
     this.mend()
     this.clear()
     for (const { cap, label } of this.keys) { cap.material.dispose(); label.dispose() }
-    this.lamp.material.dispose(); this.body.dispose(); this.glow.dispose()
+    this.lamp.material.dispose(); this.glow.dispose()
     this.ring.geometry.dispose(); this.beam.geometry.dispose(); this.beam.material.dispose()
     this.group.removeFromParent()
   }

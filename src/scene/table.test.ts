@@ -34,7 +34,7 @@ describe('the map on a table', () => {
       const frame = { target: V(0, 0, 0), points, tilt: 1, ground }, open = setTable(head, frame), over = setTable(head, frame, true)
       expect(over.size).toBeGreaterThan(open.size)
       expect(over.at.y).toBeGreaterThan(open.at.y)
-      expect(over.at.y - 0.55 * (ground ? 0.68 : 0.8)).toBeGreaterThan(head.at.y - 0.78)
+      expect(over.at.y - 0.55 * (ground ? 0.8 : 0.9)).toBeGreaterThan(head.at.y - 0.78)
     }
   })
   it('leans to the viewer: its far side is higher', () => {

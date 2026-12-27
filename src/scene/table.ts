@@ -25,8 +25,8 @@ export function setTable(head: Head, { target, points, tilt, ground, centre }: {
   const middle = target.clone()
   if (centre) middle.add(box.getCenter(v).setY(0))
   // Over a console it is smaller and higher, clear of the plate.
-  const size = Math.max(0.01, extent.x / (ground ? 1.7 : 1.5), ground ? extent.z / 1.2 : extent.y / 1.1) / (!console ? 1 : ground ? 0.68 : 0.8)
-  const far = 1.35, below = Math.min(ground ? 0.45 : far * Math.sin(Math.min(tilt, 0.5)), !console ? 1 : ground ? 0.34 : 0.3)
+  const size = Math.max(0.01, extent.x / (ground ? 1.7 : 1.5), ground ? extent.z / 1.2 : extent.y / 1.1) / (!console ? 1 : ground ? 0.8 : 0.9)
+  const far = console ? 1.6 : 1.35, below = Math.min(ground ? 0.45 : far * Math.sin(Math.min(tilt, 0.5)), !console ? 1 : ground ? 0.3 : 0.26)
   return { target: middle, at: from(head, 0, -below, -far), turn: -head.yaw, tip: new THREE.Quaternion().setFromAxisAngle(from({ at: new THREE.Vector3(), yaw: head.yaw }, 1, 0, 0), ground ? LEAN : 0), size }
 }
 

@@ -1,6 +1,7 @@
 import { useFrame, useThree, type RootState } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
+import { time } from '../../shared/rules/clock.ts'
 import { stage, takeOff, useHeadset } from '../core/headset.ts'
 import { reducedMotion, useStore } from '../core/store.ts'
 import { Case, Console, cutAway } from './console.ts'
@@ -468,8 +469,8 @@ class Worn {
     this.eye.matrixWorld.decompose(camera.position, camera.quaternion, aside)
     camera.projectionMatrix.copy(this.eye.projectionMatrix); camera.projectionMatrixInverse.copy(this.eye.projectionMatrixInverse)
     camera.updateMatrixWorld(true)
-    const { bodies, connection, past, impact } = useStore.getState()
-    this.console?.update(dt, this.active?.press?.mirror, !!this.sheets.find((s) => s.find === KEYS)?.mirror.mesh.visible, bodies, connection === 'open' && !past && !impact)
+    const { bodies, connection, past, impact, universe } = useStore.getState()
+    this.console?.update(dt, this.active?.press?.mirror, !!this.sheets.find((s) => s.find === KEYS)?.mirror.mesh.visible, { bodies, title: universe?.title ?? '', live: connection === 'open' && !past && !impact, at: time() })
     this.look()
     if (!this.active?.body.visible || !this.hands.has(this.active.source)) this.active = [...this.hands.values()].find((h) => h.body.visible)
     if (this.active && !this.active.press?.mirror) this.aim(this.active)
