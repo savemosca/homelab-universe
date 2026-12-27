@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import desks from './desk.json'
 import { Boot } from '../../core/boot.ts'
-import { attention, plural } from '../../core/format.ts'
+import { attention, plural } from '../../../shared/rules/format.ts'
 import { reducedMotion, useStore } from '../../core/store.ts'
 import './intro.css'
 

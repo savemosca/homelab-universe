@@ -1,5 +1,5 @@
 import { time } from './clock.ts'
-import type { Body, Universe } from '../../shared/universe.ts'
+import type { Body, Universe } from '../universe.ts'
 
 /** Work that was seen to happen between two readings: a scheduled job that finished, or a sudden burst of CPU. */
 export type Pulse = 'job' | 'burst'

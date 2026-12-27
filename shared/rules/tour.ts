@@ -1,5 +1,5 @@
-import type { Universe } from '../../shared/universe.ts'
-import type { Body } from '../../shared/universe.ts'
+import type { Universe } from '../universe.ts'
+import type { Body } from '../universe.ts'
 import type { Arrangement, Board, Purpose } from './arrange.ts'
 import { ago, bytes, cores, needsAttention, plural } from './format.ts'
 import { isControlPlane } from './impact.ts'

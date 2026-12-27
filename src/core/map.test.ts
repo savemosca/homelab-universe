@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Body, Link, Moon, Universe } from '../../shared/universe.ts'
-import { arrange } from './arrange.ts'
-import { impactOf, resilience } from './impact.ts'
+import { arrange } from '../../shared/rules/arrange.ts'
+import { impactOf, resilience } from '../../shared/rules/impact.ts'
 import { groundAspect, layoutBoards, ROAD, Settled, streets, treemap, type Rect } from './layout.ts'
 import { layoutSpace, TILT } from './space.ts'
 

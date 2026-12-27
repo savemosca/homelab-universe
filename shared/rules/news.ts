@@ -1,4 +1,4 @@
-import type { Universe } from '../../shared/universe.ts'
+import type { Universe } from '../universe.ts'
 import { plural } from './format.ts'
 
 export type SkyKind = 'comet' | 'nova' | 'alignment' | 'probe' | 'shower' | 'note' | 'ward' | 'cargo'

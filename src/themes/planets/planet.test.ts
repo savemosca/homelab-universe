@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import * as THREE from 'three'
-import type { Board } from '../../core/arrange.ts'
+import type { Board } from '../../../shared/rules/arrange.ts'
 import { buildPlanet, type Land } from './planet.ts'
 import { grid } from './territory.ts'
 import { afloat, airborne, worlds, worldsFor } from './worlds.ts'

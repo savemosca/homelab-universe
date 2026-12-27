@@ -1,4 +1,4 @@
-import type { Body } from '../../shared/universe.ts'
+import type { Body } from '../universe.ts'
 
 /** The apps that hold a share of a GPU on a node, and how many. */
 export const sharesOn = (bodies: Iterable<Body>, nodeId: string) =>

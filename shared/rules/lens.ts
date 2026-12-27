@@ -1,4 +1,4 @@
-import type { Body, Universe } from '../../shared/universe.ts'
+import type { Body, Universe } from '../universe.ts'
 import { resilience } from './impact.ts'
 
 /** The questions by which the homelab can be coloured. Each puts every body in one group. */

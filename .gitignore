@@ -5,3 +5,6 @@ dist
 .DS_Store
 config/universe.local.yaml
 *.kubeconfig
+*.tsbuildinfo
+config/universe.yaml
+secrets/

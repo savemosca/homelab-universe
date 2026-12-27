@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { Body, Universe } from '../../shared/universe.ts'
+import type { Body, Universe } from '../universe.ts'
 import { beats, working } from './pulse.ts'
 
 const app = (extra: Partial<Body>): Body => ({ id: 'a', name: 'a', systemId: 's', kind: 'app', status: 'healthy', restarts: 0, moons: [], volumes: [], schedules: [], facts: [], ...extra })

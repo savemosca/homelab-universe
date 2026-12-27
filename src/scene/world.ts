@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { hash } from '../core/random.ts'
+import { hash } from '../../shared/rules/random.ts'
 
 /** Height of the water; the ground of every island is just below zero. */
 export const SEA = -1.7

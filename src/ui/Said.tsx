@@ -1,6 +1,6 @@
 import { Fragment, memo, useMemo, type ReactNode } from 'react'
 import type { Body } from '../../shared/universe.ts'
-import type { Finder } from '../core/names.ts'
+import type { Finder } from '../../shared/rules/names.ts'
 import { useStore } from '../core/store.ts'
 
 const Name = ({ body, children }: { body: Body; children: ReactNode }) => <button className="named" onClick={() => useStore.getState().visit(body.id)} title={`Show ${body.name}`}>{children}</button>

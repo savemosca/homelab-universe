@@ -1,4 +1,4 @@
-import type { Body, Universe } from '../../shared/universe.ts'
+import type { Body, Universe } from '../universe.ts'
 import { bytes, plural } from './format.ts'
 import { isControlPlane, type Impact } from './impact.ts'
 import { huddled } from './todo.ts'

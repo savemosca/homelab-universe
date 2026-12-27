@@ -1,12 +1,12 @@
 import { create } from 'zustand'
-import type { SkyEvent, SkyKind } from './news.ts'
+import type { SkyEvent, SkyKind } from '../../shared/rules/news.ts'
 
 /**
  * Rare things in the sky, and visitors of a planet: `ward` is attacks turned away, `cargo` a new version.
  * Most say something about the homelab;
  * a probe, a flare and shooting stars are only there for those who stay a while.
  */
-export * from './news.ts'
+export * from '../../shared/rules/news.ts'
 
 /** How long each is seen, in seconds. */
 export const lasts: Record<SkyKind, number> = { comet: 20, nova: 16, alignment: 9, probe: 46, shower: 14, note: 8, ward: 9, cargo: 13 }

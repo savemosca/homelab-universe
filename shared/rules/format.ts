@@ -1,5 +1,5 @@
 import { time } from './clock.ts'
-import type { Volume, Body, Status, System, Traffic } from '../../shared/universe.ts'
+import type { Volume, Body, Status, System, Traffic } from '../universe.ts'
 
 export function bytes(n: number | undefined): string {
   if (n === undefined) return 'n/a'

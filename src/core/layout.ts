@@ -1,5 +1,5 @@
 import { detail } from './detail.ts'
-import type { Arrangement, Board } from './arrange.ts'
+import type { Arrangement, Board } from '../../shared/rules/arrange.ts'
 
 /** Centre and size on the table; x to the right, z towards the viewer. */
 export interface Rect { x: number; z: number; w: number; d: number }

@@ -1,6 +1,6 @@
-import { time } from '../../core/clock.ts'
-import type { Tile } from '../../core/arrange.ts'
-import { hash } from '../../core/random.ts'
+import { time } from './clock.ts'
+import type { Tile } from './arrange.ts'
+import { hash } from './random.ts'
 
 export type Landmark = 'lighthouse' | 'database' | 'silo' | 'windmill' | 'crane' | 'twins'
 export interface Sight { kind: Landmark; size: number }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Board } from './arrange.ts'
+import type { Board } from '../../shared/rules/arrange.ts'
 import { detail } from './detail.ts'
 import { spaceRoom } from './layout.ts'
 import { layoutSpace, TILT, whereAt } from './space.ts'

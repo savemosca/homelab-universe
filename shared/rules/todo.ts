@@ -1,4 +1,4 @@
-import type { Body, Universe } from '../../shared/universe.ts'
+import type { Body, Universe } from '../universe.ts'
 import { time } from './clock.ts'
 import { faultsOf } from './cause.ts'
 import { ago, bytes, daysLeft, expiring, fullness, holed, percent, plural, statusLabel } from './format.ts'

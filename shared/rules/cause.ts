@@ -1,4 +1,4 @@
-import type { Body, Universe } from '../../shared/universe.ts'
+import type { Body, Universe } from '../universe.ts'
 import { needsAttention } from './format.ts'
 
 /** A fault, and what is in trouble most likely because of it. */

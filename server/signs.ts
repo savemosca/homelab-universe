@@ -1,12 +1,12 @@
 /** The map as whoever answers has to know it: how it works, what each sign means, and what lights each of them up now. */
 import type { Body, Universe } from '../shared/universe.ts'
-import { bytes, daysLeft, expiring, fullness, holed, percent, plural, restartedToday } from '../src/core/format.ts'
-import { sharesOn } from '../src/core/gpu.ts'
-import { group, lenses, type LensId } from '../src/core/lens.ts'
-import { birthdays, news, showerOn } from '../src/core/news.ts'
-import { beats, flowing, working } from '../src/core/pulse.ts'
-import { toursOf } from '../src/core/tour.ts'
-import { landmarksOf } from '../src/themes/planets/landmarks.ts'
+import { bytes, daysLeft, expiring, fullness, holed, percent, plural, restartedToday } from '../shared/rules/format.ts'
+import { sharesOn } from '../shared/rules/gpu.ts'
+import { group, lenses, type LensId } from '../shared/rules/lens.ts'
+import { birthdays, news, showerOn } from '../shared/rules/news.ts'
+import { beats, flowing, working } from '../shared/rules/pulse.ts'
+import { toursOf } from '../shared/rules/tour.ts'
+import { landmarksOf } from '../shared/rules/landmarks.ts'
 import * as legends from '../src/themes/legends.ts'
 
 const signsOf = (voice?: string) => ({ 'night-desk': legends.island, blueprint: legends.drawing } as Record<string, typeof legends.planets>)[voice ?? ''] ?? legends.planets

@@ -6,3 +6,9 @@ dist
 *.kubeconfig
 config/universe.local.yaml
 docs
+*.tsbuildinfo
+config/universe.yaml
+secrets
+**/*.test.ts
+.github
+examples

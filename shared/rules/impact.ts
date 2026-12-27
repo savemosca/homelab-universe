@@ -1,4 +1,4 @@
-import type { Body, Status, Universe } from '../../shared/universe.ts'
+import type { Body, Status, Universe } from '../universe.ts'
 import { bytes, plural } from './format.ts'
 
 /**

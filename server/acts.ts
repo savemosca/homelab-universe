@@ -1,7 +1,7 @@
 import type { Act } from '../shared/ask.ts'
 import type { Body, Universe } from '../shared/universe.ts'
-import { lenses } from '../src/core/lens.ts'
-import { toursOf } from '../src/core/tour.ts'
+import { lenses } from '../shared/rules/lens.ts'
+import { toursOf } from '../shared/rules/tour.ts'
 import { named } from './brief.ts'
 
 /** Words that ask for something to be done. Without one of them an answer cannot move the map, whatever the model writes. */

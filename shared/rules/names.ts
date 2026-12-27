@@ -1,4 +1,4 @@
-import type { Body } from '../../shared/universe.ts'
+import type { Body } from '../universe.ts'
 
 const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** Finds the names of bodies in a text, as they are written on the map. Names of a letter or two, or of plain small words, would light up at random. */

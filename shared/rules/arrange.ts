@@ -1,4 +1,4 @@
-import type { Body, Moon, Universe } from '../../shared/universe.ts'
+import type { Body, Moon, Universe } from '../universe.ts'
 import { plural } from './format.ts'
 import { isControlPlane, type Impact } from './impact.ts'
 import { group as sort, type LensId } from './lens.ts'

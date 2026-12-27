@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import type { Body, Universe } from '../../shared/universe.ts'
+import type { Body, Universe } from '../universe.ts'
 import type { Arrangement } from './arrange.ts'
 import { stopsOf, toursOf } from './tour.ts'
 

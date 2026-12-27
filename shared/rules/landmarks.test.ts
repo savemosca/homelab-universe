@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import type { Tile } from '../../core/arrange.ts'
-import type { Body } from '../../../shared/universe.ts'
+import type { Tile } from './arrange.ts'
+import type { Body } from '../universe.ts'
 import { landmarksOf } from './landmarks.ts'
 
 const now = Date.parse('2026-06-10T00:00:00Z')
