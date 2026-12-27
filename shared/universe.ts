@@ -23,6 +23,8 @@ export interface Moon {
   memoryBytes?: number
   /** Memory that Kubernetes keeps for it, used or not. */
   requestBytes?: number
+  /** Shares of a GPU that it holds. */
+  gpuShares?: number
 }
 
 export interface Volume {
@@ -77,6 +79,8 @@ export interface Body {
   reservedBytes?: number
   /** The most memory that one copy of an app used in a week. */
   peakBytes?: number
+  /** Cards in a node, and among how many apps each may be shared. */
+  gpu?: { cards: number; shares: number }
   /** 0..1: how busy the GPU of a node is. */
   gpuRatio?: number
   /** A node that takes no new apps, by order of somebody. */

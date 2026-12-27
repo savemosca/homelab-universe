@@ -18,7 +18,7 @@ rivers, plants and things to see: ocean, desert, ice, savanna, reef and more.
 | Colour | purpose, or another question chosen above the list; apps of one group are neighbours |
 | Amber count under a planet | apps on it that are down or degraded |
 | Speed at which a planet turns, lights at its poles | how busy its CPU is |
-| Moon | a GPU |
+| Moon | a graphics card, with a slice for each share that apps can take; taken slices shine |
 | Rings around Networks | one band for each network |
 | Glowing disc, in a simulation | apps that would fit nowhere |
 | Smoke | down |

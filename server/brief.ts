@@ -5,6 +5,7 @@
 import type { Body, Universe, Volume } from '../shared/universe.ts'
 import { faultsOf } from '../src/core/cause.ts'
 import { ago, bytes, cores, daysLeft, fullness, needsAttention, percent, plural, statusLabel } from '../src/core/format.ts'
+import { sharesOn } from '../src/core/gpu.ts'
 import { impactOf } from '../src/core/impact.ts'
 import { planFor } from '../src/core/plan.ts'
 import { huddled, spareReserve, todosOf, wasteful } from '../src/core/todo.ts'
@@ -67,7 +68,7 @@ export function detail(universe: Universe, b: Body, by: Map<string, Body>): stri
   const links = universe.links.filter((l) => l.kind !== 'runs-on' && (l.from === b.id || l.to === b.id)), of = (from: boolean, found: boolean) => links.filter((l) => (l.from === b.id) === from && !!l.found === found).map((l) => by.get(from ? l.to : l.from)).filter((x) => !!x)
   const state = `${statusLabel[b.status]}${b.statusReason ? `: ${b.statusReason}` : ''}`
   out.push(`${title(b, by)} (${b.kind}${b.namespace ? `, namespace ${b.namespace}` : ''}): ${state}`, b.description)
-  if (b.kind === 'node') out.push(`memory ${percent(b.memoryRatio)} used of ${bytes(b.memoryCapacityBytes)}, ${bytes(b.reservedBytes)} reserved; CPU ${percent(b.cpuRatio)}`, b.cordoned && 'closed to new apps', `runs: ${list([...by.values()].filter((x) => running(x) && x.moons.some((m) => m.nodeId === b.id)), 40)}`)
+  if (b.kind === 'node') out.push(`memory ${percent(b.memoryRatio)} used of ${bytes(b.memoryCapacityBytes)}, ${bytes(b.reservedBytes)} reserved; CPU ${percent(b.cpuRatio)}`, b.cordoned && 'closed to new apps', b.gpu && `GPU ${b.gpuRatio === undefined ? '' : `${percent(b.gpuRatio)} busy, `}${b.gpu.cards * b.gpu.shares} shares in all, held by ${list(sharesOn(by.values(), b.id).map((x) => x.body)) || 'nobody'}`, `runs: ${list([...by.values()].filter((x) => running(x) && x.moons.some((m) => m.nodeId === b.id)), 40)}`)
   if (b.moons.length) out.push(`${plural(b.moons.length, 'copy', 'copies')} on ${[...new Set(b.moons.map((m) => node(m.nodeId)))].join(', ')}`, b.perNode && 'one copy on every node')
   if (b.kind !== 'node' && b.memoryBytes !== undefined) out.push(`uses ${bytes(b.memoryBytes)} of memory${asked(b) ? `, reserves ${bytes(asked(b))}` : ''}${b.peakBytes ? `, peak of one copy in a week ${bytes(b.peakBytes)}` : ''}, ${cores(b.cpuCores)}`)
   out.push(b.version && `version ${b.version}`, b.update && `update waiting: ${b.update}`, b.url && `address ${b.url}`, b.reach && 'open to the internet')
@@ -96,7 +97,7 @@ function stopping(universe: Universe, b: Body, by: Map<string, Body>): string {
 const sections: Record<Exclude<Subject, 'stop'>, { name: string; text: (u: Universe, all: Body[], by: Map<string, Body>) => string[] }> = {
   memory: { name: 'memory', text: (_, all) => [`Most memory used: ${all.filter((b) => running(b) && b.memoryBytes).sort((x, y) => y.memoryBytes! - x.memoryBytes!).slice(0, 12).map((b) => `${b.name} ${bytes(b.memoryBytes)}${asked(b) ? ` (reserves ${bytes(asked(b))})` : ''}`).join('; ')}`,
     `Reserved and never used in a week: ${wasteful(all).slice(0, 10).map((b) => `${b.name} ${bytes(spareReserve(b))}`).join('; ') || 'nothing worth it'}`] },
-  cpu: { name: 'processors', text: (_, all) => [`Most processor used: ${all.filter((b) => running(b) && b.cpuCores).sort((x, y) => y.cpuCores! - x.cpuCores!).slice(0, 10).map((b) => `${b.name} ${cores(b.cpuCores)}`).join('; ')}`, ...all.filter((b) => b.gpuRatio !== undefined).map((b) => `GPU of ${b.name}: ${percent(b.gpuRatio)} busy`)] },
+  cpu: { name: 'processors', text: (_, all) => [`Most processor used: ${all.filter((b) => running(b) && b.cpuCores).sort((x, y) => y.cpuCores! - x.cpuCores!).slice(0, 10).map((b) => `${b.name} ${cores(b.cpuCores)}`).join('; ')}`, ...all.filter((b) => b.gpuRatio !== undefined).map((b) => `GPU of ${b.name}: ${percent(b.gpuRatio)} busy${b.gpu ? `, ${b.gpu.cards * b.gpu.shares} shares, held by ${list(sharesOn(all, b.id).map((x) => x.body)) || 'nobody'}` : ''}`)] },
   disks: { name: 'disks', text: (u, all) => {
     // Many claims are often folders of one share: it fills once.
     const seen = new Set<string>(), share = (v: Volume) => v.source?.match(/^\/\/([^/.]+)/)?.[1], full = all.flatMap((b) => b.volumes.map((v) => ({ b, v, share: share(v) })))

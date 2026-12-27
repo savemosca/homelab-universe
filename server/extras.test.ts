@@ -10,7 +10,7 @@ const s = (value: number, metric = {}) => ({ metric, value: [0, String(value)] a
 
 it('writes readings onto the bodies they are about', () => {
   const player = body('media/player', { namespace: 'media', moons: [moon('player-1')], volumes: [{ name: 'films', shared: false, capacityBytes: 1 }] }), guard = body('edge/crowdsec', { moons: [moon('g')] })
-  const card = body('node/a', { kind: 'node', facts: [{ label: 'GPUs', value: '4' }] })
+  const card = body('node/a', { kind: 'node', gpu: { cards: 1, shares: 4 } })
   const whole = mergeMetrics([player, guard, card], {
     flags: [s(1, { flag: 'OB' })], charge: [s(80)], load: [s(30)], runtime: [s(0)], alerts: [s(39)], bans: [s(15, { origin: 'CAPI' }), s(2, { origin: 'crowdsec' })], gpu: [s(0.4)],
     disks: [s(9, { namespace: 'media', persistentvolumeclaim: 'films' })], sizes: [s(10, { namespace: 'media', persistentvolumeclaim: 'films' })], sending: [s(5e6, { namespace: 'media', pod: 'player-1' })], streakDays: 12,

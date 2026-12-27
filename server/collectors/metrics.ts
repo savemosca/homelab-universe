@@ -77,7 +77,7 @@ export function mergeMetrics(bodies: Body[], r: Readings): Pick<Universe, 'power
     if (out) b.sendingBytes = Math.round(out)
   }
   // The exporter does not say on which node the card is; with one such node there is no doubt.
-  const gpu = first(r.gpu), nodes = bodies.filter(b => b.kind === 'node' && b.facts.some(f => f.label === 'GPUs' && Number(f.value) > 0))
+  const gpu = first(r.gpu), nodes = bodies.filter(b => b.kind === 'node' && b.gpu)
   if (gpu !== undefined && nodes.length === 1) nodes[0].gpuRatio = Math.min(1, gpu)
   const flags = r.flags?.map(s => s.metric.flag), charge = first(r.charge), load = first(r.load), runtime = first(r.runtime), alerts = first(r.alerts)
   const bans = (origin: string) => first(r.bans?.filter(s => s.metric.origin === origin)) ?? 0

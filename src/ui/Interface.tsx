@@ -8,6 +8,7 @@ import type { Effect, Impact } from '../core/impact.ts'
 import { lenses } from '../core/lens.ts'
 import { steadyTaps } from './taps.ts'
 import { useAsk } from '../core/ask.ts'
+import { sharesOn } from '../core/gpu.ts'
 import { Ask, AskHere, Beacon, useDesk } from './Ask.tsx'
 import { Reveal, useGlide } from './Reveal.tsx'
 import { SinceVisit, TodoList } from './Todo.tsx'
@@ -384,7 +385,7 @@ function BoardPanel({ board }: { board: Board }) {
   const { travel } = useStore.getState()
   // Virtual machines belong to the host, which has a page of its own.
   const machine = board.kind === 'host' && board.inside ? undefined : board.machine
-  const list = bySize(board)
+  const list = bySize(board), bodies = useStore((s) => s.bodies), holders = machine?.gpu ? sharesOn(bodies.values(), machine.id) : []
   const biggest = Math.max(1, ...list.map((t) => t.bytes))
   const free = board.capacity ? Math.max(0, board.capacity - (board.used ?? 0) - (board.incoming ?? 0)) : undefined
   return (
@@ -395,6 +396,7 @@ function BoardPanel({ board }: { board: Board }) {
       {machine?.reservedBytes !== undefined && machine.status !== 'down' && <Meter label="Reserved" ratio={machine.reservedBytes / board.capacity!} note={`${bytes(Math.max(0, board.capacity! - machine.reservedBytes))} left to give`} quiet />}
       {machine?.cpuRatio !== undefined && machine.status !== 'down' && <Meter label="CPU" ratio={machine.cpuRatio} />}
       {machine?.gpuRatio !== undefined && machine.status !== 'down' && <Meter label="GPU" ratio={machine.gpuRatio} quiet />}
+      {machine?.gpu && holders.length > 0 && <Facts rows={[['On the GPU', <>{holders.map(({ body }) => <Place key={body.id} body={body} />)}<span>{plural(Math.max(0, machine.gpu.cards * machine.gpu.shares - holders.reduce((n, x) => n + x.shares, 0)), 'share')} free</span></>]]} />}
       {machine?.cordoned && <p><span data-warn>Closed to new apps</span> by order of somebody (cordoned).</p>}
       {machine && <div className="actions"><WhatIf body={machine} /><AskHere>Ask about it</AskHere>{machine.url && <a className="button ghost" href={machine.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>}
       <ul className="list">

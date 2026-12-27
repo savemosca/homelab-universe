@@ -105,7 +105,9 @@ export function demo(now = Date.now()): Universe {
   for (const id of ['media/lantern-cinema', 'media/lightbox', 'tools/link-shelf']) the(id).reach = 'internet'
   // One of everything there is to see.
   Object.assign(the('node/willow'), { gpuRatio: 0.35 + 0.3 * Math.sin(now / 40000) })
-  the('node/willow').facts.push({ label: 'GPUs', value: '1' })
+  the('node/willow').gpu = { cards: 2, shares: 4 }
+  the('node/willow').facts.push({ label: 'GPU', value: '2 × Tesla P4, 8 GB, in 4 shares each' })
+  yard.filter(b => b.kind === 'app').flatMap(b => b.moons.filter(m => m.nodeId === 'node/willow').slice(0, 1)).slice(0, 5).forEach(m => { m.gpuShares = 1 })
   the('node/maple').cordoned = true
   the('media/lightbox').risk = { exploited: 1, critical: 1, holes: [{ id: 'CVE-2021-44228', pkg: 'log4j-core', installed: '2.14.1', fixed: '2.15.0', severity: 'critical', exploited: true, title: 'Remote code execution through log messages' }] }
   the('media/lantern-cinema').update = '2.0'

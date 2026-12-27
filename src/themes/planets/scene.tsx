@@ -10,6 +10,7 @@ import { spaceRoom, panelSize } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../core/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
+import { sharesOn } from '../../core/gpu.ts'
 import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
@@ -405,7 +406,7 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
     addEventListener('pointermove', move); addEventListener('pointerup', drop); addEventListener('pointercancel', drop)
   }
   const full = Math.max(0, ...board.tiles.flatMap((t) => t.body.volumes.map(fullness)))
-  const gpus = Number(board.machine?.facts.find((f) => f.label === 'GPUs')?.value) || 0
+  const gpu = board.machine?.gpu, shares = useStore((s) => (gpu ? sharesOn(s.bodies.values(), board.id).reduce((n, x) => n + x.shares, 0) : 0))
   const under = (e: { faceIndex?: number | null }) => list[(geometry.userData.owners as number[])[(e.faceIndex ?? 0) * 3]]?.tile
   useEffect(() => { document.body.style.cursor = hot ? 'pointer' : ''; return () => { document.body.style.cursor = '' } }, [hot])
   const cut = board.kind === 'node' ? board.name.lastIndexOf(' ') : -1
@@ -432,7 +433,7 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
         {hot && spot && !hidden && !plated && <group position={spot.at.clone().multiplyScalar(1.12)}><Tip tile={hot} /></group>}
       </group>
       <mesh geometry={smooth} material={air} scale={1.2} raycast={() => null} />
-      {gpus > 0 && !dead && <Moons id={board.id} count={gpus} />}
+      {gpu && !dead && <Moons id={board.id} {...gpu} taken={shares} />}
       {board.id === 'networks' && <Rings list={board.tiles.map((t) => t.body)} />}
       {board.machine?.cordoned && !dead && !focused && <Eclipse />}
       {!dead && !stranded && board.tiles.some((t) => t.body.update) && <Waiting />}

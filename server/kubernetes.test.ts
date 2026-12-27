@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { parseConfig } from './config.ts'
-import { mapKubernetes, quantity } from './collectors/kubernetes-map.ts'
+import { gpuOf, gpuText, mapKubernetes, quantity } from './collectors/kubernetes-map.ts'
 import type { Lists } from './collectors/kubernetes-map.ts'
 
 const config = parseConfig(`
@@ -93,7 +93,7 @@ test('selector, failing containers, metrics sums, node facts and deduplication',
   expect(app.cpuCores).toBeCloseTo(0.06)
   expect(app.moons).toHaveLength(2)
   expect(node).toMatchObject({ systemId: 'core', name: 'control-plane jmgm4', cpuRatio: 0.25, memoryRatio: 1 })
-  expect(node.facts.map(f => f.value)).toEqual(expect.arrayContaining(['192.0.2.3', '1', 'control-plane']))
+  expect(node.facts.map(f => f.value)).toEqual(expect.arrayContaining(['192.0.2.3', 'one card', 'control-plane']))
   expect(links).toEqual([{ from: app.id, to: node.id, kind: 'runs-on' }])
 })
 
@@ -130,4 +130,15 @@ test('placement: reservations, rules of the pods, and the way in from outside', 
   expect(get('node/b').reservedBytes).toBe(0)
   expect(get('lab/apart').spread).toBe(true)
   expect([get('lab/web').via, get('lab/web').reach, get('lab/door').via]).toEqual(['lab/door', 'internet', undefined])
+})
+
+test('a shared GPU is one card, two GPUs are two', () => {
+  const node = (gpu: string, labels: Record<string, string> = {}) => ({ metadata: { labels }, status: { capacity: { 'nvidia.com/gpu': gpu } } })
+  const shared = node('4', { 'nvidia.com/gpu.count': '1', 'nvidia.com/gpu.product': 'Tesla-P4-SHARED', 'nvidia.com/gpu.memory': '8192' })
+  expect(gpuOf(shared)).toEqual({ cards: 1, shares: 4 })
+  expect(gpuText(shared, gpuOf(shared)!)).toBe('Tesla P4, 8 GB, in 4 shares')
+  expect(gpuOf(node('2', { 'nvidia.com/gpu.count': '2' }))).toEqual({ cards: 2, shares: 1 })
+  expect(gpuOf(node('8', { 'nvidia.com/gpu.count': '2' }))).toEqual({ cards: 2, shares: 4 })
+  // Without the labels, each one offered is a card. None offered: none.
+  expect([gpuOf(node('2')), gpuOf(node('0')), gpuOf({})]).toEqual([{ cards: 2, shares: 1 }, undefined, undefined])
 })

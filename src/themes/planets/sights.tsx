@@ -1,3 +1,4 @@
+import { Billboard } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -37,18 +38,37 @@ function moon() {
   return (moonShape = g.setAttribute('color', new THREE.BufferAttribute(colors, 3)))
 }
 
-/** A moon for every GPU of a machine. */
-export function Moons({ id, count }: { id: string; count: number }) {
-  const all = useRef<THREE.Group>(null), n = Math.min(4, count), turn = useRef(hash(id) % 6)
+/** One orbit for each card: no two share a plane, a distance or a speed. */
+const orbits = [{ r: 1.47, tilt: [0.42, 0, -0.18], speed: 0.22 }, { r: 1.58, tilt: [-0.5, 0, 0.5], speed: -0.13 }, { r: 1.53, tilt: [0.95, 0, 0.35], speed: 0.33 }, { r: 1.64, tilt: [-0.12, 0, -0.75], speed: -0.27 }] as const
+const pie = new THREE.CircleGeometry(1.16, 48)
+/** The slices of a card face the reader, so that all can be counted from anywhere. */
+function Slices({ shares, taken }: { shares: number; taken: number }) {
+  const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
+    uniforms: { uShares: { value: 1 }, uTaken: { value: 0 } }, vertexShader: vertex, transparent: true, depthWrite: false,
+    fragmentShader: `uniform float uShares,uTaken;varying vec3 vP;
+      void main(){float r=length(vP.xy),t=fract(.25-atan(vP.y,vP.x)/6.28318)*uShares,i=floor(t),f=fract(t);
+        float edge=min(f,1.-f)/uShares*6.28318*r,w=fwidth(r)*1.2,seam=uShares>1.5?1.-smoothstep(.05,.05+w,edge):0.,lit=step(i+.5,uTaken);
+        float rim=smoothstep(1.02-w,1.02,r)*(1.-smoothstep(1.16-w,1.16,r)),in_=1.-smoothstep(1.02-w,1.02,r);
+        vec3 c=mix(vec3(.02,.03,.05),vec3(.78,1.,.16),lit);float a=max(in_*mix(.5,.42,lit),rim*mix(.35,1.,lit));
+        c=mix(c,vec3(.01,.015,.03),seam);a=mix(a,in_*.95,seam);gl_FragColor=vec4(c,a);}`,
+  }), []))
+  material.uniforms.uShares.value = shares; material.uniforms.uTaken.value = taken
+  return <Billboard><mesh position={[0, 0, 1.05]} geometry={pie} material={material} raycast={() => null} /></Billboard>
+}
+/** A moon for every graphics card of a machine. Which card an app is on is not known: they are filled one after the other. */
+export function Moons({ id, cards, shares, taken }: { id: string; cards: number; shares: number; taken: number }) {
+  const all = useRef<THREE.Group>(null), n = Math.min(orbits.length, cards), turn = useRef(hash(id) % 60)
   useFrame((_, dt) => {
-    if (!reducedMotion()) turn.current += Math.min(dt, 0.1) * 0.22
-    all.current?.children.forEach((m, i) => {
-      const a = -turn.current * (1 - i * 0.12) + (i / n) * Math.PI * 2, r = 1.44 + i * 0.06
-      m.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.22, Math.sin(a) * r)
-      m.rotation.y = -a
+    if (!reducedMotion()) turn.current += Math.min(dt, 0.1)
+    all.current?.children.forEach((orbit, i) => {
+      const { r, speed } = orbits[i], a = -turn.current * speed + i * 2.1
+      orbit.children[0].position.set(Math.cos(a) * r, Math.sin(a) * r * 0.22, Math.sin(a) * r)
     })
   })
-  return <group ref={all} rotation={[0.42, 0, -0.18]}>{Array.from({ length: n }, (_, i) => <mesh key={i} geometry={moon()} scale={0.105 - i * 0.014} raycast={() => null}><meshStandardMaterial vertexColors roughness={0.95} /></mesh>)}</group>
+  return <group ref={all}>{orbits.slice(0, n).map(({ tilt }, i) => <group key={i} rotation={[...tilt]}><group scale={0.12}>
+    <mesh geometry={moon()} raycast={() => null}><meshStandardMaterial vertexColors roughness={0.95} /></mesh>
+    <Slices shares={shares} taken={Math.max(0, Math.min(shares, taken - i * shares))} />
+  </group></group>)}</group>
 }
 
 /** Rings like those of Saturn, with a band for each network. The light on a band runs faster with more traffic. */

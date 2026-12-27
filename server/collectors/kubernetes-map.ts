@@ -91,7 +91,7 @@ function nodeBody(node: V1Node, system: string, usage?: Usage): Body {
   const labels = node.metadata?.labels ?? {}
   const roles = Object.keys(labels).filter(k => k.startsWith('node-role.kubernetes.io/')).map(k => k.split('/')[1])
   const role = roles.includes('control-plane') ? 'control-plane' : roles[0] ?? 'worker'
-  const { addresses, nodeInfo, allocatable, capacity, conditions } = node.status ?? {}
+  const { addresses, nodeInfo, allocatable, conditions } = node.status ?? {}
   const ready = conditions?.find(c => c.type === 'Ready')
   const ratio = (used?: string, total?: string) => {
     const n = quantity(used), d = quantity(total)
@@ -113,14 +113,28 @@ function nodeBody(node: V1Node, system: string, usage?: Usage): Body {
   body.memoryCapacityBytes = quantity(allocatable?.memory)
   body.tainted = !!node.spec?.taints?.some(t => t.effect !== 'PreferNoSchedule') || !!node.spec?.unschedulable
   if (node.spec?.unschedulable) body.cordoned = true
+  body.gpu = gpuOf(node)
   const facts = {
     IP: addresses?.find(a => a.type === 'InternalIP')?.address ?? addresses?.[0]?.address,
     Kubelet: nodeInfo?.kubeletVersion, OS: nodeInfo?.osImage ?? nodeInfo?.operatingSystem,
-    GPUs: capacity?.['nvidia.com/gpu'] ?? allocatable?.['nvidia.com/gpu'], Roles: roles.join(', ') || role,
+    GPU: body.gpu && gpuText(node, body.gpu), Roles: roles.join(', ') || role,
   }
   for (const [label, value] of Object.entries(facts))
     if (value != null) body.facts.push({ label, value: String(value) })
   return body
+}
+
+/** A card that is shared counts as many for Kubernetes. NVIDIA's labels tell how many there really are. */
+export function gpuOf(node: V1Node): Body['gpu'] {
+  const offered = quantity(node.status?.capacity?.['nvidia.com/gpu'] ?? node.status?.allocatable?.['nvidia.com/gpu']) ?? 0
+  if (offered < 1) return
+  const real = Number(node.metadata?.labels?.['nvidia.com/gpu.count']), cards = real >= 1 && real <= offered ? real : offered
+  return { cards, shares: Math.max(1, Math.floor(offered / cards)) }
+}
+export function gpuText(node: V1Node, { cards, shares }: { cards: number; shares: number }) {
+  const labels = node.metadata?.labels ?? {}, memory = Number(labels['nvidia.com/gpu.memory'])
+  const model = labels['nvidia.com/gpu.product']?.replace(/-SHARED$/, '').replaceAll('-', ' ') ?? (cards === 1 ? 'one card' : 'cards')
+  return `${cards > 1 ? `${cards} × ` : ''}${model}${memory ? `, ${Math.round(memory / 1024)} GB` : ''}${shares > 1 ? `, in ${shares} shares${cards > 1 ? ' each' : ''}` : ''}`
 }
 
 function moon(pod: V1Pod, metrics?: Usage[]): Moon {
@@ -136,6 +150,7 @@ function moon(pod: V1Pod, metrics?: Usage[]): Moon {
     cpuCores: sum(metrics?.map(u => quantity(u.cpu)) ?? []),
     memoryBytes: sum(metrics?.map(u => quantity(u.memory)) ?? []),
     requestBytes: reserved(pod),
+    gpuShares: sum((pod.spec?.containers ?? []).map(c => quantity(c.resources?.limits?.['nvidia.com/gpu']))) || undefined,
   }
 }
 
