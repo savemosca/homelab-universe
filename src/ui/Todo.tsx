@@ -3,6 +3,7 @@ import type { Mark } from '../../shared/changes.ts'
 import { ago, plural } from '../core/format.ts'
 import { useStore } from '../core/store.ts'
 import { todosOf } from '../core/todo.ts'
+import { Reveal } from './Reveal.tsx'
 
 const FIRST = 3
 /** Everything that asks for something, in one list. An open item shows on the map what it is about. */
@@ -17,18 +18,17 @@ export function TodoList() {
     return () => { if (useStore.getState().filter === filter) set({ filter: undefined }) }
   }, [ids, set])
   if (!todos.length) return <p>Nothing to do: everything monitored is healthy.</p>
-  const shown = all ? todos : todos.filter((t, i) => i < FIRST || t.id === open)
   return (
     <section className="todos" aria-label="To do">
       <header><h2>To do <small>{todos.length}</small></h2>{todos.length > FIRST && <button className="link" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Show less' : 'Show all'}</button>}</header>
-      <ul>{shown.map((t) => (
-        <li key={t.id} data-grade={t.grade}>
+      <ul>{todos.map((t, i) => (
+        <li key={t.id} data-grade={t.grade}><Reveal open={all || i < FIRST || t.id === open}>
           <button aria-expanded={t.id === open} onClick={() => setOpen(t.id === open ? undefined : t.id)}><i aria-hidden="true" /><span className="grow">{t.title}</span><small>{{ now: 'now', soon: 'soon', later: 'when you can' }[t.grade]}</small></button>
-          {t.id === open && <div>
+          <Reveal open={t.id === open}><div className="detail">
             <p>{t.why}</p><p><b>{t.how}</b></p>
             {t.ids.length > 0 && <div className="related">{t.ids.slice(0, 8).map((id) => bodies.get(id) && <button key={id} className="place" onClick={() => visit(id)}><i className="dot" data-status={bodies.get(id)!.status} />{bodies.get(id)!.name}</button>)}{t.ids.length > 8 && <small className="more">and {t.ids.length - 8} more, lit on the map</small>}</div>}
-          </div>}
-        </li>
+          </div></Reveal>
+        </Reveal></li>
       ))}</ul>
     </section>
   )

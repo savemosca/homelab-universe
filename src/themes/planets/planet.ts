@@ -323,13 +323,13 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   return merged
 }
 
-/** Gives every country its light, 1 being its own colour. The first value is for the sea and free ground. */
-export function light(planet: THREE.BufferGeometry, glow: Float32Array) {
-  const { owners, base } = planet.userData as { owners: Int16Array; base: Float32Array }
+/** Gives every country its light, 1 being its own colour. The first value is for the sea and free ground. `share` is how far the ground is from the colours it had, `from`, to its own. */
+export function light(planet: THREE.BufferGeometry, glow: Float32Array, from?: Float32Array, share = 1) {
+  const { owners, base } = planet.userData as { owners: Int16Array; base: Float32Array }, old = share < 1 && from?.length === base.length ? from : base
   const color = planet.getAttribute('color') as THREE.BufferAttribute, out = color.array as Float32Array
   for (let i = 0, j = 0; i < owners.length; i++) {
     const k = glow[owners[i] + 1]
-    out[j] = base[j++] * k; out[j] = base[j++] * k; out[j] = base[j++] * k
+    for (const end = j + 3; j < end; j++) out[j] = (old[j] + (base[j] - old[j]) * share) * k
   }
   color.needsUpdate = true
 }

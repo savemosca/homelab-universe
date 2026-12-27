@@ -208,11 +208,11 @@ html[data-crt] .past { right: var(--tube-x); bottom: var(--tube-y); }
 @media (min-width: 760px) and (max-width: 960px) { .lenses button { padding-inline: 0; font-size: 11px; } }
 
 .todos, .since { margin-top: 16px; } .todos h2, .since h2 { margin: 0 0 6px; font-size: 16px; } .todos h2 small { margin-left: 4px; color: var(--accent); font-family: var(--mono); }
-.todos ul, .since ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); } .todos li { border-bottom: 1px solid var(--line); }
-.todos li > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6px 10px 6px 6px; border: 0; background: none; text-align: left; font-weight: 600; font-size: 15px; line-height: 1.3; } .todos li > button small { flex: none; font-weight: 400; } .todos li > button[aria-expanded='true'] { background: var(--raise); }
-@media (hover: hover) { .todos li > button:hover { background: var(--raise); } }
-.todos li i:first-child:not(.dot) { flex: none; width: 10px; height: 10px; margin: 0 2px; border-radius: 50%; background: var(--dim); } .todos [data-grade='now'] > button > i { background: var(--down) !important; } .todos [data-grade='soon'] > button > i { background: var(--degraded) !important; }
-.todos li > div { padding: 0 6px 14px 32px; } .panel .todos p { margin-top: 6px; font-size: 14px; } .todos b { font-weight: 600; color: var(--ink); } .todos .more { align-self: center; }
+.todos ul, .since ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); } .todos li > .reveal > div { border-bottom: 1px solid var(--line); }
+.todos li [aria-expanded] { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 6px 10px 6px 6px; border: 0; background: none; text-align: left; font-weight: 600; font-size: 15px; line-height: 1.3; } .todos li [aria-expanded] small { flex: none; font-weight: 400; } .todos li [aria-expanded='true'] { background: var(--raise); }
+@media (hover: hover) { .todos li [aria-expanded]:hover { background: var(--raise); } }
+.todos [aria-expanded] > i { flex: none; width: 10px; height: 10px; margin: 0 2px; border-radius: 50%; background: var(--dim); } .todos [data-grade='now'] [aria-expanded] > i { background: var(--down) !important; } .todos [data-grade='soon'] [aria-expanded] > i { background: var(--degraded) !important; }
+.todos .detail { padding: 0 6px 14px 32px; } .panel .todos p { margin-top: 6px; font-size: 14px; } .todos b { font-weight: 600; color: var(--ink); } .todos .more { align-self: center; }
 .link { min-height: 36px; padding: 0; margin-right: 18px; border: 0; background: none; color: var(--accent); font: 500 13px var(--mono); text-decoration: underline; text-underline-offset: 3px; }
 .since { padding: 12px 14px 4px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raise); } .since li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 14px; } .since li span { min-width: 0; overflow-wrap: anywhere; } .since li small { flex: none; } .since [data-bad='true'] span { color: var(--down); }
 .plan ol { margin: 8px 0 0; padding-left: 22px; } .plan li { margin: 8px 0; font-size: 15px; line-height: 1.45; } .plan code { display: block; margin-top: 4px; padding: 8px 10px; border-radius: var(--radius); background: var(--raise); font: 13px/1.5 var(--mono); overflow-wrap: anywhere; user-select: all; }
@@ -222,3 +222,12 @@ html[data-crt] .past { right: var(--tube-x); bottom: var(--tube-y); }
 .moves button, .path button, .tour button { touch-action: none; }
 /* On a phone the arrow and the name look like one button, so all of it goes back. */
 @media (max-width: 759px) and (orientation: portrait) { .path { position: relative; } .path > :nth-last-child(2) { position: static; } .path > :nth-last-child(2)::after { content: ''; position: absolute; inset: 0; } }
+
+/* A choice in the panel moves: what opens slides, what lights up fades. */
+.reveal { display: grid; grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows .34s cubic-bezier(.3,.7,.2,1), opacity .24s, visibility .34s; }
+.reveal[data-open='true'] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+.reveal > div { min-height: 0; overflow: hidden; }
+.purposes button, .lenses button, .todos [aria-expanded] { transition: background-color .22s, color .22s, box-shadow .22s; }
+.purposes button { box-shadow: inset 0 0 var(--accent); }
+.meter i { transition: width .5s cubic-bezier(.3,.7,.2,1); }
+.purposes .row button > * { animation: light-up .34s ease-out backwards; } @keyframes light-up { from { opacity: 0; } }

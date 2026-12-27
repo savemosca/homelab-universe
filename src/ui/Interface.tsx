@@ -7,6 +7,7 @@ import { ago, aside, bytes, cores, daysLeft, expiring, fullness, headline, needs
 import type { Effect, Impact } from '../core/impact.ts'
 import { lenses } from '../core/lens.ts'
 import { steadyTaps } from './taps.ts'
+import { Reveal, useGlide } from './Reveal.tsx'
 import { SinceVisit, TodoList } from './Todo.tsx'
 import { faultsOf } from '../core/cause.ts'
 import { planFor } from '../core/plan.ts'
@@ -289,6 +290,9 @@ function Overview() {
   const { boards, host, groups } = useStore((s) => s.view), lens = useStore((s) => s.lens)
   const bodies = useStore((s) => s.bodies)
   const filter = useStore((s) => s.filter)
+  // The last text stays while it closes.
+  const [said, setSaid] = useState(lens), rows = useGlide<HTMLDivElement>(lens)
+  if (lens !== 'purpose' && said !== lens) setSaid(lens)
   const { set, simulate, colourBy } = useStore.getState()
   const all = [...bodies.values()]
   const nodes = boards.filter((b) => b.capacity && !b.machine?.tainted)
@@ -312,9 +316,9 @@ function Overview() {
       <SinceVisit />
       <TodoList />
       <div className="lenses" role="radiogroup" aria-label="Colour by">{lenses.map((l) => <button key={l.id} role="radio" aria-checked={l.id === lens} title={l.text} onClick={() => colourBy(l.id)}>{l.name}</button>)}</div>
-      {lens !== 'purpose' && <p className="fine">{lenses.find((l) => l.id === lens)!.text}</p>}
-      <div className="purposes" role="group" aria-label="Highlight a group">
-        {groups.map((p) => <span key={p.id} className="row">{chip({ group: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
+      <Reveal open={lens !== 'purpose'}><p className="fine">{lenses.find((l) => l.id === said)!.text}</p></Reveal>
+      <div ref={rows} className="purposes" role="group" aria-label="Highlight a group">
+        {groups.map((p) => <span key={`${lens} ${p.id}`} className="row">{chip({ group: p.id }, <><i className="paint" style={{ background: p.color }} /><span className="grow">{p.name}</span><small>{p.bytes > 0 && bytes(p.bytes)}</small><small className="n">{p.count}</small></>)}</span>)}
         {later > 0 && chip('updates', <><i className="paint hollow" /><span className="grow">Updates waiting</span><small className="n">{later}</small></>)}
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>

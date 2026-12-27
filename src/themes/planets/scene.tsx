@@ -300,8 +300,11 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // The country under the pointer stands out, to its very borders.
   const pointed = focused && hot ? list.findIndex((c) => c.tile?.key === hot.key) : -1
-  const glow = useMemo(() => ({ now: new Float32Array(list.length + 1).fill(1), settled: false }), [geometry]) // eslint-disable-line react-hooks/exhaustive-deps
+  const glow = useMemo(() => ({ now: new Float32Array(list.length + 1).fill(1), settled: false, share: 0 }), [geometry]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { glow.settled = false }, [glow, all, picked, pointed])
+  // New colours of the same ground, as when another view is chosen, come in slowly.
+  const worn = useRef<Float32Array>(undefined)
+  useEffect(() => () => { worn.current = (geometry.userData as { base: Float32Array }).base }, [geometry])
   const wanted = (n: number) => (n === pointed && n >= 0 ? 1.35 : (all || lit[n] ? 1 : 0.2) * (pointed >= 0 && n >= 0 ? 0.55 : 1))
   const air = useDispose(useMemo(airMaterial, []))
   // From afar trees and houses are only specks.
@@ -323,8 +326,9 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
     if (!glow.settled && group.current.visible) {
       let far = 0
       for (let n = 0; n < glow.now.length; n++) { const d = wanted(n - 1) - glow.now[n]; glow.now[n] += Math.abs(d) < 0.01 ? d : d * ease(pointed >= 0 ? 12 : 5, step); far = Math.max(far, Math.abs(d)) }
-      glow.settled = far < 0.01
-      light(geometry, glow.now)
+      glow.share = worn.current && !reducedMotion() ? Math.min(1, glow.share + step / 0.6) : 1
+      glow.settled = far < 0.01 && glow.share === 1
+      light(geometry, glow.now, worn.current, THREE.MathUtils.smoothstep(glow.share, 0, 1))
     }
     dim.current += (Number(!!gone) * 0.6 - dim.current) * ease(7, dt)
     const now = whereAt(at, flow.time)
