@@ -22,3 +22,29 @@ What it is sent describes your homelab, holes and open addresses included: choos
 Questions are answered one at a time, with up to three waiting. The server keeps none; the browser forgets them when the tab closes.
 
 On a small computer the first words take ten seconds or more, most of them spent on reading the facts.
+
+## By voice
+
+```yaml
+assistant:
+  url: http://litellm.example:4000/v1
+  model: small-model
+  speech:
+    url: http://speech.example:8000/v1   # optional: if it is another server
+    credentialsDir: /run/speech          # optional, only with a url: the field `key`
+    listen: whisper-model                # speech to text
+    speak: voice-model                   # text to speech
+    voice: name-of-voice
+    language: it                         # optional: the language of your questions
+```
+
+Any server with the OpenAI audio API works (`/audio/transcriptions` and `/audio/speech`, which has to give MP3), such as Speaches. With only `listen` you speak and read; with only `speak`
+you type, and **Read aloud** is below each answer. The key of the chat model is never sent to another `url`.
+
+Press the microphone, speak, and press again: the question is asked at once and the answer is read out sentence by sentence, while the rest is still being written. Code is left out. A question may last a minute.
+
+- **HTTPS.** Browsers give the microphone only to pages that came over HTTPS, or from `localhost`. Elsewhere the button is not there.
+- **What is sent.** `listen` gets the recording and the names on the map, up to 600 characters: without them the names of apps are misheard. `speak` gets the text of the answer. The map keeps no sound.
+- **Language.** Without `language` the model guesses it, and a short question may be taken for another language. Many voices speak only one: choose one that speaks yours.
+
+The demo has no speech models: it always hears the same question, and hums.

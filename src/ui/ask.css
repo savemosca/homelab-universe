@@ -23,6 +23,8 @@
 /* 16px: an iPhone zooms in on anything smaller. */
 .ask textarea { flex: 1; min-height: 40px; max-height: 140px; padding: 8px 6px; border: 0; outline: 0; resize: none; background: none; color: inherit; font: 16px/1.5 var(--display); pointer-events: auto; } .ask textarea::placeholder { color: var(--dim); opacity: 1; }
 .ask form .button { flex: none; width: 40px; min-height: 40px; padding: 0; } .ask form .button:disabled { background: var(--raise); border-color: transparent; color: var(--dim); box-shadow: none; transform: none; cursor: default; }
+/* It listens. */
+.mic[data-ear='on'] { animation: listening 1.4s ease-in-out infinite; } @keyframes listening { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 30%, transparent); } } @media (prefers-reduced-motion: reduce) { .mic[data-ear='on'] { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent); } }
 .aim { position: absolute; left: 8px; top: -9px; max-width: 80%; padding: 0 6px; overflow: hidden; background: var(--bg); color: var(--accent); font-size: 11.5px; line-height: 17px; white-space: nowrap; text-overflow: ellipsis; }
 .panel .ask > .fine { margin: 7px 0 0; font-size: 12px; }
 /* The way in, on the first page. */

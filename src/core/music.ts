@@ -1,4 +1,4 @@
-import { audio, speaker } from './boot.ts'
+import { audio, bed, talk } from './boot.ts'
 import { useSky } from './sky.ts'
 import { useStore } from './store.ts'
 
@@ -345,7 +345,7 @@ export function playMusic(): () => void {
     clearInterval(timer)
     // Silent also means idle: nothing is written or computed.
     timer = on ? setInterval(tick, 400) : undefined
-    if (!on) setTimeout(() => { if (!useStore.getState().music || document.hidden) void ctx?.suspend() }, 900)
+    if (!on) setTimeout(() => { if (!talk.on && (!useStore.getState().music || document.hidden)) void ctx?.suspend() }, 900)
   }
   let since = 0
   /** Lets the piece that plays fade while the chosen one begins. */
@@ -369,7 +369,7 @@ export function playMusic(): () => void {
     if (!ctx) {
       ctx = audio()
       master = new GainNode(ctx, { gain: 0 })
-      master.connect(speaker())
+      master.connect(bed())
       change(0)
       tick()
       apply()

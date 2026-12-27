@@ -6,8 +6,9 @@ import type { Act, Part } from '../../shared/ask.ts'
 import { todosOf } from '../../shared/rules/todo.ts'
 import { actOf, done, inOrder, plainAct, sieve, wantsAct } from './acts.ts'
 import { brief } from './brief.ts'
+import { keyOf } from './key.ts'
 import type { Config } from '../config.ts'
-import { readSecrets, type SecretStore } from '../openbao.ts'
+import type { SecretStore } from '../openbao.ts'
 import { Trouble } from '../trouble.ts'
 import { guard, languageOf, verdictsOf } from './verdicts.ts'
 
@@ -27,10 +28,6 @@ const refusal = (status: number) => new Trouble(status === 401 || status === 403
 
 export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pick<SecretStore, 'read'>) {
   let turn: Promise<unknown> = Promise.resolve(), waiting = 0
-  const key = async () => {
-    if (!config.secret && !config.credentialsDir) return
-    try { return (await readSecrets(secrets)(config, 'key')).data.key } catch { throw new Trouble('The key of the model is missing.') }
-  }
   async function* answer(universe: () => Universe, ask: Ask, gone: AbortSignal, lately: () => string[] = () => []): AsyncGenerator<Part> {
     const quick = plainAct(universe(), ask.question)
     if (quick) { yield { act: quick }; yield { text: done(universe(), quick, ask.question) }; return }
@@ -38,7 +35,7 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
     yield { about, read, at: universe().generatedAt }
     const slow = new AbortController(), first = setTimeout(() => slow.abort(), FIRST), whole = setTimeout(() => slow.abort(), WHOLE)
     try {
-      const token = await key()
+      const token = await keyOf(config, secrets)
       const reply = await fetch(`${config.url.replace(/\/$/, '')}/chat/completions`, {
         method: 'POST', redirect: 'error', signal: AbortSignal.any([gone, slow.signal]),
         headers: { 'Content-Type': 'application/json', ...token && { Authorization: `Bearer ${token}` } },

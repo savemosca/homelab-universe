@@ -4,6 +4,7 @@ import type { Body, Universe } from '../../shared/universe.ts'
 import { busy, machineInFocus, useAsk, type Exchange } from '../core/ask.ts'
 import { needsAttention, plural } from '../../shared/rules/format.ts'
 import { finder, mentions, type Finder } from '../../shared/rules/names.ts'
+import { canRecord, heard, hush, listen, readOut, useSpeech } from '../core/speech.ts'
 import { useStore } from '../core/store.ts'
 import { todosOf } from '../../shared/rules/todo.ts'
 import { themeById } from '../themes/index.ts'
@@ -60,13 +61,14 @@ function Progress({ e }: { e: Exchange }) {
 
 function Reply({ e, find, last, deep, locked }: { e: Exchange; find: Finder; last: boolean; deep: boolean; locked: boolean }) {
   const [copied, setCopied] = useState(false), { again, stop } = useAsk.getState(), desk = useDesk(), going = busy(e)
+  const speaks = useStore((s) => !!s.universe?.assistant?.speak), reading = useSpeech((s) => s.reading === e.id)
   const copy = () => void navigator.clipboard.writeText(e.answer).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }, () => {})
   return (
     <article className="exchange" data-state={e.state}>
       <h3>{e.question}</h3>
       {e.read.length > 0 && <p className="looked">{desk.from} {e.read.join(' · ')}</p>}
       {/* Read out once, when it is whole: not word by word. */}
-      <div className="answer" aria-busy={going} aria-live={last ? 'polite' : 'off'}><Said text={e.answer} find={find} />{e.state === 'writing' && <i className="pen" aria-hidden="true" />}</div>
+      <div className="answer" aria-busy={going} aria-live={last && !reading ? 'polite' : 'off'}><Said text={e.answer} find={find} />{e.state === 'writing' && <i className="pen" aria-hidden="true" />}</div>
       {(e.state === 'waiting' || e.state === 'thinking') && <Progress e={e} />}
       {e.state === 'failed' && <p className="trouble" role="alert">{e.trouble}</p>}
       {e.state === 'stopped' && <p className="looked">Stopped.</p>}
@@ -76,6 +78,7 @@ function Reply({ e, find, last, deep, locked }: { e: Exchange; find: Finder; las
         {going ? <button className="link" onClick={stop}>Stop</button> : <>
           {(e.state === 'failed' || e.state === 'stopped') && <button className="link" disabled={locked} onClick={() => again(e.id, e.deep)}>Try again</button>}
           {deep && !e.deep && e.state === 'done' && last && <button className="link" disabled={locked} onClick={() => again(e.id, true)} title="Slower: the model thinks first">Think it over</button>}
+          {reading ? <button className="link" onClick={hush}>Stop reading</button> : speaks && e.answer && <button className="link" disabled={locked} onClick={() => readOut(e.id, e.answer)}>Read aloud</button>}
           {e.answer && navigator.clipboard && <button className="link" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>}
         </>}
       </div>
@@ -123,6 +126,8 @@ export function Ask() {
   }, [lit, last?.id])
 
   const send = (text: string) => { follow.current = true; void ask(text) }
+  const { ear, trouble } = useSpeech(), mic = !!universe.assistant?.listen && canRecord()
+  const speak = () => { if (ear === 'on') heard(); else if (ear === 'off') void listen((words) => { follow.current = true; void ask(words, false, undefined, true) }) }
   return (
     <section className="ask" data-desk={theme} aria-label="Ask about the homelab">
       <header>
@@ -135,13 +140,15 @@ export function Ask() {
         {list.map((e) => <Reply key={e.id} e={e} find={find} last={e === last} deep={!!universe.assistant?.deep} locked={going} />)}
         {!going && <div className="ideas">{tips.filter((t) => !list.some((e) => e.question === t)).slice(0, list.length ? 2 : 4).map((t) => <button key={t} onClick={() => send(t)}>{t}</button>)}</div>}
       </div>
+      {trouble && <p className="trouble" role="alert">{trouble}</p>}
       <form onSubmit={(e) => { e.preventDefault(); send(draft) }}>
         {about && <small className="aim">{desk.aim} {about.name}</small>}
         <textarea
-          ref={input} rows={1} value={draft} maxLength={600} enterKeyHint="send" aria-label="Your question" placeholder={about ? 'About this, or anything else' : 'Ask in any language'}
+          ref={input} rows={1} value={draft} maxLength={600} enterKeyHint="send" aria-label="Your question" placeholder={ear === 'on' ? 'Listening. Press when done' : ear === 'reading' ? 'Writing down what you said' : about ? 'About this, or anything else' : 'Ask in any language'}
           onChange={(e) => useAsk.setState({ draft: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!going) send(draft) } }}
         />
+        {mic && <button type="button" className="button mic" data-ear={ear} disabled={going || ear === 'opening' || ear === 'reading'} onClick={speak} aria-pressed={ear === 'on'} aria-label={ear === 'on' ? 'Done speaking' : 'Ask by voice'} title={ear === 'on' ? 'Done speaking' : 'Ask by voice'}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">{ear === 'on' ? <rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor" /> : <path d="M8 1.500a2 2 0 0 1 2 2v4a2 2 0 0 1-4 0v-4a2 2 0 0 1 2-2zM3.500 7.500a4.500 4.500 0 0 0 9 0M8 12v2.500" fill="none" stroke="currentColor" strokeWidth="1.6" />}</svg></button>}
         <button className="button" disabled={going || !draft.trim()} aria-label="Send"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 13.500V3M3.500 7.500L8 3l4.500 4.500" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></button>
       </form>
       <p className="fine">It can be wrong. It moves the map, and changes nothing in the homelab.</p>

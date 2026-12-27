@@ -124,7 +124,7 @@ export function snapshots(config?: Config, known: Source[] = shipped) {
     return {
       schemaVersion: 1, title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, sources: states,
       links: once([...links.filter((l) => !(l.found && said.has(`${l.from} ${l.to}`))), ...config.links]).filter(exists),
-      ...config.assistant && { assistant: { deep: !!config.assistant.deepModel } }, ...whole,
+      ...config.assistant && { assistant: { deep: !!config.assistant.deepModel, listen: !!config.assistant.speech?.listen, speak: !!config.assistant.speech?.speak } }, ...whole,
     }
   }
 

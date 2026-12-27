@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+### New
+
+- **Ask by voice**, and have answers read out, if you connect speech models of your own: `assistant.speech`. See [docs/assistant.md](docs/assistant.md#by-voice).
+
 ## 0.20.0
 
 The first version made for homelabs other than the one it grew up in.
