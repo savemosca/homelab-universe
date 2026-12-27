@@ -17,6 +17,9 @@ interface Headset {
 export const useHeadset = create<Headset>(() => ({ able: { vr: false, ar: false }, recall: 0 }))
 export const recall = () => useHeadset.setState((s) => ({ recall: s.recall + 1 }))
 
+/** In AR the real room is in view: then a theme leaves out its sky, its sea and all else that lies round the map. */
+export const useIndoors = () => useHeadset((s) => s.on === 'ar')
+
 const modes = { vr: 'immersive-vr', ar: 'immersive-ar' } as const
 /** The renderer of the scene on screen. A session belongs to it, and ends with it. */
 export const stage: { gl?: WebGLRenderer } = {}

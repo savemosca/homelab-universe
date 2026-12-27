@@ -1,6 +1,8 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { ControlRoom, css, MIDDLE, type Shown } from './controlroom.ts'
+import type { HeadsetLook } from '../themes/types.ts'
+import { Trim } from './edges.ts'
 import { Mirror } from './mirror.ts'
 import type { Head } from './table.ts'
 
@@ -22,13 +24,7 @@ const OUT = 0.022, DOWN = 0.007
 /** How high the glass is that the map comes from. */
 const GLASS = -0.76
 
-/**
- * A city goes on past the machine one looks at, and would bury the desk. So it ends at the edges of the plate, as a model
- * does. `city` is said by the scene; the edges are only there while there is a console, and in terms of the map.
- */
-export const cut = { city: false, edges: [] as THREE.Plane[] }
-export const cutAway = (p: THREE.Vector3) => cut.edges.some((e) => e.distanceToPoint(p) < 0)
-/** At the sides, in front and behind, in metres from the seat. */
+/** Where the plate ends: at the sides, in front and behind, in metres from the seat. */
 const EDGES = [new THREE.Plane(new THREE.Vector3(1, 0, 0), 0.74), new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.74), new THREE.Plane(new THREE.Vector3(0, 0, -1), -1), new THREE.Plane(new THREE.Vector3(0, 0, 1), 2.26)]
 
 /** The rim of the table slopes to whoever stands at it, all the way round: from here to there, and how high at each. */
@@ -65,9 +61,11 @@ export class Console {
   private beam: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshBasicMaterial>
   private ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private searched = 0
-  private clipped = new Set<THREE.Material>()
+  private edge = new Trim(EDGES)
+  private look: HeadsetLook
 
-  constructor() {
+  constructor(look: HeadsetLook = {}) {
+    this.look = look
     const { group, deck } = this, ground = new THREE.Color(css('--bg', '#05070d')), accent = new THREE.Color(css('--accent', '#ffffff'))
     this.glow = new THREE.MeshBasicMaterial({ color: accent, toneMapped: false, fog: false })
     // Two lines of light: where the map comes from, and along the rim.
@@ -82,7 +80,7 @@ export class Console {
     for (let i = 0; i < SLOTS; i++) {
       const holder = new THREE.Group(), turn = ((i - (SLOTS - 1) / 2) * STEP * KEY) / REACH
       holder.position.set(...onRim(turn, REACH, 0.003)); holder.rotation.set(LEAN, turn, 0, 'YXZ')
-      const cap: Key['cap'] = new THREE.Mesh(bent, new THREE.MeshBasicMaterial({ color: ground.clone().lerp(new THREE.Color('#8f8370'), 0.38), vertexColors: true, toneMapped: false, fog: false }))
+      const cap: Key['cap'] = new THREE.Mesh(bent, new THREE.MeshBasicMaterial({ color: look.keys ?? ground.clone().lerp(new THREE.Color('#8f8370'), 0.38), vertexColors: true, toneMapped: false, fog: false }))
       const label = new Mirror(100)
       holder.add(cap, label.mesh); deck.add(holder)
       this.keys.push({ cap, label, out: OUT })
@@ -101,7 +99,7 @@ export class Console {
     if (this.room && Math.abs(down - this.down) < 0.02) return
     this.down = down
     this.clear()
-    this.room = new ControlRoom(down, walls)
+    this.room = new ControlRoom(down, walls, this.look)
     // The glass has the colour of the theme, as names are written to be read on it.
     this.glass = new THREE.Mesh(new THREE.CircleGeometry(0.624, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: css('--bg', '#05070d'), toneMapped: false, fog: false }))
     this.glass.position.set(0, GLASS, MIDDLE)
@@ -144,32 +142,15 @@ export class Console {
     })
   }
 
-  /** Ends the city at the plate. Things come and go in it, so it looks again now and then. */
-  trim(scene: THREE.Object3D, room: THREE.Object3D) {
-    if (!cut.city) { if (this.clipped.size) this.mend(); return }
+  /** Ends the world at the plate, if it goes on past it. */
+  trim(scene: THREE.Object3D, room: THREE.Object3D, endless = false) {
+    if (!endless) { this.edge.stop(); return }
     this.group.updateWorldMatrix(true, false)
-    if (!cut.edges.length) cut.edges = EDGES.map((e) => e.clone())
-    cut.edges.forEach((e, i) => e.copy(EDGES[i]).applyMatrix4(this.group.matrixWorld))
-    const at = performance.now()
-    if (at - this.trimmed < 100) return
-    this.trimmed = at
-    const clip = (o: THREE.Object3D) => {
-      if (o === room) return
-      const { material } = o as THREE.Mesh
-      for (const m of material ? [material].flat() : []) if (m.clippingPlanes !== cut.edges) { m.clippingPlanes = cut.edges; this.clipped.add(m) }
-      o.children.forEach(clip)
-    }
-    clip(scene)
-  }
-  private trimmed = 0
-  private mend() {
-    for (const m of this.clipped) m.clippingPlanes = null
-    this.clipped.clear()
-    cut.edges = []
+    this.edge.update(scene, room, this.group.matrixWorld)
   }
 
   dispose() {
-    this.mend()
+    this.edge.stop()
     this.clear()
     for (const { cap, label } of this.keys) { cap.material.dispose(); label.dispose() }
     this.lamp.material.dispose(); this.glow.dispose()
@@ -181,8 +162,8 @@ export class Console {
 /** The case of a screen. It is drawn like the sheet in it, over the map. */
 export class Case {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
-  constructor(order: number) {
-    this.mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(css('--bg', '#05070d')).lerp(new THREE.Color('#c9b592'), 0.4), vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }))
+  constructor(order: number, color?: string) {
+    this.mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: color ?? new THREE.Color(css('--bg', '#05070d')).lerp(new THREE.Color('#c9b592'), 0.4), vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }))
     this.mesh.renderOrder = order - 1
   }
   round(sheet: THREE.Object3D) {

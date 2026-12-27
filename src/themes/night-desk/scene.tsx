@@ -12,22 +12,17 @@ import { Effects } from '../crt/Effects.tsx'
 function Backdrop({ bounds, air }: { bounds: Rect; air?: Air }) {
   const reach = Math.max(bounds.w, bounds.d), daylight = useStore((s) => s.daylight)
   const material = useMemo(() => new THREE.ShaderMaterial({
-    clipping: true,
     uniforms: { uTime: { value: 0 }, uReach: { value: 1 }, uLean: { value: -1 }, uDay: { value: 0 }, uDeep: { value: new THREE.Color('#0d2740') }, uShallow: { value: new THREE.Color('#184057') }, uFar: { value: new THREE.Color('#050b1a') } },
     vertexShader: `uniform float uTime; varying vec3 vP; varying vec2 vC;
-      #include <clipping_planes_pars_vertex>
       void main(){ vec3 p=position; vec3 w=(modelMatrix*vec4(p,1.)).xyz;
         float n=fract(sin(dot(floor(w.xz*3.),vec2(12.9898,78.233)))*43758.5453);
         w.y+=sin(w.x*.35+uTime*.7+n*2.)*.13+cos(w.z*.42-uTime*.55+n*3.)*.13;
-        w.x+=(n-.5)*1.1; vP=w; vC=p.xz; vec4 mvPosition=viewMatrix*vec4(w,1.); gl_Position=projectionMatrix*mvPosition;
-        #include <clipping_planes_vertex>
+        w.x+=(n-.5)*1.1; vP=w; vC=p.xz; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
       }`,
     fragmentShader: `uniform float uReach,uLean,uDay,uTime; uniform vec3 uDeep,uShallow,uFar; varying vec3 vP; varying vec2 vC;
-      #include <clipping_planes_pars_fragment>
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
       void main(){
-        #include <clipping_planes_fragment>
         vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n;
         vec3 v=normalize(cameraPosition-vP), moon=normalize(vec3(.35*uLean,.62,-.7));
         float glint=pow(max(dot(reflect(-moon,n),v),0.),26.);

@@ -88,4 +88,4 @@ for o in J.values(): o.select_set(True)
 bpy.ops.export_scene.gltf(filepath=f'{OUT}/room.glb',use_selection=True,export_normals=False,export_materials='PLACEHOLDER',export_yup=True,export_apply=False)
 Y=Matrix.Rotation(-pi/2,4,'X'); Yi=Y.inverted(); three=lambda M:[round(v,5) for c in (Y@M@Yi).transposed() for v in c]
 anchors={'screens':[three(M) for M in SCREENS],'reels':[three(at(s*4/N*2*pi,R-.8,PIT+y,x)) for s in(1,-1) for x in(-.92,0,.92) for y in(1.75,1.1)],'boards':[three(at(s*3/N*2*pi,R-.215,1.9)) for s in(-1,1)],'sign':three(at(0,R-.145,4.42)),'clocks':[three(at(a,R-.13,4.42)) for a in CLOCKS]}
-json.dump(anchors,open(f'{OUT}/anchors.json','w')); say('done')
+json.dump(anchors,open(f'{OUT}/places.json','w')); say('done')

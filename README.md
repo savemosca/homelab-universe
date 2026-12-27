@@ -65,6 +65,7 @@ identity provider before you open it to a network: [docs/access.md](docs/access.
 | [Questions to a model](docs/assistant.md) | which models, and what they are sent |
 | [Security holes](docs/scan.md) | the nightly scan |
 | [Architecture](docs/architecture.md) | how it is built, and where things go |
+| [Headsets](docs/headsets.md) | how VR and AR work, what a theme has to do, making a control room |
 | [Writing a source](docs/writing-a-source.md), [writing a theme](docs/themes.md) | for contributors |
 
 ## Taking part

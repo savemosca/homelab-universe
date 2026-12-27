@@ -1,6 +1,6 @@
 # The control room
 
-The hall that *Control room* puts round the map in a headset. Only what shows something of the map is drawn by the app (`src/scene/controlroom.ts`): lamps, screens, clocks, reels and the sign. All else is one model with its light painted on.
+The hall that *Control room* puts round the map in a headset. Only what shows something of the map is drawn by the app (`src/scene/controlroom.ts`): lamps, screens, clocks, reels and the sign. All else is one model with its light painted on. What the app expects of a room, and how a theme brings its own, is in [docs/headsets.md](../../docs/headsets.md#a-room-of-its-own).
 
 ```sh
 python3 -m venv .venv && .venv/bin/pip install bpy numpy pillow   # Blender as a module
@@ -10,3 +10,13 @@ python3 fetch.py              # models and materials of Poly Haven, CC0
 .venv/bin/python tone.py out
 node pack.mjs out ../../src/scene/room
 ```
+
+A trial takes under a minute: `Q=.25 SPP=8 OUT=trial .venv/bin/python bake.py`.
+
+| File | Does |
+| --- | --- |
+| `fetch.py` | names each model and material, and fetches it into `ph/`, or where `PH` says |
+| `build.py` | materials, shapes, and where everything stands. Metres, z up, y ahead, the table at the origin, the platform at height 0 |
+| `bake.py` | joins all into four meshes (`table`, `near`, `hall`, `props`), drops what nobody can see from the platform, paints the light, writes `places.json` |
+| `tone.py` | turns measured light into pictures. The number is the exposure, 2 by default |
+| `pack.mjs` | packs the full version and the light one |

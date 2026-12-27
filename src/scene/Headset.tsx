@@ -4,7 +4,9 @@ import * as THREE from 'three'
 import { time } from '../../shared/rules/clock.ts'
 import { stage, takeOff, useHeadset } from '../core/headset.ts'
 import { reducedMotion, useStore } from '../core/store.ts'
-import { Case, Console, cutAway } from './console.ts'
+import type { HeadsetLook } from '../themes/types.ts'
+import { Case, Console } from './console.ts'
+import { cutAway } from './edges.ts'
 import { Mirror } from './mirror.ts'
 import type { Framing } from './shared.tsx'
 import { around, carry, from, layRoom, setTable, yawOf, type Head, type Table } from './table.ts'
@@ -144,9 +146,11 @@ class Worn {
   private stop: () => void
   private get: () => RootState
   private session: XRSession
+  private style?: HeadsetLook
 
-  constructor(get: () => RootState, session: XRSession) {
+  constructor(get: () => RootState, session: XRSession, look?: HeadsetLook) {
     this.get = get
+    this.style = look
     this.session = session
     room.add(this.eye, this.dot, ...this.sheets.map((s) => s.mirror.mesh))
     get().scene.add(room)
@@ -402,10 +406,10 @@ class Worn {
     document.documentElement.toggleAttribute('data-console', on)
     this.get().gl.localClippingEnabled = on
     if (on) {
-      const c = (this.console = new Console())
+      const c = (this.console = new Console(this.style))
       room.add(c.group)
       for (const k of c.keys) mirrors.add(k.label)
-      this.cases = this.sheets.map((s) => new Case(s.order))
+      this.cases = this.sheets.map((s) => new Case(s.order, this.style?.frames))
       room.add(...this.cases.map((c) => c.mesh))
     } else this.clear()
     for (const { mirror } of this.sheets) { mirror.lined = on; mirror.redraw() }
@@ -463,7 +467,7 @@ class Worn {
     for (const hand of this.hands.values()) if (hand.body.visible) { this.drag(hand); this.stick(hand, dt) }
     this.holding()
     layRoom(room, this.table)
-    this.console?.trim(this.get().scene, room)
+    this.console?.trim(this.get().scene, room, this.frame?.endless)
     // The eyes are in the room. The camera of the scene goes where the head is, so all that follows it need not know.
     gl.xr.updateCamera(this.eye)
     this.eye.matrixWorld.decompose(camera.position, camera.quaternion, aside)
@@ -500,21 +504,21 @@ class Worn {
 const turned = new THREE.Quaternion()
 const now: View = { target: new THREE.Vector3(), dir: new THREE.Vector3(), d: 1 }
 
-function Wearing({ session }: { session: XRSession }) {
+function Wearing({ session, look }: { session: XRSession; look?: HeadsetLook }) {
   const get = useThree((s) => s.get), worn = useRef<Worn>(undefined)
   useEffect(() => {
     const { gl } = get(), tone = gl.toneMapping
-    const w = (worn.current = new Worn(get, session))
+    const w = (worn.current = new Worn(get, session, look))
     document.documentElement.setAttribute('data-headset', '')
     return () => { worn.current = undefined; w.dispose(); gl.toneMapping = tone; document.documentElement.removeAttribute('data-headset') }
-  }, [get, session])
+  }, [get, session, look])
   useFrame((_, dt, frame) => worn.current?.before(dt, frame as XRFrame | undefined), -4)
   useFrame(() => worn.current?.render(), 1)
   return null
 }
 
 /** Lets the page find the renderer, and draws for two eyes while a headset is worn. */
-export function Headset() {
+export function Headset({ look }: { look?: HeadsetLook }) {
   const gl = useThree((s) => s.gl), session = useHeadset((s) => s.session), intro = useStore((s) => s.phase === 'intro')
   useEffect(() => {
     stage.gl = gl
@@ -522,5 +526,5 @@ export function Headset() {
   }, [gl])
   // The intro is a film for a window.
   useEffect(() => { if (intro) takeOff() }, [intro])
-  return session ? <Wearing key="worn" session={session} /> : null
+  return session ? <Wearing key="worn" session={session} look={look} /> : null
 }

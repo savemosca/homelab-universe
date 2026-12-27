@@ -32,8 +32,18 @@ And may have:
 - `desk`, `voice`, `Badge` and `Wait`: who answers questions, and what is seen while one waits. Without them there is a plain assistant.
 - A `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the scene, `Crt` does the same for the interface. Use both or neither.
 
-**In a headset** the scene is seen by two eyes, through a view with a scale of its own, and without `Effects` and `Screen`. The camera from `useFrame` is the head, as ever. In a shader, take sizes
-from `modelViewMatrix`, not from `modelMatrix`. HTML goes through `Label`, or it is not seen there.
+**In a headset** every theme works as it is: the map on a table, the panels, the keys and the control room. `headset` in `index.ts` adapts the look, and all of it is optional:
+
+```ts
+headset: {
+  light: '#dde8ff',                      // colour of the light in the control room
+  keys: '#3a3f4a', frames: '#8a8172',    // keys of the table, frames of the screens
+  hall: () => import('./room/index.ts'), // a control room of its own
+},
+```
+
+What is drawn has a few rules there, such as `Label` for names and `useIndoors()` for a sky. [Headsets](headsets.md#what-a-theme-has-to-do) has them, and how to make a room.
+`src/themes/headset.test.ts` checks every theme.
 
 Rules that keep every theme usable:
 

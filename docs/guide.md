@@ -105,6 +105,7 @@ stand; *Find*, with a keyboard in the scene; *Speak*, to ask by voice; and *Leav
 also does, as the picture is made anew: put it on again. A tour waits as soon as you take the map.
 
 With *Control room* under *Appearance* a table projects the map, in a room as the sixties saw the future: the bar becomes keys that go down when pressed, with a lamp that says which map you see, and the panels are screens in frames.
+
 On the round boards there is a lamp for every app and machine, in the colour of its state; the desks show how full your machines are, of the two clocks over the window the left one has the hour of the map and the right one that of the world, and the reels turn while readings come in. All other keys and dials are there for the look. In AR only the table is there: the room is yours. The theme stays the one you chose, and you can
 switch while you wear the headset.
 
@@ -116,6 +117,8 @@ switch while you wear the headset.
   microphone chosen in Windows or in the browser, so choose that of the headset there.
 - **No buttons?** The page is not on HTTPS, SteamVR was not running, or the browser has no WebXR, as Firefox and Safari on a computer.
 - **Phones** with ARCore show *AR* in Chrome as well.
+
+How it is built, and how to make a theme for it: [Headsets](headsets.md).
 
 ## Other themes
 

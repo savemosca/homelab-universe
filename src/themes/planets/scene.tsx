@@ -11,7 +11,7 @@ import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../../shared/rules/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
 import { sharesOn } from '../../../shared/rules/gpu.ts'
-import { useHeadset } from '../../core/headset.ts'
+import { useIndoors } from '../../core/headset.ts'
 import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
@@ -730,8 +730,7 @@ function World() {
   const layout = useStore((s) => s.layout)
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
   const wide = useWide(), room = useStore(roomLeft)
-  // With the real room in view there is no sky.
-  const indoors = useHeadset((s) => s.on === 'ar')
+  const indoors = useIndoors()
   const { width, height } = useThree((s) => s.size)
   const space = useMemo(() => { const r = spaceRoom(width, height); return layoutSpace(view, r.aspect, r) }, [view, width, height, room]) // eslint-disable-line react-hooks/exhaustive-deps
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])

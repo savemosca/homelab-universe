@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- **Themes can adapt the headset**: `headset` in a theme sets the light of the control room, its keys and frames, or brings a room of its own. Every theme, also a future one, works in a headset without it. The blueprint has daylight in its control room. [docs/headsets.md](docs/headsets.md) says how it is built.
+
+### Fixed
+
+- In AR the foot of the table no longer goes on below the floor.
+
 ## 0.28.0
 
 ### New

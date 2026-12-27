@@ -19,4 +19,4 @@ await Promise.all(Object.entries(SETS).flatMap(([name, parts]) => ['', '-light']
   await io.write(`${to}/${name}${size}.glb`, doc); console.log(name + size, tris, 'triangles')
 })))
 await Promise.all(['table', 'near', 'hall', 'props'].flatMap((k) => [['', k === 'table' ? 2048 : 4096], ['-light', k === 'near' ? 3072 : k === 'table' ? 1536 : 2048]].map(([size, px]) => sharp(`${from}/${k}.png`).resize(px, px, { kernel: 'lanczos3' }).webp({ quality: 82, effort: 5, smartSubsample: true }).toFile(`${to}/${k}${size}.webp`))))
-copyFileSync(`${from}/anchors.json`, `${to}/anchors.json`)
+copyFileSync(`${from}/places.json`, `${to}/places.json`)
