@@ -46,6 +46,8 @@ interface State {
   notices: Notice[]
   themeId: string
   crt: boolean
+  /** In a theme that has one: the eye goes round by itself while nobody touches anything. */
+  cruise: boolean
   /** The light follows the hour. */
   daylight: boolean
   /** In a headset the map stands over a console. */
@@ -89,7 +91,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'daylight' | 'console' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'console' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -225,6 +227,7 @@ export const useStore = create<State>((set, get) => ({
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
+  cruise: localStorage.getItem('cruise') !== 'off',
   daylight: localStorage.getItem('daylight') !== 'off',
   console: localStorage.getItem('console') === 'on',
   clean: new URLSearchParams(location.search).has('clean') || localStorage.getItem('clean') === 'on',
@@ -249,7 +252,7 @@ export const useStore = create<State>((set, get) => ({
     }
     if (previous) note(beats(previous, universe))
     const mended = previous ? mend(previous, universe) : [], sky = previous && !impact && themeById(get().themeId).sky
-    if (sky) for (const e of news(previous, universe)) useSky.getState().add(e)
+    if (sky) for (const e of news(previous, universe, themeById(get().themeId).words)) useSky.getState().add(e)
     // One scan may close many at once: one line tells them all.
     if (sky && mended.length) useSky.getState().add({ kind: 'note', bodyId: mended.length === 1 ? mended[0].id : undefined, text: `${mended.length === 1 ? mended[0].name : `${mended.length} apps`}: security holes closed` })
     const next = derive(universe, impact?.source.id, get().lens)
@@ -356,6 +359,7 @@ export const useStore = create<State>((set, get) => ({
     travel(stops[at], true)
   },
   set(partial) {
+    if (partial.cruise !== undefined) localStorage.setItem('cruise', partial.cruise ? 'on' : 'off')
     if (partial.daylight !== undefined) localStorage.setItem('daylight', partial.daylight ? 'on' : 'off')
     if (partial.console !== undefined) localStorage.setItem('console', partial.console ? 'on' : 'off')
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')

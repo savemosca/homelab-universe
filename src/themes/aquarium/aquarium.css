@@ -1,0 +1,3 @@
+.board-label.aq-shoal { transform: none; } .board-label.aq-host { transform: none; font-size: 21px; text-shadow: 0 0 8px var(--shade), 0 0 3px var(--shade); }
+.aq-lost { font: 600 12px var(--mono); color: var(--down); text-shadow: 0 0 8px #000, 0 1px 3px #000; white-space: nowrap; }
+@media (max-width: 760px) { .aq-lost { display: none; } }

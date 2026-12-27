@@ -6,7 +6,7 @@
 | The control room for headsets | `src/scene/room/` | put together and lit in Blender from `art/room/`; the furniture, instruments, plants and materials are from [Poly Haven](https://polyhaven.com), [CC0](https://polyhaven.com/license), reworked; `art/room/fetch.py` names each |
 | Icons of tasks and marks | `public/icons/`, `public/favicon.svg` | drawn for this project |
 | Previews and screenshots | `src/themes/*/preview.webp`, `docs/` | taken from the demo |
-| Music and sounds | `src/core/music.ts`, `src/core/boot.ts` | written for this project; played by the browser as it goes, there are no recordings |
+| Music and sounds | `src/core/music.ts`, `src/core/boot.ts`, `src/themes/*/music.ts` | written for this project; played by the browser as it goes, there are no recordings |
 | Figtree, IBM Plex Mono | npm packages | SIL Open Font License 1.1 |
 | three.js, React and other libraries | `package.json` | their own licences, mostly MIT |
 

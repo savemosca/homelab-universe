@@ -2,6 +2,7 @@ import type { ComponentType, LazyExoticComponent } from 'react'
 import type { ThemeAbout } from '../../shared/theme.ts'
 import type { Air, Hours } from '../../shared/rules/daylight.ts'
 import type { Rect } from '../core/layout.ts'
+import type { Piece } from '../core/music.ts'
 
 /** How the table looks. The scene owns shapes, places and motion; a theme owns this. */
 export interface Look {
@@ -69,6 +70,10 @@ export interface ThemeParts {
   /** Shown once per session; must call onDone, and must cope with no data. */
   Intro: LazyExoticComponent<ComponentType<{ onDone: () => void }>>
   scene: () => Promise<{ default: ThemeScene }>
+  /** Pieces of its own, played instead of the usual ones. */
+  music?: Piece[]
+  /** The eye goes round by itself while nobody touches anything. The reader can turn it off. */
+  cruise?: boolean
   /** A layer over the whole window, interface included. The reader can turn it off. */
   Screen?: ComponentType
   /** The instrument of whoever answers questions, inside an SVG of 32 by 32. It has a class of its own if it moves. */

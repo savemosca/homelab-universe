@@ -1,0 +1,66 @@
+import * as THREE from 'three'
+import { bottom, type Bay } from './bay.ts'
+import { archOf, grotto, type Post } from './course.ts'
+
+/** The room in the grotto and the rock round it, for who builds it and for who must not swim through its walls. */
+export const CAVE = { long: 9.5, inner: 6.2, flat: 0.86, wall: 1.9, roof: 2.4, z: -0.5, up: 4.4 }
+export const ARCH = { long: 2, inner: 5, wall: 1.7, roof: 1.9 }
+
+/** Everything that has a place of its own on the bottom. Two of them never share one: see the test. */
+export function standing(bay: Bay) {
+  const X = bay.half.x, w = bay.wreck?.x ?? 0, g = grotto(X), gate = archOf(X)
+  return {
+    eel: { x: w - 4.5, z: 3.6, long: 9 }, disk: (i: number) => ({ x: w + 6.6 + i * 2.2, z: 3.4 }), urchin: (i: number) => ({ x: w - 9.9 + (i % 4) * 1.15, z: 0.2 + Math.floor(i / 4) * 1.3 + (i % 2) * 0.3 }), source: (i: number, disks: number) => ({ x: w + 6.9 + disks * 2.2 + i * 1.5, z: 3 + (i % 2) * 0.8 }),
+    box: { x: w - 8.6, z: 5.8, r: 1.6 }, radio: { x: X * 0.8, z: 8.6, r: 0.8 }, cap: { x: X * 0.7, z: 15.5, r: 0.6 }, mac: { x: -X - 9.5, z: 13, r: 1.6 }, pot: { x: -X - 12, z: 4, r: 1.4 }, probe: { x: X + 9, z: -7, r: 3 },
+    /** The round of the diver. */
+    walk: { x: w + 2, z: Math.max(14.4, ...[...bay.shoals.values()].map((q) => (q.still ? q.z + q.r + 3.2 : 0))), rx: X * 0.4, rz: 1.7 }, /** Where a backup is carried across. */ carry: { z: 9.6, from: X * 1.02, to: w - 5 },
+    grotto: { x: g, z: CAVE.z, r: CAVE.inner + CAVE.wall + 1.7 }, legs: [-1, 1].map((q) => ({ x: gate.x + gate.way.z * q * (ARCH.inner + 1.1), z: gate.z - gate.way.x * q * (ARCH.inner + 1.1), r: 1.9 })),
+  }
+}
+/** The same as circles, for whatever still looks for a place. */
+export function grounds(bay: Bay): { name: string; x: number; z: number; r: number }[] {
+  const s = standing(bay), out = [{ name: 'grotto', ...s.grotto }, { name: 'leg', ...s.legs[0] }, { name: 'leg', ...s.legs[1] }], w = bay.wreck
+  for (const name of ['box', 'radio', 'cap', 'mac', 'pot', 'probe'] as const) out.push({ name, ...s[name] })
+  if (w) { for (const x of [-9, -6, -2.5, 1, 4.5, 8]) out.push({ name: 'wreck', x: w.x + x, z: w.z, r: 3.4 }); for (let i = 0; i <= 6; i++) out.push({ name: 'eel', x: s.eel.x + (i / 6) * s.eel.long, z: s.eel.z, r: 0.8 }); for (let i = 0; i < 5; i++) out.push({ name: 'disk', ...s.disk(i), r: 0.8 }); for (let i = 0; i < 7; i++) out.push({ name: 'urchin', ...s.urchin(i), r: 0.5 }) }
+  for (const [id, b] of bay.shoals) if (b.still) out.push({ name: id, x: b.x, z: b.z, r: b.r })
+  return out
+}
+const lost = new WeakMap<Bay, { x: number; z: number }[]>()
+/** Where those lie who are down: in a row before the wreck, each at a place that is free. */
+export function graves(bay: Bay) {
+  const kept = lost.get(bay); if (kept) return kept
+  const all = grounds(bay), out: { x: number; z: number }[] = []
+  for (const z of [7, 9.2]) for (let x = bay.half.x * 0.72; x > -bay.half.x * 0.3; x -= 2.6) if (all.every((q) => Math.hypot(q.x - x, q.z - z) > q.r + 1.3)) out.push({ x, z })
+  lost.set(bay, out); return out
+}
+
+/** The hull, its castle and its masts, as upright posts. */
+export function hull({ wreck: w }: Bay): Post[] {
+  if (!w) return []
+  return [[-9, 1.7, 6.4], [-6, 2.6, 5], [-2.5, 3.3, 4.6], [1, 3.3, 4.6], [4.6, 3.2, 5], [8.2, 3.2, 9.2], [-3, 0.4, 12], [3, 0.4, 16.4]].map(([x, r, top]) => ({ x: w.x + x, z: w.z, r, top: w.y + top }))
+}
+
+/** Moves `p`, with `r` round it, out of whatever is solid there. `from` is where its shoal is: on that side of a wall it stays. */
+export function avoid(bay: Bay, posts: Post[], p: THREE.Vector3, r: number, from: THREE.Vector3) {
+  for (const q of posts) {
+    if (p.y > q.top + r) continue
+    const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), min = q.r + r
+    if (d >= min) continue
+    // Over it, when that is nearer than round it.
+    if (q.top + r - p.y < min - d) p.y = q.top + r; else { const k = min / Math.max(1e-3, d); p.x = q.x + dx * k; p.z = q.z + dz * k }
+  }
+  const g = grotto(bay.half.x), foot = bottom(g, 0, bay.wreck), cy = foot + CAVE.up, u = (p.z - CAVE.z) / CAVE.long
+  if (u > -1.35 && u < 1.25) {
+    const wide = u < 0 ? Math.sqrt(Math.max(0.02, 1 - u * u)) : 1 - 0.13 * Math.min(1, u) ** 2, R = CAVE.inner * wide * 0.88, H = R * CAVE.flat, uf = (from.z - CAVE.z) / CAVE.long
+    if (Math.abs(uf) < 1.3 && Math.hypot((from.x - g) / CAVE.inner, (from.y - cy) / (CAVE.inner * CAVE.flat)) < 1) { const d = Math.hypot((p.x - g) / Math.max(0.4, R - r), (p.y - cy) / Math.max(0.4, H - r)); if (d > 1) { p.x = g + (p.x - g) / d; p.y = cy + (p.y - cy) / d } }
+    else { const v = u / 1.2, slim = v < 0 ? Math.sqrt(Math.max(0, 1 - v * v)) : 1, W = (CAVE.inner + CAVE.wall + 1.2) * slim + r, T = (CAVE.up + 0.6 + CAVE.inner * CAVE.flat + CAVE.roof) * slim + r, d = Math.hypot((p.x - g) / W, (p.y - foot) / T); if (d < 1 && slim > 0.05) { const k = 1 / Math.max(0.05, d); p.x = g + (p.x - g) * k; p.y = foot + (p.y - foot) * k } }
+  }
+  const a = archOf(bay.half.x), along = (q: THREE.Vector3) => (q.x - a.x) * a.way.x + (q.z - a.z) * a.way.z, side = (q: THREE.Vector3) => (q.x - a.x) * a.way.z - (q.z - a.z) * a.way.x, s = side(p), up = p.y - a.y
+  if (Math.abs(along(p)) < ARCH.long + 1.6) {
+    const rad = Math.hypot(s, Math.max(0, up)), most = ARCH.inner * 0.88 - r, least = ARCH.inner + ARCH.wall + 0.9 + r, inside = Math.hypot(side(from), Math.max(0, from.y - a.y)) < ARCH.inner
+    const to = inside ? (rad > most ? most : rad) : rad < least ? least : rad
+    if (to !== rad) { const k = to / Math.max(0.05, rad), move = s * (k - 1); p.x += a.way.z * move; p.z -= a.way.x * move; if (up > 0) p.y = a.y + up * k }
+  }
+  p.y = Math.max(p.y, bottom(p.x, p.z, bay.wreck) + 0.35 + r)
+  return p
+}

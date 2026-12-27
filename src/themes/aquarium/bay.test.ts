@@ -1,0 +1,99 @@
+import { expect, it } from 'vitest'
+import { demo } from '../../../server/demo.ts'
+import { arrange } from '../../../shared/rules/arrange.ts'
+import { bottom, freePlaces, layoutBay, leaderOf, lengthOf, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
+import { Box3, Vector3 } from 'three'
+import { clear, grotto, starts } from './course.ts'
+import { buildCity, ROW } from './props.ts'
+import { avoid, graves, grounds, hull, standing } from './solids.ts'
+import { pieces } from './music.ts'
+
+const view = arrange(demo())
+it('gives everybody a place inside the glass', () => {
+  for (const aspect of [0.5, 1, 1.4, 3]) {
+    const { shoals, wreck, tank } = layoutBay(view.boards, true, aspect), all = [...shoals.values()], rest = all.filter((s) => !s.roams)
+    expect(shoals.size).toBe(view.boards.length); expect(wreck).toBeDefined(); expect(all.length - rest.length).toBeGreaterThan(4)
+    rest.forEach((a, i) => { expect(Math.abs(a.x) + a.r).toBeLessThan(tank.x); for (const b of rest.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(a.r + b.r) })
+  }
+})
+it('copes with one machine, or none, and no host', () => {
+  expect(layoutBay([], false, 1.4).shoals.size).toBe(0)
+  expect(Object.values(layoutBay([], false, 1.4).tank).every(Number.isFinite)).toBe(true)
+  expect([...layoutBay(view.boards.slice(0, 1), false, 1.4).shoals.values()].every((r) => Number.isFinite(r.x + r.y + r.z))).toBe(true)
+})
+it('never lets two of a shoal meet, however far it has turned', () => {
+  const shoals = [...view.boards.map((b) => ({ r: radiusOf(b), lengths: b.tiles.map(lengthOf), free: freePlaces(b) })), { r: 4, lengths: Array(33).fill(3), free: 3 }]
+  for (const { r, lengths, free } of shoals) for (const phase of [0, 1, 2.5]) {
+    const s = shoalOf(lengths, free, r), all = [...s.taken, ...s.free], at = all.map((x) => placeAt(x, phase))
+    expect([s.taken.length, s.free.length]).toEqual([lengths.length, free])
+    at.forEach((a, i) => { for (let k = i + 1; k < at.length; k++) { const b = at[k]; expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z)).toBeGreaterThan(Math.max(all[i].length, all[k].length) * 0.5) } })
+  }
+})
+it('swims nose first', () => {
+  const [slot] = shoalOf([2, 2, 2], 0, 4).taken
+  for (const phase of [0, 1, 2, 4]) { const a = placeAt(slot, phase), b = placeAt(slot, phase + 0.001), d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); expect(Math.sin(a.yaw) * Math.cos(a.pitch)).toBeCloseTo((b.x - a.x) / d, 2); expect(-Math.sin(a.pitch)).toBeCloseTo((b.y - a.y) / d, 2); expect(Math.cos(a.yaw) * Math.cos(a.pitch)).toBeCloseTo((b.z - a.z) / d, 2) }
+})
+it('has more free places with more free memory', () => {
+  const node = view.boards.find((b) => b.kind === 'node')!, at = (used: number) => freePlaces({ ...node, capacity: 100, used, incoming: 0 })
+  expect([at(100), at(120), at(50), at(0)]).toEqual([0, 0, 5, 7])
+})
+it('lets the work of an app choose its animal', () => {
+  const tiles = view.boards.flatMap((b) => b.tiles), app = tiles.find((t) => t.body.kind === 'app' && !t.body.schedules.length)!
+  expect(speciesOf(app, true)).toBe('octopus')
+  expect(speciesOf({ ...app, body: { ...app.body, status: 'dormant' } }, true)).toBe('shell')
+  expect(new Set(tiles.filter((t) => t.body.kind !== 'app').map((t) => `${t.body.kind} ${speciesOf(t, false)}`))).toEqual(new Set(['vm turtle', 'network jelly', 'device nautilus']))
+  expect(speciesOf({ ...app, body: { ...app.body, schedules: [{ name: 'x', cron: '@daily', suspended: false }] } }, false)).toBe('puffer')
+  const lead = [0, 1, 2, 3].map((n) => leaderOf(n, false)); expect(new Set(lead).size).toBe(4)
+  // That one is rare, and belongs to no machine.
+  expect(lead).not.toContain('plesiosaur')
+})
+it('plays only notes that the chords have, at steps that the bar has', () => {
+  for (const { chords, keys } of pieces) {
+    for (const [, notes] of Object.values(chords).flat()) expect(notes).toHaveLength(4)
+    const steps = keys!.arp[0].length
+    for (const bar of keys!.arp) { expect(bar).toHaveLength(steps); for (const n of bar) expect(n).toBeLessThan(8) }
+    for (const [s, note] of keys!.tune!.flat()) { expect(s).toBeLessThan(steps); expect(note).toBeGreaterThan(65); expect(note).toBeLessThan(90) }
+  }
+})
+it('gives every shoal a route of its own through the whole tank, clear of what stands in it', () => {
+  for (const aspect of [0.6, 1.2, 2.4]) {
+    const bay = layoutBay(view.boards, true, aspect), { routes, half, high, wreck, tank } = bay, { posts, windows } = buildCity(bay), at = new Vector3(), way = new Vector3(), lengths = [...routes.values()].map((r) => r.length.toFixed(2)), cave = grotto(half.x)
+    expect(new Set(lengths).size).toBe(routes.size); expect(routes.size).toBeGreaterThan(4)
+    expect(windows.length).toBeGreaterThan(60 * ROW); expect(windows.length % ROW).toBe(0); expect(posts.length).toBeGreaterThan(45)
+    for (const [id, route] of routes) {
+      const box = new Box3(); let inside = 0
+      for (let s = 0; s < route.length; s += 0.5) {
+        const room = route.at(s, at, way), where = `${id} ${aspect} at ${at.x.toFixed()},${at.y.toFixed()},${at.z.toFixed()}`; box.expandByPoint(at)
+        expect(room, where).toBeGreaterThan(1); expect(at.y - bottom(at.x, at.z, wreck), where).toBeGreaterThan(2.4); expect(at.y, where).toBeLessThan(tank.top - 3); expect(way.length()).toBeCloseTo(1, 1)
+        // One question for the nearest post: one for each took longer than a slow machine is given.
+        let gap = Infinity; for (const p of posts) if (at.y < p.top) gap = Math.min(gap, Math.hypot(p.x - at.x, p.z - at.z) - p.r)
+        expect(gap, where).toBeGreaterThan(0.8)
+        // Under the roof of the grotto only in its room, and never through its walls.
+        const dx = Math.abs(at.x - cave); if (at.z < 7 && at.z > -10 && at.y < 12 && dx < 9) { inside++; expect(dx, where).toBeLessThan(5) }
+      }
+      expect(inside).toBeGreaterThan(20)
+      expect(box.max.x - box.min.x).toBeGreaterThan(half.x * 1.4); expect(box.max.z - box.min.z).toBeGreaterThan(48); expect(box.max.y - box.min.y).toBeGreaterThan(high * 0.5)
+    }
+    const first = [...starts(routes)].map(([id, s]) => { routes.get(id)!.at(s, at); return at.clone() })
+    first.forEach((a, i) => { for (const b of first.slice(i + 1)) expect(a.distanceTo(b)).toBeGreaterThan(9) })
+  }
+})
+it('sees what stands in the way', () => { const post = { x: 0, z: 0, r: 2, top: 10 }; expect(clear(new Vector3(-9, 5, 0), new Vector3(9, 5, 0), [post])).toBeLessThan(0.5); expect(clear(new Vector3(-9, 15, 0), new Vector3(9, 15, 0), [post])).toBe(1) })
+it('gives everything on the bottom a place of its own', () => {
+  for (const aspect of [0.6, 1.2, 2.4]) {
+    const bay = layoutBay(view.boards, true, aspect), all = grounds(bay), { walk } = standing(bay)
+    all.forEach((a, i) => { for (const b of all.slice(i + 1)) if (a.name !== b.name) expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.name} and ${b.name}, ${aspect}`).toBeGreaterThan(a.r + b.r) })
+    for (let q = 0; q < 6.3; q += 0.1) for (const a of all) expect(Math.hypot(a.x - walk.x - Math.cos(q) * walk.rx, a.z - walk.z - Math.sin(q) * walk.rz), `the diver and ${a.name}, ${aspect}`).toBeGreaterThan(a.r + 1.8)
+    const lie = graves(bay); expect(lie.length).toBeGreaterThan(5); for (const p of lie) for (const a of all) expect(Math.hypot(a.x - p.x, a.z - p.z)).toBeGreaterThan(a.r + 1)
+  }
+})
+it('keeps who swims out of towers, hull and rock', () => {
+  const bay = layoutBay(view.boards, true, 1.2), posts = [...buildCity(bay).posts, ...hull(bay)], g = grotto(bay.half.x), at = new Vector3(), p = new Vector3()
+  for (const route of bay.routes.values()) for (let s = 0; s < route.length; s += 2) for (let a = 0; a < 6; a++) {
+    route.at(s, at); p.copy(at).add({ x: Math.cos(a) * 5, y: Math.sin(a) * 4, z: Math.sin(a * 2) * 4 }); avoid(bay, posts, p, 0.6, at)
+    for (const q of posts) if (p.y < q.top - 0.1) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(q.r - 0.7)
+    expect(p.y).toBeGreaterThan(bottom(p.x, p.z, bay.wreck) + 0.3)
+    // In the grotto its walls are more than six units from the middle: nobody is in them.
+    if (Math.abs(p.z) < 4 && p.y < 7 && p.y > 3) expect(Math.abs(Math.abs(p.x - g) - 7.1)).toBeGreaterThan(0.8)
+  }
+})

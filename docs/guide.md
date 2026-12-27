@@ -119,8 +119,16 @@ switch while you wear the headset.
 
 ## Other themes
 
-Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
+Three more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
+**Aquarium** puts you under water. It starts from the same old computer. The host is a wreck, and every machine is a shoal round
+a leader that could live in no tank: a ring of light shows memory in use, and empty bubbles are free places. The shoals swim through the whole tank: a grotto, a city, the wreck, an arch.
+The camera follows the one that you choose. When you touch nothing for a while it goes from one to the next; *Moving camera* under Appearance turns that off.
+Apps are its fish, larger with more memory. An octopus is a
+database, a pufferfish has scheduled jobs, a jellyfish is a network. Ink means degraded, bones mean down, a hook is a security hole.
+A bottle goes up when a job finishes, a submarine brings a new version, sharks are attacks that were turned away. [What stands for what](aquarium.md) lists it all. There are rare
+sights as well: add `?sky=comet` (or `nova`, `ward`, `cargo`, `shower`, `probe`, `cat`, `moray`, `dolphins`, `squid`, `crab`) to the address to see one now. It has music
+of its own, and more instruments join in when you look at one machine.
 
 **Day and night.** The star lights the side of a planet that faces it. As the planet turns, night passes over its countries, and the apps that run light
 their land: more of it with more CPU. The two other themes have no star and follow the clock of your browser: night until 6, sunrise until 8, sunset from 18
@@ -150,7 +158,7 @@ night: CPU and state are there at every hour, and colours keep their meaning. *A
 ## Keys
 
 Click a node, then an app. Click a purpose in the list to highlight its apps. Every visit, and every reload,
-starts at the desk and then shows the whole homelab; `?intro=off` skips the desk.
+starts at the desk and then shows the whole homelab; `?intro=off` skips the desk. The rack on the desk, with its lights, is there for the look: it says nothing of your homelab.
 
 Drag to move, drag with the right button (or two fingers) to turn, scroll to zoom where you point. Click the name at the top left
 to return to the whole picture.
