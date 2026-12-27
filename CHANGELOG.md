@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+### Fixed
+
+- With the CRT screen the edge of the glass no longer cuts off the frame rate.
+
 ## 0.33.0
 
 ### New

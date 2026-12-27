@@ -12,6 +12,7 @@ html[data-crt] .ui { padding: max(var(--tube-y), env(safe-area-inset-top)) max(v
 html[data-crt] .panel { width: calc(min(400px, 32vw) - 12px); left: max(var(--tube-x), env(safe-area-inset-left)); top: calc(var(--tube-y) + 56px); bottom: var(--tube-y); } html[data-crt] .notices { top: calc(var(--tube-y) + 56px); right: var(--tube-x); }
 html[data-crt] .sky-note { right: var(--tube-x); bottom: var(--tube-y); }
 @media (max-width: 759px) and (orientation: portrait) { html[data-crt] .ui { padding: max(18px, env(safe-area-inset-top)) 18px 24px; } html[data-crt] .panel { width: auto; left: 0; top: auto; bottom: 0; } html[data-crt] .sky-note { right: 14px; bottom: calc(var(--fold) + 8px); } }
+@media not all and (max-width: 759px) and (orientation: portrait) { html[data-crt] .frames { right: max(var(--tube-x), env(safe-area-inset-right)); bottom: max(var(--tube-y), env(safe-area-inset-bottom)); } html[data-crt]:has(.frames) .sky-note { bottom: calc(var(--tube-y) + 34px); } }
 /* The beam crossing the tube. */
 .crt-screen i { position: absolute; left: 0; right: 0; top: 0; height: 24vh; background: linear-gradient(#0000, #d8f4ff0b 60%, #d8f4ff0f 80%, #0000); animation: beam 7s linear infinite; will-change: transform; }
 @keyframes beam { from { transform: translateY(-26vh); } to { transform: translateY(126vh); } }
