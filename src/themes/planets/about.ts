@@ -18,7 +18,7 @@ const legend: LegendGroup[] = [
     { name: 'Water', text: 'Scenery: seas on free ground, lakes in large countries, and rivers between apps of different groups. The sea rises when a disk here is over four fifths full, and covers the coast above nine tenths.', art: [['M3 9q4-4 8.500 0t8.500 0 8.500 0 8.500 0M3 16q4-4 8.500 0t8.500 0 8.500 0 8.500 0', blue, 2.4]] },
     { name: 'Day and night', text: 'Scenery: the side of a planet that faces the star has day. As the planet turns, day and night pass over its countries.', art: [[disc(20, 12, 9), '#1a2238'], ['M20 3a9 9 0 0 0 0 18z', blue], [disc(4, 12, 3), '#ffb347']] },
     { name: 'Grey land with towers', text: 'Memory used by the system and by the agents on every node.', art: [['M3 17h34v4H3z', grey], ['M9 6h5v11H9zM18 9h5v8h-5zM27 4h5v13h-5z', white]] },
-    { name: 'Road', text: 'Joins two apps on this machine that need each other or share files.', art: [['M4 19q8 0 14-7t18-7', '#f5dfa5', 3]] },
+    { name: 'Road', text: 'Joins two apps on this machine that need each other or share files. It goes round the water, and over a bridge where it cannot. The bridges are small copies of famous ones; which one it is means nothing.', art: [['M4 19q8 0 14-7t18-7', '#f5dfa5', 3]] },
     { name: 'Small lights', text: 'On networks and their devices, one for each client: white on a cable, blue and flickering without one.', art: [[disc(9, 14, 3), '#fff0c2'], [disc(20, 8, 3), '#7cc8ff'], [disc(31, 15, 3), '#fff0c2']] },
     { name: 'Arcs of light', text: 'What the chosen app needs, and what needs it.', art: [['M5 20q15-32 30 0', lime, 1.8], [disc(5, 20, 2.4), lime], [disc(35, 20, 2.4), lime]] },
   ] },
@@ -28,6 +28,7 @@ const legend: LegendGroup[] = [
     { name: 'Silo', text: 'A volume with its data, up to three; larger for more room.', art: [['M8 11a5 5 0 0 1 10 0v11H8zM22 7a6 6 0 0 1 12 0v15H22z', '#c9d2d9']] },
     { name: 'Windmill', text: 'It has scheduled jobs.', art: [['M18 10h4l2 12h-8z', '#efe4cc'], ['M12 2l16 16M28 2L12 18', white, 2.2]] },
     { name: 'Twin towers', text: 'It runs more than one copy.', art: [['M12 3h6v19h-6zM22 3h6v19h-6z', '#dce6ee'], ['M18 11h4v2.500h-4z', grey]] },
+    { name: 'Monument', text: 'One of the oldest apps on the planet, a month old or more. Which monument it is depends on the landscape.', art: [['M11 21h18v2H11zM13 9h2.500v11H13zM18.700 9h2.500v11h-2.500zM24.500 9H27v11h-2.500zM10 6h20v2.500H10zM20 1l10 4H10z', '#d8c9a6']] },
     { name: 'Crane', text: 'It is less than a week old.', art: [['M14 22V4M8 5h25M29 5v8', gold, 2.2], ['M23 14h11v8H23z', '#b9a78c']] },
   ] },
   { title: 'Life', signs: [
