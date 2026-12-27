@@ -17,6 +17,17 @@ const pictures = new Map<string, HTMLImageElement>()
 const px = (s: string) => Number.parseFloat(s) || 0
 const clear = (color: string) => color === 'transparent' || /[,/] ?0\)$/.test(color)
 
+let row: HTMLCanvasElement | undefined
+function lines() {
+  if (row) return row
+  row = document.createElement('canvas')
+  row.width = 1; row.height = 4 * SHARP
+  const c = row.getContext('2d')!
+  // A soft wave: hard edges would make patterns with the pixels of the headset.
+  for (let y = 0; y < row.height; y++) { c.fillStyle = `rgb(0 0 0 / ${0.045 * (1 + Math.cos((y / row.height) * Math.PI * 2))})`; c.fillRect(0, y, 1, 1) }
+  return row
+}
+
 function outline(shape: Element) {
   const n = (name: string) => px(shape.getAttribute(name) ?? '')
   const p = new Path2D(shape.getAttribute('d') ?? undefined)
@@ -44,6 +55,10 @@ export class Mirror {
   private mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.28, depthTest: false, depthWrite: false, toneMapped: false }))
   private watch = new MutationObserver(() => { this.stale = true })
   private touch = () => { this.stale = true }
+
+  /** Still, faint lines, as on a screen of old. */
+  lined = false
+  redraw() { this.stale = true }
 
   /** Laid under what has no ground of its own. */
   private ground: boolean
@@ -102,6 +117,11 @@ export class Mirror {
     }
     c.translate(-r.left, -r.top)
     this.draw(c, el, { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, 1)
+    if (this.lined) {
+      c.setTransform(1, 0, 0, 1, 0, 0)
+      c.fillStyle = c.createPattern(lines(), 'repeat')!
+      c.fillRect(0, 0, w, h)
+    }
     map.needsUpdate = true
     this.point()
     return true

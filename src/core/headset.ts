@@ -43,7 +43,7 @@ export async function putOn(wear: Wear): Promise<boolean> {
   asking = true
   let session: XRSession | undefined
   try {
-    session = await navigator.xr.requestSession(modes[wear], { optionalFeatures: ['hand-tracking', 'layers'] })
+    session = await navigator.xr.requestSession(modes[wear], { optionalFeatures: ['local-floor', 'hand-tracking', 'layers'] })
     session.addEventListener('end', () => useHeadset.setState({ on: undefined, session: undefined }))
     // First the state: what cannot be drawn for two eyes goes before the first picture.
     useHeadset.setState({ on: wear, session })
