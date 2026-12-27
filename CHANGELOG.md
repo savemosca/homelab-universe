@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
-## Unreleased
+## 0.34.0
 
 ### New
 
