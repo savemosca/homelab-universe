@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+## 0.21.0
+
 ### New
 
 - **Ask by voice**, and have answers read out, if you connect speech models of your own: `assistant.speech`. See [docs/assistant.md](docs/assistant.md#by-voice).
