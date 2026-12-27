@@ -157,7 +157,7 @@ export function Walls({ bay }: { bay: Bay }) {
     toEye.subVectors(eye, look).multiplyScalar(f.wish / Math.max(1e-3, d)).add(look); inWater(bay, following ? [] : solid, look, toEye, back + 3, f.front)
     const room = Math.max(1, toEye.distanceTo(look)), over = eye.y - bottom(eye.x, eye.z, bay.wreck) < SAND || Math.abs(eye.x) > bay.tank.x - 1.5 || eye.z < back + 2.5 || eye.z > f.front + 0.5, to = over && room < d ? room : d + (room - d) * ease(7, dt)
     if (Math.abs(to - d) > 0.01) { c.minDistance = Math.min(c.minDistance, to); void c.dollyTo(to, false) }
-    const tip = Math.acos(THREE.MathUtils.clamp((toEye.y - look.y) / room, -1, 1)); if (tip < tilt - 1e-3) void c.rotatePolarTo(tip, false)
+    const tip = Math.acos(THREE.MathUtils.clamp((toEye.y - look.y) / room, -1, 1)); if (Math.abs(tip - tilt) > 1e-3) void c.rotatePolarTo(tip, false)
     f.set = to
   })
   return null

@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.32.1
+
+### Fixed
+
+- In the aquarium the view no longer comes out of the water: not when it is moved up, and not on its way from one place to the next.
+
 ## 0.32.0
 
 ### New

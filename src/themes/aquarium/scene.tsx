@@ -12,6 +12,7 @@ import { isControlPlane } from '../../../shared/rules/impact.ts'
 import { bottom, crowded, freePlaces, layoutBay, leaderOf, lengthOf, shoalOf, type Bay } from './bay.ts'
 import { City, Water, Wonders, Wreck } from './Deep.tsx'
 import { dive } from './dive.ts'
+import { LID } from './course.ts'
 import { Cruise, Swim, Walls } from './Cruise.tsx'
 import { buildCity, buildRocks } from './props.ts'
 import { glowTexture } from '../planets/materials.ts'
@@ -37,9 +38,9 @@ function Rig({ bay, home }: { bay: Bay; home?: ReturnType<typeof onTable> }) {
     const { tank } = bay
     if (home) return { target: new THREE.Vector3(0, (tank.top + tank.floor) / 2, tank.front), tilt: TILT.all, reach: new THREE.Box3(), points: [new THREE.Vector3(-tank.x, 0, 0), new THREE.Vector3(tank.x, 0, 0)], stand: { metre: home.metre, floor: home.ground, far: 0.95 } }
     const one = !wide && id ? bay.shoals.get(id) : undefined, ship = !wide && id === host ? bay.wreck : undefined, { half, high } = bay, reach = new THREE.Box3(new THREE.Vector3(-half.x - 4, 1, -52), new THREE.Vector3(half.x, high, 24)), at = (list: number[][], r = 1) => list.map(([x, y]) => new THREE.Vector3(x * r, y * r, 0))
-    if (one) return { target: new THREE.Vector3(one.x, one.y, one.z), round: true, tilt: TILT.one, reach, points: at([[side, 0], [-side, 0], [0, 1.12], [0, -1.28]], Math.max(one.r, 4.2)) }
-    if (ship) return { target: new THREE.Vector3(ship.x, ship.y + 5, ship.z), round: true, tilt: TILT.wreck, reach, points: at([[12, 0], [-12, 0], [0, 8], [0, -6]]) }
-    return { target: new THREE.Vector3(0, high / 2 - 0.6, 0), round: true, tilt: TILT.all, reach, points: at([[-half.x, 0], [half.x, 0], [0, high / 2 + 0.4], [0, -high / 2 - 3]]) }
+    if (one) return { target: new THREE.Vector3(one.x, one.y, one.z), round: true, lid: tank.top - LID, tilt: TILT.one, reach, points: at([[side, 0], [-side, 0], [0, 1.12], [0, -1.28]], Math.max(one.r, 4.2)) }
+    if (ship) return { target: new THREE.Vector3(ship.x, ship.y + 5, ship.z), round: true, lid: tank.top - LID, tilt: TILT.wreck, reach, points: at([[12, 0], [-12, 0], [0, 8], [0, -6]]) }
+    return { target: new THREE.Vector3(0, high / 2 - 0.6, 0), round: true, lid: tank.top - LID, tilt: TILT.all, reach, points: at([[-half.x, 0], [half.x, 0], [0, high / 2 + 0.4], [0, -high / 2 - 3]]) }
   }, [bay, id, host, wide, side, home])
   return <CameraRig frame={frame} id={`${home ? 'home' : `${id}/${wide}`}/${[frame.target.x, frame.target.z, ...frame.points.map((p) => p.length())].map((n) => n.toFixed(1)).join()}`} />
 }
@@ -63,7 +64,7 @@ function Eye({ bay }: { bay: Bay }) {
     if (controls && !intro) {
       controls.getTarget(look)
       // Never above the surface.
-      controls.minPolarAngle = Math.acos(THREE.MathUtils.clamp((tank.top - 2.5 - look.y) / Math.max(1, controls.distance), 0.05, 0.995)); controls.maxPolarAngle = 1.6
+      controls.minPolarAngle = Math.acos(THREE.MathUtils.clamp((tank.top - 2.5 - look.y) / Math.max(1, controls.distance), 0, 0.995)); controls.maxPolarAngle = 1.6
     }
     if (dive.begun && dive.p < 1) dive.p = Math.min(1, dive.p + Math.min(dt, 1 / 24) / dive.SECONDS)
     if (phase !== 'intro') dive.p = 1
