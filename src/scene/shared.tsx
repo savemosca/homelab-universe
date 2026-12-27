@@ -7,6 +7,7 @@ import { useHeadset } from '../core/headset.ts'
 import { panelSize } from '../core/layout.ts'
 import { hash } from '../../shared/rules/random.ts'
 import { roomLeft, reducedMotion, relatedTo, useStore } from '../core/store.ts'
+import { cut, cutAway } from './console.ts'
 import { LabelSheet, struck, TableRig, type Beam } from './Headset.tsx'
 import { lasting, plan, voyage, type View } from './voyage.ts'
 import { airAt, minuteOf, usualAir, type Air, type Hours } from '../../shared/rules/daylight.ts'
@@ -94,7 +95,7 @@ export const pointer = (store: RootStore) => {
   return {
     ...all,
     handlers: { ...all.handlers!, onClick },
-    filter(hits: THREE.Intersection[]) { struck.distance = hits[0]?.distance; return hits },
+    filter(all: THREE.Intersection[]) { const hits = cut.edges.length ? all.filter((h) => !cutAway(h.point)) : all; struck.distance = hits[0]?.distance; return hits },
     compute(event: { offsetX: number; offsetY: number }, state: ReturnType<RootStore['getState']>) {
       if ('beam' in event) {
         state.pointer.set(0, 0)

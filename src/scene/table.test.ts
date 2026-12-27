@@ -29,6 +29,14 @@ describe('the map on a table', () => {
   it('knows where somebody looks', () => {
     expect(yawOf(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 1.1, 0.2, 'YXZ')))).toBeCloseTo(1.1)
   })
+  it('is smaller and higher over a console, clear of its plate', () => {
+    for (const ground of [true, false]) {
+      const frame = { target: V(0, 0, 0), points, tilt: 1, ground }, open = setTable(head, frame), over = setTable(head, frame, true)
+      expect(over.size).toBeGreaterThan(open.size)
+      expect(over.at.y).toBeGreaterThan(open.at.y)
+      expect(over.at.y - 0.55 * (ground ? 0.68 : 0.8)).toBeGreaterThan(head.at.y - 0.78)
+    }
+  })
   it('leans to the viewer: its far side is higher', () => {
     const t = setTable(head, { target: V(0, 0, 0), points, tilt: 1, ground: true }), far = room(t).worldToLocal(V(0, 0, -10)), near = room(t).worldToLocal(V(0, 0, 10))
     expect(far.y).toBeGreaterThan(near.y + 0.1)

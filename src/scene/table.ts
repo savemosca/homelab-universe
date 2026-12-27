@@ -20,12 +20,13 @@ export function yawOf(q: THREE.Quaternion) {
 export const from = (head: Head, x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyAxisAngle(UP, head.yaw).add(head.at)
 
 /** Where what is framed is seen well: within reach, and below the eyes when it lies on the ground. */
-export function setTable(head: Head, { target, points, tilt, ground, centre }: { target: THREE.Vector3; points: THREE.Vector3[]; tilt: number; ground?: boolean; centre?: boolean }): Table {
+export function setTable(head: Head, { target, points, tilt, ground, centre }: { target: THREE.Vector3; points: THREE.Vector3[]; tilt: number; ground?: boolean; centre?: boolean }, console = false): Table {
   const box = new THREE.Box3().setFromPoints(points), extent = box.getSize(new THREE.Vector3())
   const middle = target.clone()
   if (centre) middle.add(box.getCenter(v).setY(0))
-  const size = Math.max(0.01, extent.x / (ground ? 1.7 : 1.5), ground ? extent.z / 1.2 : extent.y / 1.1)
-  const far = 1.35, below = ground ? 0.45 : far * Math.sin(Math.min(tilt, 0.5))
+  // Over a console it is smaller and higher, clear of the plate.
+  const size = Math.max(0.01, extent.x / (ground ? 1.7 : 1.5), ground ? extent.z / 1.2 : extent.y / 1.1) / (!console ? 1 : ground ? 0.68 : 0.8)
+  const far = 1.35, below = Math.min(ground ? 0.45 : far * Math.sin(Math.min(tilt, 0.5)), !console ? 1 : ground ? 0.34 : 0.3)
   return { target: middle, at: from(head, 0, -below, -far), turn: -head.yaw, tip: new THREE.Quaternion().setFromAxisAngle(from({ at: new THREE.Vector3(), yaw: head.yaw }, 1, 0, 0), ground ? LEAN : 0), size }
 }
 

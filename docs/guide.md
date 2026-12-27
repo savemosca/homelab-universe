@@ -102,6 +102,9 @@ A bar over the map says which one you see, **Live**, **Past** or **Simulation**,
 stand; *Find*, with a keyboard in the scene; *Speak*, to ask by voice; and *Leave*. The button of the headset ends it too. Another theme or another *Detail*
 also does, as the picture is made anew: put it on again. A tour waits as soon as you take the map.
 
+With *Console* under *Appearance* the map stands over a desk instead: the bar becomes keys that go down when pressed, with a lamp that says which map you see, and the panels are screens in frames. The theme stays the one you chose, and you can
+switch while you wear the headset.
+
 - **It needs HTTPS.** Browsers offer headsets to secure pages only, so at `http://192.168.1.10:8420` the buttons do not appear. Put the map behind a
   [proxy](deployment.md#behind-a-proxy) with a certificate that the headset trusts. `localhost` works too.
 - **Quest and other headsets with a browser of their own**: open the page in that browser. *Automatic* detail is light there.

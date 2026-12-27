@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- **Console**, a switch under *Appearance* where there is a headset: the same map and theme, over a desk with keys that go down when pressed, a lamp for *Live*, *Past* or *Simulation*, and the panels as screens in frames. Off, all is as before. It can be switched while the headset is worn.
+
 ## 0.25.0
 
 ### New

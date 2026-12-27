@@ -99,7 +99,7 @@ export function About() {
 }
 
 export function Themes({ current }: { current: string }) {
-  const { crt, daylight, quality, light, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on)
+  const { crt, daylight, console, quality, light, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on), headset = useHeadset((s) => !!s.on || s.able.vr || s.able.ar)
   return (
     <Sheet title="Appearance" wide>
       {inside && <p className="fine">Another theme or another detail takes you out of the headset. Put it on again to go on.</p>}
@@ -112,6 +112,7 @@ export function Themes({ current }: { current: string }) {
       <div className="options">
         <Switch label="Day and night" note="Planets turn in the light of their star. The other themes follow the clock" on={daylight} set={(on) => set({ daylight: on })} />
         {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
+        {headset && <Switch label="Console" note="In the headset: the map over a desk with real keys, and screens in frames" on={console} set={(on) => set({ console: on })} />}
         <div className="option"><span className="grow">Detail<small>{quality === 'light' ? 'For tablets and older machines' : quality === 'full' ? 'Everything, always' : light ? 'Light here, to keep it smooth' : 'Full here; light where it would not be smooth'}</small></span>
           <span className="tracks" role="group" aria-label="Detail">{([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']] as const).map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => set({ quality: id })}>{name}</button>)}</span>
         </div>
