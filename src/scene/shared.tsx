@@ -95,7 +95,7 @@ export const pointer = (store: RootStore) => {
   return {
     ...all,
     handlers: { ...all.handlers!, onClick },
-    filter(all: THREE.Intersection[]) { const hits = cut.edges.length ? all.filter((h) => !cutAway(h.point)) : all; struck.distance = hits[0]?.distance; return hits },
+    filter(all: THREE.Intersection[]) { const hits = cut.edges.length ? all.filter((h) => !cutAway(h.point)) : all; struck.distance = hits[0]?.distance; return useStore.getState().photo === undefined ? hits : [] },
     compute(event: { offsetX: number; offsetY: number }, state: ReturnType<RootStore['getState']>) {
       if ('beam' in event) {
         state.pointer.set(0, 0)

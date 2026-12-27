@@ -65,7 +65,7 @@ it('gives every shoal a route of its own through the whole tank, clear of what s
       for (let s = 0; s < route.length; s += 0.5) {
         const room = route.at(s, at, way), where = `${id} ${aspect} at ${at.x.toFixed()},${at.y.toFixed()},${at.z.toFixed()}`; box.expandByPoint(at)
         expect(room, where).toBeGreaterThan(1); expect(at.y - bottom(at.x, at.z, wreck), where).toBeGreaterThan(2.4); expect(at.y, where).toBeLessThan(tank.top - 3); expect(way.length()).toBeCloseTo(1, 1)
-        // One expectation for all of them: there are too many towers for one each.
+        // One question for the nearest post: one for each took longer than a slow machine is given.
         let gap = Infinity; for (const p of posts) if (at.y < p.top) gap = Math.min(gap, Math.hypot(p.x - at.x, p.z - at.z) - p.r)
         expect(gap, where).toBeGreaterThan(0.8)
         // Under the roof of the grotto only in its room, and never through its walls.

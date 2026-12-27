@@ -6,20 +6,49 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ### New
 
+- Each theme can have a voice of its own when answers are read out: `assistant.speech.speak.voices`. In the aquarium it is Brigid who answers, from the radio of a support ship.
+
+### Changed
+
+- The aquarium is wider and deeper, with streets in the city through which the shoals swim, and a grotto with one mouth.
+
+### Fixed
+
+- In the aquarium the names of shoals no longer cover one another, and a touch on a name opens that one.
+
+## 0.29.1
+
+### Fixed
+
+- The needle and the lamps of the mains on the intro's rack stood still in the published image.
+
+## 0.29.0
+
+### New
+
+- **Ray tracing** on the night island, off unless you switch it on under *Appearance*: soft shadows, dark corners, windows and alarms that light the walls and the ground around them, and islands that stand in the water. Where it is not smooth, *Automatic* detail switches it off again.
+- **Take a photo**: hold the view still and it develops by path tracing, then save it as PNG.
+- **Upscaling** with AMD FSR 1, for graphics chips of any make: a smaller picture is drawn and sharpened.
+- **Frame rate**: a switch shows how many pictures a second are drawn.
 - **Aquarium**, a theme in low poly, seen from inside the tank. The host is a wreck. Machines are shoals, each round an
   impossible leader, with a ring of light for memory. Apps are their fish: databases are octopuses, networks jellyfish, and what is down is bones. Whatever happens in the cluster
   happens in the water. One dives in through the screen of the old computer, and sees the tank, in a room at night, from outside only then. A shoal shows its details when it is chosen.
 - In the aquarium the shoals swim through the whole tank, and the camera goes with them: with the one that you choose, or from one to the next when you
-  touch nothing. *Moving camera* under Appearance turns the latter off. Their names make way for one another.
+  touch nothing. *Moving camera* under Appearance turns the latter off.
 - The aquarium has animals that are no fish, each with a meaning: a moray when something breaks, dolphins when all is well again, an eel for
   the battery, crabs for disks and backups. `docs/aquarium.md` lists what stands for what.
 - A theme can name the signs and events in its own words: `words` in its `about.ts`. The assistant uses them too.
-- Each theme can have a voice of its own when answers are read out: `assistant.speech.speak.voices`. In the aquarium it is Brigid who answers, from the radio of a support ship.
 - A theme can bring music of its own: `music` in its `index.ts`. The aquarium has three pieces for under water.
 
 ### Changed
 
 - The legend starts with what is on the map, and has a row of buttons that go to each of its parts. All themes are in one row under Appearance.
+- The needle and the lamps of the mains on the intro's rack move too: now and then the volts drop, and the battery steps in.
+- **Barrier tape** around a planet marks a node closed to new apps. The eclipse that did so looked like a hole in the planet, or like a moon, which is a graphics card.
+
+### Fixed
+
+- *Getting around* covered other signs in the legend, and the drawing of *Smoke and fire* did not look like a fire.
 
 ## 0.28.0
 

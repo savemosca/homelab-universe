@@ -16,3 +16,8 @@ const small = () => navigator.maxTouchPoints > 1 && Math.min(screen.width, scree
 const worn = () => /OculusBrowser|PicoBrowser|Wolvic|Quest/i.test(navigator.userAgent)
 
 export const wantsLight = (q: Quality) => q === 'light' || (q === 'auto' && (small() || worn() || localStorage.getItem('slow') === '1'))
+
+/** Side of the picture that is drawn before it is scaled up, as a part of the one on screen. */
+export const SCALES = { off: 1, quality: 1 / 1.5, performance: 1 / 2 } as const
+export type Upscale = keyof typeof SCALES
+export const firstUpscale = (): Upscale => { const kept = localStorage.getItem('upscale') ?? ''; return Object.hasOwn(SCALES, kept) ? (kept as Upscale) : 'off' }
