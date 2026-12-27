@@ -69,6 +69,14 @@ by itself: one tour ends, the others repeat, by machine, by largest app, along t
 with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
 `?quality=light` or `?quality=full` decides for one page, also together with `?tour=wall`. On an iPad, *Add to Home Screen* opens it without the bars of Safari.
 
+**Ray tracing.** On the night island, *Appearance* has a switch for it: soft shadows, windows that light the ground, and islands in the water. It wants a fast graphics chip. With *Detail* on *Automatic* it
+goes off by itself where the picture is not smooth; on *Full* it stays. Not in a headset.
+
+**A photo.** *Take a photo*, in the same place, hides the interface. Choose the view, then hold still: the picture develops by path tracing, and *Save* keeps it as you see it, the CRT screen included. `Esc` leads back.
+
+**Upscaling** draws fewer pixels and sharpens them with AMD FSR 1, which runs on NVIDIA, Intel, Apple and AMD alike. *Quality* draws two thirds of each side, *Performance* half, where small names on roofs blur.
+DLSS, XeSS and MetalFX are not offered, because browsers give no page access to them. *Frame rate* shows what it brings.
+
 **On an ultrawide screen**, 21:9 or 32:9, the orbits get wider with the window. Nothing has to be set.
 
 **On a phone.** A tap takes the nearest planet or name, so it need not be exact. The bar on top of the panel folds it, by a tap or a pull, and leaves the
@@ -104,9 +112,14 @@ A bar over the map says which one you see, **Live**, **Past** or **Simulation**,
 stand; *Find*, with a keyboard in the scene; *Speak*, to ask by voice; and *Leave*. The button of the headset ends it too. Another theme or another *Detail*
 also does, as the picture is made anew: put it on again. A tour waits as soon as you take the map.
 
-With *Control room* under *Appearance* a table projects the map, in a room as the sixties saw the future: the bar becomes keys that go down when pressed, with a lamp that says which map you see, and the panels are screens in frames.
-On the round boards there is a lamp for every app and machine, in the colour of its state; the desks show how full your machines are, of the two clocks over the window the left one has the hour of the map and the right one that of the world, and the reels turn while readings come in. All other keys and dials are there for the look. In AR only the table is there: the room is yours. The theme stays the one you chose, and you can
+Two themes have a place of their own, with a switch under *Appearance*. Off, you are in the middle of the map.
+
+**Planets, *Control room*.** A table projects the galaxy, in a room as the sixties saw the future: the bar becomes keys that go down when pressed, with a lamp that says which map you see, and the panels are screens in frames.
+
+On the round boards there is a lamp for every app and machine, in the colour of its state; the desks show how full your machines are, of the two clocks over the window the left one has the hour of the map and the right one that of the world, and the reels turn while readings come in. All other keys and dials are there for the look. In AR only the table is there: the room is yours. You can
 switch while you wear the headset.
+
+**Aquarium, *At home*.** The tank stands on a table in a living room at night, as large as a real one: step up to the glass. In AR there is only the tank, which you can take and put on a table of yours.
 
 - **It needs HTTPS.** Browsers offer headsets to secure pages only, so at `http://192.168.1.10:8420` the buttons do not appear. Put the map behind a
   [proxy](deployment.md#behind-a-proxy) with a certificate that the headset trusts. `localhost` works too.
@@ -117,10 +130,20 @@ switch while you wear the headset.
 - **No buttons?** The page is not on HTTPS, SteamVR was not running, or the browser has no WebXR, as Firefox and Safari on a computer.
 - **Phones** with ARCore show *AR* in Chrome as well.
 
+How it is built, and how to make a theme for it: [Headsets](headsets.md).
+
 ## Other themes
 
-Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
+Three more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
+**Aquarium** puts you under water. It starts from the same old computer. The host is a wreck, and every machine is a shoal round
+a leader that could live in no tank: a ring of light shows memory in use, and empty bubbles are free places. The shoals swim through the whole tank: a grotto, a city, the wreck, an arch.
+The camera follows the one that you choose. When you touch nothing for a while it goes from one to the next; *Moving camera* under Appearance turns that off.
+Apps are its fish, larger with more memory. An octopus is a
+database, a pufferfish has scheduled jobs, a jellyfish is a network. Ink means degraded, bones mean down, a hook is a security hole.
+A bottle goes up when a job finishes, a submarine brings a new version, sharks are attacks that were turned away. [What stands for what](aquarium.md) lists it all. There are rare
+sights as well: add `?sky=comet` (or `nova`, `ward`, `cargo`, `shower`, `probe`, `cat`, `moray`, `dolphins`, `squid`, `crab`) to the address to see one now. It has music
+of its own, and more instruments join in when you look at one machine.
 
 **Day and night.** The star lights the side of a planet that faces it. As the planet turns, night passes over its countries, and the apps that run light
 their land: more of it with more CPU. The two other themes have no star and follow the clock of your browser: night until 6, sunrise until 8, sunset from 18
@@ -150,10 +173,10 @@ night: CPU and state are there at every hour, and colours keep their meaning. *A
 ## Keys
 
 Click a node, then an app. Click a purpose in the list to highlight its apps. Every visit, and every reload,
-starts at the desk and then shows the whole homelab; `?intro=off` skips the desk.
+starts at the desk and then shows the whole homelab; `?intro=off` skips the desk. The rack on the desk, with its lights, is there for the look: it says nothing of your homelab.
 
 Drag to move, drag with the right button (or two fingers) to turn, scroll to zoom where you point. Click the name at the top left
-to return to the whole picture.
+to return to the whole picture. In the aquarium one is in the middle of it, so there dragging turns the view and the right button (or two fingers) moves it.
 
 | Key | Does |
 | --- | --- |

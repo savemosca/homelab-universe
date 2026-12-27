@@ -10,7 +10,7 @@ A living map of your homelab. It shows where everything runs, how much room it t
 - **Look back** over the last day, week or month, with the whole map as it was.
 - **Ask** in any language, if you connect a language model of your own. It explains what the map has worked out, and can only handle the map. With speech models of your own, also by voice.
 - **For a screen on the wall**: tours that never end, and kiosk links that need no login.
-- **Three themes**: planets, an island at night, an engineering drawing.
+- **Four themes**: planets, an island at night, an engineering drawing, an aquarium.
 
 It only reads. There is no agent to install and no database.
 
@@ -65,6 +65,7 @@ identity provider before you open it to a network: [docs/access.md](docs/access.
 | [Questions to a model](docs/assistant.md) | which models, and what they are sent |
 | [Security holes](docs/scan.md) | the nightly scan |
 | [Architecture](docs/architecture.md) | how it is built, and where things go |
+| [Headsets](docs/headsets.md) | how VR and AR work, what a theme has to do, making a control room |
 | [Writing a source](docs/writing-a-source.md), [writing a theme](docs/themes.md) | for contributors |
 
 ## Taking part

@@ -6,12 +6,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../../shared/rules/arrange.ts'
 import { aside, bytes, cores, cpuLevel, expiring, fullness, holed, headline, needsAttention, percent } from '../../../shared/rules/format.ts'
+import { drawn } from '../../core/drawn.ts'
 import { spaceRoom, panelSize } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../../shared/rules/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
 import { sharesOn } from '../../../shared/rules/gpu.ts'
-import { useHeadset } from '../../core/headset.ts'
+import { useIndoors } from '../../core/headset.ts'
 import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
@@ -79,7 +80,7 @@ function Sky() {
   useFrame(({ camera, clock, gl }, dt) => {
     if (!sky.current) return
     if (!reducedMotion()) twinkle.uniforms.uTime.value = clock.elapsedTime
-    twinkle.uniforms.uScale.value = gl.getPixelRatio()
+    twinkle.uniforms.uScale.value = gl.getPixelRatio() * drawn.scale
     sky.current.position.copy(camera.position)
     if (!reducedMotion()) sky.current.rotation.y += dt * 0.0015
   })
@@ -444,7 +445,7 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
       <mesh geometry={smooth} material={air} scale={1.2} raycast={() => null} />
       {gpu && !dead && <Moons id={board.id} {...gpu} taken={shares} />}
       {board.id === 'networks' && <Rings list={board.tiles.map((t) => t.body)} />}
-      {board.machine?.cordoned && !dead && !focused && <Eclipse />}
+      {board.machine?.cordoned && !dead && !focused && <Tape />}
       {!dead && !stranded && board.tiles.some((t) => t.body.update) && <Waiting />}
       {stranded && <Accretion />}
       {ratio !== undefined && <MemoryRing ratio={ratio} dead={dead} />}
@@ -465,9 +466,22 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
     </group>
   )
 }
-/** Closed to new apps by order of somebody: a dark moon stands before it, and it goes on shining behind. */
-function Eclipse() {
-  return <Billboard><mesh position={[0.3, 0.22, 1.3]} geometry={smooth} scale={0.62} raycast={() => null}><meshBasicMaterial color="#05070c" /></mesh><sprite position={[0.3, 0.22, 1.05]} scale={2.1} raycast={() => null}><spriteMaterial map={glowTexture()} color="#ffd9a0" transparent opacity={0.9} depthWrite={false} blending={THREE.AdditiveBlending} /></sprite></Billboard>
+const tape = new THREE.CylinderGeometry(1.13, 1.13, 0.13, 96, 1, true)
+/** Closed to new apps by order of somebody: barrier tape, all the way round. Never a moon, which is a graphics card. */
+function Tape() {
+  const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vP;void main(){vP=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 vP;
+      void main(){
+        float s=vP.x*30.+vP.y*.5,w=max(fwidth(s),.001),f=abs(fract(s)-.5);
+        vec3 c=mix(vec3(.012,.014,.02),vec3(1.,.56,.04),smoothstep(.25-w,.25+w,f));
+        gl_FragColor=vec4(c*(gl_FrontFacing?1.:.35),1.);
+        #include <colorspace_fragment>
+      }`,
+  }), []))
+  // Turned to whoever looks: seen from its pole, tape would be a thin line around the edge.
+  return <Billboard><mesh geometry={tape} material={material} rotation={[0.32, 0, 0.42]} raycast={() => null} /></Billboard>
 }
 const goal = new THREE.Vector3(), local = new THREE.Vector3(), inverse = new THREE.Quaternion(), euler = new THREE.Euler()
 
@@ -730,8 +744,7 @@ function World() {
   const layout = useStore((s) => s.layout)
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
   const wide = useWide(), room = useStore(roomLeft)
-  // With the real room in view there is no sky.
-  const indoors = useHeadset((s) => s.on === 'ar')
+  const indoors = useIndoors()
   const { width, height } = useThree((s) => s.size)
   const space = useMemo(() => { const r = spaceRoom(width, height); return layoutSpace(view, r.aspect, r) }, [view, width, height, room]) // eslint-disable-line react-hooks/exhaustive-deps
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])

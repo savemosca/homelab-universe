@@ -1,0 +1,23 @@
+.aq-sweep { transform-origin: 16px 16px; animation: aq-sweep 4s linear infinite; } .beacon[data-working='true'] .aq-sweep { animation-duration: 1.300s; } @keyframes aq-sweep { to { transform: rotate(360deg); } }
+/* An echo lights up as the beam goes over it, and fades. */
+.aq-echo { animation: aq-echo 4s linear -3.300s infinite; } .aq-echo.late { animation-delay: -1.400s; } .beacon[data-working='true'] .aq-echo { animation-duration: 1.300s; } @keyframes aq-echo { from { opacity: 1; } 70%, to { opacity: .15; } }
+.aq-wait .line { fill: none; stroke: #6fe6f0; stroke-width: 1.400; } .aq-wait .ship { fill: var(--dim); stroke: var(--dim); stroke-width: 1.400; } .aq-wait .sand { fill: #e8c98c; opacity: .5; }
+.aq-wait .ping { fill: none; stroke: currentColor; stroke-width: 1.800; offset-path: path('M80 20Q120 44 210 44'); offset-rotate: auto -90deg; animation: aq-ping 2.400s linear infinite; } .aq-wait[data-way='in'] .ping { animation-direction: reverse; } .aq-wait[data-way='round'] .ping { display: none; } @keyframes aq-ping { from { offset-distance: 0%; opacity: 0; } 15%, 85% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
+.aq-wait .boat { fill: #ffc940; transform: translate(252px, 46px); animation: aq-hover 4s ease-in-out infinite; } .aq-wait .boat circle { fill: var(--bg); } .aq-wait[data-way='round'] .boat { animation: aq-search 7s ease-in-out infinite; } @keyframes aq-hover { 50% { transform: translate(252px, 43px); } } @keyframes aq-search { 0%, 100% { transform: translate(252px, 46px); } 50% { transform: translate(180px, 42px); } }
+.aq-wait .bubble { fill: none; stroke: #d8fbff; animation: aq-up 2.800s linear infinite; } @keyframes aq-up { from { transform: none; opacity: 0; } 20%, 80% { opacity: .9; } to { transform: translateY(-28px); opacity: 0; } }
+
+/* A radio on a ship: brass, a lamp that says she is there, and bubbles behind the words. */
+.ask[data-desk='aquarium'] { position: relative; isolation: isolate; }
+.ask[data-desk='aquarium']::before { content: ''; position: absolute; z-index: -1; inset: 48px -8px 60px; pointer-events: none; opacity: .5;
+  background: radial-gradient(circle, #0000 3px, #bdfcff66 3.500px 4.200px, #0000 4.800px) 14px 0 / 128px 190px, radial-gradient(circle, #0000 1.500px, #bdfcff59 2px 2.600px, #0000 3px) 70px 60px / 96px 190px, radial-gradient(circle, #0000 5px, #bdfcff40 5.500px 6.200px, #0000 7px) 96px 120px / 170px 190px;
+  mask-image: linear-gradient(#0000, #000 40%, #0000); animation: aq-rise 16s linear infinite; }
+@keyframes aq-rise { to { background-position: 14px -190px, 70px -130px, 96px -70px; } }
+.ask[data-desk='aquarium'] > header { border-bottom-color: #d6a46180; } .ask[data-desk='aquarium'] > header h2 { color: #ffe2b0; } .ask[data-desk='aquarium'] > header h2::after { content: 'support ship, channel 6'; display: block; margin-top: 2px; font: 500 11.500px/1.300 var(--mono); color: var(--dim); }
+.ask[data-desk='aquarium'] .greeting { padding: 13px 16px; border: 1px solid #bff4ff38; border-radius: 4px 20px 20px 20px; background: #0b4a5eb8; }
+.ask[data-desk='aquarium'] .exchange h3 { border-left-color: #ffc940; } .ask[data-desk='aquarium'] .answer:not(:empty) { margin-top: 10px; padding: 2px 14px 12px; border: 1px solid #bff4ff26; border-radius: 4px 18px 18px 18px; background: #0b4a5e8c; }
+/* Things to ask are bubbles. */
+.ask[data-desk='aquarium'] .ideas button { position: relative; padding-left: 40px; border-radius: 22px; background: #0a3a4bd9; } .ask[data-desk='aquarium'] .ideas button::before { content: ''; position: absolute; left: 14px; top: 50%; width: 13px; height: 13px; margin-top: -7.500px; border: 1.500px solid #9fefff; border-radius: 50%; background: radial-gradient(circle at 32% 30%, #fff 0 1.500px, #bdfcff2e 2px); transition: transform .3s cubic-bezier(.2,.8,.2,1); } .ask[data-desk='aquarium'] .ideas button:hover::before { transform: translateY(-5px) scale(1.150); }
+.ask[data-desk='aquarium'] form { border-radius: 20px; border-color: #6fe6f066; } .ask[data-desk='aquarium'] form .button { border-radius: 50%; }
+.ask[data-desk='aquarium'] .pen { width: 10px; height: 10px; border: 1.500px solid #9fefff; border-radius: 50%; background: none; }
+
+@media (prefers-reduced-motion: reduce) { .aq-sweep, .aq-echo, .aq-wait *, .ask[data-desk='aquarium']::before { animation: none; } .ask[data-desk='aquarium'] .ideas button::before { transition: none; } }

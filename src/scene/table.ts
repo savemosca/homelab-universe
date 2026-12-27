@@ -5,6 +5,8 @@ import * as THREE from 'three'
  * larger or smaller. `at` is the spot of the room, in metres, where `target` of the map is seen.
  */
 export interface Table { target: THREE.Vector3; at: THREE.Vector3; /** Of the room, round the vertical of the map. */ turn: number; /** How the map leans to the viewer, as on an easel. */ tip: THREE.Quaternion; /** Units of the map in a metre. */ size: number }
+/** Something as large as in life, on the floor of whoever looks: how many units of the map are a metre, how high its floor is, and how far off `target` is, in metres. */
+export interface Stand { metre: number; floor: number; far: number }
 export interface Head { at: THREE.Vector3; yaw: number }
 
 /** Leaning, it is seen as well from above, and the head need not bend. */
@@ -20,7 +22,8 @@ export function yawOf(q: THREE.Quaternion) {
 export const from = (head: Head, x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyAxisAngle(UP, head.yaw).add(head.at)
 
 /** Where what is framed is seen well: within reach, and below the eyes when it lies on the ground. */
-export function setTable(head: Head, { target, points, tilt, ground, centre }: { target: THREE.Vector3; points: THREE.Vector3[]; tilt: number; ground?: boolean; centre?: boolean }, console = false): Table {
+export function setTable(head: Head, { target, points, tilt, ground, centre, stand }: { target: THREE.Vector3; points: THREE.Vector3[]; tilt: number; ground?: boolean; centre?: boolean; stand?: Stand }, console = false, down = 1.4): Table {
+  if (stand) return { target: target.clone(), at: from(head, 0, (target.y - stand.floor) / stand.metre - down, -stand.far), turn: -head.yaw, tip: new THREE.Quaternion(), size: stand.metre }
   const box = new THREE.Box3().setFromPoints(points), extent = box.getSize(new THREE.Vector3())
   const middle = target.clone()
   if (centre) middle.add(box.getCenter(v).setY(0))

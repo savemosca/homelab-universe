@@ -8,7 +8,7 @@ import { themes } from '../themes.ts'
 
 const u = demo(), all = u.systems.flatMap((s) => s.bodies)
 it('knows the whole legend of the theme, in every answer', () => {
-  expect(themes.map((t) => t.id)).toEqual(['planets', 'night-desk', 'blueprint'])
+  expect(themes.map((t) => t.id)).toEqual(['planets', 'night-desk', 'blueprint', 'aquarium'])
   for (const { id: voice, legend: groups } of themes) {
     const { system } = brief(u, { question: 'x', turns: [], voice })
     for (const s of groups.flatMap((g) => g.signs)) expect(system).toContain(`- ${s.name}: ${s.text}`)
@@ -21,7 +21,17 @@ it('says what lights a sign up, with the reading', () => {
   expect(signsOn(u, down).join()).toContain('Smoke and fire')
   expect(signsNow(u).join()).toContain(down.name)
   expect(signsNow(u, 'blueprint').join()).not.toMatch(/Smoke|Constellation/)
+  // Every theme with events in its own words, and only in words that its legend explains.
+  expect(signsOn(u, down, 'aquarium').join()).toContain('Red bones')
+  expect(signsNow(u, 'aquarium').join()).not.toMatch(/Smoke|Storm|Volcano|Constellation|Barrier tape/)
+  const { words, legend } = themes.find((t) => t.id === 'aquarium')!, known = legend.flatMap((g) => g.signs.map((s) => s.name))
+  for (const k of ['down', 'degraded', 'ring', 'cpu', 'gpu', 'closed', 'waiting', 'database', 'page', 'hole', 'restarted', 'backup', 'sending', 'battery', 'streak', 'ward', 'cargo', 'nova', 'comet', 'job', 'burst', 'moved'] as const) expect(known.some((n) => n.startsWith(words![k])), words![k]).toBe(true)
   expect(brief(u, { question: "cosa significa l'aurora?", turns: [], bodyId: node.id }).user).toMatch(new RegExp(`On ${node.name}: .*Polar lights`))
+})
+it('speaks of monuments only where the theme has them', () => {
+  const said = (voice: string) => all.filter((b) => b.kind === 'app').flatMap((b) => signsOn(u, b, voice)).filter((x) => /one of the oldest apps/.test(x))
+  expect(said('planets')[0]).toMatch(/^Monument: /)
+  expect(said('aquarium')).toEqual([])
 })
 it('remembers what was seen, and why', () => {
   const log = chronicle(), at = Date.parse('2026-01-01T10:00:00Z'), next = structuredClone(u) as Universe
@@ -30,6 +40,7 @@ it('remembers what was seen, and why', () => {
   log.add(u, at - 15000); expect(log.lately(at)).toEqual([])
   log.add(next, at)
   expect(log.lately(at + 12e4)[0]).toMatch(new RegExp(`^2 minutes ago, Flight between planets: ${app.name} moved from .+ to ${to.name}$`))
+  expect(log.lately(at + 12e4, 'aquarium')[0]).toContain('Swim between shoals')
 })
 it('lets through only comparisons that the readings bear out', () => {
   const v = verdictsOf(u), say = (text: string, l: 'it' | 'en' = 'it') => { const g = guard(v, l, '85%'); return g.pass(text) + g.pass('', true) }, worst = v.find((x) => x.subject === 'security')!

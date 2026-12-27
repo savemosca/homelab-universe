@@ -154,6 +154,46 @@ export interface Facade { uHeight: { value: number }; uBusy: { value: number }; 
 /** Shared clock of every facade. */
 export const clockUniform = { value: 0 }
 
+/** Moves the corners of a flat sea into waves. */
+export const wavesGlsl = `
+  uniform float uTime;
+  vec3 waves(vec3 w){
+    float n=fract(sin(dot(floor(w.xz*3.),vec2(12.9898,78.233)))*43758.5453);
+    w.y+=sin(w.x*.35+uTime*.7+n*2.)*.13+cos(w.z*.42-uTime*.55+n*3.)*.13;
+    w.x+=(n-.5)*1.1; return w; }`
+
+/** The sea in facets, in GLSL: also for a photo, which meets the same water. `v` leads to the eye. */
+export const waterGlsl = `
+  uniform float uReach,uLean,uDay,uTime; uniform vec3 uDeep,uShallow,uFar;
+  float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  float cloud(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  vec3 water(vec3 at,vec3 n,vec3 v){
+    vec3 moon=normalize(vec3(.35*uLean,.62,-.7));
+    float glint=pow(max(dot(reflect(-moon,n),v),0.),26.);
+    float slope=clamp((n.x*.8-n.z*.6)*1.5+.5,0.,1.);
+    vec3 c=mix(uDeep,uShallow,slope)+vec3(.35,.55,.75)*glint*.16;
+    // Shadows of clouds, by day: they only darken the water, so names over it stay as clear.
+    vec2 q=at.xz*.085+vec2(uTime*.012,uTime*.005); return c*(1.-.38*uDay*smoothstep(.5,.75,cloud(q)*.68+cloud(q*2.3+7.)*.32));
+  }
+  /** 0 near the islands, 1 where the sea has become background. \`c\` counts from the middle. */
+  float farOut(vec2 c){return smoothstep(.55,1.25,length(c)/uReach);}
+  /** Waves are too rough to be a mirror: what they show is calmer than they are. */
+  vec3 mirror(vec3 n){return normalize(mix(vec3(0.,1.,0.),n,.22));}
+  float shine(vec3 n,vec3 v){return .13+.87*pow(1.-max(dot(n,v),0.),5.);}`
+
+/** Windows on a wall, in GLSL: also for the rays, which meet the same walls. `far` blurs what is too small to be drawn. */
+export const windowsGlsl = `
+  float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+  vec2 windowGrid(vec3 at,vec3 face){return vec2((abs(face.x)>.5?at.z:at.x)/.25,(at.y-.1)/.3);}
+  void windows(vec3 at,vec3 face,float height,float busy,float power,float time,float seed,vec3 light,float far,inout vec3 wall,inout vec3 glow){
+    vec2 g=windowGrid(at,face),id=floor(g),f=fract(g);
+    float w=step(.22,f.x)*step(f.x,.78)*step(.24,f.y)*step(f.y,.78)*step(.0,g.y)*step(at.y,height-.08);
+    vec2 cell=id+vec2(seed+(abs(face.x)>.5?31.:0.),seed*3.);
+    float h=h2(cell),turn=floor(time*.07+h*9.),lit=step(h2(cell+turn),busy)*power;
+    wall=mix(wall,vec3(.012,.02,.04),w*(1.-far)*.8);
+    glow+=light*(.65+.5*h)*mix(w*lit,.3*busy*power,far);
+  }`
+
 /** Walls with windows: the busier the app, the more of them are lit. */
 export function facade(seed: number, light: string): { material: THREE.MeshStandardMaterial; uniforms: Facade } {
   const uniforms: Facade = {
@@ -169,24 +209,15 @@ export function facade(seed: number, light: string): { material: THREE.MeshStand
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec3 vAt; varying vec3 vFace;
-        uniform float uHeight,uBusy,uPower,uTime,uSeed; uniform vec3 uRoof,uLight;
-        float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}`)
+        uniform float uHeight,uBusy,uPower,uTime,uSeed; uniform vec3 uRoof,uLight;${windowsGlsl}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         if(vFace.y>.5) diffuseColor.rgb=uRoof;
         else {
-          bool side=abs(vFace.x)>.5;
-          vec2 g=vec2((side?vAt.z:vAt.x)/.25,(vAt.y-.1)/.3);
-          vec2 id=floor(g),f=fract(g);
-          float w=step(.22,f.x)*step(f.x,.78)*step(.24,f.y)*step(f.y,.78)*step(.0,g.y)*step(vAt.y,uHeight-.08);
-          float far=smoothstep(.3,.8,max(fwidth(g.x),fwidth(g.y)));
-          vec2 cell=id+vec2(uSeed+(side?31.:0.),uSeed*3.);
-          float h=h2(cell);
-          float turn=floor(uTime*.07+h*9.);
-          float lit=step(h2(cell+turn),uBusy)*uPower;
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.02,.04),w*(1.-far)*.8);
-          totalEmissiveRadiance+=uLight*(.65+.5*h)*mix(w*lit,.3*uBusy*uPower,far);
+          vec2 g=windowGrid(vAt,vFace);
+          windows(vAt,vFace,uHeight,uBusy,uPower,uTime,uSeed,uLight,smoothstep(.3,.8,max(fwidth(g.x),fwidth(g.y))),diffuseColor.rgb,totalEmissiveRadiance);
         }`)
   }
   material.customProgramCacheKey = () => 'facade'
+  material.userData.facade = uniforms
   return { material, uniforms }
 }

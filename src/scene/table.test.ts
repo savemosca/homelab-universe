@@ -37,6 +37,13 @@ describe('the map on a table', () => {
       expect(over.at.y - 0.55 * (ground ? 0.8 : 0.9)).toBeGreaterThan(head.at.y - 0.78)
     }
   })
+  it('stands on the floor as large as in life, however tall one is', () => {
+    const stand = { metre: 50, floor: -20, far: 1 }, frame = { target: V(0, 30, 0), points, tilt: 1, stand }
+    for (const down of [1.1, 1.7]) {
+      const o = room(setTable(head, frame, false, down)), feet = o.localToWorld(from(head, 0, -down, 0))
+      expect(feet.y).toBeCloseTo(-20); expect(feet.z).toBeCloseTo(50)
+    }
+  })
   it('leans to the viewer: its far side is higher', () => {
     const t = setTable(head, { target: V(0, 0, 0), points, tilt: 1, ground: true }), far = room(t).worldToLocal(V(0, 0, -10)), near = room(t).worldToLocal(V(0, 0, 10))
     expect(far.y).toBeGreaterThan(near.y + 0.1)

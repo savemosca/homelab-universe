@@ -30,10 +30,10 @@ const refusal = (status: number) => new Trouble(status === 401 || status === 403
 
 export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pick<SecretStore, 'read'>) {
   let turn: Promise<unknown> = Promise.resolve(), waiting = 0
-  async function* answer(universe: () => Universe, ask: Ask, gone: AbortSignal, lately: () => string[] = () => []): AsyncGenerator<Part> {
+  async function* answer(universe: () => Universe, ask: Ask, gone: AbortSignal, lately: (voice?: string) => string[] = () => []): AsyncGenerator<Part> {
     const quick = plainAct(universe(), ask.question)
     if (quick) { yield { act: quick }; yield { text: done(universe(), quick, ask.question) }; return }
-    const { system, user, about, read } = brief(universe(), { ...ask, lately: lately(), model: ask.deep && config.deepModel ? config.deepModel : config.model }), deep = ask.deep && !!config.deepModel
+    const { system, user, about, read } = brief(universe(), { ...ask, lately: lately(ask.voice), model: ask.deep && config.deepModel ? config.deepModel : config.model }), deep = ask.deep && !!config.deepModel
     yield { about, read, at: universe().generatedAt }
     const slow = new AbortController(), first = setTimeout(() => slow.abort(), FIRST), whole = setTimeout(() => slow.abort(), WHOLE)
     try {
@@ -87,7 +87,7 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
       throw error instanceof Trouble ? error : new Trouble(slow.signal.aborted ? 'The model took too long. It may be busy with something else.' : refusal(500).message)
     } finally { clearTimeout(first); clearTimeout(whole) }
   }
-  return async function* (universe: () => Universe, ask: Ask, gone: AbortSignal, lately: () => string[] = () => []): AsyncGenerator<Part> {
+  return async function* (universe: () => Universe, ask: Ask, gone: AbortSignal, lately: (voice?: string) => string[] = () => []): AsyncGenerator<Part> {
     if (waiting > WAITING) throw new Trouble('Too many questions at once. Try again in a minute.')
     const before = turn, mine = Promise.withResolvers<void>(), ahead = waiting++
     turn = before.then(() => mine.promise)
@@ -100,7 +100,7 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
 }
 
 /** For the demo, where there is no model: it reads out what the map has worked out. */
-export async function* pretend(universe: () => Universe, ask: Ask, gone: AbortSignal, lately: () => string[] = () => []): AsyncGenerator<Part> {
+export async function* pretend(universe: () => Universe, ask: Ask, gone: AbortSignal, lately: (voice?: string) => string[] = () => []): AsyncGenerator<Part> {
   const { about, read } = brief(universe(), ask), all = universe().systems.flatMap((s) => s.bodies), body = all.find((b) => b.id === about[0])
   const todos = todosOf(universe()).filter((t) => !body || t.ids.includes(body.id)).slice(0, 3)
   const quick = plainAct(universe(), ask.question)

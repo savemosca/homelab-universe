@@ -7,8 +7,9 @@ import { useHeadset } from '../core/headset.ts'
 import { panelSize } from '../core/layout.ts'
 import { hash } from '../../shared/rules/random.ts'
 import { roomLeft, reducedMotion, relatedTo, useStore } from '../core/store.ts'
-import { cut, cutAway } from './console.ts'
+import { cutAway } from './edges.ts'
 import { LabelSheet, struck, TableRig, type Beam } from './Headset.tsx'
+import type { Stand } from './table.ts'
 import { lasting, plan, voyage, type View } from './voyage.ts'
 import { airAt, minuteOf, usualAir, type Air, type Hours } from '../../shared/rules/daylight.ts'
 import { time } from '../../shared/rules/clock.ts'
@@ -95,7 +96,7 @@ export const pointer = (store: RootStore) => {
   return {
     ...all,
     handlers: { ...all.handlers!, onClick },
-    filter(all: THREE.Intersection[]) { const hits = cut.edges.length ? all.filter((h) => !cutAway(h.point)) : all; struck.distance = hits[0]?.distance; return hits },
+    filter(all: THREE.Intersection[]) { const hits = all.filter((h) => !cutAway(h.point)); struck.distance = hits[0]?.distance; return useStore.getState().photo === undefined ? hits : [] },
     compute(event: { offsetX: number; offsetY: number }, state: ReturnType<RootStore['getState']>) {
       if ('beam' in event) {
         state.pointer.set(0, 0)
@@ -146,8 +147,16 @@ export interface Framing {
   reach: THREE.Box3
   /** Dragging up moves along the ground instead of up. */
   ground?: boolean
+  /** One is in the middle of it: dragging turns the view, all the way round, and the right button moves it. */
+  round?: boolean
+  /** Height that the eye does not pass on its way from one place to the next. */
+  lid?: number
   /** Centre the view on the points instead of the target. */
   centre?: boolean
+  /** The world goes on past what is framed, as a sea does. On the table of a headset it ends at the edge. */
+  endless?: boolean
+  /** In a headset it is as large as in life, and stands on the floor. */
+  stand?: Stand
 }
 
 const { ACTION } = CameraControlsImpl
@@ -157,7 +166,7 @@ const TOP = 64
 /** Frames what is in focus. In a headset the head is the camera, and it is the map that moves. */
 export const CameraRig = (props: { frame: Framing; id: string }) => (useHeadset((s) => !!s.on) ? <TableRig {...props} /> : <WindowRig {...props} />)
 
-/** Drag moves the view, right drag or two fingers turn it, the wheel zooms where it points. */
+/** Drag moves the view, right drag or two fingers turn it, the wheel zooms where it points. With `round` it is the other way about. */
 function WindowRig({ frame, id }: { frame: Framing; id: string }) {
   const controls = useRef<CameraControls>(null)
   const { width, height } = useThree((s) => s.size)
@@ -170,13 +179,13 @@ function WindowRig({ frame, id }: { frame: Framing; id: string }) {
   useEffect(() => {
     const c = controls.current
     if (!c) return
-    c.mouseButtons.left = frame.ground ? ACTION.SCREEN_PAN : ACTION.TRUCK
-    c.mouseButtons.right = ACTION.ROTATE
+    c.mouseButtons.left = frame.round ? ACTION.ROTATE : frame.ground ? ACTION.SCREEN_PAN : ACTION.TRUCK
+    c.mouseButtons.right = frame.round ? ACTION.TRUCK : ACTION.ROTATE
     c.mouseButtons.middle = ACTION.ROTATE
-    c.touches.one = frame.ground ? ACTION.TOUCH_SCREEN_PAN : ACTION.TOUCH_TRUCK
-    c.touches.two = ACTION.TOUCH_DOLLY_ROTATE
+    c.touches.one = frame.round ? ACTION.TOUCH_ROTATE : frame.ground ? ACTION.TOUCH_SCREEN_PAN : ACTION.TOUCH_TRUCK
+    c.touches.two = frame.round ? ACTION.TOUCH_DOLLY_TRUCK : ACTION.TOUCH_DOLLY_ROTATE
     c.dollyToCursor = true
-  }, [frame.ground])
+  }, [frame.ground, frame.round])
 
   useEffect(() => {
     const c = controls.current
@@ -245,7 +254,7 @@ function WindowRig({ frame, id }: { frame: Framing; id: string }) {
     // A slow frame delays the flight; it does not make it jump.
     voyage.p = Math.min(1, voyage.p + Math.min(dt, 1 / 24) / f.seconds)
     const { target: t, dir, d } = f.way.at(voyage.p, now)
-    void c.setLookAt(t.x + dir.x * d, t.y + dir.y * d, t.z + dir.z * d, t.x, t.y, t.z, false)
+    void c.setLookAt(t.x + dir.x * d, Math.min(t.y + dir.y * d, frame.lid ?? Infinity), t.z + dir.z * d, t.x, t.y, t.z, false)
     if (voyage.p >= 1) f.land()
   }, -2)
   // Whoever takes the camera has it.
@@ -255,7 +264,7 @@ function WindowRig({ frame, id }: { frame: Framing; id: string }) {
     c?.addEventListener('control', take)
     return () => { c?.removeEventListener('controlstart', take); c?.removeEventListener('control', take); take() }
   }, [])
-  return <CameraControls ref={controls} makeDefault minPolarAngle={0.1} maxPolarAngle={1.45} minAzimuthAngle={-1.2} maxAzimuthAngle={1.2} draggingSmoothTime={0.08} dollySpeed={0.6} />
+  return <CameraControls ref={controls} makeDefault minPolarAngle={0.1} maxPolarAngle={1.45} minAzimuthAngle={frame.round ? -Infinity : -1.2} maxAzimuthAngle={frame.round ? Infinity : 1.2} azimuthRotateSpeed={frame.round ? 0.6 : 1} polarRotateSpeed={frame.round ? 0.6 : 1} draggingSmoothTime={0.08} dollySpeed={0.6} />
 }
 
 /** From the selected block to what it needs, with traffic running along it. */

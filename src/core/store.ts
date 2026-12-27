@@ -6,7 +6,7 @@ import { clock } from '../../shared/rules/clock.ts'
 import { arrange, type Arrangement, type Board } from '../../shared/rules/arrange.ts'
 import { restartedToday, statusLabel } from '../../shared/rules/format.ts'
 import { detail } from './detail.ts'
-import { firstChoice, wantsLight, type Quality } from './quality.ts'
+import { firstChoice, firstUpscale, wantsLight, type Quality, type Upscale } from './quality.ts'
 import { mend } from '../../shared/rules/mend.ts'
 import { beats, note } from '../../shared/rules/pulse.ts'
 import { sameStop, stopsOf, toursOf, type TourMode } from '../../shared/rules/tour.ts'
@@ -46,11 +46,23 @@ interface State {
   notices: Notice[]
   themeId: string
   crt: boolean
+  /** In a theme that has one: the eye goes round by itself while nobody touches anything. */
+  cruise: boolean
   /** The light follows the hour. */
   daylight: boolean
-  /** In a headset the map stands over a console. */
-  console: boolean
+  /** In a headset one is at the place of the theme, such as a control room, and not in the middle of the map. */
+  placed: boolean
   quality: Quality
+  /** Shadows, reflections and the glow of windows by rays. Only some themes have them: see `castsRays`. */
+  rays: boolean
+  /** The rays were turned off because this device could not keep up. */
+  raysGaveUp: boolean
+  /** Draw a smaller picture and scale it up. */
+  upscale: Upscale
+  /** Show how many pictures a second are drawn. */
+  fps: boolean
+  /** A photo is being taken; the number says how far it has come. */
+  photo?: number
   /** During a tour, show the scene and nothing else. */
   clean: boolean
   /** The panel of a phone is down. */
@@ -89,7 +101,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'daylight' | 'console' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -225,12 +237,17 @@ export const useStore = create<State>((set, get) => ({
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
+  cruise: localStorage.getItem('cruise') !== 'off',
   daylight: localStorage.getItem('daylight') !== 'off',
-  console: localStorage.getItem('console') === 'on',
+  placed: localStorage.getItem('placed') === 'on',
   clean: new URLSearchParams(location.search).has('clean') || localStorage.getItem('clean') === 'on',
   folded: false,
   idle: false,
   quality: firstChoice(),
+  rays: localStorage.getItem('rays') === 'on',
+  raysGaveUp: false,
+  upscale: firstUpscale(),
+  fps: localStorage.getItem('fps') === 'on',
   light: (detail.light = wantsLight(firstChoice())),
 
   receive(universe) {
@@ -249,7 +266,7 @@ export const useStore = create<State>((set, get) => ({
     }
     if (previous) note(beats(previous, universe))
     const mended = previous ? mend(previous, universe) : [], sky = previous && !impact && themeById(get().themeId).sky
-    if (sky) for (const e of news(previous, universe)) useSky.getState().add(e)
+    if (sky) for (const e of news(previous, universe, themeById(get().themeId).words)) useSky.getState().add(e)
     // One scan may close many at once: one line tells them all.
     if (sky && mended.length) useSky.getState().add({ kind: 'note', bodyId: mended.length === 1 ? mended[0].id : undefined, text: `${mended.length === 1 ? mended[0].name : `${mended.length} apps`}: security holes closed` })
     const next = derive(universe, impact?.source.id, get().lens)
@@ -320,6 +337,8 @@ export const useStore = create<State>((set, get) => ({
   },
   tooMuch() {
     if (get().quality !== 'auto' || get().light) return
+    // The rays cost most, so they go first.
+    if (castsRays(get())) { get().set({ rays: false }); return set({ raysGaveUp: true }) }
     localStorage.setItem('slow', '1')
     detail.light = true
     set({ light: true })
@@ -356,10 +375,17 @@ export const useStore = create<State>((set, get) => ({
     travel(stops[at], true)
   },
   set(partial) {
+    if (partial.cruise !== undefined) localStorage.setItem('cruise', partial.cruise ? 'on' : 'off')
     if (partial.daylight !== undefined) localStorage.setItem('daylight', partial.daylight ? 'on' : 'off')
-    if (partial.console !== undefined) localStorage.setItem('console', partial.console ? 'on' : 'off')
+    if (partial.placed !== undefined) localStorage.setItem('placed', partial.placed ? 'on' : 'off')
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
     if (partial.clean !== undefined) localStorage.setItem('clean', partial.clean ? 'on' : 'off')
+    if (partial.rays !== undefined) {
+      localStorage.setItem('rays', partial.rays ? 'on' : 'off')
+      set({ raysGaveUp: false })
+    }
+    if (partial.upscale) localStorage.setItem('upscale', partial.upscale)
+    if (partial.fps !== undefined) localStorage.setItem('fps', partial.fps ? 'on' : 'off')
     if (partial.quality) {
       localStorage.setItem('quality', partial.quality)
       // Asked again, it measures again.
@@ -377,6 +403,9 @@ export const useStore = create<State>((set, get) => ({
 }))
 
 window.addEventListener('popstate', () => useStore.setState({ recentre: useStore.getState().recentre + 1, focus: valid(parseHash(), useStore.getState().view), tour: undefined, panel: undefined, filter: undefined }))
+/** Rays need a city with light in it: not the ink of the blueprint, and not a world with shaders of its own. */
+export const canCastRays = (s: { themeId: string }) => { const { look } = themeById(s.themeId); return !!look && !look.flat }
+export const castsRays = (s: { rays: boolean; light: boolean; themeId: string }) => s.rays && !s.light && canCastRays(s)
 /** The interface is out of the way: a tour runs in clean view. */
 export const isBare = (s: { clean: boolean; tour?: Tour }) => s.clean && !!s.tour
 /** Changes whenever the scene gets more or less of the window. */

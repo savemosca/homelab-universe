@@ -1,0 +1,119 @@
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
+import * as THREE from 'three'
+import { percent } from '../../../shared/rules/format.ts'
+import { useSky } from '../../core/sky.ts'
+import { reducedMotion, useStore } from '../../core/store.ts'
+import { slack } from '../../scene/shared.tsx'
+import { glowTexture } from '../planets/materials.ts'
+import { bottom, type Bay } from './bay.ts'
+import { anemone, crab, dolphin, morayHead, squid, urchin } from './creatures.ts'
+import { standing } from './solids.ts'
+import { chest, GASH } from './props.ts'
+import { stroll } from './stroll.ts'
+import { additive, bodies, nothing, rocky, useDispose } from './shared.ts'
+import { isPink, tides, type Visit, type Visitor } from './tides.ts'
+import { skin } from './water.ts'
+
+const smooth = THREE.MathUtils.smoothstep, dummy = new THREE.Object3D(), tint = new THREE.Color(), ball = new THREE.IcosahedronGeometry(1, 1)
+/** How long each stays, in seconds. */
+const STAY: Record<Visitor, number> = { moray: 14, squid: 15, crab: 20, dolphins: 15 }
+const say = (text: string) => (e: { stopPropagation(): void; delta: number }) => { if (e.delta < slack()) { e.stopPropagation(); useSky.getState().say(text) } }
+const hand = { onPointerOver: () => { document.body.style.cursor = 'pointer' }, onPointerOut: () => { document.body.style.cursor = '' } }
+
+/** The fish make way for `m` as long as it is there. */
+const room = (key: string, m: THREE.Object3D, r: number, there: boolean) => { const b = bodies.get(key); if (!there) { if (b) bodies.delete(key) } else if (b) m.getWorldPosition(b.at); else bodies.set(key, { at: m.getWorldPosition(new THREE.Vector3()), r }) }
+/** Who is out, and since when. Their own list: the sky shows one thing at a time, and these are small. */
+const out = new Map<Visitor, { text: string; at: number; nth: number }>()
+let dolphins = 0
+const POD = 3
+export function call({ kind, text }: Visit) { out.set(kind, { text, at: performance.now(), nth: dolphins }); if (kind === 'dolphins') dolphins += POD; useSky.getState().say(text) }
+const since = (kind: Visitor) => { const v = out.get(kind), p = v ? (performance.now() - v.at) / 1000 / STAY[kind] : 2; return p < 1 && !reducedMotion() ? p : undefined }
+const texts: Record<Visitor, string> = { moray: 'Something has just broken', squid: 'The images were looked at for holes', crab: 'A backup is done', dolphins: 'All is well again' }
+
+/** Lives in the gash of the hull, in whose measures it is drawn. Comes far out when something breaks, and keeps an eye on it as long as anything is down. */
+export function Moray({ long }: { long: number }) {
+  const all = useRef<THREE.Group>(null), reach = useRef(0), broken = useStore((s) => (s.impact ? 0 : s.universe?.systems.flatMap((x) => x.bodies).filter((b) => b.status === 'down').length ?? 0)), N = 24
+  useFrame(({ clock }, dt) => {
+    const g = all.current, p = since('moray'), t = reducedMotion() ? 0 : clock.elapsedTime
+    if (!g) return
+    const want = p === undefined ? (broken ? 0.24 + Math.sin(t * 0.4) * 0.05 : 0) : 0.24 + 0.76 * smooth(p, 0, 0.12) * (1 - smooth(p, 0.8, 1))
+    reach.current += (want - reach.current) * Math.min(1, dt * 2.6); g.visible = reach.current > 0.02
+    // Straight out of the hole first, and only then along the ship; what is not out yet lies behind the planks.
+    const at = (k: number): [number, number, number] => { const q = reach.current * 7.6 - k * 0.33, free = Math.max(0, q), w = 1 - Math.exp(-free / 1.8); return [q < 0 ? q : 2.3 * w, free * 0.13 + Math.sin(free * 0.9 + t * 0.8) * 0.3 * w, -(free - 1.8 * w) * 0.95 + Math.cos(free * 0.8 + t * 0.6) * 0.25 * w] }
+    g.children.forEach((m, i) => { const here = at(i), next = at(i + 1); m.visible = reach.current * 7.6 - i * 0.33 > -0.35; m.position.set(...here); dummy.position.set(...here); dummy.lookAt(here[0] * 2 - next[0], here[1] * 2 - next[1], here[2] * 2 - next[2]); m.quaternion.copy(dummy.quaternion) })
+    dummy.rotation.set(0, 0, 0)
+  })
+  return <group ref={all} position={GASH} scale={1.5 / long} visible={false} onClick={(e) => say(broken ? `${broken} ${broken === 1 ? 'thing is' : 'things are'} down, and it knows` : 'It was here before the ship was.')(e)} {...hand}>{Array.from({ length: N }, (_, i) => <mesh key={i} geometry={i ? ball : morayHead()} material={i ? undefined : rocky} scale={i ? [0.25 * (1 - i / 60), 0.3 * (1 - i / 60), 0.3] : 1.2}>{i > 0 && <meshStandardMaterial color={i % 2 ? '#b8902f' : '#7d5a1e'} flatShading />}</mesh>)}</group>
+}
+
+/** The UPS: as much of it shines as there is charge. It lies on the sand, and is up and sparks while it carries everything. */
+function Eel({ bay }: { bay: Bay }) {
+  const power = useStore((s) => s.universe?.power), mesh = useRef<THREE.InstancedMesh>(null), glow = useRef<THREE.SpriteMaterial>(null), lift = useRef(0), N = 30, { x: x0, z: z0 } = standing(bay).eel, charge = power?.charge ?? 1
+  useFrame(({ clock }, dt) => {
+    if (!mesh.current || !power) return
+    const t = reducedMotion() ? 0 : clock.elapsedTime; lift.current += (Number(power.battery) - lift.current) * Math.min(1, dt)
+    for (let i = 0; i < N; i++) {
+      const q = i / (N - 1), on = 1 - q <= charge + 0.001, x = x0 + q * 9, z = z0 + Math.sin(q * 9 + t * (0.4 + lift.current * 2)) * 0.45, r = 0.27 * (1 - (1 - q) * 0.72)
+      dummy.position.set(x, bottom(x, z, bay.wreck) + 0.3 + lift.current * (1.5 + Math.sin(q * 6 + t * 1.6) * 0.5), z); dummy.scale.set(r * 1.25, r, r); dummy.updateMatrix(); mesh.current.setMatrixAt(i, dummy.matrix)
+      const spark = lift.current * (Math.sin(t * 9 - i * 0.9) > 0.55 ? 1 : 0.15)
+      mesh.current.setColorAt(i, tint.set(on ? (power.low ? '#ff6a4a' : '#35c9f2') : '#24424c').multiplyScalar(on ? 0.75 + spark * 1.3 : 1))
+    }
+    dummy.scale.setScalar(1); mesh.current.instanceMatrix.needsUpdate = true; if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
+    if (glow.current) glow.current.opacity = lift.current * (0.35 + 0.2 * Math.sin(t * 9))
+  })
+  if (!power) return null
+  return <group onClick={(e) => say(`${power.battery ? 'On battery' : 'The battery'}${power.charge === undefined ? '' : `: ${percent(power.charge)}`}${power.minutes ? `, enough for ${Math.round(power.minutes)} minutes` : ''}`)(e)} {...hand}><instancedMesh ref={mesh} args={[ball, undefined, N]} frustumCulled={false}><meshBasicMaterial toneMapped={false} /></instancedMesh><sprite position={[x0 + 5, bay.wreck!.y + 2, z0 + 0.5]} scale={[13, 5, 1]} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#49d8ff" opacity={0} {...additive} /></sprite></group>
+}
+
+/** What lives on the sand before the wreck, all year round: disks, addresses that are kept out, and sources. */
+function Bottom({ bay }: { bay: Bay }) {
+  const stores = useStore((s) => s.universe?.stores), shield = useStore((s) => s.universe?.shield), sources = useStore((s) => s.universe?.sources), all = useRef<THREE.Group>(null), home = standing(bay)
+  const at = ({ x, z }: { x: number; z: number }): [number, number, number] => [x, bottom(x, z, bay.wreck), z], kept = shield?.banned ? Math.min(7, 1 + Math.floor(Math.log2(shield.banned))) : 0
+  const pink = useDispose(useMemo(() => new THREE.MeshStandardMaterial({ color: '#ff9fc0', emissive: '#b8456e', emissiveIntensity: 0.35, flatShading: true }), [])), grey = useDispose(useMemo(() => new THREE.MeshStandardMaterial({ color: '#66777a', flatShading: true }), []))
+  useFrame(({ clock }) => { const t = reducedMotion() ? 0 : clock.elapsedTime; all.current?.children.forEach((g, i) => { if (g.name === 'crab') { const p = stroll(t, i), h = home.disk(i), x = h.x + p.x, z = h.z + p.z; g.position.set(x, bottom(x, z, bay.wreck) + p.going * Math.abs(Math.sin(t * 8)) * 0.05, z); g.rotation.set(0, p.yaw, p.going * Math.sin(t * 8) * 0.05); return } g.rotation.y = Math.sin(t * 0.5 + i * 2) * 0.3; const crown = g.getObjectByName('crown'); if (crown) crown.rotation.set(Math.sin(t * 0.9 + i) * 0.1, 0, Math.cos(t * 0.7 + i) * 0.1) }) })
+  return (
+    <group ref={all}>
+      {stores?.slice(0, 5).map((s, i) => { const full = s.capacityBytes ? 1 - s.freeBytes / s.capacityBytes : 0; return <group key={s.name} name="crab" position={at(home.disk(i))} scale={1.05} onClick={(e) => say(`${s.name}: ${percent(full)} full`)(e)} {...hand}><mesh geometry={crab()} material={rocky} /><mesh geometry={chest()} material={rocky} position={[0, 0.36, -0.06]} scale={0.95} />{full > 0.85 && <sprite position={[0, 0.8, 0.1]} scale={2} raycast={nothing}><spriteMaterial map={glowTexture()} color="#ffb038" opacity={0.75} {...additive} /></sprite>}</group> })}
+      {Array.from({ length: kept }, (_, i) => <mesh key={`u${i}`} geometry={urchin()} material={rocky} position={((p) => [p[0], p[1] + 0.12, p[2]] as [number, number, number])(at(home.urchin(i)))} scale={1 + (i % 3) * 0.18} onClick={(e) => say(`${shield!.banned} addresses are kept out`)(e)} {...hand} />)}
+      {sources?.slice(0, 8).map((s, i) => <group key={s.id} position={at(home.source(i))} scale={0.95 + ((i * 7) % 5) * 0.14} onClick={(e) => say(`${s.name}: ${s.ok ? 'answering' : 'not answering'}`)(e)} {...hand}><mesh geometry={anemone.foot()} material={s.ok ? rocky : grey} /><group name="crown" position={[0, 0.44, 0]} scale={s.ok ? 1 : [0.3, 0.35, 0.3]}><mesh geometry={anemone.crown()} material={s.ok ? pink : grey} /></group></group>)}
+    </group>
+  )
+}
+
+/** Its lamps go over everybody: the images are being looked at. */
+function Squid({ bay }: { bay: Bay }) {
+  const all = useRef<THREE.Group>(null), { material, uniforms } = useMemo(skin, [])
+  useDispose(material)
+  useFrame(({ clock }) => { const p = since('squid'), g = all.current; if (!g) return; g.visible = p !== undefined; room('squid', g, 3, g.visible); if (p === undefined) return; const X = bay.half.x + 14, spurt = p + Math.sin(p * 44) * 0.008; g.position.set((spurt * 2 - 1) * X, bay.high * 0.78 + Math.sin(p * 9) * bay.high * 0.07, -15); g.rotation.set(-Math.cos(p * 9) * 0.35, Math.PI / 2, 0, 'YXZ'); uniforms.uPhase.value = clock.elapsedTime * 7; material.color.set('#ff8f7a'); material.emissive.setScalar(0.35) })
+  return <group ref={all} visible={false}><mesh geometry={squid()} material={material} scale={7} onClick={say(texts.squid)} />{[-1, 1].map((s) => <sprite key={s} position={[s * 1.1, 0, -0.7]} scale={7} raycast={nothing}><spriteMaterial map={glowTexture()} color="#fff0a8" opacity={0.7} {...additive} /></sprite>)}</group>
+}
+
+/** A copy is brought to safety, right before the reader's eyes. */
+function Porter({ bay }: { bay: Bay }) {
+  const all = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => { const p = since('crab'), g = all.current; if (!g) return; g.visible = p !== undefined; if (p === undefined) return; const { z, from, to } = standing(bay).carry, x = from + (to - from) * p, dug = 2.6 * (1 - smooth(p, 0, 0.06) * (1 - smooth(p, 0.94, 1))); /* It comes out of the sand, and digs itself in again. */ g.position.set(x, bottom(x, z, bay.wreck) - dug + Math.abs(Math.sin(clock.elapsedTime * 9)) * 0.1, z); g.rotation.z = Math.sin(clock.elapsedTime * 9) * 0.07 })
+  return <group ref={all} visible={false} scale={2} onClick={say(texts.crab)}><mesh geometry={crab()} material={rocky} /><mesh geometry={ball} position={[0, 0.72, 0]} scale={0.3} raycast={nothing}><meshStandardMaterial color="#f4fbff" emissive="#7fe0ff" emissiveIntensity={0.8} roughness={0.2} /></mesh><sprite position={[0, 0.72, 0]} scale={2} raycast={nothing}><spriteMaterial map={glowTexture()} color="#7fe0ff" opacity={0.6} {...additive} /></sprite></group>
+}
+
+function Dolphins({ bay }: { bay: Bay }) {
+  const all = useRef<THREE.Group>(null), skins = useMemo(() => Array.from({ length: POD }, skin), [])
+  useEffect(() => () => skins.forEach((s) => s.material.dispose()), [skins])
+  useFrame(({ clock }) => {
+    const p = since('dolphins'), g = all.current, nth = out.get('dolphins')?.nth ?? 0
+    if (!g) return
+    g.visible = p !== undefined; g.children.forEach((m, i) => room(`dolphin/${i}`, m, 2.2, g.visible))
+    if (p === undefined) return
+    // Over the shoals in long leaps, one after the other.
+    g.children.forEach((m, i) => { const q = p * 1.25 - i * 0.1, a = q * Math.PI * 5, X = bay.half.x + 9; m.position.set((q * 2 - 1) * X, bay.high * 0.77 + Math.sin(a) * bay.high * 0.11 - i * 0.9, 5 - i * 3); m.rotation.set(-Math.atan2(Math.cos(a) * bay.high * 0.11 * Math.PI * 5, X * 2), Math.PI / 2, 0, 'YXZ'); const { material, uniforms } = skins[i], pink = isPink(nth + i); material.color.set(pink ? '#ff8fc4' : '#8fb6d0'); material.emissive.setScalar(pink ? 0.4 : 0.22); uniforms.uPhase.value = clock.elapsedTime * 8 + i })
+  })
+  return <group ref={all} visible={false}>{skins.map((s, i) => <mesh key={i} geometry={dolphin()} material={s.material} scale={5 - i * 0.5} frustumCulled={false} onClick={say(texts.dolphins)} />)}</group>
+}
+
+const asked = new URLSearchParams(location.search).get('sky')
+/** Animals that are no fish. Those that stay show a state; those that come and go follow an event, see `tides`. */
+export function Residents({ bay }: { bay: Bay }) {
+  useEffect(() => useStore.subscribe((now, was) => { if (now.universe !== was.universe && now.universe && was.universe && !now.past && !was.past && !now.impact && !was.impact && now.phase !== 'intro') tides(was.universe, now.universe).forEach(call) }), [])
+  useEffect(() => { if (!asked || !(asked in STAY)) return; const id = setTimeout(() => call({ kind: asked as Visitor, text: texts[asked as Visitor] }), 5000); return () => clearTimeout(id) }, [])
+  return <>{bay.wreck && <><Eel bay={bay} /><Bottom bay={bay} /></>}<Squid bay={bay} /><Porter bay={bay} /><Dolphins bay={bay} /></>
+}

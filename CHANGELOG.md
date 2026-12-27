@@ -9,6 +9,100 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - **Roads on the planets go round the water**, and over a bridge where they have to cross it: some of them you may know, from San Francisco, New York, Sydney, London, Florence and Venice.
 - **The oldest apps of a planet have monuments**, once they are a month old: from one to four, all different, small, and in keeping with the landscape.
 
+## 0.32.1
+
+### Fixed
+
+- In the aquarium the view no longer comes out of the water: not when it is moved up, and not on its way from one place to the next.
+
+## 0.32.0
+
+### New
+
+- The aquarium has eleven pieces of music, as many as the planets.
+- Two bronze warriors and what is left of a Greek temple stand in the aquarium, before the wreck. They mean nothing.
+- The diver has a day of its own: it walks slowly, stops, bores into the sand until it rises in a cloud, sees to its drill, looks about, or stares back.
+
+### Changed
+
+- In the aquarium dragging turns the view, all the way round, and the right button or two fingers move it. Glass, sand, wreck and rock hold the eye. With a shoal chosen the view stays as you turned it, while it swims along.
+- With many apps the animals of the aquarium are smaller in the overview, and keep more room between them.
+- The grotto is dark inside, and its mouth is a gap in a heap of rock.
+- What lives on the bottom no longer stands in rows: crabs stroll, anemones grow in tufts, and animals that are not running lie asleep wherever they came to rest.
+
+### Fixed
+
+- Fish no longer jerk in the bends of their route.
+- After the camera had moved by itself, it could be taken under the sand and out of the tank.
+- On a Mac, pressing the right button on empty space left the machine you had chosen.
+- The dark ground of the panel ends beside its text, not under it.
+- On a phone the pictures of the themes no longer lie under their names, a source that does not answer no longer pushes the buttons at the top off the screen, and in the aquarium the water reaches the top.
+- The outline of what the keyboard is on is whole on the tabs, the lists and the path, and can be seen on the tab that is on.
+
+## 0.31.0
+
+### New
+
+- **A theme can have a place of its own in a headset**, with a switch under *Appearance*. The aquarium is **at home**: the tank stands on a table in a living room at night, with a fire, books and a clock that is right, and in AR on a table of yours. Off, you are in the water.
+- Themes to come can bring a place too: [docs/headsets.md](docs/headsets.md) says how headsets work, and a test checks every theme.
+
+### Changed
+
+- The control room belongs to the planets, and is no longer round the other themes. It has to be switched on again once.
+
+### Fixed
+
+- In AR the foot of the table no longer goes on below the floor.
+
+## 0.30.0
+
+### New
+
+- Each theme can have a voice of its own when answers are read out: `assistant.speech.speak.voices`. In the aquarium it is Brigid who answers, from the radio of a support ship.
+
+### Changed
+
+- The aquarium is wider and deeper, with streets in the city through which the shoals swim, and a grotto with one mouth.
+- With many apps the aquarium is no longer crowded in the middle: shoals use all of the water, up to the surface, and their animals spread in it. The shoal that you choose gathers.
+
+### Fixed
+
+- In the aquarium the names of shoals no longer cover one another, and a touch on a name opens that one.
+
+## 0.29.1
+
+### Fixed
+
+- The needle and the lamps of the mains on the intro's rack stood still in the published image.
+
+## 0.29.0
+
+### New
+
+- **Ray tracing** on the night island, off unless you switch it on under *Appearance*: soft shadows, dark corners, windows and alarms that light the walls and the ground around them, and islands that stand in the water. Where it is not smooth, *Automatic* detail switches it off again.
+- **Take a photo**: hold the view still and it develops by path tracing, then save it as PNG.
+- **Upscaling** with AMD FSR 1, for graphics chips of any make: a smaller picture is drawn and sharpened.
+- **Frame rate**: a switch shows how many pictures a second are drawn.
+- **Aquarium**, a theme in low poly, seen from inside the tank. The host is a wreck. Machines are shoals, each round an
+  impossible leader, with a ring of light for memory. Apps are their fish: databases are octopuses, networks jellyfish, and what is down is bones. Whatever happens in the cluster
+  happens in the water. One dives in through the screen of the old computer, and sees the tank, in a room at night, from outside only then. A shoal shows its details when it is chosen.
+- In the aquarium the shoals swim through the whole tank, and the camera goes with them: with the one that you choose, or from one to the next when you
+  touch nothing. *Moving camera* under Appearance turns the latter off.
+- The aquarium has animals that are no fish, each with a meaning: a moray when something breaks, dolphins when all is well again, an eel for
+  the battery, crabs for disks and backups. `docs/aquarium.md` lists what stands for what.
+- A theme can name the signs and events in its own words: `words` in its `about.ts`. The assistant uses them too.
+- A theme can bring music of its own: `music` in its `index.ts`. The aquarium has three pieces for under water.
+
+### Changed
+
+- The legend starts with what is on the map, and has a row of buttons that go to each of its parts. All themes are in one row under Appearance.
+- The needle and the lamps of the mains on the intro's rack move too: now and then the volts drop, and the battery steps in.
+- **Barrier tape** around a planet marks a node closed to new apps. The eclipse that did so looked like a hole in the planet, or like a moon, which is a graphics card.
+
+### Fixed
+
+- *Getting around* covered other signs in the legend, and the drawing of *Smoke and fire* did not look like a fire.
+
 ## 0.28.0
 
 ### New

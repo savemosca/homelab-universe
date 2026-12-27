@@ -42,7 +42,11 @@ const base = z.strictObject({
         /** The language of the questions, such as `it`. Without it the model guesses. */
         language: text.regex(/^[a-z]{2,3}$/, 'Expected a code such as "it"').optional(),
       }).refine(ownKey, OWN_KEY).optional(),
-      speak: z.strictObject({ ...speechModel, voice: text }).refine(ownKey, OWN_KEY).optional(),
+      speak: z.strictObject({
+        ...speechModel, voice: text,
+        /** Another voice for a theme, by its id, such as `aquarium`. */
+        voices: z.record(text, text).optional(),
+      }).refine(ownKey, OWN_KEY).optional(),
     }).refine(v => v.listen || v.speak, 'Expected listen, speak or both').optional(),
   }).refine(v => !(v.secret && v.credentialsDir), 'Expected secret or credentialsDir, not both').optional(),
   /** Who may look. Without it everybody who reaches the server. */

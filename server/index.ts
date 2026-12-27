@@ -134,7 +134,7 @@ export async function buildServer(config?: Config) {
     // Something now and then, or a proxy may take the wait of a long thought for a dead line.
     const alive = setInterval(() => say({}), 15000)
     try {
-      for await (const part of answer(() => store.current, ask.data, gone.signal, log.lately)) say(part)
+      for await (const part of answer(() => store.current, ask.data, gone.signal, (voice) => log.lately(Date.now(), voice))) say(part)
       say({ done: true })
     } catch (error) {
       if (!(error instanceof Trouble)) console.error('Question not answered:', error instanceof Error ? error.message : error)
@@ -162,7 +162,7 @@ export async function buildServer(config?: Config) {
     const { speak } = voice, asked = speakSchema.safeParse(request.body)
     if (!speak) return reply.code(404).send()
     if (!asked.success) return reply.code(400).send()
-    return voiced(reply, async (gone) => { const { type, audio } = await speak(asked.data.text, gone); return reply.type(type).send(audio) })
+    return voiced(reply, async (gone) => { const { type, audio } = await speak(asked.data.text, gone, asked.data.theme); return reply.type(type).send(audio) })
   })
   app.get('/api/health', async () => ({ ok: true, mode: store.current.mode }))
   app.get<{ Params: { id: string } }>('/api/icon/:id', async (request, reply) => {
