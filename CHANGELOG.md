@@ -12,6 +12,12 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - With *Detail* on *Automatic*, ray tracing that is not smooth first casts fewer rays, then draws a less sharp picture, and is switched off only if neither helps. So it stays on more often on large screens and with the CRT screen.
 
+## 0.32.1
+
+### Fixed
+
+- In the aquarium the view no longer comes out of the water: not when it is moved up, and not on its way from one place to the next.
+
 ## 0.32.0
 
 ### New

@@ -149,6 +149,8 @@ export interface Framing {
   ground?: boolean
   /** One is in the middle of it: dragging turns the view, all the way round, and the right button moves it. */
   round?: boolean
+  /** Height that the eye does not pass on its way from one place to the next. */
+  lid?: number
   /** Centre the view on the points instead of the target. */
   centre?: boolean
   /** The world goes on past what is framed, as a sea does. On the table of a headset it ends at the edge. */
@@ -252,7 +254,7 @@ function WindowRig({ frame, id }: { frame: Framing; id: string }) {
     // A slow frame delays the flight; it does not make it jump.
     voyage.p = Math.min(1, voyage.p + Math.min(dt, 1 / 24) / f.seconds)
     const { target: t, dir, d } = f.way.at(voyage.p, now)
-    void c.setLookAt(t.x + dir.x * d, t.y + dir.y * d, t.z + dir.z * d, t.x, t.y, t.z, false)
+    void c.setLookAt(t.x + dir.x * d, Math.min(t.y + dir.y * d, frame.lid ?? Infinity), t.z + dir.z * d, t.x, t.y, t.z, false)
     if (voyage.p >= 1) f.land()
   }, -2)
   // Whoever takes the camera has it.

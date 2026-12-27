@@ -16,22 +16,22 @@ const N = 1000
 /** Room to either side in open water. A large shoal needs all of it. */
 const OPEN = 9
 /**
- * Moves `eye`, which looks at `look`, to where it is in the water. At the glass, at `posts` and under the surface it comes closer; over a
- * dune it rises and stays as far away as it was, or nobody could step back from the sand. `back` and `front` are how far it may go.
+ * Moves `eye`, which looks at `look`, to where it is in the water. At the glass and at `posts` it comes closer; over a dune it
+ * rises, and under the surface it sinks. There it stays as far away as it was, or nobody could step back. `back` and `front` are how far it may go.
  */
 export function inWater({ tank, wreck }: Pick<Bay, 'tank' | 'wreck'>, posts: Post[], look: THREE.Vector3, eye: THREE.Vector3, back = tank.back + 3, front = tank.front - 3): THREE.Vector3 {
   const near = () => {
     let k = 1
-    for (const [from, to, least, most] of [[look.x, eye.x, 2 - tank.x, tank.x - 2], [look.z, eye.z, back, front], [look.y, eye.y, -Infinity, tank.top - 2]]) {
+    for (const [from, to, least, most] of [[look.x, eye.x, 2 - tank.x, tank.x - 2], [look.z, eye.z, back, front]]) {
       if (to > most) k = Math.min(k, (most - from) / (to - from)); else if (to < least) k = Math.min(k, (least - from) / (to - from))
     }
     if (k < 1) eye.sub(look).multiplyScalar(Math.max(0, k)).add(look)
   }
   near()
   for (let i = 0; i < 6; i++) {
-    const least = bottom(eye.x, eye.z, wreck) + SAND
-    if (eye.y >= least) break
-    const d = eye.distanceTo(look), up = Math.min(d * 0.95, least + 0.05 - look.y), flat = Math.max(1e-3, Math.hypot(eye.x - look.x, eye.z - look.z)), k = Math.sqrt(Math.max(0, d * d - up * up)) / flat
+    const least = bottom(eye.x, eye.z, wreck) + SAND, most = tank.top - LID
+    if (eye.y >= least && eye.y <= most) break
+    const d = eye.distanceTo(look), up = eye.y > most ? most - 0.05 - look.y : Math.min(d * 0.95, least + 0.05 - look.y), flat = Math.max(1e-3, Math.hypot(eye.x - look.x, eye.z - look.z)), k = Math.sqrt(Math.max(0, d * d - up * up)) / flat
     eye.set(look.x + (eye.x - look.x) * k, look.y + up, look.z + (eye.z - look.z) * k); near()
   }
   // Not inside of anything: on this side of it, if there is a place.
@@ -42,6 +42,8 @@ export function inWater({ tank, wreck }: Pick<Bay, 'tank' | 'wreck'>, posts: Pos
 const step = new THREE.Vector3()
 /** The eye keeps so far above the sand, and so does what it looks at. */
 export const SAND = 1.4
+/** And so far below the top of the tank, where the surface is. */
+export const LID = 2
 
 /** Where the grotto lies: beside the wreck, with its mouth turned to the middle of the tank, so that one looks into it. */
 export const grotto = (x: number) => ({ x: -0.7 * x, z: -0.5, way: new THREE.Vector3(Math.sin(0.5), 0, Math.cos(0.5)) })
