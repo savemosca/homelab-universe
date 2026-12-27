@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Body, Status, Universe } from '../../shared/universe.ts'
+import type { AccessState } from '../../shared/access.ts'
 import type { Mark } from '../../shared/changes.ts'
 import { clock } from './clock.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
@@ -387,6 +388,9 @@ async function renew() {
   if (page.includes('/assets/') && !page.includes(mine)) reloadMyself()
 }
 
+/** Whether the server lets this page in, as far as it can be told. */
+const comeIn = () => fetch('/api/access', { cache: 'no-store' }).then((r) => r.json() as Promise<AccessState>).then((a) => !a.needed || a.name !== undefined, () => true)
+
 export function connect(): () => void {
   // It always opens on the whole, whatever the address says.
   if (parseHash().boardId) history.replaceState(null, '', location.pathname + location.search)
@@ -402,7 +406,7 @@ export function connect(): () => void {
       lost = true
       useStore.getState().set({ connection: 'lost' })
       // The browser tries again by itself, but not after an error page, such as a gateway shows while the server restarts.
-      if (events.readyState === EventSource.CLOSED) again = setTimeout(open, 5000)
+      if (events.readyState === EventSource.CLOSED) again = setTimeout(() => void comeIn().then((may) => { if (may) open(); else location.reload() }), 5000)
     }
     events.onopen = () => {
       useStore.getState().set({ connection: useStore.getState().universe ? 'open' : 'connecting' })

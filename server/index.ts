@@ -12,6 +12,7 @@ import { demo } from './demo.ts'
 import { catalogue, snapshots } from './snapshot.ts'
 import type { Part } from '../shared/ask.ts'
 import type { Universe } from '../shared/universe.ts'
+import { accessRoutes, forScreens, gate, type Gate } from './access.ts'
 import { chronicle } from './signs.ts'
 import { askSchema, assistant, pretend, Trouble } from './assistant.ts'
 import { openbao } from './openbao.ts'
@@ -64,9 +65,10 @@ async function invent(history: History, now = Date.now()) {
 
 export async function buildServer(config?: Config) {
   const app = Fastify({ exposeHeadRoutes: false, routerOptions: { maxParamLength: 1024 } })
-  let store = snapshots(config)
+  const gateOf = (c?: Config) => gate(c?.access, c?.openbao && openbao(c.openbao))
+  let store = snapshots(config), access: Gate | undefined = await gateOf(config)
   const history = config ? new History(process.env.HISTORY_DIR) : new History(undefined, KEEP)
-  const clients = new Map<ServerResponse, Gzip | undefined>()
+  const clients = new Map<ServerResponse, Gzip | undefined>(), screens = new Set<ServerResponse>()
   const event = (value: Universe) => `event: universe\ndata: ${JSON.stringify(value)}\n\n`
   function send(stream: ServerResponse, zip: Gzip | undefined, text: string) {
     if (stream.writableNeedDrain || zip?.writableNeedDrain) return void stream.destroy()
@@ -74,24 +76,26 @@ export async function buildServer(config?: Config) {
     zip.write(text)
     zip.flush()
   }
-  function broadcast(text: string) {
-    for (const [stream, zip] of clients) send(stream, zip, text)
+  function broadcast(text: string, forScreen = text) {
+    for (const [stream, zip] of clients) send(stream, zip, screens.has(stream) ? forScreen : text)
   }
 
   app.addHook('onRequest', async (request, reply) => {
     reply.header('Content-Security-Policy', policy)
     reply.header('X-Content-Type-Options', 'nosniff')
     reply.header('Referrer-Policy', 'no-referrer')
-    if (!knownHost(request.headers.host)) return reply.code(421).send()
-    if (request.method === 'POST' && request.url === '/api/ask') {
-      // Only this page may ask: another site would spend the time of the model, and a plain form cannot send JSON.
+    if (!knownHost(request.headers.host, [process.env.ALLOWED_HOSTS, access?.host].filter(Boolean).join())) return reply.code(421).send()
+    if (access && !access.passes(request)) return reply.code(401).header('Cache-Control', 'no-store').send()
+    if (request.method === 'POST' && ['/api/ask', '/api/login', '/api/logout'].includes(request.url)) {
+      // Only this page may: another site would spend the time of the model, or try passwords.
       const { origin } = request.headers
       if (origin && URL.parse(origin)?.host !== request.headers.host) return reply.code(403).send()
       return
     }
     if (request.method !== 'GET') return reply.code(405).header('Allow', 'GET').send()
   })
-  app.get('/api/universe', async (_, reply) => reply.header('Cache-Control', 'no-store').send(store.current))
+  accessRoutes(app, () => access)
+  app.get('/api/universe', async (request, reply) => reply.header('Cache-Control', 'no-store').send(access?.isScreen(request) ? forScreens(store.current) : store.current))
   app.get('/api/summary', async (_, reply) => reply.header('Cache-Control', 'no-store').send(summary(store.current)))
   app.get('/api/history', async (_, reply) => {
     if (!config && !history.marks.length) await invent(history)
@@ -143,8 +147,12 @@ export async function buildServer(config?: Config) {
     const zip = packed ? createGzip({ level: 5, finishFlush: constants.Z_SYNC_FLUSH }) : undefined
     zip?.pipe(stream)
     clients.set(stream, zip)
-    stream.once('close', () => { clients.delete(stream); zip?.destroy() })
-    send(stream, zip, event(store.current))
+    const screen = !!access?.isScreen(request)
+    if (screen) screens.add(stream)
+    // A login that ends also ends what it had opened.
+    const left = access?.sessionOf(request)?.until, end = left && setTimeout(() => (zip ?? stream).end(), Math.min(left - Date.now(), 2 ** 31 - 1))
+    stream.once('close', () => { clients.delete(stream); screens.delete(stream); zip?.destroy(); if (end) clearTimeout(end) })
+    send(stream, zip, event(screen ? forScreens(store.current) : store.current))
   })
 
   if (process.env.NODE_ENV === 'production') {
@@ -160,7 +168,7 @@ export async function buildServer(config?: Config) {
     })
   }
   const publish = (snapshot: Universe) => {
-    broadcast(event(snapshot))
+    broadcast(event(snapshot), screens.size ? event(forScreens(snapshot)) : undefined)
     log.add(snapshot)
     if (config) void history.add(snapshot)
   }
@@ -172,8 +180,11 @@ export async function buildServer(config?: Config) {
     return done
   })
   async function replace(next: Config) {
-    const fresh = snapshots(next)
+    const door = await gateOf(next), fresh = snapshots(next)
     await fresh.start(publish)
+    // Whoever is watching has to show the login again: it may not be enough any more.
+    if (access || door) for (const [stream, zip] of clients) (zip ?? stream).end()
+    access = door
     const old = store
     store = fresh
     answer = answering(next)
@@ -208,6 +219,7 @@ if (import.meta.main) {
   try {
     const address = await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 8420) })
     console.log(`Listening on ${address}`)
+    if (config && !config.access && !/^(127\.|localhost|::1)/.test(process.env.HOST ?? '127.0.0.1')) console.warn('No login is set: whoever reaches this address sees the whole homelab. Add `access` to the config, or keep a proxy that asks for one in front.')
     const file = configFile()
     // Polled: editors replace files, and that ends other kinds of watching.
     if (file) watchFile(file, { interval: 2000, persistent: false }, () => {

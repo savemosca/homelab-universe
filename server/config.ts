@@ -81,6 +81,33 @@ const schema = z.strictObject({
   }).refine(v => !(v.secret && v.credentialsDir), 'Expected secret or credentialsDir, not both').optional(),
   /** Looks at the certificate of each address, once an hour. */
   certificates: z.boolean().default(false),
+  /** Who may look. Without it everybody who reaches the server. */
+  access: z.strictObject({
+    /** The address that people open. A provider sends them back to it. */
+    publicUrl: z.url({ protocol: /^https?$/ }).optional(),
+    /** `password` in the secret, or a file of that name. */
+    password: z.strictObject({ secret: text.regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'Expected mount/path').optional(), credentialsDir: text.optional() })
+      .refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
+    oidc: z.strictObject({
+      /** Without encryption only on this same computer: the login could be taken on the way. */
+      issuer: z.url().refine(u => /^https:/.test(u) || /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(`${u}/`), 'Expected https'),
+      clientId: text, name: text.default('your account'), scopes: z.array(text).default(['openid', 'profile', 'email']), groupsClaim: text.default('groups'),
+      /** `client_secret`. Neither for a public client. */
+      secret: text.regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'Expected mount/path').optional(), credentialsDir: text.optional(),
+      /** With a public provider, `everyone` is everyone in the world. */
+      allow: z.union([z.literal('everyone'), z.strictObject({ groups: z.array(text).default([]), emails: z.array(text).default([]), subjects: z.array(text).default([]) })
+        .refine(a => a.groups.length + a.emails.length + a.subjects.length > 0, 'Expected at least one group, email or subject')]),
+    }).refine(v => !(v.secret && v.credentialsDir), 'Expected secret or credentialsDir, not both').refine(v => v.scopes.includes('openid'), 'scopes must have openid').optional(),
+    /** Links for screens on a wall, made with `node server/kiosk.ts`. They only look, and see no holes, no past and no chat. */
+    kiosks: z.array(z.strictObject({
+      name: text.max(60), token: text.regex(/^sha256:[\da-f]{64}$/, 'Expected the line that server/kiosk.ts prints, not the token itself'),
+      /** What the screen opens on, as in the address. */
+      view: text.regex(/^[\w:=&-]+$/, 'Expected something like tour=wall&clean').default('tour=wall&clean'),
+    })).default([]),
+    sessionHours: z.number().positive().max(24 * 90).default(24 * 7),
+    /** Lets a dashboard read the few numbers of /api/summary without a login. */
+    openSummary: z.boolean().default(false),
+  }).refine(a => a.password || a.oidc, 'Expected password, oidc or both').refine(a => new Set(a.kiosks.map(k => k.token)).size === a.kiosks.length, 'Each kiosk needs a token of its own').refine(a => !a.oidc || a.publicUrl, 'oidc needs publicUrl').optional(),
   openbao: z.strictObject({
     url: z.url({ protocol: /^https$/ }), keychain: text.optional(), tokenFile: text.optional(),
   }).refine(o => !o.keychain !== !o.tokenFile, 'Expected either keychain or tokenFile').optional(),
@@ -91,7 +118,8 @@ const schema = z.strictObject({
   links: z.array(z.strictObject({
     from: id, to: id, kind: z.enum(['runs-on', 'shares-storage', 'depends-on']), label: text.optional(),
   })).default([]),
-}).superRefine(({ systems, kubernetes: k, vsphere, unifi, veeam, renovate, assistant, openbao }, ctx) => {
+}).superRefine(({ systems, kubernetes: k, vsphere, unifi, veeam, renovate, assistant, openbao, access }, ctx) => {
+  if ((access?.password?.secret || access?.oidc?.secret) && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'access takes its secrets from openbao' })
   if (renovate?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'renovate takes its token from openbao' })
   if (assistant?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'assistant takes its key from openbao' })
   if (veeam?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'veeam takes its credentials from openbao' })

@@ -10,6 +10,7 @@ import { steadyTaps } from './taps.ts'
 import { useAsk } from '../core/ask.ts'
 import { sharesOn } from '../core/gpu.ts'
 import { Ask, AskHere, Beacon, useDesk } from './Ask.tsx'
+import { Leave } from './Door.tsx'
 import { Reveal, useGlide } from './Reveal.tsx'
 import { SinceVisit, TodoList } from './Todo.tsx'
 import { faultsOf } from '../core/cause.ts'
@@ -595,8 +596,9 @@ function About() {
         ['Built', built],
         ['Author', <Out to="https://github.com/savemosca">savemosca</Out>],
         ['Source', <Out to={REPO}>{REPO.slice(8)}</Out>],
-        ['Licence', 'Private project, all rights reserved'],
+        ['Licence', <Out to={`${REPO}/blob/main/LICENSE`}>AGPL-3.0-or-later</Out>],
       ]} />
+      <Leave />
       <h3>Data</h3>
       <ul className="rows">{sources.map((s) => <li key={s.id}><StatusDot status={s.ok ? 'healthy' : 'down'} /><span className="grow">{s.name}{s.message && <small>{s.message}</small>}</span><small>{s.ok ? 'answering' : 'not answering'}</small></li>)}</ul>
       <p className="fine">{mode === 'demo' ? 'These are invented data.' : open ? `Last reading at ${new Date(generatedAt).toLocaleTimeString('en-GB')}.` : 'The server is not answering.'} Detail is {light ? 'light' : 'full'}.</p>
