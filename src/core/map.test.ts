@@ -144,7 +144,7 @@ describe('layout', () => {
     expect(overlap(box('one'), box('two'))).toBe(false)
   })
   it('fits windows of every shape without overlaps', () => {
-    for (const [w, h] of [[390, 844], [1024, 768], [1512, 800], [2560, 1080]]) {
+    for (const [w, h] of [[390, 844], [1024, 768], [1512, 800], [2560, 1080], [3440, 1440], [5120, 1440]]) {
       const l = layoutBoards(view, new Settled(), groundAspect(w, h)), list = [...l.boards.values()]
       list.forEach((a, i) => list.slice(i + 1).forEach((b) => expect(overlap(a, b)).toBe(false)))
     }

@@ -2,7 +2,7 @@
 
 | What | Where | From |
 | --- | --- | --- |
-| The desk with the old computer | `public/art/` | made for this project with an image generator |
+| The desk with the old computer | `public/art/` | made for this project with an image generator; the rack is a 3D model of our own, rendered in Blender from `art/rack/` |
 | Icons of tasks and marks | `public/icons/`, `public/favicon.svg` | drawn for this project |
 | Previews and screenshots | `src/themes/*/preview.webp`, `docs/` | taken from the demo |
 | Music and sounds | `src/core/music.ts`, `src/core/boot.ts` | written for this project; played by the browser as it goes, there are no recordings |

@@ -69,6 +69,8 @@ by itself: one tour ends, the others repeat, by machine, by largest app, along t
 with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
 `?quality=light` or `?quality=full` decides for one page, also together with `?tour=wall`. On an iPad, *Add to Home Screen* opens it without the bars of Safari.
 
+**On an ultrawide screen**, 21:9 or 32:9, the orbits get wider with the window. Nothing has to be set.
+
 **On a phone.** A tap takes the nearest planet or name, so it need not be exact. The bar on top of the panel folds it, by a tap or a pull, and leaves the
 window to the scene.
 
