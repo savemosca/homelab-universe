@@ -45,7 +45,7 @@ const legend: LegendGroup[] = [
   ] },
   { title: 'State', signs: [
     { name: 'Storm', text: 'The app is degraded.', art: [['M9 13a5 5 0 0 1 3-9 7 7 0 0 1 13 0 5 5 0 0 1 5 9z', '#7a839a'], ['M21 11l-5 6h4l-2 6 6-8h-4z', gold]] },
-    { name: 'Smoke and fire', text: 'The app is down.', art: [[disc(17, 8, 5), grey], [disc(24, 6, 4), '#7a625a'], ['M20 11q6 5 3 11h-6q-3-5 3-11z', '#ff6a2a']] },
+    { name: 'Smoke and fire', text: 'The app is down.', art: [[disc(17, 8, 5), grey], [disc(24, 6, 4), '#7a625a'], ['M20 10q6 5.500 4 9.500a4.500 4.500 0 0 1-8 0q-2-4 4-9.500z', '#ff6a2a']] },
     { name: 'Meteor on a country', text: 'Restarted in the last 24 hours.', art: [['M36 2L17 17', '#ffc27a', 2], [disc(16, 18, 3), '#ffc27a']] },
     { name: 'Dome', text: 'A machine with a recent backup. Red and full of holes when the copy is old, or the latest run failed.', art: [['M6 20a14 14 0 0 1 28 0z', '#6fe6ff', 1.8], ['M20 6v14M10 11q10 5 20 0', '#6fe6ff', 1.2]] },
     { name: 'Red, slow star', text: 'The mains are out: everything runs on the battery of the UPS.', art: [[disc(20, 12, 9), '#8a1f10'], [disc(20, 12, 5), '#ff5a3c']] },
