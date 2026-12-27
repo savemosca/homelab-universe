@@ -1,0 +1,228 @@
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import * as THREE from 'three'
+import type { Tile } from '../../../shared/rules/arrange.ts'
+import { bytes, cores, expiring, fullness, headline, holed } from '../../../shared/rules/format.ts'
+import { landmarksOf } from '../../../shared/rules/landmarks.ts'
+import { flowing, recent, working, type Pulse } from '../../../shared/rules/pulse.ts'
+import { hash, seeded } from '../../../shared/rules/random.ts'
+import { matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
+import { anchors, Label, slack } from '../../scene/shared.tsx'
+import { cloudTexture, glowTexture } from '../planets/materials.ts'
+import { Curtain } from '../planets/Visitors.tsx'
+import { bones, shapeOf } from './animals.ts'
+import { bottom, lengthOf, load, placeAt, speciesOf, TIP, type Bay, type Slot, type Spot } from './bay.ts'
+import type { Post } from './course.ts'
+import { avoid, graves } from './solids.ts'
+import { chest, hook } from './props.ts'
+import { skin } from './water.ts'
+import { additive, air, AMBER, bodies, bubble, CORAL, ease, gathered, heads, nothing, RED, rocky, turned, useDispose } from './shared.ts'
+
+const touch = new THREE.IcosahedronGeometry(0.6, 1), goal = new THREE.Vector3(), ahead = new THREE.Vector3(), fallen = new THREE.Vector3(), from = new THREE.Vector3(), wish = new THREE.Vector3(), shove = new THREE.Vector3(), dummy = new THREE.Object3D(), tint = new THREE.Color(), CROSSING = 3.4
+/** The one under the pointer, for its plate and its ground. */
+export const hot = { key: undefined as string | undefined, tell: new Set<() => void>() }
+export const point = (key?: string) => { if (hot.key === key) return; hot.key = key; document.body.style.cursor = key ? 'pointer' : ''; for (const f of hot.tell) f() }
+export const useHot = () => { const [key, set] = useState(hot.key); useEffect(() => { const f = () => set(hot.key); hot.tell.add(f); return () => { hot.tell.delete(f) } }, []); return key }
+
+export const Tip = ({ tile: { body, pods, bytes: used } }: { tile: Tile }) => (
+  <span className="tip" data-status={body.status}><b>{body.name}</b><small>{body.status === 'healthy' && pods.length ? `${bytes(used)}, ${cores(pods.reduce((n, m) => n + (m.cpuCores ?? 0), 0))}` : body.status === 'healthy' ? headline(body) : body.statusReason ?? headline(body)}</small></span>
+)
+
+/** A job is done: a bottle with a message goes up. A burst of work: the sand blows bubbles. */
+function Act({ kind, start, size, onEnd }: { kind: Pulse; start: number; size: number; onEnd: () => void }) {
+  const all = useRef<THREE.Group>(null), mesh = useRef<THREE.InstancedMesh>(null), done = useRef(false)
+  useFrame(() => {
+    const t = (performance.now() - start) / 1000, job = kind === 'job'
+    if (t > 7 && !done.current) { done.current = true; onEnd() }
+    const y = Math.max(0, t - 0.6) ** 1.5 * 1.5
+    if (all.current) { all.current.visible = t > 0 && t < 7; all.current.position.y = job ? y : 0; all.current.rotation.set(Math.sin(t * 2) * 0.3, t, Math.cos(t * 1.7) * 0.3) }
+    for (let i = 0; i < 26; i++) {
+      const q = job ? 1 - i / 26 : (t * (0.5 + (i % 4) * 0.12) + i / 26) % 1, force = job ? 1 : Math.sin(Math.min(1, Math.max(0, t) / 6.5) * Math.PI)
+      dummy.position.set(Math.sin(i * 2.4) * (0.08 + q * 0.4) * size, job ? y * q - 0.1 : q * 5 * force, Math.cos(i * 2.4) * (0.08 + q * 0.4) * size)
+      dummy.scale.setScalar(t < 0 || t > 7 ? 1e-4 : (0.03 + (i % 5) * 0.018) * force * (job ? Math.min(1, t) : 1.6)); dummy.updateMatrix(); mesh.current?.setMatrixAt(i, dummy.matrix)
+    }
+    if (mesh.current) mesh.current.instanceMatrix.needsUpdate = true
+  })
+  return <>
+    <instancedMesh ref={mesh} args={[bubble, air, 26]} frustumCulled={false} raycast={nothing} />
+    {kind === 'job' && <group ref={all} visible={false} scale={0.55}>
+      <mesh raycast={nothing}><cylinderGeometry args={[0.16, 0.16, 0.5, 8]} /><meshStandardMaterial color="#5fe0a0" transparent opacity={0.55} flatShading /></mesh>
+      <mesh position={[0, 0.36, 0]} raycast={nothing}><cylinderGeometry args={[0.055, 0.1, 0.24, 8]} /><meshStandardMaterial color="#5fe0a0" transparent opacity={0.6} flatShading /></mesh>
+      <mesh rotation={[0, 0, 0.3]} raycast={nothing}><cylinderGeometry args={[0.06, 0.06, 0.34, 6]} /><meshBasicMaterial color="#fff3cf" /></mesh>
+    </group>}
+  </>
+}
+
+/** Everyone who is connected to a network, as plankton round its jellyfish: white on a cable, blue and flickering without one. */
+function Plankton({ clients, wireless, busy, seed }: { clients: number; wireless: number; busy: number; seed: number }) {
+  const n = Math.min(60, clients), points = useRef<THREE.Points>(null)
+  const geometry = useDispose(useMemo(() => {
+    const r = seeded(seed), at: number[] = [], blue: number[] = []
+    for (let i = 0; i < n; i++) { const a = r() * 6.28, y = r() * 2 - 1, k = Math.sqrt(1 - y * y) * (0.75 + r() * 0.5); at.push(Math.cos(a) * k, y * 0.8 - 0.1, Math.sin(a) * k); blue.push(Number(i < wireless)) }
+    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('blue', new THREE.Float32BufferAttribute(blue, 1))
+  }, [n, wireless, seed]))
+  const material = useDispose(useMemo(() => new THREE.ShaderMaterial({ ...additive, uniforms: { uTime: { value: 0 }, uScale: { value: 1 } },
+    vertexShader: 'attribute float blue;uniform float uTime,uScale;varying vec3 vC;void main(){float a=position.x*37.;vC=mix(vec3(1.,.9,.68),vec3(.35,.75,1.)*(.55+.45*sin(uTime*(3.+fract(a)*3.)+a)),blue);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=uScale*min(18.,220./-m.z);}',
+    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vC*(exp(-r*4.)*(1.-smoothstep(.6,1.,r))+exp(-r*r*30.)),1.);\n#include <colorspace_fragment>\n}' }), []))
+  useFrame(({ clock, gl }, dt) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (reducedMotion()) return; material.uniforms.uTime.value = clock.elapsedTime; if (points.current) points.current.rotation.y += Math.min(dt, 0.1) * (0.06 + busy * 1.4) })
+  return n ? <points ref={points} geometry={geometry} material={material} raycast={nothing} frustumCulled={false} /> : null
+}
+
+const k0 = (now: number, start: number) => (now - start) / CROSSING
+/** One app in one shoal. It keeps its key when it moves, so it swims there instead of being replaced. */
+/** Round the shell of a machine: whole when its copy is recent, red and in pieces when it is not. Thin, so that one still sees who wears it. */
+function Band({ good }: { good: boolean }) {
+  return <group rotation={[Math.PI / 2, 0, 0]}>{(good ? [0] : [0, 1, 2, 3]).map((i) => <mesh key={i} rotation={[0, 0, (i * Math.PI) / 2]} raycast={nothing}><torusGeometry args={[0.62, 0.013, 5, good ? 40 : 9, good ? Math.PI * 2 : 1]} /><meshBasicMaterial color={good ? '#6fe6ff' : '#ff4a32'} toneMapped={false} /></mesh>)}</group>
+}
+
+export function Animal({ tile, nth, of: many0, slot, spot, bay, posts, board, dead }: { tile: Tile; nth: number; /** How many there are in its shoal. */ of: number; slot: Slot; spot: Spot; bay: Bay; posts: Post[]; board: string; dead: boolean }) {
+  const { body } = tile, { travel } = useStore.getState(), light = useStore((s) => s.light)
+  const sights = useMemo(() => landmarksOf(tile), [tile]), has = (k: string) => sights.some((s) => s.kind === k)
+  const species = speciesOf(tile, has('database')), seed = hash(tile.key)
+  const { material, uniforms } = useMemo(skin, [])
+  useDispose(material)
+  const group = useRef<THREE.Group>(null), turn = useRef<THREE.Group>(null), figure = useRef<THREE.Mesh>(null), ink = useRef<THREE.Group>(null), lamp = useRef<THREE.Sprite>(null), young = useRef<THREE.Group>(null), wave = useRef<THREE.Mesh>(null), ground = useRef<THREE.Group>(null)
+  const pointed = useHot() === tile.key, chosen = useStore((s) => s.focus.bodyId === body.id), here = useStore((s) => s.focus.boardId === board), calmly = useStore((s) => !s.impact), clear = useStore((s) => s.phase !== 'intro')
+  const muted = useStore((s) => {
+    if (s.filter) return matches(body, s.filter) ? 0 : 0.85
+    if (s.focus.bodyId) return s.focus.bodyId === body.id || relatedTo(s.universe, s.focus.bodyId).has(body.id) ? 0 : 0.6
+    return 0
+  })
+  const down = body.status === 'down' && !dead, asleep = body.status === 'dormant', lost = board === 'stranded', resting = down || dead || asleep
+  const color = down || lost ? RED : dead ? '#66777a' : body.status === 'degraded' ? AMBER : tile.color
+  const busy = body.kind === 'app' ? load(tile.pods) : body.traffic ? flowing(body) : 0.2, copies = Math.min(4, tile.pods.length - 1), restarted = useMemo(() => restartedToday(body), [body]), full = Math.max(0, ...body.volumes.map(fullness)), blown = species === 'puffer' && working(body)
+  // A whole bay with every sign at once is a mess: afar only the animals and what is wrong, and all about one when it is pointed at.
+  const close = here && (pointed || chosen), related = useStore((s) => (s.filter ? matches(body, s.filter) : !!s.focus.bodyId && (s.focus.bodyId === body.id || relatedTo(s.universe, s.focus.bodyId).has(body.id)))), elsewhere = useStore((s) => !!s.focus.boardId && s.focus.boardId !== s.view.host?.id && s.focus.boardId !== board), seen = here || related || !elsewhere
+  const size = spot.roams ? (down ? 2.6 : lengthOf(tile)) : (down ? Math.max(slot.length, 0.5) : slot.length) * spot.r
+  const swim = useRef({ a: slot.a, ring: slot.ring, y: slot.y, room: 3, was: new THREE.Vector3(), push: new THREE.Vector3(), body: undefined as { at: THREE.Vector3; r: number } | undefined, dart: seed % 6, yaw: 0, pitch: 0, sunk: 0, heel: 0, dim: 0, size: 0.001, puff: 1 }), flight = useRef({ board, start: -10, from: new THREE.Vector3() }), change = useRef({ status: body.status, at: -10 })
+  const [act, setAct] = useState<{ kind: Pulse; at: number }>()
+  const anchor = `${body.id}@${board}`
+  useEffect(() => () => { bodies.delete(tile.key); anchors.delete(anchor); if (hot.key === tile.key) point() }, [anchor, tile.key])
+  useFrame(({ clock }, dt) => {
+    const g = group.current, t = turn.current
+    if (!g || !t) return
+    const now = clock.elapsedTime, calm = reducedMotion(), step = calm ? 0 : Math.min(dt, 0.1), s = swim.current, f = flight.current
+    if (f.board !== board) { f.board = board; f.from.copy(g.position); /* One after another, as a scheduler would place them. */ f.start = calm ? -10 : now + 0.9 + (seed % 100) / 40 }
+    g.visible = seen || k0(now, f.start) < 1
+    const pace = resting ? 0 : 0.05 + busy * 0.3
+    // A group turns; within it one only changes place when others come or go.
+    let shift = (slot.a - s.a) % (Math.PI * 2)
+    if (shift > Math.PI) shift -= Math.PI * 2; else if (shift < -Math.PI) shift += Math.PI * 2
+    s.a += shift * ease(1.2, dt); s.ring += (slot.ring - s.ring) * ease(1.2, dt); s.y += (slot.y - s.y) * ease(1.2, dt)
+    uniforms.uPhase.value += step * (resting ? 0 : (species === 'jelly' ? 1.5 : 2.6) + pace * 28)
+    // Who is down has fallen out of the shoal; who sleeps lies where it is.
+    s.sunk += (Number(down || (dead && !!spot.roams)) - s.sunk) * ease(1.6, dt)
+    s.heel += ((down ? 0.4 : dead ? 1.9 : 0) - s.heel) * ease(2.2, dt)
+    s.size += (size - s.size) * ease(2.4, dt)
+    s.dim += (muted * Number(!pointed) - s.dim) * ease(6, dt)
+    s.puff += ((species !== 'puffer' ? 1 : blown ? 1.3 + (calm ? 0 : Math.sin(now * 1.3 + seed) * 0.05) : 0.8) - s.puff) * ease(3, dt)
+    const k = THREE.MathUtils.clamp((now - f.start) / CROSSING, 0, 1), bob = calm || spot.still ? 0 : Math.sin(now * 0.8 + seed) * 0.018
+    if (spot.roams) {
+      // A loose cloud round the leader. In a narrow place it draws out and closes up; in open water it spreads, and some wander off for a while.
+      const close = gathered.get(board) ?? 0, t = calm ? 0 : now, u = (seed % 1009) / 1009, v = ((seed >>> 5) % 1013) / 1013, w = ((seed >>> 9) % 997) / 997
+      s.dart += calm ? 0 : dt * (0.2 + busy * 1.3)
+      const many = Math.sqrt(many0), tight = THREE.MathUtils.clamp((3.4 - s.room) / 2, 0, 1)
+      const back = 1.4 + (u * 2 - 0.55) * many * 1.35 * (1 + tight * 2) + Math.sin(s.dart + u * 6) * 1.1 + Math.sin(t * 0.09 + v * 6) * 1.4 + tight * 2.5
+      const wide = bay.routes.get(board)?.at((heads.get(board) ?? 0) - back, goal, ahead) ?? 1; fallen.copy(goal); s.room += (wide - s.room) * ease(1.4, dt)
+      const roomy = Math.min(s.room, 1.2 + many * 1.15) * (1 - close * 0.18), stray = s.room > 3 ? 1 + 1.3 * Math.max(0, Math.sin(t * (0.07 + w * 0.05) + seed)) ** 4 * (1 - close) : 1
+      // Not in the ring itself, where the leader is.
+      const angle = nth * 2.4 + Math.sin(t * 0.11 + w * 6) * 1.1 + t * 0.02 * (seed % 2 ? 1 : -1), off = Math.max(Math.abs(back) < 3.4 ? Math.min(2.5, s.room) : 0, roomy * (0.25 + 0.75 * Math.sqrt(v)) * stray), flat = Math.max(1e-3, Math.hypot(ahead.x, ahead.z))
+      goal.x += (ahead.z / flat) * Math.cos(angle) * off; goal.z -= (ahead.x / flat) * Math.cos(angle) * off; goal.y = Math.max(bottom(goal.x, goal.z, bay.wreck) + 0.9, goal.y + Math.sin(angle) * off * 0.7 + Math.sin(t * 0.5 + seed) * 0.25)
+      // Out of the way of rock, wood and of one another. All of it by and by, so that nobody is thrown about.
+      const r = s.size * 0.3; from.copy(fallen); wish.copy(goal).add(s.push)
+      shove.set(0, 0, 0); for (const [key, b] of bodies) { if (key === tile.key) continue; const far = b.r + r * 1.25; dummy.position.subVectors(wish, b.at); const d = dummy.position.length(); if (d < far && d > 1e-3) shove.addScaledVector(dummy.position, ((far - d) / d) * 0.6) }
+      wish.add(shove); avoid(bay, posts, wish, r, from); s.push.lerp(wish.sub(goal).clampLength(0, 7), ease(5, dt)); goal.add(s.push)
+      if (!s.body) s.body = { at: new THREE.Vector3(), r }; s.body.at.copy(goal); s.body.r = r * 1.25; if (down || dead) bodies.delete(tile.key); else bodies.set(tile.key, s.body)
+      // Its nose goes where it really goes, not where the shoal does.
+      const drift = fallen.subVectors(goal, s.was), sped = drift.length() / Math.max(1e-3, dt); if (sped > 0.25 && sped < 30) ahead.lerp(drift.normalize(), 0.75); s.was.copy(goal)
+      let turnBy = (Math.atan2(ahead.x, ahead.z) - s.yaw) % (Math.PI * 2); if (turnBy > Math.PI) turnBy -= Math.PI * 2; else if (turnBy < -Math.PI) turnBy += Math.PI * 2
+      s.yaw += turnBy * ease(2.6, dt); s.pitch += (-Math.asin(THREE.MathUtils.clamp(ahead.y, -1, 1)) * 0.8 - s.pitch) * ease(2.6, dt)
+    } else {
+      const p = placeAt({ ...slot, a: s.a, ring: s.ring, y: s.y }, spot.still ? 0.6 : turned.get(board) ?? 0, spot.still ? 0 : TIP)
+      goal.set(spot.x + p.x * spot.r, spot.y + (spot.still ? -0.4 : (p.y + bob) * spot.r), spot.z + p.z * spot.r); s.yaw = p.yaw; s.pitch = p.pitch
+    }
+    if (s.sunk > 0.001) {
+      // Always at the same place, in the garden before everything, where one finds it.
+      if (dead || !spot.roams) fallen.copy(goal); else { const list = graves(bay), q = list[seed % Math.max(1, list.length)]; fallen.set(q?.x ?? 0, 0, q?.z ?? 7) }
+      fallen.y = bottom(fallen.x, fallen.z, bay.wreck) + 0.7; goal.lerp(fallen, s.sunk)
+    }
+    let flip = 0
+    if (k < 1) {
+      // Out over the open water to the other shoal.
+      const q = THREE.MathUtils.smootherstep(k, 0, 1), far = f.from.distanceTo(goal)
+      dummy.position.copy(g.position)
+      g.position.lerpVectors(f.from, goal, q); g.position.y += Math.sin(q * Math.PI) * (2.5 + far * 0.16)
+      dummy.position.sub(g.position).negate()
+      if (dummy.position.lengthSq() > 1e-6) t.rotation.set(-Math.atan2(dummy.position.y, Math.hypot(dummy.position.x, dummy.position.z)), Math.atan2(dummy.position.x, dummy.position.z), 0, 'YXZ')
+      uniforms.uPhase.value += step * 9
+    } else {
+      g.position.copy(goal)
+      // After a restart it turns head over heels, now and then, all day.
+      const q = restarted && !resting && !calm ? ((now + (seed % 90) / 10) % 9) / 1.3 : 2
+      if (q < 1) flip = -THREE.MathUtils.smootherstep(q, 0, 1) * Math.PI * 2
+      t.rotation.set((species === 'jelly' || resting ? 0 : s.pitch) + flip, species === 'jelly' ? now * 0.1 : down ? 1.3 : spot.still ? 0.4 + (seed % 7) * 0.1 : s.yaw, s.heel, 'YXZ')
+    }
+    if (wave.current) {
+      if (change.current.status !== body.status) change.current = { status: body.status, at: now }
+      const q = (now - change.current.at) / 1.8
+      wave.current.visible = q < 1 && !calm; wave.current.scale.setScalar(0.3 + (1 - (1 - Math.min(1, q)) ** 3) * 3); (wave.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - q)
+    }
+    g.scale.setScalar(Math.max(0.001, s.size))
+    figure.current?.scale.setScalar(s.puff)
+    ground.current?.position.set(g.position.x, g.position.y - s.size * 0.72, g.position.z)
+    material.color.lerp(tint.set(color), ease(5, dt))
+    const alarm = body.status === 'degraded' || down
+    material.emissive.setScalar(chosen || pointed ? 0.75 : alarm ? (calm ? 0.5 : 0.45 + Math.sin(now * 4) * 0.25) : species === 'jelly' ? 0.55 : 0.2)
+    uniforms.uDim.value = s.dim
+    if (lamp.current) { lamp.current.material.opacity = (1 - s.dim) * (0.55 + (calm ? 0.2 : 0.45 * Math.sin(now * (1.1 + (seed % 7) * 0.1) + seed) ** 6)); lamp.current.position.set(0, 0.42, 0.62 + (calm ? 0 : Math.sin(now * 1.7 + seed) * 0.03)) }
+    ink.current?.children.forEach((m, i) => { const q = calm ? 0.5 : (now * 0.16 + i / 7) % 1; m.position.set(Math.sin(i * 2.4 + now * 0.2) * 0.42, Math.cos(i * 1.9) * 0.3 + q * 0.25, Math.cos(i * 2.4) * 0.42); m.scale.setScalar(0.8 + q * 0.9); (m as THREE.Sprite).material.opacity = Math.sin(q * Math.PI) * 0.85 * (1 - s.dim) })
+    young.current?.children.forEach((m, i) => m.position.set(0.34 * (i % 2 ? 1 : -1), -0.16 + Math.sin(now * 1.3 + i * 2) * 0.05 * Number(!calm), -0.3 - i * 0.17))
+    const beat = recent.get(body.id)
+    if (beat && beat.at !== act?.at && performance.now() >= beat.at && performance.now() - beat.at < 5000 && !calm) setAct(beat)
+    let end = anchors.get(anchor)
+    if (!end) anchors.set(anchor, (end = new THREE.Vector3()))
+    end.copy(g.position)
+  })
+  const shape = down ? bones() : shapeOf(species)
+  return (
+    <>
+      <group ref={group}>
+        <group ref={turn}>
+          <mesh ref={figure} geometry={shape} material={material} raycast={nothing} />
+          {has('lighthouse') && !resting && (close || (here && expiring(body))) && <>
+            <mesh position={[0, 0.3, 0.44]} rotation={[0.95, 0, 0]} raycast={nothing}><cylinderGeometry args={[0.008, 0.012, 0.42, 4]} /><meshBasicMaterial color="#ffe9b0" /></mesh>
+            <sprite ref={lamp} scale={0.42} raycast={nothing}><spriteMaterial map={glowTexture()} color={expiring(body) ? '#ff3a1a' : '#ffe9a0'} {...additive} /></sprite>
+          </>}
+          {copies > 0 && !resting && close && <group ref={young}>{Array.from({ length: copies }, (_, i) => <mesh key={i} geometry={shape} material={material} scale={0.34} raycast={nothing} />)}</group>}
+        </group>
+        {/* It has to be found from afar. */}
+        {down && <sprite scale={2.4} raycast={nothing}><spriteMaterial map={glowTexture()} color={RED} opacity={muted ? 0.15 : 0.75} {...additive} /></sprite>}
+        {body.status === 'degraded' && calmly && <group ref={ink}>{[0, 1, 2, 3, 4, 5, 6].map((i) => <sprite key={i} raycast={nothing}><spriteMaterial map={cloudTexture()} color={i % 3 ? '#070a1c' : '#7a4210'} transparent depthWrite={false} fog={false} /></sprite>)}</group>}
+        {chosen && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.34, 0]} raycast={nothing}><ringGeometry args={[0.62, 0.66, 40]} /><meshBasicMaterial color={CORAL} toneMapped={false} side={THREE.DoubleSide} /></mesh>}
+        {seen && calmly && holed(body) && !dead && <mesh geometry={hook()} position={[0, 0.5, 0]} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} transparent opacity={muted ? 0.2 : 1} /></mesh>}
+        {body.traffic && !resting && here && <Plankton clients={body.traffic.clients} wireless={body.traffic.wireless} busy={busy} seed={seed % 999} />}
+        {(here || !body.backup?.good) && calmly && body.backup && !asleep && <Band good={body.backup.good} />}
+        <mesh ref={wave} visible={false} raycast={nothing}><sphereGeometry args={[0.5, 24, 12]} /><meshBasicMaterial color={body.status === 'healthy' ? '#7fe8b4' : color} {...additive} opacity={0} side={THREE.BackSide} /></mesh>
+        {seen && <mesh geometry={touch} visible={false}
+          onClick={(e) => { if (e.delta < slack()) { e.stopPropagation(); travel(here ? { boardId: board, bodyId: body.id } : { boardId: board }) } }}
+          onPointerOver={(e) => { e.stopPropagation(); point(tile.key) }} onPointerOut={() => { if (hot.key === tile.key) point() }} />}
+        {down && clear && !pointed && !here && calmly && <Label center position={[0, 0.7, 0]} zIndexRange={[8, 0]}><span className="aq-lost">{body.name}</span></Label>}
+        {pointed && clear && !(here && plated(tile.key)) && <Label center position={[0, 0.75, 0]} zIndexRange={[30, 30]}><Tip tile={tile} /></Label>}
+      </group>
+      {/* What hangs below it. */}
+      <group ref={ground}>
+        {here && (chosen || full > 0.8) && body.kind === 'app' && body.volumes.slice(0, 3).map((v, i) => <group key={v.name} position={[(i - (Math.min(3, body.volumes.length) - 1) / 2) * 0.75, 0.02, 0]} rotation={[0, (i - 1) * 0.6 + ((seed % 10) - 5) * 0.08, 0]} scale={0.38 + Math.min(0.7, Math.log10(1 + (v.capacityBytes ?? 0) / 1e9) * 0.24)}>
+          <mesh geometry={chest()} material={rocky} raycast={nothing} />
+          {fullness(v) > 0.8 && <sprite position={[0, 0.42, 0]} scale={1.1 + full * 0.3} raycast={nothing}><spriteMaterial map={glowTexture()} color="#ffc23a" opacity={0.8} {...additive} /></sprite>}
+        </group>)}
+        {here && has('crane') && <group position={[-size * 0.45, 0.14, size * 0.2]}>{[0, 1, 2, 3, 4].map((i) => <mesh key={i} geometry={bubble} position={[Math.cos(i * 2.4) * 0.17, (i % 2) * 0.12, Math.sin(i * 2.4) * 0.17]} scale={0.13} raycast={nothing}><meshStandardMaterial color="#ffc6a0" emissive="#ff8a5c" emissiveIntensity={0.6} transparent opacity={0.8} /></mesh>)}</group>}
+        {here && calmly && !light && (body.sendingBytes ?? 0) > 1e6 && <group scale={size * 1.6}><Curtain bytes={body.sendingBytes!} size={0.42} /></group>}
+        {act && calmly && seen && <Act key={act.at} kind={act.kind} start={act.at} size={size} onEnd={() => { if (recent.get(body.id)?.at === act.at) recent.delete(body.id); setAct(undefined) }} />}
+      </group>
+    </>
+  )
+}
+/** Which have a plate already, so that they need no tip. */
+const plates = new Set<string>()
+export const plated = (key: string) => plates.has(key)
+export const setPlated = (keys: string[]) => { plates.clear(); for (const k of keys) plates.add(k) }
