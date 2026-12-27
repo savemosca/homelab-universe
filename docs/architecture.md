@@ -21,6 +21,7 @@ Proxmox, and no source knows about planets.
 | `src/scene/Picture.ts` | how a frame is made: as ever, with rays (`rays/live.ts`), scaled up (`upscale.ts`), or as a photo (`rays/photo.ts`) | `src/core` |
 | `src/ui/` | panels, search, chat; coloured by the theme | `shared`, `src/core` |
 | `src/themes/` | one folder for each theme | all but `server` |
+| `art/` | scripts that make pictures and models, run by hand: the app needs only what comes out | nothing |
 
 ## Words
 
