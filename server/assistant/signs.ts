@@ -46,7 +46,7 @@ export function signsOn(u: Universe, b: Body, voice?: string, lens: LensId = 'pu
   }[s])
   out.push(holed(b) && `Glowing crack: ${b.risk!.exploited ? `${plural(b.risk!.exploited, 'hole')} that attackers use` : `${plural(b.risk!.critical, 'critical hole')} with a fix, and it is open to the internet`}`,
     b.kind === 'app' && restartedToday(b) && 'Meteor: it restarted in the last 24 hours',
-    b.backup && (b.backup.good ? 'Dome: it has a recent backup' : `Red dome with holes: ${b.backup.failed ? 'the last backup failed' : 'the backup is old'}`),
+    b.backup && (b.backup.good || b.status !== 'dormant') && (b.backup.good ? 'Dome: it has a recent backup' : `Red dome with holes: ${b.backup.failed ? 'the last backup failed' : 'the backup is old'}`),
     (b.sendingBytes ?? 0) > 1e6 && `Curtain of light: it is sending ${bytes(b.sendingBytes)}/s`,
     b.traffic && `Small lights: ${plural(b.traffic.clients, 'client')}, ${b.traffic.wireless} of them wireless. Its light runs at ${percent(flowing(b))} of full speed: ${bytes(b.traffic.bytesPerSecond)}/s`)
   return out.filter((x) => !!x) as string[]
@@ -62,7 +62,7 @@ export function signsNow(u: Universe, voice?: string, now = new Date()): string[
   // Told apart here: who answers would mix them up.
   add('Glowing crack, as attackers use the hole', apps.filter((b) => holed(b) && b.risk!.exploited)); add('Glowing crack, as the hole is critical and the app open to the internet; attackers are not known to use it', apps.filter((b) => holed(b) && !b.risk!.exploited))
   add('Meteors (restarted in the last 24 hours)', apps.filter(restartedToday)); add('Turning windmill (a job in the last ten minutes)', apps.filter((b) => working(b)))
-  add('Curtain of light (more than 1 MB/s sent)', all.filter((b) => (b.sendingBytes ?? 0) > 1e6)); add('Red dome (no good backup)', all.filter((b) => b.backup && !b.backup.good)); add('Red lighthouse (certificate nearly over)', apps.filter((b) => b.url && expiring(b)))
+  add('Curtain of light (more than 1 MB/s sent)', all.filter((b) => (b.sendingBytes ?? 0) > 1e6)); add('Red dome (no good backup)', all.filter((b) => b.backup && !b.backup.good && b.status !== 'dormant')); add('Red lighthouse (certificate nearly over)', apps.filter((b) => b.url && expiring(b)))
   add('Eclipse (takes no new apps)', all.filter((b) => b.kind === 'node' && b.cordoned)); add('Amber ring (memory above 85%)', all.filter((b) => b.kind === 'node' && (b.memoryRatio ?? 0) > 0.85))
   const stars = Math.min(10, Math.floor((u.streakDays ?? 0) / 10)), shower = showerOn(now), old = birthdays(u, now)
   for (const b of all) if (b.gpuRatio !== undefined) out.push(`Volcano and moon, on ${b.name}: its GPU is ${percent(b.gpuRatio)} busy`)

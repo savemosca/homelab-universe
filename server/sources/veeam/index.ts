@@ -48,7 +48,8 @@ export function mergeBackups(bodies: Body[], list: Saved[], maxAgeHours: number,
   for (const b of bodies) {
     if (b.kind !== 'vm') continue
     const s = saved.get((b.facts.find(f => f.label === 'VM')?.value ?? b.name).toLowerCase())
-    if (s) b.backup = { at: s.at, failed: s.failed, good: !s.failed && !!s.at && now - Date.parse(s.at) < maxAgeHours * 36e5 }
+    // Another source may know of a better one.
+    if (s && !b.backup?.good) b.backup = { at: s.at, failed: s.failed, good: !s.failed && !!s.at && now - Date.parse(s.at) < maxAgeHours * 36e5 }
   }
 }
 
