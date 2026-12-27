@@ -53,10 +53,12 @@ interface State {
   /** In a headset one is at the place of the theme, such as a control room, and not in the middle of the map. */
   placed: boolean
   quality: Quality
-  /** Shadows, reflections and the glow of windows by rays. Only some themes have them: see `castsRays`. */
+  /** Shadows, reflections and the glow of what shines by rays. */
   rays: boolean
   /** The rays were turned off because this device could not keep up. */
   raysGaveUp: boolean
+  /** What was given up to keep the rays smooth: 1, some of them; 2 and 3, also sharpness of the picture. */
+  spared: number
   /** Draw a smaller picture and scale it up. */
   upscale: Upscale
   /** Show how many pictures a second are drawn. */
@@ -246,6 +248,7 @@ export const useStore = create<State>((set, get) => ({
   quality: firstChoice(),
   rays: localStorage.getItem('rays') === 'on',
   raysGaveUp: false,
+  spared: 0,
   upscale: firstUpscale(),
   fps: localStorage.getItem('fps') === 'on',
   light: (detail.light = wantsLight(firstChoice())),
@@ -337,8 +340,11 @@ export const useStore = create<State>((set, get) => ({
   },
   tooMuch() {
     if (get().quality !== 'auto' || get().light) return
-    // The rays cost most, so they go first.
-    if (castsRays(get())) { get().set({ rays: false }); return set({ raysGaveUp: true }) }
+    // The rays cost most, so they go first: fewer of them, then a less sharp picture, and then none.
+    if (castsRays(get())) {
+      const { spared } = get()
+      if (spared < (devicePixelRatio > 1 ? 3 : 1)) return set({ spared: spared + 1 })
+      get().set({ rays: false }); return set({ raysGaveUp: true }) }
     localStorage.setItem('slow', '1')
     detail.light = true
     set({ light: true })
@@ -382,7 +388,7 @@ export const useStore = create<State>((set, get) => ({
     if (partial.clean !== undefined) localStorage.setItem('clean', partial.clean ? 'on' : 'off')
     if (partial.rays !== undefined) {
       localStorage.setItem('rays', partial.rays ? 'on' : 'off')
-      set({ raysGaveUp: false })
+      set({ raysGaveUp: false, spared: 0 })
     }
     if (partial.upscale) localStorage.setItem('upscale', partial.upscale)
     if (partial.fps !== undefined) localStorage.setItem('fps', partial.fps ? 'on' : 'off')
@@ -404,8 +410,7 @@ export const useStore = create<State>((set, get) => ({
 
 window.addEventListener('popstate', () => useStore.setState({ recentre: useStore.getState().recentre + 1, focus: valid(parseHash(), useStore.getState().view), tour: undefined, panel: undefined, filter: undefined }))
 /** Rays need a city with light in it: not the ink of the blueprint, and not a world with shaders of its own. */
-export const canCastRays = (s: { themeId: string }) => { const { look } = themeById(s.themeId); return !!look && !look.flat }
-export const castsRays = (s: { rays: boolean; light: boolean; themeId: string }) => s.rays && !s.light && canCastRays(s)
+export const castsRays = (s: { rays: boolean; light: boolean }) => s.rays && !s.light
 /** The interface is out of the way: a tour runs in clean view. */
 export const isBare = (s: { clean: boolean; tour?: Tour }) => s.clean && !!s.tour
 /** Changes whenever the scene gets more or less of the window. */

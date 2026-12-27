@@ -13,7 +13,11 @@ function shaded<M extends THREE.Material>(material: M, day: Daylight, more?: M['
     Object.assign(s.uniforms, day)
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlobe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlobe=position;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGlobe;uniform float uFloor;${NIGHT}`)
-      .replace('#include <opaque_fragment>', 'outgoingLight*=mix(1.+.14*uShine,uFloor,nightAt(vGlobe));\n#include <opaque_fragment>')
+      .replace('#include <opaque_fragment>', `float dark=nightAt(vGlobe);
+#ifdef RAYS
+if(tOn>.5) dark=max(dark,uShine*(1.-tSeen.x));
+#endif
+outgoingLight*=mix(1.+.14*uShine,uFloor,dark);\n#include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => `${material.type}/${!!more}/daylight`
   return material

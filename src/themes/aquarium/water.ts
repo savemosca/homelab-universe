@@ -31,7 +31,7 @@ export function wet<T extends THREE.MeshStandardMaterial>(m: T, sway = false, cu
       .replace('#include <fog_vertex>', '#include <fog_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvSea=(modelMatrix*q).xyz;}')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSea;uniform float uTime,uLight;uniform vec4 uWatch;${NET}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? CUT : ''}`)
-      .replace('#include <opaque_fragment>', `outgoingLight*=.25+.75*uLight;outgoingLight*=mix(vec3(.96,1.,1.),vec3(.36,.84,1.),clamp(1.-exp(-length(cameraPosition-vSea)*.014),0.,1.));${detail.light ? '' : '{vec3 up=unit(cross(dFdx(vSea),dFdy(vSea)));outgoingLight+=diffuseColor.rgb*vec3(.85,1.1,1.)*(net(vSea.xz*.045+vSea.y*.012,uTime*.55)+.35*net(vSea.zx*.13,uTime*.7))*max(0.,up.y)*1.5*uLight;}'}\n#include <opaque_fragment>`)
+      .replace('#include <opaque_fragment>', `outgoingLight*=.25+.75*uLight;outgoingLight*=mix(vec3(.96,1.,1.),vec3(.36,.84,1.),clamp(1.-exp(-length(cameraPosition-vSea)*.014),0.,1.));${detail.light ? '' : '{vec3 up=unit(cross(dFdx(vSea),dFdy(vSea)));outgoingLight+=diffuseColor.rgb*vec3(.85,1.1,1.)*(net(vSea.xz*.045+vSea.y*.012,uTime*.55)+.35*net(vSea.zx*.13,uTime*.7))*max(0.,up.y)*1.5*uLight\n#ifdef RAYS\n*tSeen.x\n#endif\n;}'}\n#include <opaque_fragment>`)
   }
   m.customProgramCacheKey = () => `aquarium-wet-${sway}-${cut}-${detail.light}`
   return m
@@ -58,7 +58,11 @@ export function skin() {
       .replace('#include <color_fragment>', 'diffuseColor.rgb=mix(vColor.rgb,diffuse*vColor.rgb,vPaint);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=diffuseColor.rgb*emissiveIntensityOf;'.replace('emissiveIntensityOf', 'emissive.r'))
       .replace('#include <opaque_fragment>', `{vec3 up=unit(cross(dFdx(vSea),dFdy(vSea)));vec3 v=normalize(cameraPosition-vSea);
-        outgoingLight*=.35+.65*uLight;outgoingLight*=mix(vec3(1.),vec3(.4,.86,1.),clamp(1.-exp(-length(cameraPosition-vSea)*.012),0.,1.));outgoingLight+=diffuseColor.rgb*${detail.light ? '0.' : 'net(vSea.xz*.07,uTime*.55)'}*max(0.,up.y)*1.3*uLight;
+        outgoingLight*=.35+.65*uLight;outgoingLight*=mix(vec3(1.),vec3(.4,.86,1.),clamp(1.-exp(-length(cameraPosition-vSea)*.012),0.,1.));outgoingLight+=diffuseColor.rgb*${detail.light ? '0.' : 'net(vSea.xz*.07,uTime*.55)'}*max(0.,up.y)*1.3*uLight
+        #ifdef RAYS
+        *tSeen.x
+        #endif
+        ;
         outgoingLight+=vec3(.25,.75,.9)*pow(1.-clamp(abs(dot(up,v)),0.,1.),3.)*.35*uLight;outgoingLight=mix(outgoingLight,vec3(.012,.09,.13),uDim);}\n#include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => `aquarium-skin-${detail.light}`
