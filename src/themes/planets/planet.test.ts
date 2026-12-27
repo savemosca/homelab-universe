@@ -1,9 +1,12 @@
 import { expect, it } from 'vitest'
 import * as THREE from 'three'
-import type { Board } from '../../../shared/rules/arrange.ts'
+import { demo } from '../../../server/demo.ts'
+import { arrange, type Board } from '../../../shared/rules/arrange.ts'
+import { elders } from '../../../shared/rules/landmarks.ts'
+import { layoutBoards, Settled } from '../../core/layout.ts'
 import { bridge, bridgeFor, type Bridge } from './bridges.ts'
 import { monument, type Monument } from './monuments.ts'
-import { buildPlanet, type Land, type Road } from './planet.ts'
+import { buildPlanet, survey, type Land, type Road } from './planet.ts'
 import { grid, route } from './territory.ts'
 import { afloat, airborne, worlds, worldsFor } from './worlds.ts'
 
@@ -68,6 +71,17 @@ it('has a monument for every world, all different, on the ground and light to dr
     expect([kind, Math.min(...all.map((g) => g.boundingBox!.min.y)) > -0.08, Math.max(...all.map((g) => g.boundingBox!.max.y)) < 1.3]).toEqual([kind, true, true])
     expect(all.reduce((n, g) => n + (g.getIndex()?.count ?? g.getAttribute('position').count), 0)).toBeLessThan(4500)
   }
+})
+
+it('gives every one of the oldest apps its monument, on dry land', () => {
+  const view = arrange(demo()), layout = layoutBoards(view, new Settled()), all = worldsFor(view.boards)
+  let count = 0
+  for (const b of view.boards.filter((x) => x.kind === 'node')) {
+    const built = (buildPlanet(b, survey(b, layout, false), all.get(b.id)!, false).userData.stood as { kind: string; low: number }[]).filter((x) => x.kind === 'monument')
+    expect([b.name, built.length, built.every((x) => x.low > 0.99)]).toEqual([b.name, elders(b.tiles).length, true])
+    count += built.length
+  }
+  expect(count).toBeGreaterThan(5)
 })
 
 it('puts nothing on water or gas that needs ground', () => {
