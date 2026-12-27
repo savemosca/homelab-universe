@@ -181,6 +181,9 @@ export const waterGlsl = `
   vec3 mirror(vec3 n){return normalize(mix(vec3(0.,1.,0.),n,.22));}
   float shine(vec3 n,vec3 v){return .13+.87*pow(1.-max(dot(n,v),0.),5.);}`
 
+/** The same without the shadows of clouds, which are eight noises for each pixel of the sea. */
+export const calmWaterGlsl = waterGlsl.replace(/vec2 q=at\.xz[^\n]*/, 'return c;')
+
 /** Windows on a wall, in GLSL: also for the rays, which meet the same walls. `far` blurs what is too small to be drawn. */
 export const windowsGlsl = `
   float h2(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}

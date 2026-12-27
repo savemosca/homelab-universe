@@ -28,16 +28,18 @@ const CUT = /* glsl */ `{vec3 d=uWatch.xyz-cameraPosition,q=vSea-cameraPosition;
  if(gone>.01+.98*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`
 
 /** Under water everything is lit twice: by the day above, and by the net. `sway` lets weeds bend with the current. */
+/** The lanterns, worked out at the corners of a shape: nine of them for each pixel are too much for a tablet. */
+const BY_CORNER = `vLamp=vec3(0.);if(uLit>.01)for(int i=0;i<${LAMPS};i++){vec3 d=uLamps[i].xyz-vSea;float l=dot(d,d);vLamp+=vec3(1.,.72,.42)*uLamps[i].w*uLit*.7*22./(2.5+l);}`
 export function wet<T extends THREE.MeshStandardMaterial>(m: T, sway = false, cut = false, shine = false): T {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = sea.time; s.uniforms.uLight = sea.light; s.uniforms.uWatch = sea.watch; s.uniforms.uNight = sea.night; s.uniforms.uGlow = sea.glow; s.uniforms.uLit = sea.lit; s.uniforms.uLamps = sea.lamps
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSea;uniform float uTime;${sway ? 'attribute vec3 sway;' : ''}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vSea;uniform float uTime;${sway ? 'attribute vec3 sway;' : ''}${detail.light ? `varying vec3 vLamp;uniform float uLit;uniform vec4 uLamps[${LAMPS}];` : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${sway ? 'transformed.xz+=vec2(sin(uTime*.7+position.x*.9+position.y*.5),cos(uTime*.55+position.z*.8+position.y*.4))*sway.x;' : ''}`)
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvSea=(modelMatrix*q).xyz;}')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSea;uniform float uTime,uLight,uLit;uniform vec4 uWatch,uLamps[${LAMPS}];${NET}${HOUR}`)
+      .replace('#include <fog_vertex>', '#include <fog_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvSea=(modelMatrix*q).xyz;}' + (detail.light ? BY_CORNER : ''))
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSea;uniform float uTime,uLight,uLit;uniform vec4 uWatch,uLamps[${LAMPS}];${detail.light ? 'varying vec3 vLamp;' : ''}${NET}${HOUR}`)
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${cut ? CUT : ''}`)
       .replace('#include <opaque_fragment>', `outgoingLight*=(.25+.75*uLight)*hour(vec3(.5,.66,.95));outgoingLight*=mix(vec3(.96,1.,1.),vec3(.36,.84,1.),clamp(1.-exp(-length(cameraPosition-vSea)*.014),0.,1.));${detail.light ? '' : '{vec3 up=unit(cross(dFdx(vSea),dFdy(vSea)));outgoingLight+=diffuseColor.rgb*vec3(.85,1.1,1.)*(net(vSea.xz*.045+vSea.y*.012,uTime*.55)+.35*net(vSea.zx*.13,uTime*.7))*max(0.,up.y)*1.5*uLight*hour(vec3(.1,.16,.3))\n#ifdef RAYS\n*tSeen.x\n#endif\n;}'}
-      if(uLit>.01){vec3 up=unit(cross(dFdx(vSea),dFdy(vSea)));for(int i=0;i<${LAMPS};i++){vec3 d=uLamps[i].xyz-vSea;float l=dot(d,d);outgoingLight+=diffuseColor.rgb*vec3(1.,.72,.42)*uLamps[i].w*uLit*(.35+.65*abs(dot(up,d))/sqrt(l+.01))*22./(2.5+l);}
+      if(uLit>.01){${detail.light ? 'outgoingLight+=diffuseColor.rgb*vLamp;' : `vec3 up=unit(cross(dFdx(vSea),dFdy(vSea)));for(int i=0;i<${LAMPS};i++){vec3 d=uLamps[i].xyz-vSea;float l=dot(d,d);outgoingLight+=diffuseColor.rgb*vec3(1.,.72,.42)*uLamps[i].w*uLit*(.35+.65*abs(dot(up,d))/sqrt(l+.01))*22./(2.5+l);}`}
       ${shine ? '{float most=max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b)),least=min(diffuseColor.r,min(diffuseColor.g,diffuseColor.b));outgoingLight+=diffuseColor.rgb*smoothstep(.45,.85,(most-least)/max(.01,most))*uLit*(.8+.25*sin(uTime*.6+vSea.x*.5+vSea.z*.8));}' : ''}}\n#include <opaque_fragment>`)
   }
   m.customProgramCacheKey = () => `aquarium-wet-${sway}-${cut}-${shine}-${detail.light}`
@@ -53,19 +55,19 @@ export const ground = () => wet(new THREE.MeshStandardMaterial({ vertexColors: t
 export const veil = () => wet(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, side: THREE.DoubleSide }), true)
 export const weed = () => wet(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, side: THREE.DoubleSide }), true, true)
 
-/** Each animal has a material of its own, for its stroke and its light; all share one program. */
-export function skin() {
+/** Each animal has a material of its own, for its stroke and its light; all share one program. With `many`, each copy says these itself. */
+export function skin(many = false) {
   const uniforms = { uPhase: { value: 0 }, uDim: { value: 0 }, uTime: sea.time, uLight: sea.light, uNight: sea.night, uGlow: sea.glow }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.5, side: THREE.DoubleSide })
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniforms)
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float paint;attribute vec3 sway;uniform float uPhase;varying float vPaint;varying vec3 vSea;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPaint=paint;transformed+=sway*sin(uPhase+position.z*4.5);')
-      .replace('#include <fog_vertex>', '#include <fog_vertex>\nvSea=(modelMatrix*vec4(transformed,1.)).xyz;')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vPaint;varying vec3 vSea;uniform float uDim,uTime,uLight;${NET}${HOUR}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float paint;attribute vec3 sway;varying float vPaint;varying vec3 vSea;' + (many ? 'attribute vec3 hue,life;varying vec3 vHue,vLife;' : 'uniform float uPhase;'))
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvPaint=paint;transformed+=sway*sin(${many ? 'life.x' : 'uPhase'}+position.z*4.5);${many ? 'vHue=hue;vLife=life;' : ''}`)
+      .replace('#include <fog_vertex>', `#include <fog_vertex>\nvSea=(modelMatrix*${many ? 'instanceMatrix*' : ''}vec4(transformed,1.)).xyz;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vPaint;varying vec3 vSea;uniform float uTime,uLight;${many ? 'varying vec3 vHue,vLife;' : 'uniform float uDim;'}${NET}${HOUR}`)
       // Bellies, eyes and stripes keep their own colour; the rest takes that of the group.
-      .replace('#include <color_fragment>', 'diffuseColor.rgb=mix(vColor.rgb,diffuse*vColor.rgb,vPaint);')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=diffuseColor.rgb*emissiveIntensityOf;'.replace('emissiveIntensityOf', 'emissive.r'))
+      .replace('#include <color_fragment>', `diffuseColor.rgb=mix(vColor.rgb,${many ? 'vHue' : 'diffuse'}*vColor.rgb,vPaint);`)
+      .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance=diffuseColor.rgb*${many ? 'vLife.z' : 'emissive.r'};`)
       .replace('#include <opaque_fragment>', `{vec3 up=unit(cross(dFdx(vSea),dFdy(vSea)));vec3 v=normalize(cameraPosition-vSea);
         // An animal is an app: at night it keeps its colour, and stands out from the water.
         outgoingLight*=(.35+.65*uLight)*hour(vec3(1.02,1.1,1.22));outgoingLight*=mix(vec3(1.),vec3(.4,.86,1.),clamp(1.-exp(-length(cameraPosition-vSea)*.012),0.,1.));outgoingLight+=diffuseColor.rgb*${detail.light ? '0.' : 'net(vSea.xz*.07,uTime*.55)'}*max(0.,up.y)*1.3*uLight*hour(vec3(.2,.28,.42))
@@ -73,9 +75,9 @@ export function skin() {
         *tSeen.x
         #endif
         ;
-        outgoingLight+=vec3(.25,.75,.9)*pow(1.-clamp(abs(dot(up,v)),0.,1.),3.)*.35*uLight;outgoingLight=mix(outgoingLight,vec3(.012,.09,.13),uDim);}\n#include <opaque_fragment>`)
+        outgoingLight+=vec3(.25,.75,.9)*pow(1.-clamp(abs(dot(up,v)),0.,1.),3.)*.35*uLight;outgoingLight=mix(outgoingLight,vec3(.012,.09,.13),${many ? 'vLife.y' : 'uDim'});}\n#include <opaque_fragment>`)
   }
-  material.customProgramCacheKey = () => `aquarium-skin-${detail.light}`
+  material.customProgramCacheKey = () => `aquarium-skin-${many}-${detail.light}`
   return { material, uniforms }
 }
 
@@ -94,7 +96,7 @@ export const glassMaterial = (low: number, high: number) => new THREE.ShaderMate
 export const surfaceMaterial = () => new THREE.ShaderMaterial({
   uniforms: { uTime: sea.time, uLight: sea.light, ...hours }, side: THREE.DoubleSide, transparent: true, vertexShader: flat,
   fragmentShader: `uniform float uTime,uLight;varying vec3 vP;varying vec2 vUv2;${NET}${NOISE}${HOUR}
-    void main(){float n=n2(vP.xz*.09+uTime*.15)*.6+n2(vP.xz*.23-uTime*.2)*.4,far=smoothstep(20.,150.,length(vP.xz-cameraPosition.xz)),k=net(vP.xz*.018+n*.05,uTime*.5);
+    void main(){float n=n2(vP.xz*.09+uTime*.15)*.6+n2(vP.xz*.23-uTime*.2)*.4,far=smoothstep(20.,150.,length(vP.xz-cameraPosition.xz)),k=${detail.light ? '.06' : 'net(vP.xz*.018+n*.05,uTime*.5)'};
       vec3 c=mix(vec3(.03,.36,.46),vec3(.35,.95,.95),smoothstep(.45,.8,n)*.55+k*.8);c=mix(c,vec3(.02,.33,.42),far*.85)*hour(vec3(.14,.2,.4));
       // The tank stands in a room: a low sun and the moon come in through its two windows, which the waves break.
       vec2 q=vP.xz+(vec2(n,n2(vP.zx*.2+uTime*.17))-.5)*7.;q.x=abs(q.x-4.)-25.;q.y+=36.;

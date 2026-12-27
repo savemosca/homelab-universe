@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Changed
+
+- Light detail is much lighter, for small iPads and old machines. Buildings are drawn all together and the animals of the aquarium by species, instead of one by one; light on rough things is worked out without gloss; the lanterns of the aquarium cost less at night. Full detail, photos and headsets look as before.
+
+### Fixed
+
+- Light detail that keeps to 30 pictures a second no longer falls to 20 where a picture takes a little longer than usual.
+- In the aquarium an animal no longer looks at all others to keep clear of them, only at those near it. In every theme, the browser is no longer asked thousands of times a second whether it should keep movement down.
+
 ## 0.36.0
 
 ### New

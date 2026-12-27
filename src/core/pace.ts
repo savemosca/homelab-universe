@@ -1,13 +1,23 @@
 /** The calmest pace: 30 pictures a second. */
 const EVEN = 1000 / 30
-/** Screens do not keep time to the millisecond. */
-const SLACK = 4
+/** Half a turn of an ordinary screen: of two turns, the one closer to the hour is taken. */
+const EARLY = 1000 / 120
 
 /**
- * Whether the next picture is due, `since` milliseconds after the last. It goes by time and not by every other turn of
- * the browser: Safari may give only 30 turns a second by itself, as when it saves power, and half of those would be 15.
+ * Says at which turns of the browser to draw, for 30 pictures a second. It keeps to a timetable, and does not count from
+ * the last picture: where a picture takes 25 milliseconds, the turn after it would always be a little too early, and to
+ * wait for the next one would make 20 of what could be 30. Safari may also give only 30 turns a second by itself, as when
+ * it saves power, and then each of them is needed.
  */
-export const due = (since: number) => since >= EVEN - SLACK
+export function timetable(start: number) {
+  let next = start + EVEN
+  return (now: number) => {
+    if (now < next - EARLY) return false
+    // Whoever is late by more than one picture does not hurry to catch up.
+    next = now > next + EVEN ? now + EVEN : next + EVEN
+    return true
+  }
+}
 
 /** Milliseconds between two turns of an ordinary browser. */
 export const USUAL = 1000 / 60

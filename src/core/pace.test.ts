@@ -1,19 +1,30 @@
 import { expect, it } from 'vitest'
-import { due, tooSlow, USUAL } from './pace.ts'
+import { timetable, tooSlow, USUAL } from './pace.ts'
 
-/** Pictures in ten seconds, by the second, on a browser that gives so many turns a second. */
-const drawn = (hertz: number, late = (_: number) => 0) => {
-  let last = 0, count = 0
-  for (let i = 1; i <= hertz * 10; i++) { const now = (i * 1000) / hertz + late(i); if (due(now - last)) { last = now; count++ } }
+/** Pictures a second, on a screen that turns so often, where a drawn picture keeps the browser for so long. */
+const drawn = (hertz: number, takes = 0, late = (_: number) => 0) => {
+  const due = timetable(0), turn = 1000 / hertz
+  let now = 0, count = 0
+  for (let i = 1; now < 10000; i++) { const did = due(now + late(i)); if (did) count++; now += did ? Math.max(turn, takes) : turn }
   return count / 10
 }
 
 it('draws 30 pictures a second, however many turns the browser gives', () => {
-  for (const hertz of [30, 60, 120]) expect(drawn(hertz)).toBe(30)
+  for (const hertz of [30, 60, 120]) expect(drawn(hertz)).toBeCloseTo(30, 0)
 })
 
 it('does not lose pictures to turns that come a little early or late', () => {
-  for (const hertz of [30, 60]) expect(drawn(hertz, (i) => (i % 2 ? 1.5 : -1.5))).toBe(30)
+  for (const hertz of [30, 60]) expect(drawn(hertz, 0, (i) => (i % 2 ? 1.5 : -1.5))).toBeCloseTo(30, 0)
+})
+
+it('makes 30 of whatever is fast enough for it, and not 20', () => {
+  for (const takes of [18, 22, 25, 28, 32]) expect(drawn(60, takes)).toBeGreaterThan(28.5)
+})
+
+it('does not hurry after a stop', () => {
+  const due = timetable(0)
+  due(33)
+  expect([1000, 1016, 1033].map(due)).toEqual([true, false, true])
 })
 
 it('blames the drawing only for what the browser does not do by itself', () => {

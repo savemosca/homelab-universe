@@ -9,6 +9,7 @@ import { hash, seeded } from '../../../shared/rules/random.ts'
 import { matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, Label, slack } from '../../scene/shared.tsx'
 import { dotScale } from '../../scene/Headset.tsx'
+import { useBatched } from '../../scene/Crowd.tsx'
 import { cloudTexture, glowTexture } from '../planets/materials.ts'
 import { Curtain } from '../planets/Visitors.tsx'
 import { bones, shapeOf } from './animals.ts'
@@ -16,10 +17,13 @@ import { bottom, lengthOf, load, placeAt, speciesOf, TIP, type Bay, type Slot, t
 import type { Post } from './course.ts'
 import { avoid, graves } from './solids.ts'
 import { chest, hook } from './props.ts'
+import { herd, swimmer } from './Herd.tsx'
+import { Near } from './near.ts'
 import { skin } from './water.ts'
 import { additive, air, AMBER, bodies, bubble, CORAL, ease, gathered, heads, nothing, RED, rocky, turned, useDispose } from './shared.ts'
 
 const touch = new THREE.IcosahedronGeometry(0.6, 1), goal = new THREE.Vector3(), ahead = new THREE.Vector3(), fallen = new THREE.Vector3(), from = new THREE.Vector3(), wish = new THREE.Vector3(), shove = new THREE.Vector3(), dummy = new THREE.Object3D(), tint = new THREE.Color(), sideways = new THREE.Vector2(), CROSSING = 3.4, /** What animals keep between them in open water. */ APART = 8
+const near = new Near<{ at: THREE.Vector3; r: number }>()
 /** The one under the pointer, for its plate and its ground. */
 export const hot = { key: undefined as string | undefined, tell: new Set<() => void>() }
 export const point = (key?: string) => { if (hot.key === key) return; hot.key = key; document.body.style.cursor = key ? 'pointer' : ''; for (const f of hot.tell) f() }
@@ -82,6 +86,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
   const species = speciesOf(tile, has('database')), seed = hash(tile.key)
   const { material, uniforms } = useMemo(skin, [])
   useDispose(material)
+  const batched = useBatched()
   const group = useRef<THREE.Group>(null), turn = useRef<THREE.Group>(null), figure = useRef<THREE.Mesh>(null), ink = useRef<THREE.Group>(null), lamp = useRef<THREE.Sprite>(null), young = useRef<THREE.Group>(null), wave = useRef<THREE.Mesh>(null), ground = useRef<THREE.Group>(null)
   const pointed = useHot() === tile.key, chosen = useStore((s) => s.focus.bodyId === body.id), here = useStore((s) => s.focus.boardId === board), calmly = useStore((s) => !s.impact), clear = useStore((s) => s.phase !== 'intro')
   const muted = useStore((s) => {
@@ -95,10 +100,12 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
   // A whole bay with every sign at once is a mess: afar only the animals and what is wrong, and all about one when it is pointed at.
   const close = here && (pointed || chosen), related = useStore((s) => (s.filter ? matches(body, s.filter) : !!s.focus.bodyId && (s.focus.bodyId === body.id || relatedTo(s.universe, s.focus.bodyId).has(body.id)))), elsewhere = useStore((s) => !!s.focus.boardId && s.focus.boardId !== s.view.host?.id && s.focus.boardId !== board), seen = here || related || !elsewhere
   const size = spot.roams ? (down ? 2.6 : lengthOf(tile)) : (down ? Math.max(slot.length, 0.5) : slot.length) * spot.r
-  const swim = useRef({ a: slot.a, ring: slot.ring, y: slot.y, room: 3, was: new THREE.Vector3(), side: new THREE.Vector2(), push: new THREE.Vector3(), body: undefined as { at: THREE.Vector3; r: number } | undefined, dart: seed % 6, yaw: 0, pitch: 0, sunk: 0, heel: 0, dim: 0, size: 0.001, puff: 1 }), flight = useRef({ board, start: -10, from: new THREE.Vector3() }), change = useRef({ status: body.status, at: -10 })
+  const swim = useRef({ a: slot.a, ring: slot.ring, y: slot.y, room: 3, was: new THREE.Vector3(), side: new THREE.Vector2(), push: new THREE.Vector3(), body: undefined as { at: THREE.Vector3; r: number } | undefined, dart: seed % 6, yaw: 0, pitch: 0, sunk: 0, heel: 0, dim: 0, size: 0.001, puff: 1, turn: seed % 3 }), flight = useRef({ board, start: -10, from: new THREE.Vector3() }), change = useRef({ status: body.status, at: -10 })
   const [act, setAct] = useState<{ kind: Pulse; at: number }>()
   const anchor = `${body.id}@${board}`
   useEffect(() => () => { bodies.delete(tile.key); anchors.delete(anchor); if (hot.key === tile.key) point() }, [anchor, tile.key])
+  const shape = down ? bones() : shapeOf(species), self = useMemo(() => (batched ? swimmer(shape) : undefined), [batched, shape])
+  useEffect(() => { if (self) herd.add(self); return () => { if (self) herd.delete(self) } }, [self])
   useFrame(({ clock }, dt) => {
     const g = group.current, t = turn.current
     if (!g || !t) return
@@ -135,9 +142,12 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
       if (s.side.lengthSq() < 1e-6) s.side.set(ahead.z / flat, -ahead.x / flat); else s.side.lerp(sideways.set(ahead.z / flat, -ahead.x / flat), ease(0.6 + tight * 3, dt))
       goal.x += s.side.x * Math.cos(angle) * off; goal.z += s.side.y * Math.cos(angle) * off; goal.y = Math.min(bay.tank.top - 2, Math.max(bottom(goal.x, goal.z, bay.wreck) + 0.9, goal.y + Math.sin(angle) * off * 0.7 + Math.sin(t * 0.5 + seed) * 0.25))
       // Out of the way of rock, wood and of one another. All of it by and by, so that nobody is thrown about.
-      const r = s.size * 0.3; from.copy(fallen); wish.copy(goal).add(s.push)
-      shove.set(0, 0, 0); for (const [key, b] of bodies) { if (key === tile.key) continue; const far = b.r + r * 1.25; dummy.position.subVectors(wish, b.at); const d = dummy.position.length(); if (d < far && d > 1e-3) shove.addScaledVector(dummy.position, ((far - d) / d) * 0.6); /* And in open water some room besides. */ if (d < APART && d > 1e-3) shove.addScaledVector(dummy.position, ((1 - d / APART) / d) * 0.5 * loose) }
-      wish.add(shove); avoid(bay, posts, wish, r, from); s.push.lerp(wish.sub(goal).multiplyScalar(0.97).clampLength(0, 9), ease(3, dt)); goal.add(s.push)
+      const r = s.size * 0.3
+      // It follows by and by anyway: with light detail each looks about at every third picture only.
+      const looks = !light || ++s.turn % 3 === 0
+      if (looks) { from.copy(fallen); wish.copy(goal).add(s.push); near.sort(bodies, now)
+      shove.set(0, 0, 0); near.each(wish, (key, b) => { if (key === tile.key) return; const far = b.r + r * 1.25; dummy.position.subVectors(wish, b.at); const d = dummy.position.length(); if (d < far && d > 1e-3) shove.addScaledVector(dummy.position, ((far - d) / d) * 0.6); /* And in open water some room besides. */ if (d < APART && d > 1e-3) shove.addScaledVector(dummy.position, ((1 - d / APART) / d) * 0.5 * loose) })
+      wish.add(shove); avoid(bay, posts, wish, r, from); s.push.lerp(wish.sub(goal).multiplyScalar(0.97).clampLength(0, 9), ease(3, light ? dt * 3 : dt)) } goal.add(s.push)
       if (!s.body) s.body = { at: new THREE.Vector3(), r }; s.body.at.copy(goal); s.body.r = r * 1.25; if (down || dead) bodies.delete(tile.key); else bodies.set(tile.key, s.body)
       // Its nose goes where it really goes, not where the shoal does.
       const drift = fallen.subVectors(goal, s.was), sped = drift.length() / Math.max(1e-3, dt); if (sped > 0.25 && sped < 30) ahead.lerp(drift.normalize(), 0.75); s.was.copy(goal)
@@ -189,6 +199,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     const alarm = body.status === 'degraded' || down
     material.emissive.setScalar(chosen || pointed ? 0.75 : alarm ? (calm ? 0.5 : 0.45 + Math.sin(now * 4) * 0.25) : species === 'jelly' ? 0.55 : 0.2)
     uniforms.uDim.value = s.dim
+    if (self) { self.seen = g.visible; self.matrix.compose(g.position, t.quaternion, dummy.scale.setScalar(g.scale.x * s.puff)); dummy.scale.setScalar(1); self.color.copy(material.color); self.shine = material.emissive.r; self.phase = uniforms.uPhase.value; self.dim = s.dim }
     if (lamp.current) { lamp.current.material.opacity = (1 - s.dim) * (0.55 + (calm ? 0.2 : 0.45 * Math.sin(now * (1.1 + (seed % 7) * 0.1) + seed) ** 6)); lamp.current.position.set(0, 0.42, 0.62 + (calm ? 0 : Math.sin(now * 1.7 + seed) * 0.03)) }
     ink.current?.children.forEach((m, i) => { const q = calm ? 0.5 : (now * 0.16 + i / 7) % 1; m.position.set(Math.sin(i * 2.4 + now * 0.2) * 0.42, Math.cos(i * 1.9) * 0.3 + q * 0.25, Math.cos(i * 2.4) * 0.42); m.scale.setScalar(0.8 + q * 0.9); (m as THREE.Sprite).material.opacity = Math.sin(q * Math.PI) * 0.85 * (1 - s.dim) })
     young.current?.children.forEach((m, i) => m.position.set(0.34 * (i % 2 ? 1 : -1), -0.16 + Math.sin(now * 1.3 + i * 2) * 0.05 * Number(!calm), -0.3 - i * 0.17))
@@ -198,12 +209,11 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     if (!end) anchors.set(anchor, (end = new THREE.Vector3()))
     end.copy(g.position)
   })
-  const shape = down ? bones() : shapeOf(species)
   return (
     <>
       <group ref={group}>
         <group ref={turn}>
-          <mesh ref={figure} geometry={shape} material={material} raycast={nothing} />
+          {!batched && <mesh ref={figure} geometry={shape} material={material} raycast={nothing} />}
           {has('lighthouse') && !resting && (close || (here && expiring(body))) && <>
             <mesh position={[0, 0.3, 0.44]} rotation={[0.95, 0, 0]} raycast={nothing}><cylinderGeometry args={[0.008, 0.012, 0.42, 4]} /><meshBasicMaterial color="#ffe9b0" /></mesh>
             <sprite ref={lamp} scale={0.42} raycast={nothing}><spriteMaterial map={glowTexture()} color={expiring(body) ? '#ff3a1a' : '#ffe9a0'} {...additive} /></sprite>

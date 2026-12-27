@@ -6,6 +6,8 @@ import { boardInFocus, reducedMotion, roomLeft, useStore } from '../../core/stor
 import { useIndoors, usePlace } from '../../core/headset.ts'
 import { Cables, CameraRig, onGlass, useTaps, useWide } from '../../scene/shared.tsx'
 import type { RayWorld } from '../../scene/rays/afloat.ts'
+import { useBatched } from '../../scene/Crowd.tsx'
+import { Herd } from './Herd.tsx'
 import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
 import { Animal } from './Animals.tsx'
@@ -196,6 +198,7 @@ function World() {
   const nodes = view.boards.filter((b) => b.kind === 'node').map((b) => b.id).sort()
   // In a real room there is no water and no city, unless they are in the tank: the shoals swim through the room.
   const indoors = useIndoors() && !place
+  const batched = useBatched()
   const small = crowded(view.boards.reduce((n, b) => n + (bay.routes.has(b.id) ? b.tiles.length : 0), 0))
   if (!layout) return null
   return (
@@ -208,6 +211,7 @@ function World() {
       {view.boards.map((b) => { const spot = bay.shoals.get(b.id); return spot && <Shoal key={b.id} ground={(p) => bottom(p.x, p.z, bay.wreck)} board={b} spot={spot} free={shoals.get(b.id)!.free} leader={b.kind === 'node' ? leaderOf(nodes.indexOf(b.id), !!b.machine && isControlPlane(b.machine)) : undefined} away={!!focus && focus !== b.id && focus !== view.host?.id} /> })}
       {/* In one list, so that an animal that moves to another shoal stays the same one. */}
       {view.boards.flatMap((b) => { const spot = bay.shoals.get(b.id); return spot ? b.tiles.map((t, i) => <Animal key={t.key} tile={t} nth={i} of={b.tiles.length} small={small} bay={bay} posts={solid} slot={shoals.get(b.id)!.taken[i]} spot={spot} board={b.id} dead={b.machine?.status === 'down'} />) : [] })}
+      {batched && <Herd />}
       <Residents bay={bay} />
       <Wonders bay={bay} />
       <Cables color={CORAL} />
