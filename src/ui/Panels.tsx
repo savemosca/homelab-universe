@@ -32,7 +32,7 @@ export function Overview() {
   const total = nodes.reduce((n, b) => n + b.capacity!, 0)
   const running = all.filter((b) => b.kind === 'app' && !b.perNode && b.moons.length > 0).length
   const restarted = all.filter(restartedToday).length
-  const later = all.filter((b) => b.update).length, scan = useStore((s) => s.universe?.scan)
+  const later = all.filter((b) => b.update).length, scan = useStore((s) => s.universe?.scan), unseen = all.filter((b) => b.unscanned === 'new').length
   const same = (f: Filter) => JSON.stringify(f) === JSON.stringify(filter)
   const chip = (f: Filter, children: React.ReactNode) => <button aria-pressed={same(f)} onClick={() => set({ filter: same(f) ? undefined : f })}>{children}</button>
   return (
@@ -54,7 +54,7 @@ export function Overview() {
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
       <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button><LookBack /></div>
-      {scan && <p className="fine">{plural(scan.images, 'image')} looked at for security holes {ago(scan.at)}{scan.failed > 0 && `, ${scan.failed} could not be read`}.</p>}
+      {scan && <p className="fine">{plural(scan.images, 'image')} looked at for security holes {ago(scan.at)}{scan.failed > 0 && `, ${scan.failed} could not be read`}{unseen > 0 && `. ${plural(unseen, 'app')} changed since, not looked at yet`}.</p>}
       {!!streakDays && <p className="fine">{plural(streakDays, 'whole day')} without a break in the readings{streakDays >= 100 && ', or more'}.</p>}
       <button className="version" onClick={() => { openAbout() }}>Version {about.version}</button>
     </>
@@ -181,6 +181,7 @@ export function BodyPanel({ body }: { body: Body }) {
         {row('Behind it', fault?.because.slice(0, 6).map((b) => <Place key={b.id} body={b} />), fault?.root.id === body.id && fault.because.length > 0)}
         {row('Reserves', <>{bytes(reserved)}<span>, {bytes(reserved - spare)} would do</span></>, spare > 64 * 2 ** 20)}
         {row('Version', `${body.version ?? 'not known'}${body.update ? `, ${body.update} is waiting` : ''}`, body.version || body.update)}
+        {row('Security', <>{body.unscanned === 'new' ? 'new image, not looked at for holes yet' : 'an image could not be read for holes'}{universe.scan && <span>, last scan {ago(universe.scan.at)}</span>}</>, body.unscanned)}
         {row('Sends', `${bytes(body.sendingBytes)}/s`, (body.sendingBytes ?? 0) > 1e5)}
         {row('Replicas', `${body.replicas?.ready} of ${body.replicas?.desired} ready`, body.moons.length)}
         {row('Namespace', body.namespace, body.namespace)}

@@ -1,8 +1,10 @@
 import { useFrame, useThree, type RootState } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
+import { time } from '../../shared/rules/clock.ts'
 import { stage, takeOff, useHeadset } from '../core/headset.ts'
 import { reducedMotion, useStore } from '../core/store.ts'
+import { Case, Console, cutAway } from './console.ts'
 import { Mirror } from './mirror.ts'
 import type { Framing } from './shared.tsx'
 import { around, carry, from, layRoom, setTable, yawOf, type Head, type Table } from './table.ts'
@@ -52,6 +54,8 @@ export function LabelSheet({ html, position }: { html: RefObject<HTMLDivElement 
     mirror.show(el ?? undefined)
     if (!el || !anchor.current || !mirror.width) return
     room.worldToLocal(anchor.current.getWorldPosition(spot))
+    // What it names is past the edge of the console.
+    if (cutAway(anchor.current.getWorldPosition(aside))) { mirror.mesh.scale.setScalar(0); return }
     const far = spot.distanceTo(headAt), k = far * PIXEL, { mesh } = mirror
     // The styles say which side of the place the label is on.
     aside.set(mirror.offset.x * k, -mirror.offset.y * k, 0).applyQuaternion(headTurn)
@@ -62,18 +66,19 @@ export function LabelSheet({ html, position }: { html: RefObject<HTMLDivElement 
   return <group ref={anchor} position={position as [number, number, number]} />
 }
 
+const WORN = '.ui > .worn', KEYS = '.ui > .keys'
 /** Parts of the page round the viewer: where, in degrees to the left, metres up and away, and which edge stays put. */
 const SHEETS = [
   { find: '.ui > .panel', left: 40, up: 0.36, far: 1.2, hang: -0.5, size: 0.0013, order: 100 },
   { find: '.ui > .top > .tools', left: 40, up: 0.4, far: 1.2, hang: 0.5, size: 0.0012, order: 100 },
-  { find: '.ui > .top > .path', left: 40, up: 0.46, far: 1.2, hang: 0.5, size: 0.0012, order: 100 },
+  { find: '.ui > .top > .path', left: 40, up: 0.485, far: 1.2, hang: 0.5, size: 0.0012, order: 100 },
   { find: '.ui > .notices', left: -40, up: 0.3, far: 1.3, hang: -0.5, size: 0.0013, order: 100 },
   // At the height of the eyes, over the map and not before it.
-  { find: '.ui > .worn', left: 0, up: 0.2, far: 1.3, hang: 0, size: 0.0013, order: 100 },
+  { find: WORN, left: 0, up: 0.2, far: 1.3, hang: 0, size: 0.0013, order: 100 },
   { find: '.ui > .past, .ui > .tour', left: 0, up: 0.07, far: 1.3, hang: 0, size: 0.0013, order: 100 },
   { find: '.ui > .caption', left: 0, up: 0.38, far: 1.5, hang: 0, size: 0.0014, order: 100 },
   { find: 'dialog.sheet[open]', left: 0, up: 0, far: 1, hang: 0, size: 0.0011, order: 120 },
-  { find: '.ui > .keys', left: 0, up: -0.55, far: 0.8, hang: 0, size: 0.0011, order: 130 },
+  { find: KEYS, left: 0, up: -0.55, far: 0.8, hang: 0, size: 0.0011, order: 130 },
 ]
 const MODAL = 120
 
@@ -129,6 +134,13 @@ class Worn {
   private held: { hands: Hand[]; at: THREE.Vector3[] } = { hands: [], at: [] }
   private aimed = { at: 0, dir: new THREE.Vector3(), on: undefined as Mirror | undefined, far: undefined as number | undefined }
   private searched = 0
+  /** What the map was last framed by. */
+  private frame?: Framing
+  private console?: Console
+  /** How high the floor is, for headsets that know. */
+  private floor?: number
+  private ground?: XRReferenceSpace
+  private cases: Case[] = []
   private stop: () => void
   private get: () => RootState
   private session: XRSession
@@ -160,6 +172,7 @@ class Worn {
       on('squeezeend', (h) => { h.holds = false }),
     ]
     this.stop = () => off.forEach((f) => f())
+    void session.requestReferenceSpace('local-floor').then((s) => { this.ground = s }, () => {})
   }
 
   private handOf(source: XRInputSource) {
@@ -354,8 +367,9 @@ class Worn {
     if (!wish) return
     const { frame, again } = wish
     wish = undefined
+    this.frame = frame
     if (!this.seat || again) { this.seat = { at: head.at.clone(), yaw: head.yaw }; this.moved.at.set(0, 0, 0); this.moved.turn = 0; this.sit() }
-    const goal = setTable(this.seat, frame), was = this.table
+    const goal = setTable(this.seat, frame, !!this.console), was = this.table
     this.size = goal.size
     goal.at.add(this.moved.at); goal.turn += this.moved.turn
     const view = (t: Table): View => ({ target: t.target.clone(), dir: new THREE.Vector3(0, 0, 1), d: t.size * 1.3 })
@@ -382,8 +396,35 @@ class Worn {
     if (voyage.p >= 1) this.settle()
   }
 
+  /** Puts the console there or takes it away, round the same map. */
+  private furnish(on: boolean) {
+    if (on === !!this.console) return
+    document.documentElement.toggleAttribute('data-console', on)
+    this.get().gl.localClippingEnabled = on
+    if (on) {
+      const c = (this.console = new Console())
+      room.add(c.group)
+      for (const k of c.keys) mirrors.add(k.label)
+      this.cases = this.sheets.map((s) => new Case(s.order))
+      room.add(...this.cases.map((c) => c.mesh))
+    } else this.clear()
+    for (const { mirror } of this.sheets) { mirror.lined = on; mirror.redraw() }
+    this.searched = 0
+    this.moved.at.set(0, 0, 0); this.moved.turn = 0
+    if (this.seat) this.sit()
+    if (this.frame) wish ??= { frame: this.frame, again: false }
+  }
+  private clear() {
+    for (const k of this.console?.keys ?? []) mirrors.delete(k.label)
+    this.console?.dispose()
+    this.console = undefined
+    for (const c of this.cases) c.dispose()
+    this.cases = []
+  }
+
   /** Hangs the sheets round the seat. */
   private sit() {
+    this.console?.lay(this.seat!, this.floor, useHeadset.getState().on === 'vr')
     for (const { mirror: { mesh }, left, up, far } of this.sheets) {
       const a = (left * Math.PI) / 180, seat = this.seat!
       mesh.position.copy(from({ at: seat.at, yaw: seat.yaw + a }, 0, up, -far))
@@ -392,11 +433,12 @@ class Worn {
   }
   private look() {
     const at = performance.now()
-    if (at - this.searched > 150) { this.searched = at; for (const s of this.sheets) s.mirror.show(document.querySelector<HTMLElement>(s.find) ?? undefined) }
+    if (at - this.searched > 150) { this.searched = at; for (const s of this.sheets) s.mirror.show(this.console && s.find === WORN ? undefined : document.querySelector<HTMLElement>(s.find) ?? undefined) }
     for (const { mirror, size, hang, up } of this.sheets) {
       mirror.mesh.scale.set(Math.max(1, mirror.width) * size, Math.max(1, mirror.height) * size, 1)
       if (this.seat && hang) mirror.mesh.position.y = this.seat.at.y + up + hang * mirror.height * size
     }
+    this.cases.forEach((c, i) => c.round(this.sheets[i].mirror.mesh))
     // Drawing a sheet takes a moment, and a late picture is felt: one or two at a time.
     let left = 2
     for (const m of mirrors) if (left && m.refresh()) { left--; mirrors.delete(m); mirrors.add(m) }
@@ -411,6 +453,9 @@ class Worn {
     const sources = new Set(this.session.inputSources)
     for (const hand of [...this.hands.values()]) if (!sources.has(hand.source)) this.drop(hand)
     for (const source of sources) this.place(this.handOf(source), frame)
+    const under = this.ground && this.floor === undefined && frame.getPose(this.ground, space)
+    if (under) { this.floor = under.transform.position.y; if (this.seat) this.sit() }
+    this.furnish(useStore.getState().console)
     this.bring({ at: headAt, yaw: yawOf(headTurn) })
     this.fly(dt)
     if (!this.table) return
@@ -418,11 +463,14 @@ class Worn {
     for (const hand of this.hands.values()) if (hand.body.visible) { this.drag(hand); this.stick(hand, dt) }
     this.holding()
     layRoom(room, this.table)
+    this.console?.trim(this.get().scene, room)
     // The eyes are in the room. The camera of the scene goes where the head is, so all that follows it need not know.
     gl.xr.updateCamera(this.eye)
     this.eye.matrixWorld.decompose(camera.position, camera.quaternion, aside)
     camera.projectionMatrix.copy(this.eye.projectionMatrix); camera.projectionMatrixInverse.copy(this.eye.projectionMatrixInverse)
     camera.updateMatrixWorld(true)
+    const { bodies, connection, past, impact, universe } = useStore.getState()
+    this.console?.update(dt, this.active?.press?.mirror, !!this.sheets.find((s) => s.find === KEYS)?.mirror.mesh.visible, { bodies, title: universe?.title ?? '', live: connection === 'open' && !past && !impact, at: time() })
     this.look()
     if (!this.active?.body.visible || !this.hands.has(this.active.source)) this.active = [...this.hands.values()].find((h) => h.body.visible)
     if (this.active && !this.active.press?.mirror) this.aim(this.active)
@@ -438,6 +486,9 @@ class Worn {
 
   dispose() {
     this.stop()
+    this.clear()
+    document.documentElement.removeAttribute('data-console')
+    this.get().gl.localClippingEnabled = false
     for (const hand of [...this.hands.values()]) this.drop(hand)
     for (const { mirror } of this.sheets) { mirrors.delete(mirror); mirror.dispose() }
     this.dot.geometry.dispose(); this.dot.material.dispose()
