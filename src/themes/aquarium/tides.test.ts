@@ -19,6 +19,11 @@ it('sends the dolphins when the last thing works again, or a machine is back', (
   const off = structuredClone(half), node = off.systems.flatMap((s) => s.bodies).find((x) => x.kind === 'node')!; node.status = 'down'
   expect(tides(off, half)).toEqual([{ kind: 'dolphins', bodyId: node.id, text: `${node.name} is back` }])
 })
+it('sends the serpent when a machine stops, once, and not the moray', () => {
+  const u = calm(), node = u.systems.flatMap((s) => s.bodies).find((x) => x.kind === 'node')!; node.status = 'degraded'; expect(tides(calm(), u)).toEqual([])
+  const off = structuredClone(u); off.systems.flatMap((s) => s.bodies).find((x) => x.id === node.id)!.status = 'down'
+  expect(tides(u, off)).toEqual([{ kind: 'serpent', bodyId: node.id, text: `${node.name} has stopped` }]); expect(tides(off, off)).toEqual([])
+})
 it('has a pink dolphin now and then', () => { expect(Array.from({ length: 21 }, (_, i) => i).filter(isPink)).toEqual([6, 13, 20]) })
 it('sends the crab after a good backup and the squid after a scan', () => {
   const u = calm(), vm = u.systems.flatMap((s) => s.bodies).find((b) => b.kind === 'vm')!, was = calm(), old = was.systems.flatMap((s) => s.bodies).find((b) => b.id === vm.id)!

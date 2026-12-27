@@ -2,6 +2,23 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Added
+
+- A sea serpent lives in the grotto of the aquarium, and comes out when a machine stops. `?sky=serpent` shows it now.
+
+### Changed
+
+- In the overview of the aquarium dragging turns the head instead of swinging the view round the middle of the tank, the wheel swims to the pointer without coming to an end, and the view slides along what is solid. The camera leaves a place that you have found alone for a minute and a half.
+- The grotto is black behind a curtain of kelp. No light and no shoal is in it, and its rock no longer dissolves.
+- Shoals have different rounds and keep further apart, and so do the fish in them and the groups near the bottom.
+- The two bronzes are modelled anew and lie half in the sand, beside a column that has fallen.
+
+### Fixed
+
+- Two fingers apart on a trackpad moved the lens of the camera in the aquarium, and nothing moved it back.
+
 ## 0.32.1
 
 ### Fixed
