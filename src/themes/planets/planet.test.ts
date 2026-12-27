@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import * as THREE from 'three'
 import type { Board } from '../../../shared/rules/arrange.ts'
+import { bridge, bridgeFor, type Bridge } from './bridges.ts'
 import { buildPlanet, type Land, type Road } from './planet.ts'
 import { grid, route } from './territory.ts'
 import { afloat, airborne, worlds, worldsFor } from './worlds.ts'
@@ -33,6 +34,26 @@ it('keeps every road above the ground and the water, on every world', () => {
     const roads = buildPlanet({ id: 'b', name: 'b', kind: 'node', tiles: [] } as unknown as Board, land, world, false, [[0, 1], [1, 2], [2, 3], [0, 3]]).userData.roads as Road[]
     expect(roads).toHaveLength(4)
     for (const r of roads) expect(Math.min(...r.points.map((x) => x.length()))).toBeGreaterThan(1.01)
+  }
+})
+
+it('builds every bridge around the road, from bank to bank, and leaves the way free', () => {
+  expect(new Set([0.05, 0.1, 0.3].flatMap((span) => Array.from({ length: 12 }, (_, seed) => bridgeFor(span, seed)))).size).toBe(7)
+  const stand: Bridge[] = []
+  expect(new Set([1, 1, 1].map((seed) => bridgeFor(0.3, seed, stand))).size).toBe(3)
+  for (const [kind, span] of [['wood', 0.06], ['rialto', 0.06], ['vecchio', 0.12], ['tower', 0.12], ['sydney', 0.2], ['brooklyn', 0.3], ['golden', 0.3]] as [Bridge, number][]) {
+    const line = Array.from({ length: 9 }, (_, k) => new THREE.Vector3(Math.sin((k / 8 - 0.5) * span), Math.cos((k / 8 - 0.5) * span), 0).multiplyScalar(1.02)), parts = bridge(kind, line)
+    expect(parts.length).toBeGreaterThan(3)
+    const v = new THREE.Vector3()
+    for (const [g] of parts) {
+      const p = g.getAttribute('position'), across: number[] = [], high: number[] = []
+      for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k); across.push(v.z); high.push(Math.hypot(v.x, v.y) - 1.02) }
+      expect([...across, ...high].every(Number.isFinite)).toBe(true)
+      expect(Math.max(...high)).toBeLessThan(0.1)
+      // Carts are 0.02 high and keep to the middle.
+      const inTheWay = Math.min(...across) < 0.004 && Math.max(...across) > -0.004 && Math.min(...high) < 0.022 && Math.max(...high) > 0.003
+      expect([kind, inTheWay]).toEqual([kind, false])
+    }
   }
 })
 

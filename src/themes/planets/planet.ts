@@ -6,6 +6,7 @@ import { detail } from '../../core/detail.ts'
 import { fbm, hash, seeded } from '../../../shared/rules/random.ts'
 import { grid, route, settle, type Claim } from './territory.ts'
 import { landmarksOf, type Landmark } from '../../../shared/rules/landmarks.ts'
+import { bridge, bridgeFor, deckColor, HALF, type Bridge } from './bridges.ts'
 import { afloat, airborne, type Egg, type Plant, type Wild, type World } from './worlds.ts'
 
 export interface Country {
@@ -244,15 +245,21 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
     // Every third step: faces zigzag, roads do not.
     const steps = all.map((_, k) => k).filter((k) => k % 3 === 0 || k === all.length - 1)
     const points = steps.map((k) => lift(all[k])), over = steps.map((k) => all.slice(Math.max(0, k - 2), k + 3).some((f) => !above(f)))
+    const spans: [number, number][] = []
     for (let a = 0; a < over.length; a++) {
       if (!over[a]) continue
       let b = a
       while (over[b + 1]) b++
-      const i = Math.max(0, a - 1), j = Math.min(points.length - 1, b + 1), low = points[i].length(), high = points[j].length(), rise = Math.min(0.034, points[i].distanceTo(points[j]) * 0.16)
-      for (let k = a; k <= b; k++) { const t = (k - i) / Math.max(1, j - i); points[k].setLength(Math.max(points[k].length(), low + (high - low) * t + Math.sin(t * Math.PI) * rise)) }
+      const i = Math.max(0, a - 1), j = Math.min(points.length - 1, b + 1), n = j - i, low = points[i].length(), high = points[j].length(), rise = Math.min(0.03, points[i].distanceTo(points[j]) * 0.12)
+      const level = (t: number) => low + (high - low) * t + Math.sin(t * Math.PI) * rise
+      // Straight from bank to bank, unless a hill stands in the way.
+      const straight = Array.from({ length: Math.max(0, n - 1) }, (_, k) => { const t = (k + 1) / n; return points[i].clone().lerp(points[j], t).setLength(level(t)) })
+      const clear = straight.every((v) => { const d = v.clone().normalize(), f = middle.reduce((best, m, x) => (m.dot(d) > middle[best].dot(d) ? x : best), 0); return lift(f).length() < v.length() + 0.004 })
+      for (let k = i + 1; k < j; k++) { if (clear) points[k].copy(straight[k - i - 1]); else points[k].setLength(Math.max(points[k].length(), level((k - i) / n))) }
+      if (n) spans.push([i, j])
       a = b
     }
-    return { points, over }
+    return { points, spans }
   }
   const lift = (f: number) => middle[f].clone().multiplyScalar(Math.max(1, ...[0, 1, 2].map((k) => heights[corner[f * 3 + k]])) + 0.012)
   const faces: number[][] = list.map(() => []), empty: number[] = []
@@ -274,30 +281,20 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
       if (kind === 'lighthouse') keepers.push(i), beacons.push(middle[f].clone().multiplyScalar(heights[corner[f * 3]] + s * 1.18))
     }
   })
+  const built: Bridge[] = []
   for (const [from, to] of roads) if (!dead) {
-    const { points: line, over } = path(list[from].at, list[to].at)
+    const { points: line, spans } = path(list[from].at, list[to].at)
     if (line.length > 1) ways.push({ from, to, points: line })
-    const xyz: number[] = [], planks: number[] = [], wood: number[] = []
+    const flat = new Map<string, number[]>(), add = (part: THREE.BufferGeometry) => { parts.push(part); for (let k = part.getAttribute('position').count; k--;) owners.push(from) }
+    const kinds = spans.map(([i, j], n) => bridgeFor(line.slice(i + 1, j + 1).reduce((sum, p, k) => sum + p.distanceTo(line[i + k]), 0), hash(`${[list[from].key, list[to].key].sort().join()}/${n}`), built))
     for (let k = 0; k < line.length - 1; k++) {
-      const a = line[k], b = line[k + 1], side = a.clone().cross(b.clone().sub(a)).normalize().multiplyScalar(0.0085)
-      const quad = [a.clone().sub(side), b.clone().sub(side), b.clone().add(side), a.clone().sub(side), b.clone().add(side), a.clone().add(side)]
-      const bridge = over[k] || over[k + 1]
-      for (const q of quad) (bridge ? planks : xyz).push(q.x, q.y, q.z)
-      if (!bridge) continue
-      // The beams on both sides, seen from either, and a pillar under every joint.
-      const post = b.clone().sub(a).normalize().multiplyScalar(0.0045), foot = (v: THREE.Vector3) => v.clone().setLength(0.97), under = (v: THREE.Vector3) => v.clone().setLength(v.length() - 0.011)
-      const wall = (p: THREE.Vector3, q: THREE.Vector3, r: THREE.Vector3, s: THREE.Vector3) => { for (const v of [p, q, r, p, r, s, r, q, p, s, r, p]) wood.push(v.x, v.y, v.z) }
-      for (const way of [-1, 1]) {
-        const p = a.clone().addScaledVector(side, way), q = b.clone().addScaledVector(side, way)
-        wall(p, q, under(q), under(p))
-        if (over[k]) { const l = p.clone().sub(post), r = p.clone().add(post); wall(l, r, foot(r), foot(l)) }
-      }
+      const a = line[k], b = line[k + 1], side = a.clone().cross(b.clone().sub(a)).normalize().multiplyScalar(HALF), n = spans.findIndex(([i, j]) => k >= i && k < j), color = n < 0 ? '#fff0c2' : deckColor(kinds[n])
+      const quad = [a.clone().sub(side), b.clone().sub(side), b.clone().add(side), a.clone().sub(side), b.clone().add(side), a.clone().add(side)], xyz = flat.get(color) ?? []
+      for (const q of quad) xyz.push(q.x, q.y, q.z)
+      flat.set(color, xyz)
     }
-    for (const [points, color] of [[xyz, '#fff0c2'], [planks, '#d08a4c'], [wood, '#8a5a34']] as const) {
-      if (!points.length) continue
-      parts.push(paint(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3)), color))
-      for (let k = points.length / 3; k--;) owners.push(from)
-    }
+    for (const [color, xyz] of flat) add(paint(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(xyz, 3)), color))
+    spans.forEach(([i, j], n) => { for (const [g, color] of bridge(kinds[n], line.slice(i, j + 1))) add(paint(g, color)) })
   }
   if (!dead) for (const [kind, count, size] of world.sights) {
     const room = roomFor(kind), seen = Math.sqrt(room.length / owner.length)
