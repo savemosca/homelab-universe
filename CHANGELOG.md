@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+## 0.22.0
+
 ### New
 
 - **Light of the hour**: every theme has a sunrise, a day, a sunset and a night, on the clock of your browser, and *Look back* shows the light of that hour. Names and signs stay as easy to read at every hour. Switch it off under *Appearance*.
