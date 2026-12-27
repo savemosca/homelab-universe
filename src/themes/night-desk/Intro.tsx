@@ -80,12 +80,14 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
   // As --desk in intro.css. Zoom until the glass fills the view, without cutting its edges on a phone.
   const wide = Math.max(view.width, view.height * ratio)
   const zoom = Math.min(3.25, (view.width * 0.94) / (wide * w), (view.height * 0.94) / ((wide / ratio) * h))
+  // A very wide window cuts the picture above and below: it moves down until the top of the glass is in view.
+  const cut = (wide / ratio - view.height) / 2, rise = Math.max(0, Math.min(cut, view.height * 0.1 + cut - y * (wide / ratio)))
   const done = lines.length ? Math.min(1, shown / lines.length) : 0
   return (
     <div className="intro" data-stage={stage} data-tall={tall} style={{ '--ratio': ratio, '--glass-width': w } as React.CSSProperties}>
       <div
         className="intro-desk"
-        style={{ transformOrigin: `${(x + w / 2) * 100}% ${(y + h / 2) * 100}%`, aspectRatio: ratio, '--zoom': zoom, '--dx': `${(0.5 - x - w / 2) * 100}%`, // At a low zoom, centring the glass would uncover the wall above the picture.
+        style={{ transformOrigin: `${(x + w / 2) * 100}% ${(y + h / 2) * 100}%`, aspectRatio: ratio, '--rise': `${rise}px`, '--zoom': zoom, '--dx': `${(0.5 - x - w / 2) * 100}%`, // At a low zoom, centring the glass would uncover the wall above the picture.
           '--dy': zoom < 1.5 ? '0%' : `${(0.5 - y - h / 2) * 100}%` } as React.CSSProperties}
       >
         <img key={desk.src} src={desk.src} alt="" />

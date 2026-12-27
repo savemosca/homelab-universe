@@ -7,17 +7,19 @@ export const BULGE = 0.035
 /** Distance between scan lines, in CSS pixels. The interface draws the same lines, see crt.css. */
 const PITCH = 3
 /** Set while the tube is on: pointer and labels then follow the curved picture. */
-export const glass = { on: false }
+export const glass = { on: false, side: 1 }
+/** A window wider than 16:9 has glass as tall as itself: its sides curve by no more than those of 16:9 would. */
+export const sideOf = (width: number, height: number) => Math.min(1, (16 / 9) * (height / width))
 
 /** What part of the flat picture is under a point of the glass; both in -1..1 from the centre. */
 export function unbend(u: number, v: number): [number, number] {
-  const k = glass.on ? 1 + BULGE * (u * u + v * v - 1) : 1
-  return [u * k, v * k]
+  const k = glass.on ? BULGE * (u * u + v * v - 1) : 0
+  return [u * (1 + k * glass.side), v * (1 + k)]
 }
 /** Where a point of the flat picture appears on the glass. */
 export function bend(x: number, y: number): [number, number] {
   let u = x, v = y
-  if (glass.on) for (let i = 0; i < 5; i++) { const k = 1 + BULGE * (Math.min(4, u * u + v * v) - 1); u = x / k; v = y / k }
+  if (glass.on) for (let i = 0; i < 5; i++) { const k = BULGE * (Math.min(4, u * u + v * v) - 1); u = x / (1 + k * glass.side); v = y / (1 + k) }
   return [u, v]
 }
 
@@ -32,14 +34,14 @@ export class Tube extends Effect {
 
   constructor() {
     super('Tube', /* glsl */ `
-      uniform float uForce,uOn,uPitch,uStill;
+      uniform float uForce,uOn,uPitch,uStill,uSide;
       float r1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       vec3 at(vec2 p){return min(texture2D(inputBuffer,clamp(p,0.,1.)).rgb,vec3(4.));}
       void mainImage(const in vec4 inputColor,const in vec2 uv,out vec4 outputColor){
         vec2 c=uv*2.-1.;
         float edge=dot(c,c);
         if(uOn<.5){outputColor=vec4(inputColor.rgb*(1.-.16*edge),inputColor.a);return;}
-        vec2 p=c*(1.+${BULGE.toFixed(4)}*(edge-1.))*.5+.5;
+        vec2 p=c*(1.+${BULGE.toFixed(4)}*(edge-1.)*vec2(uSide,1.))*.5+.5;
         float t=time*(1.-uStill);
         if(uForce>0.){
           float band=floor(p.y*42.);
@@ -71,12 +73,14 @@ export class Tube extends Effect {
         outputColor=vec4(max(col,vec3(0.)),1.);
       }`, {
       attributes: EffectAttribute.CONVOLUTION,
-      uniforms: new Map([['uForce', new Uniform(0)], ['uOn', new Uniform(1)], ['uPitch', new Uniform(PITCH)], ['uStill', new Uniform(0)]]),
+      uniforms: new Map([['uForce', new Uniform(0)], ['uOn', new Uniform(1)], ['uPitch', new Uniform(PITCH)], ['uStill', new Uniform(0)], ['uSide', new Uniform(1)]]),
     })
   }
 
   /** A moment of lost sync. */
   start() { this.left = DURATION }
+
+  override setSize(width: number, height: number) { this.uniforms.get('uSide')!.value = glass.side = sideOf(width, height) }
 
   override update(renderer: WebGLRenderer, _input: WebGLRenderTarget, dt = 0) {
     this.left = Math.max(0, this.left - dt)

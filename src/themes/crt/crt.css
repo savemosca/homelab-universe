@@ -6,8 +6,8 @@ html[data-light] .crt-screen { background: repeating-linear-gradient(#00000058 0
 html[data-crt] .sheet::after { content: ''; position: absolute; inset: 0; pointer-events: none; }
 /* Curved glass: black outside the picture, with a soft inner edge. */
 .crt-screen svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #000; filter: drop-shadow(0 0 9px #000); }
-/* At the corners the glass takes BULGE / 2 of the window away: what stands there keeps clear of it at any size. */
-html[data-crt] { --tube-x: calc(1.75vw + 20px); --tube-y: calc(1.75vh + 17px); }
+/* At the corners the glass takes BULGE / 2 of the window away: what stands there keeps clear of it at any size. The sides stop at 16:9, as sideOf does. */
+html[data-crt] { --tube-x: calc(min(1.75vw, 3.11vh) + 20px); --tube-y: calc(1.75vh + 17px); }
 html[data-crt] .ui { padding: max(var(--tube-y), env(safe-area-inset-top)) max(var(--tube-x), env(safe-area-inset-right)) var(--tube-y) max(var(--tube-x), env(safe-area-inset-left)); }
 html[data-crt] .panel { width: calc(min(400px, 32vw) - 12px); left: max(var(--tube-x), env(safe-area-inset-left)); top: calc(var(--tube-y) + 56px); bottom: var(--tube-y); } html[data-crt] .notices { top: calc(var(--tube-y) + 56px); right: var(--tube-x); }
 html[data-crt] .sky-note { right: var(--tube-x); bottom: var(--tube-y); }
