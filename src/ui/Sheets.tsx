@@ -1,3 +1,4 @@
+import { about } from '../core/about.ts'
 import type { LegendGroup } from '../../shared/theme.ts'
 import { piecesOf } from '../core/music.ts'
 import { reducedMotion, useStore } from '../core/store.ts'
@@ -5,11 +6,6 @@ import { useHeadset } from '../core/headset.ts'
 import { themeById, themes } from '../themes/index.ts'
 import { Leave } from './Door.tsx'
 import { Arrow, Facts, Out, Sheet, StatusDot, Switch } from './bits.tsx'
-
-/** Written into the page when it is built, see vite.config.ts. */
-declare const __ABOUT__: { version: string; commit: string; built: string }
-
-export const about = __ABOUT__
 
 export const moves = matchMedia('(hover: none)').matches ? [
   ['Tap', 'Opens a machine, then an app on it.'],

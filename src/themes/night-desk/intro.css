@@ -42,6 +42,8 @@
 .crt-enter:active, .intro[data-stage='enter'] .crt-enter { background: #c8ff1f; color: #0a1024; text-shadow: none; } @media (hover: hover) { .crt-enter:hover { background: #c8ff1f; color: #0a1024; text-shadow: none; } }
 @keyframes press-me { from { opacity: 0; transform: translateY(.6em); } } @keyframes glow { 50% { box-shadow: 0 0 1.4em #c8ff1f59; } }
 .crt-hint { position: absolute; inset: 0; display: grid; grid-auto-flow: column; place-content: center; align-items: center; font-size: 1.5em; color: #c8ff1f; animation: line 1.2s 1s both; } .crt-hint .caret { height: .9em; }
+/* In the corner of the glass, clear of where it bends. */
+.crt-version { position: absolute; right: 5%; bottom: 5%; font-size: 1em; color: #8b9a96; }
 .crt-load { position: absolute; left: 32%; right: 32%; top: 74%; height: 3.5%; overflow: hidden; } .crt-load i { display: block; width: 100%; height: 100%; background: repeating-linear-gradient(90deg, #c8ff1f 0 7%, #0000 7% 10%); animation: load 2.9s .5s steps(10) both; } @keyframes load { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 .intro-on { position: absolute; inset: 0; border: 0; background: none; cursor: pointer; outline: none; }
 .crt-logo { position: absolute; inset: 0; margin: auto; width: 24%; animation: flicker 1.2s steps(3) both; }
