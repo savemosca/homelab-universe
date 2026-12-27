@@ -1,5 +1,6 @@
 import type { LegendGroup } from '../../shared/theme.ts'
 import { pieces } from '../core/music.ts'
+import { useHeadset } from '../core/headset.ts'
 import { useStore } from '../core/store.ts'
 import { themeById, themes } from '../themes/index.ts'
 import { Leave } from './Door.tsx'
@@ -30,12 +31,24 @@ export const moves = matchMedia('(hover: none)').matches ? [
   ['Look back', 'In the overview. Goes back over the last day, week or month; marks on the line are changes, red when something went down.'],
 ]
 
+/** For whoever wears a headset. */
+const worn = [
+  ['Trigger, or a pinch', 'Opens what the ray is on: a machine, then an app on it.'],
+  ['Back', 'In the bar over the map. One step out.'],
+  ['Recentre', 'Puts the map in front of you again, as it was.'],
+  ['Grip, or pinch and move', 'Takes the map along.'],
+  ['Both hands', 'Stretch and turn it.'],
+  ['Stick, or the pad pressed', 'Up and down for size, left and right to turn. On a panel it rolls the list.'],
+  ['Speak', 'Asks by voice, where speech models are connected.'],
+]
+
 const marks = [['worker', 'Does the work in the background'], ['api', 'Answers other programs'], ['schedule', 'Starts work at set times'], ['webhook', 'Is called when something happens'], ['metrics', 'Measures'], ['alert', 'Warns'], ['setup', 'Prepares the rest'], ['control', 'Steers the rest'], ['agent', 'Runs on every machine'], ['server', 'The server behind it'], ['auth', 'Checks who comes in'], ['search', 'Indexes and finds'], ['sync', 'Passes data on'], ['clean', 'Tidies up'], ['sandbox', 'Closed off, to try things']]
 
 export function Legend({ groups }: { groups: LegendGroup[] }) {
+  const on = useHeadset((s) => !!s.on)
   return (
     <Sheet title="Legend" wide>
-      <section className="signs"><h3>Getting around</h3><dl className="keys">{moves.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
+      <section className="signs"><h3>Getting around</h3><dl className="keys">{(on ? worn : moves).map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
       <section className="signs"><h3>Marks on icons</h3><p className="fine">A part has the icon of its product and a mark for what it does. A database is marked with its own logo.</p><ul className="marks">{marks.map(([m, text]) => <li key={m}><img src={`/icons/parts/${m}.svg`} alt="" />{text}</li>)}</ul></section>
       {groups.map((g) => (
         <section className="signs" key={g.title}>
@@ -86,9 +99,10 @@ export function About() {
 }
 
 export function Themes({ current }: { current: string }) {
-  const { crt, daylight, quality, light, music, track, volume, set } = useStore()
+  const { crt, daylight, quality, light, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on)
   return (
     <Sheet title="Appearance" wide>
+      {inside && <p className="fine">Another theme or another detail takes you out of the headset. Put it on again to go on.</p>}
       <div className="themes" role="group" aria-label="Theme">{themes.map((t) => (
         <button key={t.id} aria-pressed={t.id === current} onClick={() => set({ themeId: t.id })}>
           <span className="shot" style={{ backgroundColor: t.swatch[0], backgroundImage: `url(${t.preview})` }} />

@@ -38,13 +38,13 @@ export function PastBar() {
         <p role="status" data-bad={here.bad}>{failed ? 'This reading could not be loaded.' : here.changes?.join(', ') ?? (here.down ? `${plural(here.down, 'thing')} down` : 'Nothing changed')}</p>
         <div className="track" style={{ ['--at' as string]: `${((here.at - first) / span) * 100}%` }}>
           {marks.map((m) => m.changes && <i key={m.at} data-bad={m.bad} style={{ left: `${((m.at - first) / span) * 100}%` }} />)}
-          <input type="range" min={0} max={marks.length - 1} value={index} aria-label="Time" aria-valuetext={`${hour(here.at)} ${day(here.at)}`}
+          <input type="range" data-drawn min={0} max={marks.length - 1} value={index} aria-label="Time" aria-valuetext={`${hour(here.at)} ${day(here.at)}`}
             onChange={(e) => { setPlaying(false); lookAt(Number(e.target.value)) }}
             onPointerDown={(e) => {
               // The keys go from one reading to the next. The pointer goes by time, as readings are not evenly spaced.
               const box = e.currentTarget.getBoundingClientRect(), el = e.currentTarget
               const to = (x: number) => { const at = first + span * Math.min(1, Math.max(0, (x - box.left) / box.width)); lookAt(marks.reduce((best, m, i) => (Math.abs(m.at - at) < Math.abs(marks[best].at - at) ? i : best), 0)) }
-              e.preventDefault(); el.focus(); el.setPointerCapture(e.pointerId); setPlaying(false); to(e.clientX)
+              e.preventDefault(); el.focus(); /* The ray of a headset has nothing to capture, see scene/mirror.ts. */ if (e.isTrusted) el.setPointerCapture(e.pointerId); setPlaying(false); to(e.clientX)
               const move = (m: PointerEvent) => to(m.clientX), end = () => { el.removeEventListener('pointermove', move); el.removeEventListener('lostpointercapture', end) }
               el.addEventListener('pointermove', move); el.addEventListener('lostpointercapture', end)
             }} />

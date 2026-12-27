@@ -35,6 +35,7 @@ npm ci && npm run build && npm start
 - The server answers to IP addresses, `localhost`, the host of `access.publicUrl` and the names in `ALLOWED_HOSTS`. Any other name gets `421`. This stops web pages from reaching it through your browser.
 - `/api/events` is a stream: switch off buffering for it. Nginx does so by itself, as the server asks for it.
 - Keep the header `Host` as it came.
+- Headsets work over HTTPS only: see [In a headset](guide.md#in-a-headset). If the proxy sends a `Permissions-Policy`, it must allow `xr-spatial-tracking`.
 - It has to be at the root of a name, such as `universe.example.com`, not under a path.
 
 ## Watching it

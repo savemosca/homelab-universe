@@ -32,6 +32,9 @@ And may have:
 - `desk`, `voice`, `Badge` and `Wait`: who answers questions, and what is seen while one waits. Without them there is a plain assistant.
 - A `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the scene, `Crt` does the same for the interface. Use both or neither.
 
+**In a headset** the scene is seen by two eyes, through a view with a scale of its own, and without `Effects` and `Screen`. The camera from `useFrame` is the head, as ever. In a shader, take sizes
+from `modelViewMatrix`, not from `modelMatrix`. HTML goes through `Label`, or it is not seen there.
+
 Rules that keep every theme usable:
 
 - **Free memory must stand out**: keep it clearly apart from memory in use.
