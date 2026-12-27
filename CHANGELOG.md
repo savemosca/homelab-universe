@@ -4,8 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
-### Added
+## 0.33.0
 
+### New
+
+- **Roads on the planets go round the water**, and over a bridge where they have to cross it: some of them you may know, from San Francisco, New York, Sydney, London, Florence and Venice.
+- **The oldest apps of a planet have monuments**, once they are a month old: from one to four, all different, small, and in keeping with the landscape.
 - A sea serpent lives in the grotto of the aquarium, and comes out when a machine stops. `?sky=serpent` shows it now.
 
 ### Changed

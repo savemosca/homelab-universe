@@ -26,7 +26,7 @@ import { Act, Carts, Sails } from './Life.tsx'
 import { Crack, Curtain, Shield, Visitors, Volcano, Waiting, type Whereabouts } from './Visitors.tsx'
 import { mends } from '../../../shared/rules/mend.ts'
 import { recent, type Pulse } from '../../../shared/rules/pulse.ts'
-import { landmarkKey } from '../../../shared/rules/landmarks.ts'
+import { elders, landmarkKey } from '../../../shared/rules/landmarks.ts'
 import { Accretion, Aurora, Clients, Clouds, Lamps, Towns, Sea, Moons, Rings } from './sights.tsx'
 import { worlds, worldsFor, type World as Kind } from './worlds.ts'
 
@@ -290,7 +290,7 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
       return [[a, b]]
     })
   }, [links, list])
-  const shape = `${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${dead}/${land.id}/${list.map((c) => c.color).join()}`
+  const shape = `${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${elders(board.tiles).map((t) => t.key).join()}/${dead}/${land.id}/${list.map((c) => c.color).join()}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const geometry = useDispose(useMemo(() => buildPlanet(board, land, dead ? worlds.dead : world, dead, roads), [board.id, shape, world]))
   const day = useMemo(daylight, []), cycle = useStore((s) => s.daylight)

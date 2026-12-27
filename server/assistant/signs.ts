@@ -5,8 +5,9 @@ import { sharesOn } from '../../shared/rules/gpu.ts'
 import { group, lenses, type LensId } from '../../shared/rules/lens.ts'
 import { birthdays, news, showerOn } from '../../shared/rules/news.ts'
 import { beats, flowing, working } from '../../shared/rules/pulse.ts'
+import { arrange } from '../../shared/rules/arrange.ts'
 import { toursOf } from '../../shared/rules/tour.ts'
-import { landmarksOf } from '../../shared/rules/landmarks.ts'
+import { elders, landmarksOf } from '../../shared/rules/landmarks.ts'
 import { planetWords, type SkyWords } from '../../shared/rules/words.ts'
 import { themeOf, themes } from '../themes.ts'
 
@@ -27,7 +28,7 @@ const some = (names: string[], most = 8, list = [...new Set(names)]) => (list.le
 
 /** What one of them shows now, with the reading behind each sign. The numbers are those that the drawing uses. */
 export function signsOn(u: Universe, b: Body, voice?: string, lens: LensId = 'purpose'): string[] {
-  const all = u.systems.flatMap((s) => s.bodies), out: (string | false | undefined)[] = [], sky = !!themeOf(voice).sky, w = wordsOf(voice)
+  const all = u.systems.flatMap((s) => s.bodies), out: (string | false | undefined)[] = [], sky = !!themeOf(voice).sky, w: SkyWords = wordsOf(voice)
   if (b.kind === 'app') out.push(`Colour: ${group(u, lens).of(b).name} (coloured by ${lens})`)
   if (b.status === 'down') out.push(sky ? `${w.down}: it is down${b.statusReason ? `, ${b.statusReason}` : ''}` : 'Red: it is down')
   if (b.status === 'degraded') out.push(sky ? `${w.degraded}: it is degraded${b.statusReason ? `, ${b.statusReason}` : ''}` : 'Amber: it is degraded')
@@ -46,6 +47,8 @@ export function signsOn(u: Universe, b: Body, voice?: string, lens: LensId = 'pu
     database: `${w.database}: it is a database`, silo: `${b.volumes.length > 1 ? w.volumes : w.volume}: ${plural(b.volumes.length, 'volume')} of data`, twins: `${w.copies}: ${plural(b.moons.length, 'copy', 'copies')}`, crane: `${w.young}: it is less than a week old`,
     windmill: `${w.jobs}: it has scheduled jobs; ${working(b) ? `${w.turns}, as one` : `${w.still}, as none`} ran in the last ten minutes`, lighthouse: `${w.page}: it has a page to open${expiring(b) ? `; ${w.lamp}, as the certificate ends in ${plural(daysLeft(b)!, 'day')}` : ''}`,
   }[s])
+  const ruled = w.eldest && b.kind === 'app' ? arrange(u).boards.filter((x) => x.kind === 'node' && elders(x.tiles).some((t) => t.body.id === b.id)) : []
+  if (ruled.length) out.push(`${w.eldest}: it is one of the oldest apps on ${some(ruled.map((x) => x.name))}`)
   out.push(holed(b) && `${w.hole}: ${b.risk!.exploited ? `${plural(b.risk!.exploited, 'hole')} that attackers use` : `${plural(b.risk!.critical, 'critical hole')} with a fix, and it is open to the internet`}`,
     b.kind === 'app' && restartedToday(b) && `${w.restarted}: it restarted in the last 24 hours`,
     b.backup && (b.backup.good || b.status !== 'dormant') && (b.backup.good ? `${w.backup}: it has a recent backup` : `${w.noBackup}: ${b.backup.failed ? 'the last backup failed' : 'the backup is old'}`),
