@@ -12,6 +12,8 @@ export interface Part {
   at?: string
   thinking?: boolean
   text?: string
+  /** Numbers in the answer that are in none of the facts. */
+  unsure?: string[]
   /** Something to do on the map, which is all that an answer can do. */
   act?: Act
   /** The answer ended for lack of room. */

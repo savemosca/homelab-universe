@@ -12,6 +12,7 @@ import { demo } from './demo.ts'
 import { catalogue, snapshots } from './snapshot.ts'
 import type { Part } from '../shared/ask.ts'
 import type { Universe } from '../shared/universe.ts'
+import { chronicle } from './signs.ts'
 import { askSchema, assistant, pretend, Trouble } from './assistant.ts'
 import { openbao } from './openbao.ts'
 
@@ -102,6 +103,7 @@ export async function buildServer(config?: Config) {
     reply.header('Cache-Control', 'private, max-age=86400').header('Vary', 'Accept-Encoding').type('application/json')
     return /\bgzip\b/.test(String(request.headers['accept-encoding'] ?? '')) ? reply.header('Content-Encoding', 'gzip').send(data) : reply.send(await unpack(data))
   })
+  const log = chronicle()
   const answering = (c?: Config) => (!c ? pretend : c.assistant && assistant(c.assistant, c.assistant.secret ? openbao(c.openbao!) : undefined))
   let answer = answering(config)
   app.post('/api/ask', { bodyLimit: 64 * 1024 }, async (request, reply) => {
@@ -115,7 +117,7 @@ export async function buildServer(config?: Config) {
     // Something now and then, or a proxy may take the wait of a long thought for a dead line.
     const alive = setInterval(() => say({}), 15000)
     try {
-      for await (const part of answer(() => store.current, ask.data, gone.signal)) say(part)
+      for await (const part of answer(() => store.current, ask.data, gone.signal, log.lately)) say(part)
       say({ done: true })
     } catch (error) {
       if (!(error instanceof Trouble)) console.error('Question not answered:', error instanceof Error ? error.message : error)
@@ -159,6 +161,7 @@ export async function buildServer(config?: Config) {
   }
   const publish = (snapshot: Universe) => {
     broadcast(event(snapshot))
+    log.add(snapshot)
     if (config) void history.add(snapshot)
   }
   // In turn: a slow start of an older config must not end after a newer one.

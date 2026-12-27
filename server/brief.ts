@@ -4,15 +4,18 @@
  */
 import type { Body, Universe, Volume } from '../shared/universe.ts'
 import { actRules } from './acts.ts'
+import { guide, signsNow, signsOn } from './signs.ts'
+import { nodesBySafety, verdictsOf, weakApps } from './verdicts.ts'
 import { faultsOf } from '../src/core/cause.ts'
 import { ago, bytes, cores, daysLeft, fullness, needsAttention, percent, plural, statusLabel } from '../src/core/format.ts'
 import { sharesOn } from '../src/core/gpu.ts'
 import { impactOf } from '../src/core/impact.ts'
 import { planFor } from '../src/core/plan.ts'
+import { lenses } from '../src/core/lens.ts'
 import { huddled, spareReserve, todosOf, wasteful } from '../src/core/todo.ts'
 
 export interface Turn { question: string; answer: string }
-export interface Question { question: string; turns: Turn[]; bodyId?: string; /** The map shows what happens without this one. */ simulated?: string; voice?: string }
+export interface Question { question: string; turns: Turn[]; bodyId?: string; /** The map shows what happens without this one. */ simulated?: string; voice?: string; /** Name of the model that answers. */ model?: string; /** By what the map is coloured. */ lens?: string; /** What was seen on the map, latest first. */ lately?: string[] }
 /** `about`: ids of what was looked up, for the map. `read`: what was looked up, for the reader. */
 export interface Brief { system: string; user: string; about: string[]; read: string[] }
 
@@ -113,14 +116,11 @@ const sections: Record<Exclude<Subject, 'stop'>, { name: string; text: (u: Unive
       `Machines with a good backup: ${list(vms.filter((b) => b.backup?.good), 30) || 'none'}`, `Apps with data that nobody copies elsewhere: ${list(loose, 45) || 'none'}`]
   } },
   security: { name: 'security', text: (u, all, by) => {
-    const weak = all.filter((b) => b.risk && (b.risk.exploited || b.risk.critical)).sort((x, y) => Number(!!y.reach) - Number(!!x.reach) || y.risk!.exploited - x.risk!.exploited || y.risk!.critical - x.risk!.critical)
+    const weak = weakApps(all), ranked = nodesBySafety(all)
     const on = (b: Body) => [...new Set(b.moons.flatMap((m) => (m.nodeId ? by.get(m.nodeId)?.name ?? [] : [])))]
-    // Safest first: what attackers use weighs more than any number of others.
-    const ranked = all.filter((b) => b.kind === 'node').map((n) => { const here = weak.filter((b) => b.moons.some((m) => m.nodeId === n.id)); return { n, here, used: here.filter((b) => b.risk!.exploited) } })
-      .sort((x, y) => x.used.length - y.used.length || x.here.length - y.here.length)
     return [`Apps open to the internet: ${list(all.filter((b) => b.reach), 40) || 'none'}`,
       ...weak.slice(0, 14).map((b, i) => `App ${b.name}${on(b).length ? `, on ${on(b).slice(0, 3).join(', ')}` : ''}${b.reach ? ', open to the internet' : ''}: ${b.risk!.exploited} holes that attackers use, ${b.risk!.critical} critical with a fix${i < 6 ? ` (${b.risk!.holes.slice(0, 3).map((h) => h.id).join(', ')})` : ''}${b.update ? `; update waiting: ${b.update}` : ''}`),
-      ...ranked.map(({ n, here, used }, i) => `Node ${n.name}${i === 0 ? ' is the safest' : i === ranked.length - 1 ? ' is the least safe' : ''}: ${plural(here.length, 'app')} with holes${used.length ? `, of which attackers use those of ${list(used, 6)}` : ', none used by attackers'}`),
+      ...ranked.map(({ node: n, here, used }, i) => `Node ${n.name}${i === 0 ? ' is the safest' : i === ranked.length - 1 ? ' is the least safe' : ''}: ${plural(here.length, 'app')} with holes${used.length ? `, of which attackers use those of ${list(used, 6)}` : ', none used by attackers'}`),
       u.shield ? `The guard has seen ${u.shield.alerts} attacks and keeps out ${u.shield.banned} addresses of its own judgement.` : '']
   } },
   updates: { name: 'updates', text: (_, all) => [`Updates waiting: ${all.filter((b) => b.update).slice(0, 30).map((b) => `${b.name} ${b.version ?? ''} to ${b.update}`).join('; ') || 'none known'}`] },
@@ -141,13 +141,16 @@ So "a planet with a hole" is the node on which the app with the hole runs: name 
 }
 
 /** Said to whoever answers, not about the homelab: no facts are needed. */
-const chat = /^\W*(ciao|salve|buon(giorno|asera)|hey|hi|hello|grazie|thanks?|thank you|ok|come (ti chiami|stai)|chi sei|cosa sai fare|come funzioni|who are you|what('s| is) your name|what can you do|how are you)\b[^,]{0,25}$/i
+const chat = /^\W*(ciao|salve|buon(giorno|asera)|hey|hi|hello|grazie|thanks?|thank you|ok|come (ti chiami|stai)|chi sei|(che|quale|qual e il tuo) modello( (sei|usi))?|(what|which) (language )?model|cosa sai fare|come funzioni|who are you|what('s| is) your name|what can you do|how are you)\b[^,]{0,25}$/i
 
 const rules = `You answer questions about one homelab for its owner, from the FACTS that come with each question. They are read from the live systems and are exact.
 - Answer in the language of the question, and only in it: translate what the facts say, except names and commands. In Italian a hole is "falla", the guard is "CrowdSec".
 - Tell apps from machines: an app runs on a node, and a node has no holes of its own here, only the apps on it.
-- Use only the facts. If they do not hold the answer, say what you cannot see from here. Never speak of "facts", lists or data that you were given: you simply see the homelab. Never invent names, numbers, versions or commands.
+- Use only the facts. If they do not hold the answer, say what you cannot see from here. Never speak of "facts", a legend, lists or data that you were given: you simply see the homelab. Never invent names, numbers, versions or commands.
+- You know this map in every detail. Asked what something on it is, what it means or why it happens, answer from the LEGEND, and then say what causes it now, from what is SEEN: "the polar lights are the CPU; here it is at 16%, so they are faint". Use the names of the signs in the language of the reader. What the legend calls scenery means nothing, and you say so.
+- Comparisons (worst, safest, most, fullest, the only one) come from VERDICTS and nowhere else. Never rank or judge by yourself.
 - What the facts have already worked out (causes, simulations, plans, what to do first) is right: explain it, do not work it out again.
+- Advice comes from TO DO, from a plan or from an update that waits. If they hold none, give none.
 - Begin with the answer. Then the reason, and what to do if something should be done. At most 120 words, unless more is asked for.
 - Write names exactly as in the facts. Simple text: short paragraphs, lists with "- ", commands between backticks. No headings, no tables, no emoji.
 - In the homelab you can only read. For a command that stops or deletes, say what it does first.
@@ -155,7 +158,7 @@ const rules = `You answer questions about one homelab for its owner, from the FA
 - At most one light touch of your role in an answer, and none when something is wrong.
 - Asked who you are or what you can do, answer in your role in two sentences: you explain what runs, what is wrong, what would happen without something, and you handle the map: open, light up, simulate, colour, tours, the past.`
 
-export function brief(universe: Universe, { question, turns, bodyId, simulated, voice }: Question): Brief {
+export function brief(universe: Universe, { question, turns, bodyId, simulated, voice, model, lens, lately = [] }: Question): Brief {
   const all = universe.systems.flatMap((s) => s.bodies), by = new Map(all.map((b) => [b.id, b])), read: string[] = []
   const here = bodyId ? by.get(bodyId) : undefined, last = turns.at(-1)
   // "And if it stops?" is about what was just talked of.
@@ -176,8 +179,8 @@ export function brief(universe: Universe, { question, turns, bodyId, simulated, 
   const nodes = all.filter((b) => b.kind === 'node'), sick = all.filter(needsAttention), todos = todosOf(universe)
   // Always the same from one question to the next, so that a server which keeps what it read does not read it again.
   const index = universe.systems.map((s) => `${s.name}: ${[...new Set(s.bodies.map((b) => b.name))].sort().join(', ')}`).join('\n')
-  const system = `${voices[voice ?? ''] ?? voices.planets}\n${rules}\n\n${actRules}\n\nEverything in the homelab "${universe.title}", by group:\n${clip(index, 7000)}`
-  if (chat.test(question)) return { system, user: `QUESTION\n${question}`, about: [], read }
+  const system = `${voices[voice ?? ''] ?? voices.planets}\n${rules}\n\n${actRules}\n\n${guide(voice)}\n\nEverything in the homelab "${universe.title}", by group:\n${clip(index, 7000)}`
+  if (chat.test(q)) return { system, user: `${model ? `FACTS\n- You are a language model, known here as "${model}". You know no more about it.\n\n` : ''}QUESTION\n${question}`, about: [], read }
   add('NOW', [`${all.filter((b) => running(b) && !b.perNode).length} apps run on ${plural(nodes.length, 'node')}; ${plural(all.filter((b) => b.kind === 'vm' && b.status !== 'dormant').length, 'virtual machine')} on.`, sick.length ? `In trouble: ${sick.slice(0, 12).map((b) => `${b.name} (${b.statusReason ?? statusLabel[b.status]})`).join('; ')}` : 'Everything that is monitored is healthy.',
     ...universe.sources.filter((s) => !s.ok).map((s) => `${s.name} is not answering, so what comes from it may be old: ${s.message ?? ''}`), universe.power?.battery ? `The mains are out: running on battery, ${percent(universe.power.charge)} left.` : ''])
   if (here) add('THE READER IS LOOKING AT', [here.name])
@@ -185,6 +188,9 @@ export function brief(universe: Universe, { question, turns, bodyId, simulated, 
   // One item of the list, asked about by its title.
   const items = todos.filter((t) => question.includes(t.title))
   if (items.length) add('THE ITEM ASKED ABOUT', items.map((t) => `[${t.grade}] ${t.title}. ${t.why} ${t.how}${t.ids.length ? ` It is about: ${list(t.ids.flatMap((id) => by.get(id) ?? []), 30)}` : ''}`), 'the list of things to do')
+  const shown = about.slice(0, 3).flatMap((b) => { const on = signsOn(universe, b, voice, lenses.find((l) => l.id === lens)?.id); return on.length ? [`On ${b.name}: ${on.join('; ')}`] : [] })
+  add('SEEN ON THE MAP NOW, AND WHY', [...shown, ...signsNow(universe, voice)])
+  if (!voice || voice === 'planets') add('SEEN ON THE MAP LATELY, AND WHY', lately.slice(0, 12))
   const off = simulated ? by.get(simulated) : undefined
   if (off) add('THE MAP SHOWS A SIMULATION', [`${off.name} is off in it. In truth it is ${statusLabel[off.status]}.`])
   const machines = [...new Set([...(off ? [off] : []), ...(topics.includes('stop') ? about.filter((b) => b.status !== 'dormant') : [])])].slice(0, 2)
@@ -192,6 +198,8 @@ export function brief(universe: Universe, { question, turns, bodyId, simulated, 
   const faults = faultsOf(universe).filter((f) => f.because.length)
   if (faults.length) add('CAUSES, A GUESS OF THE MAP', faults.map((f) => `${f.root.name} is probably behind the trouble of ${list(f.because)}`))
   const wide = !topics.length && !about.length
+  const verdicts = verdictsOf(universe).filter((v) => v.en && topics.includes(v.subject as Subject))
+  if (verdicts.length) add('VERDICTS, THE ONLY COMPARISONS THAT YOU MAY MAKE', verdicts.map((v) => v.en!))
   add('NODES', nodes.map((b) => `${b.name}: ${statusLabel[b.status]}, memory ${percent(b.memoryRatio)} of ${bytes(b.memoryCapacityBytes)}, ${bytes(b.reservedBytes)} reserved, CPU ${percent(b.cpuRatio)}${b.tainted ? ', closed to ordinary apps' : ''}${b.cordoned ? ', cordoned' : ''}`))
   for (const t of topics) if (t !== 'stop') add(sections[t].name.toUpperCase(), sections[t].text(universe, all, by), sections[t].name)
   // With a clear subject, the list of things to do is only a reminder.

@@ -19,6 +19,8 @@ COPY shared shared
 COPY server server
 # The rules of the map that the server shares.
 COPY src/core src/core
+COPY src/themes/legends.ts src/themes/legends.ts
+COPY src/themes/planets/landmarks.ts src/themes/planets/landmarks.ts
 USER 1000:1000
 EXPOSE 8420
 CMD ["node", "server/index.ts"]

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Part } from '../../shared/ask.ts'
 import { perform } from './act.ts'
-import { useStore } from './store.ts'
+import { reducedMotion, useStore } from './store.ts'
 
 /** One question and what came of it. */
 export interface Exchange {
@@ -21,6 +21,8 @@ export interface Exchange {
   since: number
   trouble?: string
   cut?: boolean
+  /** Numbers that are in none of the facts. */
+  unsure?: string[]
 }
 interface Asking {
   open: boolean
@@ -56,11 +58,19 @@ export const useAsk = create<Asking>((set, get) => ({
     const turns = get().list.filter((e) => e.answer && (e.state === 'done' || e.state === 'stopped')).slice(-3).map((e) => ({ question: e.question, answer: e.answer.slice(0, 4000) }))
     set({ draft: '', list: [...get().list, { id, question, bodyId, deep, answer: '', state: 'waiting' as const, about: [], read: [], since: Date.now() }].slice(-KEPT) })
     const change = (part: Partial<Exchange>) => set({ list: get().list.map((e) => (e.id === id ? { ...e, ...part } : e)) })
-    // Words come faster than the page needs to be drawn.
-    let words = '', drawing = 0
-    const draw = () => { drawing = 0; if (words) change({ answer: words, state: mine.signal.aborted ? 'stopped' : 'writing' }) }
+    // Sentences come whole, when they have been checked. They are written out letter by letter.
+    let words = '', shown = 0, drawing = 0, last: Partial<Exchange> | undefined
+    const finish = () => { cancelAnimationFrame(drawing); drawing = 0; change({ answer: words, ...last }) }
+    const draw = () => {
+      drawing = 0
+      shown = reducedMotion() ? words.length : Math.min(words.length, shown + Math.max(2, Math.ceil((words.length - shown) / 40)))
+      if (last && shown === words.length) return finish()
+      if (shown) change({ answer: words.slice(0, shown), state: 'writing' })
+      if (shown < words.length) drawing = requestAnimationFrame(draw)
+    }
+    const write = () => { if (document.hidden && last) finish(); else drawing ||= requestAnimationFrame(draw) }
     try {
-      const reply = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ question, deep, bodyId, simulated: useStore.getState().impact?.source.id, voice: useStore.getState().themeId, turns }) })
+      const reply = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ question, deep, bodyId, lens: useStore.getState().lens, simulated: useStore.getState().impact?.source.id, voice: useStore.getState().themeId, turns }) })
       if (!reply.ok || !reply.body) throw new Error()
       const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader()
       let rest = '', ended = false
@@ -75,16 +85,18 @@ export const useAsk = create<Asking>((set, get) => ({
           if (p.about) change({ about: p.about, read: p.read ?? [], ahead: undefined })
           if (p.act) { change({ acted: true }); perform(p.act) }
           if (p.thinking) change({ state: 'thinking' })
-          if (p.text) { words += p.text; drawing ||= requestAnimationFrame(draw) }
+          if (p.text) { words += p.text; write() }
           if (p.cut) change({ cut: true })
-          if (p.trouble) { ended = true; cancelAnimationFrame(drawing); change({ answer: words, state: 'failed', trouble: p.trouble }) }
-          if (p.done) { ended = true; cancelAnimationFrame(drawing); change({ answer: words, state: 'done' }) }
+          if (p.unsure) change({ unsure: p.unsure })
+          if (p.trouble) { ended = true; last = { state: 'failed', trouble: p.trouble }; finish() }
+          if (p.done) { ended = true; last = { state: 'done' }; write() }
         }
       }
       if (!ended) throw new Error()
     } catch {
-      cancelAnimationFrame(drawing)
-      change(mine.signal.aborted ? { answer: words, state: 'stopped' } : { answer: words, state: 'failed', trouble: 'The connection to the map was lost. Try again.' })
+      last = mine.signal.aborted ? { state: 'stopped' } : { state: 'failed', trouble: 'The connection to the map was lost. Try again.' }
+      if (mine.signal.aborted) words = words.slice(0, shown)
+      finish()
     }
   },
   again(id, deep) {

@@ -10,10 +10,11 @@ import { actOf, done, inOrder, plainAct, sieve, wantsAct } from './acts.ts'
 import { brief } from './brief.ts'
 import type { Config } from './config.ts'
 import type { SecretStore } from './openbao.ts'
+import { guard, languageOf, verdictsOf } from './verdicts.ts'
 
 const text = (most: number) => z.string().trim().min(1).max(most)
 export const askSchema = z.strictObject({
-  question: text(600), bodyId: z.string().max(300).optional(), simulated: z.string().max(300).optional(), voice: z.string().max(40).optional(), deep: z.boolean().default(false),
+  question: text(600), bodyId: z.string().max(300).optional(), simulated: z.string().max(300).optional(), voice: z.string().max(40).optional(), lens: z.string().max(20).optional(), deep: z.boolean().default(false),
   turns: z.array(z.strictObject({ question: text(600), answer: text(4000) })).max(4).default([]),
 })
 export type Ask = z.infer<typeof askSchema>
@@ -34,10 +35,10 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
       return config.secret ? (await secrets!.read(config.secret)).data.key : undefined
     } catch { throw new Trouble('The key of the model is missing.') }
   }
-  async function* answer(universe: () => Universe, ask: Ask, gone: AbortSignal): AsyncGenerator<Part> {
+  async function* answer(universe: () => Universe, ask: Ask, gone: AbortSignal, lately: () => string[] = () => []): AsyncGenerator<Part> {
     const quick = plainAct(universe(), ask.question)
     if (quick) { yield { act: quick }; yield { text: done(universe(), quick, ask.question) }; return }
-    const { system, user, about, read } = brief(universe(), ask), deep = ask.deep && !!config.deepModel
+    const { system, user, about, read } = brief(universe(), { ...ask, lately: lately(), model: ask.deep && config.deepModel ? config.deepModel : config.model }), deep = ask.deep && !!config.deepModel
     yield { about, read, at: universe().generatedAt }
     const slow = new AbortController(), first = setTimeout(() => slow.abort(), FIRST), whole = setTimeout(() => slow.abort(), WHOLE)
     try {
@@ -51,16 +52,19 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
         }),
       })
       if (!reply.ok || !reply.body) { await reply.body?.cancel(); throw refusal(reply.status) }
-      let rest = '', said = false, thinking = false
+      let rest = '', said = false, spoken = false, thinking = false
+      const check = guard(verdictsOf(universe()), languageOf(ask.question, ...ask.turns.map((t) => t.question).reverse()), [system, user, ...ask.turns.map((t) => t.answer)].join('\n'))
       const may = wantsAct(ask.question), acts: Act[] = [], pass = sieve((l) => {
         // Orders come first. What looks like one further down is only talk.
-        const act = may && !said && acts.length < 6 ? actOf(universe(), l) : undefined
+        const act = may && !spoken && acts.length < 6 ? actOf(universe(), l) : undefined
         if (act) acts.push(act)
       })
       function* say(piece: string, end = false): Generator<Part> {
-        const out = pass(piece, end), first = !said && !!out.trim()
-        if (first || (end && !said)) for (const act of inOrder(acts)) yield { act }
-        if (said || first) { if (out) yield { text: first ? out.trimStart() : out }; said = true }
+        const words = pass(piece, end)
+        if (!spoken && (words.trim() || end)) { spoken = true; for (const act of inOrder(acts)) yield { act } }
+        const out = check.pass(words, end)
+        if (said ? out : out.trim()) { yield { text: said ? out : out.trimStart() }; said = true }
+        if (end && check.unsure.size) yield { unsure: [...check.unsure] }
       }
       const decoder = new TextDecoder()
       for await (const chunk of reply.body) {
@@ -87,20 +91,20 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
       throw error instanceof Trouble ? error : new Trouble(slow.signal.aborted ? 'The model took too long. It may be busy with something else.' : refusal(500).message)
     } finally { clearTimeout(first); clearTimeout(whole) }
   }
-  return async function* (universe: () => Universe, ask: Ask, gone: AbortSignal): AsyncGenerator<Part> {
+  return async function* (universe: () => Universe, ask: Ask, gone: AbortSignal, lately: () => string[] = () => []): AsyncGenerator<Part> {
     if (waiting > WAITING) throw new Trouble('Too many questions at once. Try again in a minute.')
     const before = turn, mine = Promise.withResolvers<void>(), ahead = waiting++
     turn = before.then(() => mine.promise)
     try {
       if (ahead) yield { ahead }
       await Promise.race([before, new Promise((done) => gone.addEventListener('abort', done, { once: true }))])
-      if (!gone.aborted) yield* answer(universe, ask, gone)
+      if (!gone.aborted) yield* answer(universe, ask, gone, lately)
     } finally { waiting--; mine.resolve() }
   }
 }
 
 /** For the demo, where there is no model: it reads out what the map has worked out. */
-export async function* pretend(universe: () => Universe, ask: Ask, gone: AbortSignal): AsyncGenerator<Part> {
+export async function* pretend(universe: () => Universe, ask: Ask, gone: AbortSignal, lately: () => string[] = () => []): AsyncGenerator<Part> {
   const { about, read } = brief(universe(), ask), all = universe().systems.flatMap((s) => s.bodies), body = all.find((b) => b.id === about[0])
   const todos = todosOf(universe()).filter((t) => !body || t.ids.includes(body.id)).slice(0, 3)
   const quick = plainAct(universe(), ask.question)

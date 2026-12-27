@@ -127,6 +127,9 @@ questions. The map's own rules do the counting: causes, *What if it stops?*, the
 The model explains them. It can read nothing else. Asked to, it handles the map as you would: opens, lights up and colours, simulates a stop, starts a tour, goes
 back in time, changes the look (`server/acts.ts` has the whole list). Nothing on that list reaches the homelab.
 
+It knows the legend, what lights up each sign now, and what was seen in the last hours (`server/signs.ts`). It does not judge: the worst, the safest and the fullest
+are worked out from the readings, and a sentence that compares is held against them before it is shown (`server/verdicts.ts`).
+
 What it is sent describes your homelab, holes and open addresses included: choose a model that runs at home, or a provider you trust with that.
 Questions are answered one at a time, with up to three waiting. The server keeps none; the browser forgets them when the tab closes.
 

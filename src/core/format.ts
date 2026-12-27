@@ -68,3 +68,5 @@ export const expiring = (b: Body) => (daysLeft(b) ?? 99) < 14
 
 /** A hole that wants something done: attackers use it, or it is critical and the app can be reached from the internet. */
 export const holed = (b: Body) => !!b.risk && (b.risk.exploited > 0 || (b.risk.critical > 0 && b.reach === 'internet'))
+
+export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && time() - Date.parse(m.lastRestart) < 864e5)

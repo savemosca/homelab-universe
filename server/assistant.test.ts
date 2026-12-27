@@ -84,7 +84,7 @@ it('tells what went wrong in words, without what the other side said', async () 
   expect(await collect(assistant({ url: 'http://127.0.0.1:1', model: 'm' })(() => u, ask('x'), new AbortController().signal)).catch((e: Error) => e.message)).toMatch(/not answering/)
 })
 it('answers one at a time, and lets go of the model when the reader leaves', async () => {
-  const { url, seen } = await fake([said({ content: 'a' })], 200, true), answer = assistant({ url, model: 'm' }), go = new AbortController(), one = answer(() => u, ask('1'), go.signal)
+  const { url, seen } = await fake([said({ content: 'a\n' })], 200, true), answer = assistant({ url, model: 'm' }), go = new AbortController(), one = answer(() => u, ask('1'), go.signal)
   await one.next(); await one.next()
   const two = answer(() => u, ask('2'), new AbortController().signal)
   expect((await two.next()).value).toEqual({ ahead: 1 })

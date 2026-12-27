@@ -87,6 +87,7 @@ function Reply({ e, find, last, deep, locked }: { e: Exchange; find: Finder; las
       {(e.state === 'waiting' || e.state === 'thinking') && <Progress e={e} />}
       {e.state === 'failed' && <p className="trouble" role="alert">{e.trouble}</p>}
       {e.state === 'stopped' && <p className="looked">Stopped.</p>}
+      {e.state === 'done' && e.unsure && <p className="looked">{e.unsure.some(Boolean) ? `Not a number of the map, so better checked: ${e.unsure.join(', ')}` : 'The map has nothing to check this against.'}</p>}
       {e.cut && <p className="looked">The answer was longer than there is room for.</p>}
       <div className="after">
         {going ? <button className="link" onClick={stop}>Stop</button> : <>

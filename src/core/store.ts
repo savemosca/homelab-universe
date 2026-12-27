@@ -1,9 +1,9 @@
 import { create } from 'zustand'
 import type { Body, Status, Universe } from '../../shared/universe.ts'
 import type { Mark } from '../../shared/changes.ts'
-import { clock, time } from './clock.ts'
+import { clock } from './clock.ts'
 import { arrange, type Arrangement, type Board } from './arrange.ts'
-import { statusLabel } from './format.ts'
+import { restartedToday, statusLabel } from './format.ts'
 import { detail } from './detail.ts'
 import { firstChoice, wantsLight, type Quality } from './quality.ts'
 import { beats, note } from './pulse.ts'
@@ -86,7 +86,7 @@ interface State {
   dismiss(id: number): void
 }
 
-export const restartedToday = (b: Body) => b.moons.some((m) => m.lastRestart && time() - Date.parse(m.lastRestart) < 864e5)
+export { restartedToday }
 
 export const matches = (b: Body, f: Filter) =>
   f === 'restarted' ? restartedToday(b) : f === 'updates' ? !!b.update : 'ids' in f ? f.ids.includes(b.id) : useStore.getState().view.groupOf.get(b.id) === f.group
