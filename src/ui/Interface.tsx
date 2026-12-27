@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { toursOf, type TourMode } from '../../shared/rules/tour.ts'
 import type { Body } from '../../shared/universe.ts'
 import { useAsk } from '../core/ask.ts'
+import { useHeadset } from '../core/headset.ts'
 import { useSky } from '../core/sky.ts'
 import { beside, isBare, useStore } from '../core/store.ts'
 import { themeById } from '../themes/index.ts'
@@ -12,6 +13,7 @@ import { PastBar } from './Past.tsx'
 import { Search } from './Search.tsx'
 import { About, Legend, Themes } from './Sheets.tsx'
 import { Simulation } from './Simulation.tsx'
+import { Keys, WornBar } from './Worn.tsx'
 import { TopBar, toggleFull } from './TopBar.tsx'
 import { Caption, TourBar, TourMenu } from './Tour.tsx'
 import { Path, StatusDot, back, on } from './bits.tsx'
@@ -32,6 +34,7 @@ export function Interface({ theme }: { theme: Theme }) {
   const panel = useStore((s) => s.panel), folded = useStore((s) => s.folded)
   const past = useStore((s) => !!s.past)
   const tour = useStore((s) => s.tour), bare = useStore(isBare)
+  const worn = useHeadset((s) => !!s.on)
   const asking = useAsk((s) => s.open) && !!universe?.assistant
   // A tour and the past need the panel, and answers are about the present.
   const elsewhere = !!tour || past
@@ -109,6 +112,7 @@ export function Interface({ theme }: { theme: Theme }) {
       </main>}
       {!bare && <Notices />}
       {!bare && <SkyNote />}
+      {worn && <><WornBar /><Keys /></>}
       {past && !tour && <PastBar />}
       {tour && <TourBar />}
       {panel === 'search' && <Search />}

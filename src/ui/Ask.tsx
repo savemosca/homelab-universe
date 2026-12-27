@@ -5,6 +5,7 @@ import { busy, machineInFocus, useAsk, type Exchange } from '../core/ask.ts'
 import { needsAttention, plural } from '../../shared/rules/format.ts'
 import { finder, mentions, type Finder } from '../../shared/rules/names.ts'
 import { canRecord, heard, hush, listen, readOut, soundsLike, useSpeech } from '../core/speech.ts'
+import { useHeadset } from '../core/headset.ts'
 import { useStore } from '../core/store.ts'
 import { todosOf } from '../../shared/rules/todo.ts'
 import { themeById } from '../themes/index.ts'
@@ -98,7 +99,7 @@ export function Ask() {
   const tips = useMemo(() => ideas(universe, about, about?.id === simulated?.id ? simulated : undefined), [universe, about, simulated])
 
   // On a touch screen the keyboard would cover the ideas.
-  useEffect(() => { if (matchMedia('(hover: hover)').matches) input.current?.focus() }, [])
+  useEffect(() => { if (matchMedia('(hover: hover)').matches && !useHeadset.getState().on) input.current?.focus() }, [])
   // The keyboard of a phone lies over the page: the panel stands on top of it.
   useEffect(() => {
     const v = visualViewport, root = document.documentElement

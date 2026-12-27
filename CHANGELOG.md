@@ -9,6 +9,18 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - **Ultrawide screens**, up to 32:9: the orbits spread over the width, the curved glass takes no more from the sides than on 16:9, and the computer of the intro shows its whole screen.
 - **A new rack on the desk** of the intro, still of the old days: jacks at one pitch, each cable in its own port, and everything screwed in place.
 
+## 0.25.0
+
+### New
+
+- **Headsets**: *VR* and *AR* in the bar on top, where a browser with WebXR finds one: Meta Quest, HTC Vive and others through SteamVR, without settings for each make. The map becomes a model in front of you, to walk round, take in your hands, turn and stretch, with the panels beside it. In AR it stands in your own room. A bar over the map says whether you see now, the past or a simulation, and has *Back*, *Recentre*, *Find* with a keyboard in the scene, and *Speak* to ask by voice. It needs HTTPS: see [docs/guide.md](docs/guide.md#in-a-headset).
+
+## 0.24.0
+
+### Changed
+
+- **Day and night on the planets come from their star**, not from the clock: the side that faces it has day, and as a planet turns, night passes over its countries and their lights come on. The other themes still follow the hour. The switch is now called *Day and night*.
+
 ## 0.23.0
 
 ### New

@@ -12,4 +12,7 @@ export const firstChoice = (): Quality => { const kept = localStorage.getItem('q
 /** iPads up to the ninth generation: Safari hides the model, not the size of the screen. */
 const small = () => navigator.maxTouchPoints > 1 && Math.min(screen.width, screen.height) === 810 && Math.max(screen.width, screen.height) === 1080
 
-export const wantsLight = (q: Quality) => q === 'light' || (q === 'auto' && (small() || localStorage.getItem('slow') === '1'))
+/** Headsets that run the browser themselves: the chip of a phone, two pictures, and no patience for a late one. */
+const worn = () => /OculusBrowser|PicoBrowser|Wolvic|Quest/i.test(navigator.userAgent)
+
+export const wantsLight = (q: Quality) => q === 'light' || (q === 'auto' && (small() || worn() || localStorage.getItem('slow') === '1'))

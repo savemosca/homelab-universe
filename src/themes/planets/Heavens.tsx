@@ -231,7 +231,7 @@ function Crown() {
 /** For a look at any of them: add `?sky=comet` (or nova, alignment, probe, shower, ward, cargo) to the address. */
 const asked = new URLSearchParams(location.search).get('sky') as SkyKind | null
 
-export function Heavens({ night, space, overview }: { night: number; space: Space; overview: boolean }) {
+export function Heavens({ space, overview }: { space: Space; overview: boolean }) {
   const event = useSky((s) => s.event), { add, end } = useSky.getState()
   const names = useStore((s) => s.view.boards), calm = useStore((s) => s.phase !== 'intro' && !s.impact)
   const sky = useRef<THREE.Group>(null), clock = useThree((s) => s.clock)
@@ -274,7 +274,7 @@ export function Heavens({ night, space, overview }: { night: number; space: Spac
       <group ref={sky}>
         <Galaxies />
         <Crown />
-        <Meteors key={String(event?.kind === 'shower')} often={event?.kind === 'shower' ? 0.9 : shower ? 7 : 75 - night * 35} />
+        <Meteors key={String(event?.kind === 'shower')} often={event?.kind === 'shower' ? 0.9 : shower ? 7 : 75} />
         {event?.kind === 'comet' && <Comet key={event.id} age={age} />}
         {event?.kind === 'nova' && <Nova key={event.id} age={age} color={event.color ?? '#ffd9a0'} />}
       </group>

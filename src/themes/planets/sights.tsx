@@ -2,7 +2,7 @@ import { Billboard } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { waterMaterial } from './materials.ts'
+import { townMaterial, waterMaterial, type Daylight } from './materials.ts'
 import type { Body } from '../../../shared/universe.ts'
 import type { World } from './worlds.ts'
 import { detail } from '../../core/detail.ts'
@@ -10,6 +10,7 @@ import { flowing } from '../../../shared/rules/pulse.ts'
 import type { Country } from './planet.ts'
 import { grid } from './territory.ts'
 import { fbm, hash, seeded } from '../../../shared/rules/random.ts'
+import { dotScale } from '../../scene/Headset.tsx'
 import { reducedMotion } from '../../core/store.ts'
 
 /** More networks than this share the last bands. */
@@ -173,10 +174,10 @@ export function Clients({ list, owner, geometry }: { list: Country[]; owner: Int
   const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float air;uniform float uTime,uScale;varying vec3 vC;void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
-      vC=mix(vec3(1.,.9,.68),vec3(.45,.8,1.)*(.55+.45*sin(uTime*(2.+a*3.)+a*40.)),air);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(26.*uScale,uScale*length(modelMatrix[0].xyz)*150./-m.z);}`,
+      vC=mix(vec3(1.,.9,.68),vec3(.45,.8,1.)*(.55+.45*sin(uTime*(2.+a*3.)+a*40.)),air);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(26.*uScale,uScale*length(modelViewMatrix[0].xyz)*150./-m.z);}`,
     fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vC*(exp(-r*4.)*(1.-smoothstep(.6,1.,r))*.8+exp(-r*r*30.))*1.4,1.);\n#include <colorspace_fragment>\n}',
   }), []))
-  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
+  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = dotScale(gl); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
   return points.getAttribute('position').count ? <points geometry={points} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
 
@@ -209,27 +210,22 @@ export function Lamps({ places, late }: { places: THREE.Vector3[]; /** Which of 
   const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float late;uniform float uTime,uScale;varying float vL;varying vec3 vC;void main(){vC=mix(vec3(1.,.93,.6),vec3(1.,.3,.05)*1.6,late);float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
-      vL=.35+.65*pow(.5+.5*sin(uTime*(1.1+a*.7)+a*40.),6.);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(46.*uScale,uScale*length(modelMatrix[0].xyz)*300./-m.z);}`,
+      vL=.35+.65*pow(.5+.5*sin(uTime*(1.1+a*.7)+a*40.),6.);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(46.*uScale,uScale*length(modelViewMatrix[0].xyz)*300./-m.z);}`,
     fragmentShader: 'varying float vL;varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*(1.-smoothstep(.6,1.,r))+exp(-r*24.);gl_FragColor=vec4(vC*g*vL*1.5,1.);\n#include <colorspace_fragment>\n}',
   }), []))
   const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places).setAttribute('late', new THREE.Float32BufferAttribute(places.map((_, i) => Number(!!late[i])), 1)), [places, late.join()])) // eslint-disable-line react-hooks/exhaustive-deps
-  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
+  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = dotScale(gl); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
   return places.length ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
 
-/** Lamps on the land of apps that run: more of them with more CPU, as the windows of the island. Each has its own moment at dusk. */
-export function Towns({ places, share, night }: { places: THREE.Vector3[][]; /** How much of each country is lit. */ share: number[]; night: number }) {
-  const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
-    uniforms: { uNight: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute float dim;uniform float uNight,uScale;varying float vL;void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
-      vL=dim*smoothstep(a*.8,a*.8+.2,uNight);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(24.*uScale,uScale*max(3.,length(modelMatrix[0].xyz)*210./-m.z));}`,
-    fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*3.6)*(1.-smoothstep(.6,1.,r))*.8+exp(-r*r*22.)*1.3;gl_FragColor=vec4(vec3(1.,.76,.42)*g*vL,1.);\n#include <colorspace_fragment>\n}',
-  }), []))
+/** Lamps on the land of apps that run, on the night side: more of them with more CPU, as the windows of the island. */
+export function Towns({ places, share, day }: { places: THREE.Vector3[][]; /** How much of each country is lit. Below 0 it is out of attention. */ share: number[]; day: Daylight }) {
+  const material = useDispose(useMemo(() => townMaterial(day), [day]))
   const lit = places.map((p, i) => Math.ceil(p.length * Math.min(1, Math.abs(share[i] ?? 0)))), dim = share.map((s) => (s < 0 ? 0.15 : 1))
   const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places.flatMap((p, i) => p.slice(0, lit[i])))
     .setAttribute('dim', new THREE.Float32BufferAttribute(places.flatMap((p, i) => p.slice(0, lit[i]).map(() => dim[i])), 1)), [places, lit.join(), dim.join()])) // eslint-disable-line react-hooks/exhaustive-deps
-  useFrame(({ gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); material.uniforms.uNight.value = night })
-  return night > 0 && lit.some(Boolean) ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
+  useFrame(({ gl }) => { material.uniforms.uScale.value = dotScale(gl) })
+  return lit.some(Boolean) ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
 
 const level: Record<number, THREE.BufferGeometry> = {}
@@ -239,10 +235,10 @@ const fish = (color: string) => {
   return { body: g, tail, material: new THREE.MeshStandardMaterial({ color, roughness: 0.4, flatShading: true }) }
 }
 /** Water over all low ground. Up close, now and then, something jumps out of it. */
-export function Sea({ sea, deep, live, busy, full, dark }: { sea: NonNullable<World['sea']>; deep: THREE.Vector3[]; live: boolean; /** CPU of the machine: the sea is livelier when it works. */ busy: number; /** The fullest disk here, 0 to 1. */ full: number; dark: boolean }) {
+export function Sea({ day, sea, deep, live, busy, full, dark }: { day: Daylight; sea: NonNullable<World['sea']>; deep: THREE.Vector3[]; live: boolean; /** CPU of the machine: the sea is livelier when it works. */ busy: number; /** The fullest disk here, 0 to 1. */ full: number; dark: boolean }) {
   const steps = detail.light ? 12 : 24
   level[steps] ??= new THREE.IcosahedronGeometry(1, steps)
-  const material = useDispose(useMemo(() => waterMaterial(sea.color, sea.glow), [sea]))
+  const material = useDispose(useMemo(() => waterMaterial(sea.color, sea.glow, day), [sea, day]))
   const jumper = useMemo(() => fish(sea.leaps ?? '#ffffff'), [sea])
   useEffect(() => () => { jumper.body.dispose(); jumper.tail.dispose(); jumper.material.dispose() }, [jumper])
   const water = useRef<THREE.Mesh>(null), tide = useRef(0)

@@ -13,7 +13,7 @@ what surrounds the islands, and `Effects`, the post-processing. `index.ts` holds
 
 **Light of the hour.** `hours` in a `look` gives the sky, water and light at `night`, at sunrise and sunset (`glow`) and by `day`; `usual` is the one shown when
 somebody switches it off. `Backdrop` gets the present one as `air`, with `night`, from 0 to 1, for lamps, and
-`lean`, where the light stands. A `World` of its own calls `useAir(hours)`. Keep the differences small: light must not change
+`lean`, where the light stands. A `World` of its own lights itself: the planets have their star. Keep the differences small: light must not change
 what a colour says. `src/themes/daylight.test.ts` fails if names or signs become harder to read at any hour.
 
 **Bring a world of your own.** `scene.tsx` exports `World`, which draws everything inside the canvas. `src/themes/planets/` does this. It reads the same store: `view.boards` says what runs where, `layout` how much
@@ -31,6 +31,9 @@ And may have:
 - `sound`: how the voice of the assistant sounds when it reads out, such as a radio or a large room. Keep it easy to understand.
 - `desk`, `voice`, `Badge` and `Wait`: who answers questions, and what is seen while one waits. Without them there is a plain assistant.
 - A `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the scene, `Crt` does the same for the interface. Use both or neither.
+
+**In a headset** the scene is seen by two eyes, through a view with a scale of its own, and without `Effects` and `Screen`. The camera from `useFrame` is the head, as ever. In a shader, take sizes
+from `modelViewMatrix`, not from `modelMatrix`. HTML goes through `Label`, or it is not seen there.
 
 Rules that keep every theme usable:
 

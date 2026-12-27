@@ -1,7 +1,24 @@
 import * as THREE from 'three'
 import { detail } from '../../core/detail.ts'
 
-export const planetMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.82, metalness: 0.02 })
+/** Where the star stands, seen from the ground of one planet. */
+export interface Daylight { uSun: { value: THREE.Vector3 }; /** 0 without a star, or for those who switch this off. */ uShine: { value: number }; /** Light left at night. */ uFloor: { value: number } }
+export const daylight = (): Daylight => ({ uSun: { value: new THREE.Vector3(0, 0, 1) }, uShine: { value: 0 }, uFloor: { value: 0.4 } })
+const NIGHT = /* glsl */ 'uniform vec3 uSun;uniform float uShine;float nightAt(vec3 p){return uShine*smoothstep(-.08,.16,-dot(normalize(p),uSun));}'
+
+/** The side turned away from the star is darker, all colours by the same share: a country keeps its hue at night. */
+function shaded<M extends THREE.Material>(material: M, day: Daylight, more?: M['onBeforeCompile']) {
+  material.onBeforeCompile = (s, renderer) => {
+    more?.(s, renderer)
+    Object.assign(s.uniforms, day)
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlobe;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlobe=position;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vGlobe;uniform float uFloor;${NIGHT}`)
+      .replace('#include <opaque_fragment>', 'outgoingLight*=mix(1.+.14*uShine,uFloor,nightAt(vGlobe));\n#include <opaque_fragment>')
+  }
+  material.customProgramCacheKey = () => `${material.type}/${!!more}/daylight`
+  return material
+}
+export const planetMaterial = (day: Daylight) => shaded(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.82, metalness: 0.02 }), day)
 
 const snoise = /* glsl */ `
 float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -34,13 +51,13 @@ export const starMaterial = (color: string) =>
   })
 
 /** Water that the ground is seen through, with small waves that catch the light. */
-export const waterMaterial = (color: string, glow = 0) => {
+export const waterMaterial = (color: string, glow: number | undefined, day: Daylight) => {
   const time = { value: 0 }
-  const material = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.1 + glow, specular: '#cfe6ff', shininess: 38, transparent: true, opacity: 0.74 })
+  const material = new THREE.MeshPhongMaterial({ color, emissive: color, emissiveIntensity: 0.1 + (glow ?? 0), specular: '#cfe6ff', shininess: 38, transparent: true, opacity: 0.74 })
   material.userData.time = time
   // Waves cost sixteen noises for each pixel.
-  if (detail.light) return material
-  material.onBeforeCompile = (s) => {
+  if (detail.light) return shaded(material, day)
+  return shaded(material, day, (s) => {
     s.uniforms.uTime = time
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSea;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSea=position;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -48,17 +65,26 @@ export const waterMaterial = (color: string, glow = 0) => {
       float waves(vec3 p){return n3(p*17.+vec3(uTime*.35,uTime*.2,0.))+.5*n3(p*39.-vec3(0.,uTime*.5,uTime*.3));}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {float w=waves(vSea);vec3 g=vec3(waves(vSea+vec3(.012,0.,0.)),waves(vSea+vec3(0.,.012,0.)),waves(vSea+vec3(0.,0.,.012)))-w;normal=normalize(normal-g*.8);diffuseColor.rgb*=.82+.28*w;}`)
-  }
-  return material
+  })
 }
 
+/** Lamps on the ground, lit where it is night. */
+export const townMaterial = (day: Daylight) =>
+  new THREE.ShaderMaterial({
+    uniforms: { ...day, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float dim;uniform float uScale;varying float vL;${NIGHT}void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
+      vL=dim*smoothstep(a*.7,a*.7+.3,nightAt(position));vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(24.*uScale,uScale*max(3.,length(modelViewMatrix[0].xyz)*210./-m.z));}`,
+    fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*3.6)*(1.-smoothstep(.6,1.,r))*.8+exp(-r*r*22.)*1.3;gl_FragColor=vec4(vec3(1.,.76,.42)*g*vL,1.);\n#include <colorspace_fragment>\n}',
+  })
+
+/** `uAway` points away from the star: the air shines on the side of the day. */
 export const airMaterial = () =>
   new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color() }, uPower: { value: 0.6 } },
+    uniforms: { uColor: { value: new THREE.Color() }, uPower: { value: 0.6 }, uAway: { value: new THREE.Vector3() } },
     vertexShader: vertex,
     fragmentShader: /* glsl */ `
-      uniform vec3 uColor;uniform float uPower;varying vec3 vN;varying vec3 vV;varying vec3 vP;
-      void main(){float d=clamp(dot(-vN,vV),0.,1.);float a=pow(smoothstep(0.,.62,d),2.4);gl_FragColor=vec4(uColor*uPower*a,a*uPower);
+      uniform vec3 uColor,uAway;uniform float uPower;varying vec3 vN;varying vec3 vV;varying vec3 vP;
+      void main(){float d=clamp(dot(-vN,vV),0.,1.);float a=pow(smoothstep(0.,.62,d),2.4)*(1.-.75*dot(normalize(vP),uAway));gl_FragColor=vec4(uColor*uPower*a,a*uPower);
 #include <colorspace_fragment>
 }`,
     side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
