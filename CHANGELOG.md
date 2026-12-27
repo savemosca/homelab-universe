@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Changed
+
+- With light detail the aquarium draws only what is in view: the city, the rocks and the ground in pieces, and the animals one by one. Animals far away and lanternfish have fewer faces, and only stone that is in the way dissolves, which small tablets are slow at.
+- With light detail the bright band that crosses the old monitor is gone.
+
+### Fixed
+
+- The black edge of the old monitor reaches the bottom of an iPad, and is soft in Safari 18.
+
 ## 0.38.0
 
 ### New
