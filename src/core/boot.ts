@@ -2,7 +2,12 @@ import { useStore } from './store.ts'
 
 let shared: AudioContext | undefined
 /** One for the whole page: a browser lets it sound once somebody has pressed something, and only the one started then. */
-export const audio = () => (shared ??= new AudioContext())
+export const audio = () => {
+  // An iPhone takes the sounds of a page for effects, and mutes them with its ring switch. This is music.
+  const session = (navigator as { audioSession?: { type: string } }).audioSession
+  if (session && !shared) session.type = 'playback'
+  return (shared ??= new AudioContext())
+}
 
 /**
  * The sounds of the old computer, all made here: the hum of its screen, the chime and the disk when it wakes,

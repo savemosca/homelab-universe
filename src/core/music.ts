@@ -383,12 +383,14 @@ export function playMusic(): () => void {
     if (ctx && now.music && now.impact && now.impact.source.id !== before.impact?.source.id) score.fall()
   })
   const heard = useSky.subscribe((now, before) => { if (ctx && now.event && now.event.id !== before.event?.id && useStore.getState().music) score.shimmer() })
+  // On a touch screen Safari counts only the end of a tap. It also stops the sound when the phone is locked or rings.
   addEventListener('pointerdown', begin)
+  addEventListener('click', begin, true)
   addEventListener('keydown', begin)
   document.addEventListener('visibilitychange', apply)
   return () => {
     off(); heard(); clearInterval(timer)
-    removeEventListener('pointerdown', begin); removeEventListener('keydown', begin); document.removeEventListener('visibilitychange', apply)
+    removeEventListener('pointerdown', begin); removeEventListener('click', begin, true); removeEventListener('keydown', begin); document.removeEventListener('visibilitychange', apply)
     master?.disconnect()
   }
 }
