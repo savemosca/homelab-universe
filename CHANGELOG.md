@@ -16,6 +16,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ### Fixed
 
+- On tablets and older machines, light detail that settles for 30 pictures a second now keeps to them: not 15 where the browser itself gives only 30, as when an iPad saves power, and not more while the camera moves, as it always does in the aquarium.
+- *Automatic* detail no longer takes a browser that saves power for a slow machine. Where the browser itself gives only 30 pictures a second, full detail, ray tracing and sharpness stay.
 - In the legend and other wide windows the title and the bar below it have the colour of the window, also beside the scroll bar, and nothing shows through from behind.
 
 ## 0.34.0
