@@ -36,5 +36,8 @@ it('puts holes and updates on the apps they are about', () => {
   const hole = { id: 'CVE-1', pkg: 'p', installed: '1', severity: 'critical', fixed: '2' }
   const { bodies } = mapKubernetes({ deployments: [deployment('one', 'docker.io/x/one:1'), deployment('two', 'two:1', 'grafana-15.0.1'), deployment('three', 'three:1')],
     findings: { at: '', failed: [], images: { 'docker.io/x/one:1': { exploited: 0, critical: 1, holes: [hole] }, 'two:1': { exploited: 0, critical: 0, holes: [] } } }, updates: [{ title: '', names: ['x/one'], to: 'v2' }, { title: '', names: ['grafana'] }] }, config)
+  const waits = deployment('four', 'four:1')
+  Object.assign(waits.spec.template.spec, { initContainers: [{ name: 'wait', image: 'x/one:1' }] })
+  expect(mapKubernetes({ deployments: [waits], updates: [{ title: '', names: ['x/one'] }] }, config).bodies[0].update).toBeUndefined()
   expect(bodies.map(b => [b.risk?.holes[0].id, b.update])).toEqual([['CVE-1', 'v2'], [undefined, 'a newer version'], [undefined, undefined]])
 })

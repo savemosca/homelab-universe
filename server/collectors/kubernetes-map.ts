@@ -290,7 +290,8 @@ export function mapKubernetes(lists: Lists, config: Config) {
     body.version = tag(template?.spec?.containers[0]?.image)
     const images = [...new Set([...template?.spec?.containers ?? [], ...template?.spec?.initContainers ?? []].flatMap(c => c.image ?? []))], labels = { ...r.metadata?.labels, ...template?.metadata?.labels }
     if (lists.findings) body.risk = risk(images, lists.findings)
-    if (lists.updates) body.update = updateFor(lists.updates, images, [name(r), labels['app.kubernetes.io/name'], labels['helm.sh/chart']?.replace(/-v?\d.*$/, '')])
+    // What only prepares the start, often the client of a database, is not the app.
+    if (lists.updates) body.update = updateFor(lists.updates, (template?.spec?.containers ?? []).flatMap(c => c.image ?? []), [name(r), labels['app.kubernetes.io/name'], labels['helm.sh/chart']?.replace(/-v?\d.*$/, '')])
     if (kind === 'DaemonSet') body.perNode = true
     else if (template?.spec) {
       const allowed = (lists.nodes ?? []).filter(n => admits(n, template.spec!)).map(n => 'node/' + name(n))
