@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { Body } from '../../shared/universe.ts'
 import type { Board, Tile } from '../../shared/rules/arrange.ts'
 import { drawn } from '../core/drawn.ts'
-import { due, tooSlow, USUAL } from '../core/pace.ts'
+import { timetable, tooSlow, USUAL } from '../core/pace.ts'
 import { useHeadset, useIndoors } from '../core/headset.ts'
 import { bytes, cores, cpuLevel as load, headline, percent } from '../../shared/rules/format.ts'
 import { ROAD, type Layout, type Rect } from '../core/layout.ts'
@@ -12,6 +12,8 @@ import { hash } from '../../shared/rules/random.ts'
 import { boardInFocus, castsRays, matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import type { CityParts, Look, Place, ThemeScene } from '../themes/types.ts'
 import { useAir, anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
+import { mattLight } from './cheap.ts'
+import { Crowd, member, members, useBatched } from './Crowd.tsx'
 import { Headset } from './Headset.tsx'
 import { pool, StreetLamps } from './lamps.tsx'
 import { printTop } from './labels.ts'
@@ -247,16 +249,19 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
   const seed = hash(tile.key)
   const box = useMemo(() => new THREE.BoxGeometry(w, 1, d).translate(0, 0.5, 0), [w, d])
   const edges = useMemo(() => (look.flat ? new THREE.EdgesGeometry(box) : undefined), [box, look.flat])
-  const wall = useMemo(() => (look.flat ? undefined : parapet(w, d)), [w, d, look.flat])
-  const skin = useMemo(() => (look.flat ? undefined : facade(seed, look.window)), [seed, look])
+  const batched = useBatched()
+  const wall = useMemo(() => (look.flat || batched ? undefined : parapet(w, d)), [w, d, look.flat, batched])
+  const skin = useMemo(() => (look.flat || batched ? undefined : facade(seed, look.window)), [seed, look, batched])
   const top = useMemo(() => printTop(w, d, body.name, body.icon, look.ink, 1, body.badge), [w, d, body.name, body.icon, body.badge, look.ink])
+  const self = useMemo(() => (batched ? member(top, seed) : undefined), [batched, top, seed])
+  useEffect(() => { if (self) members.add(self); return () => { if (self) members.delete(self) } }, [self])
   useEffect(() => () => { box.dispose(); edges?.dispose(); wall?.dispose() }, [box, edges, wall])
   useEffect(() => () => skin?.material.dispose(), [skin])
   useEffect(() => () => top.dispose(), [top])
   useEffect(() => () => { anchors.delete(`${body.id}@${rect.board}`) }, [body.id, rect.board])
   useEffect(() => { document.body.style.cursor = hovered ? 'pointer' : ''; return () => { document.body.style.cursor = '' } }, [hovered])
 
-  const height = useRef(0.2), glow = useRef(0), shade = useRef(new THREE.Color(color)), dim = useRef(0)
+  const height = useRef(0.2), glow = useRef(0), ring = useRef(0.42), shade = useRef(new THREE.Color(color)), dim = useRef(0)
   const flight = useRef({ board: rect.board, start: -10, from: new THREE.Vector3(rect.x, 0, rect.z) })
   useFrame(({ clock }, dt) => {
     const g = group.current
@@ -292,7 +297,23 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
     const delay = off ? 2 + (seed % 7) : 5
     glow.current += (power - glow.current) * ease(delay)
     other.set(look.faded)
-    if (skin) {
+    if (self) {
+      const alarm = trouble || body.status === 'degraded', want = selected ? 1.6 : hovered ? 1.2 : off || body.status === 'dormant' ? 0.03 : alarm ? (calm ? 1 : 0.7 + Math.sin(now * 4) * 0.6) : 0.42
+      self.seen = g.visible; self.at.copy(g.position); self.w = w; self.h = h; self.d = d
+      self.wall.copy(shade.current); if (!look.flat) self.wall.lerp(NIGHT, 0.45); self.wall.lerp(other, dim.current * (look.flat ? 0.9 : 0.94))
+      self.roof.copy(shade.current).lerp(BLACK, 0.42).lerp(other, dim.current * 0.94)
+      self.busy = body.kind === 'app' ? 0.14 + load(tile.pods) * 0.72 : 0.35; self.power = glow.current * rise * (1 - dim.current * 0.85)
+      if (body.status === 'degraded' && !trouble) tint.set(look.degraded)
+      ring.current += (want * (1 - dim.current * 0.97) - ring.current) * ease(8)
+      self.rim.copy(tint).lerp(other, dim.current * 0.94); self.glow.copy(tint).multiplyScalar(ring.current)
+      self.lid = (off ? 0.35 : 1) * (1 - dim.current * 0.82)
+      self.masts.length = count
+      for (let i = 0; i < count; i++) {
+        const m = tile.pods[i], mast = (self.masts[i] ??= { color: '', on: true })
+        mast.color = m.status === 'healthy' ? look.healthy : m.status === 'down' ? look.down : look.degraded
+        mast.on = !off && (calm || Math.sin(now * (1.5 + Math.min(1, (m.cpuCores ?? 0) * 4) * 12) + i * 2 + seed) > -0.5)
+      }
+    } else if (skin) {
       const u = skin.uniforms
       u.uHeight.value = h
       u.uPower.value = glow.current * rise * (1 - dim.current * 0.85)
@@ -326,23 +347,24 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
       onPointerOver={(e) => { e.stopPropagation(); setHovered(true) }}
       onPointerOut={() => setHovered(false)}
     >
-      <mesh ref={solid} geometry={box} material={skin?.material} castShadow={!look.flat} receiveShadow>
+      {/* One of a crowd is drawn by it, and is here only to be touched. */}
+      <mesh key={batched ? 'touch' : 'drawn'} ref={solid} geometry={box} material={skin?.material} visible={!batched} castShadow={!look.flat} receiveShadow>
         {!skin && <meshBasicMaterial toneMapped={false} />}
-        {edges && <lineSegments geometry={edges}><lineBasicMaterial color={look.flat} toneMapped={false} /></lineSegments>}
+        {edges && !batched && <lineSegments geometry={edges}><lineBasicMaterial color={look.flat} toneMapped={false} /></lineSegments>}
       </mesh>
       <group ref={roof}>
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
+        {!batched && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
           <planeGeometry args={[w * 0.94, d * 0.94]} /><meshBasicMaterial ref={lid} map={top} color={look.flat ? '#fff' : '#cfd4e2'} transparent depthWrite={false} toneMapped={false} />
-        </mesh>
+        </mesh>}
         {wall && <mesh geometry={wall}><meshStandardMaterial ref={rim} roughness={0.6} /></mesh>}
-        <group ref={masts} position={[w / 2 - 0.1, 0, -d / 2 + 0.08]}>
+        {!batched && <group ref={masts} position={[w / 2 - 0.1, 0, -d / 2 + 0.08]}>
           {tile.pods.slice(0, count).map((m, i) => (
             <group key={m.id} position={[-i * 0.17, 0, 0]}>
               <mesh geometry={mast}><meshBasicMaterial color={look.flat ?? '#8f9bbd'} /></mesh>
               <mesh geometry={bulb}><meshBasicMaterial toneMapped={false} color={m.status === 'healthy' ? look.healthy : m.status === 'down' ? look.down : look.degraded} /></mesh>
             </group>
           ))}
-        </group>
+        </group>}
         {selected && <group position={[0, 0, -d / 2]}><Pin look={look} /></group>}
         {hovered && !selected && (
           <Label position={[0, 0.7, -d / 2]} center zIndexRange={[30, 30]}>
@@ -376,6 +398,7 @@ function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
   const look = useMemo(() => { const bare = (c: string) => (c === drawn.background ? air!.background : c); return drawn.flat && air ? { ...drawn, background: air.background, road: bare(drawn.road), water: bare(drawn.water) } : drawn }, [drawn, air])
   const layout = useStore((s) => s.layout)
   const view = useStore((s) => s.view), indoors = useIndoors()
+  const batched = useBatched()
   const byRays = useStore((s) => castsRays(s) || s.photo !== undefined), aim = useRef<THREE.Object3D>(null)
   // The target is not part of the scene, so nobody else works out where it is.
   useLayoutEffect(() => { aim.current?.updateMatrixWorld() })
@@ -416,6 +439,7 @@ function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
         const rect = layout.tiles.get(t.key)
         return rect && <Building key={t.key} tile={t} rect={rect} look={look} dead={b.machine?.status === 'down'} />
       }))}
+      {batched && <Crowd look={look} count={view.boards.reduce((n, b) => n + b.tiles.length, 0)} />}
       <Cables color={look.cable} />
       <theme.Effects />
     </>
@@ -443,9 +467,10 @@ function Pace({ light, step, next }: { light: boolean; step: number; next: (step
     if (!even) return
     // Nobody else may ask for a picture meanwhile: a camera that moves does so all the time.
     runs(get, false)
+    const due = timetable(performance.now())
     let last = performance.now(), id = requestAnimationFrame(function tick(now) {
       id = requestAnimationFrame(tick)
-      if (!due(now - last)) return
+      if (!due(now)) return
       const took = now - last
       last = now
       get().advance(get().clock.elapsedTime + took / 1000)
@@ -533,6 +558,8 @@ export function Scene({ theme, look, place }: { theme: ThemeScene; look?: Look; 
   const [ready, setReady] = useState(false)
   const home = useCallback((el: HTMLDivElement | null) => { if (el) { labels.current = el; passThrough(el); setReady(true) } }, [])
   const light = useStore((s) => s.light), [step, setStep] = useState(0), sharp = useStore((s) => (castsRays(s) ? [2, 2, 1.35, 1][s.spared] : 2))
+  // Before the canvas is made, as materials are put together in it.
+  useMemo(() => mattLight(light), [light])
   // Without the glow, which smooths edges by itself, a headset would show every one of them.
   const headset = useHeadset((s) => s.able.vr || s.able.ar)
   if (!loaded) return null

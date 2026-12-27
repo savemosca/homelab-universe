@@ -129,7 +129,7 @@ export function Aurora({ load }: { load: number }) {
     u.uLoad.value += (THREE.MathUtils.smoothstep(load, 0.12, 0.6) - u.uLoad.value) * Math.min(1, dt * 2)
     if (!reducedMotion()) u.uTime.value = clock.elapsedTime
   })
-  return <mesh material={material} scale={1.13} raycast={() => null}><sphereGeometry args={[1, 64, 32]} /></mesh>
+  return <mesh material={material} scale={1.13} raycast={() => null}><sphereGeometry args={detail.light ? [1, 32, 16] : [1, 64, 32]} /></mesh>
 }
 
 /** Glowing matter that circles a place from which nothing returns: apps that would fit nowhere. */
@@ -236,7 +236,7 @@ const fish = (color: string) => {
 }
 /** Water over all low ground. Up close, now and then, something jumps out of it. */
 export function Sea({ day, sea, deep, live, busy, full, dark }: { day: Daylight; sea: NonNullable<World['sea']>; deep: THREE.Vector3[]; live: boolean; /** CPU of the machine: the sea is livelier when it works. */ busy: number; /** The fullest disk here, 0 to 1. */ full: number; dark: boolean }) {
-  const steps = detail.light ? 12 : 24
+  const steps = detail.light ? 8 : 24
   level[steps] ??= new THREE.IcosahedronGeometry(1, steps)
   const material = useDispose(useMemo(() => waterMaterial(sea.color, sea.glow, day), [sea, day]))
   const jumper = useMemo(() => fish(sea.leaps ?? '#ffffff'), [sea])

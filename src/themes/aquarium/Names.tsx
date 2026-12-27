@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import { useHeadset } from '../../core/headset.ts'
+import { detail } from '../../core/detail.ts'
 import { reducedMotion } from '../../core/store.ts'
 import { labels } from '../../scene/shared.tsx'
 import { apart } from './names.ts'
@@ -11,8 +12,11 @@ const rank = (el: HTMLElement) => (el.dataset.focus === 'true' ? 0 : el.classLis
 
 /** Keeps the names of the tank off one another. Stands last in the scene, after all of them have been placed. */
 export function Names() {
-  const moved = useRef(new WeakMap<HTMLElement, number>())
-  useFrame((_, dt) => {
+  const moved = useRef(new WeakMap<HTMLElement, number>()), turn = useRef(0)
+  useFrame((_, dt0) => {
+    // To measure, the browser has to lay out the page. With light detail that is done at every fourth picture.
+    if (detail.light && ++turn.current % 4) return
+    const dt = detail.light ? dt0 * 4 : dt0
     // In a headset every name is a sheet in the water, at a depth of its own.
     const worn = !!useHeadset.getState().on, all = [...labels.current?.querySelectorAll<HTMLElement>('.aq-shoal, .aq-host, .aq-lost') ?? []]
     if (worn) { for (const el of all) if (moved.current.delete(el)) el.style.translate = ''; return }

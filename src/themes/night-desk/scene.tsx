@@ -2,10 +2,11 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { Air } from '../../../shared/rules/daylight.ts'
+import { detail } from '../../core/detail.ts'
 import type { Rect } from '../../core/layout.ts'
 import { castsRays, reducedMotion, useStore } from '../../core/store.ts'
 import { lit } from '../../scene/rays/live.ts'
-import { SEA, waterGlsl, wavesGlsl } from '../../scene/world.ts'
+import { calmWaterGlsl, SEA, waterGlsl, wavesGlsl } from '../../scene/world.ts'
 import type { ThemeScene } from '../types.ts'
 import { Effects } from '../crt/Effects.tsx'
 
@@ -29,7 +30,7 @@ function Backdrop({ bounds, air }: { bounds: Rect; air?: Air }) {
       }`,
     // With rays, islands and lit windows stand in the water, and their shadows lie on it.
     defines: rays ? { RAYS: '' } : {},
-    fragmentShader: `${waterGlsl} varying vec3 vP; varying vec2 vC;
+    fragmentShader: `${detail.light ? calmWaterGlsl : waterGlsl} varying vec3 vP; varying vec2 vC;
       #ifdef RAYS
       uniform float tOn; uniform vec2 tSize; uniform sampler2D tSea;
       #endif

@@ -43,7 +43,7 @@ export const starMaterial = (color: string) =>
       uniform float uTime;uniform vec3 uColor;uniform float uHeat;varying vec3 vN;varying vec3 vV;varying vec3 vP;${snoise}
       void main(){
         vec3 p=normalize(vP);float t=uTime*(.05+uHeat*.12);
-        float a=fbm(p*3.2+vec3(t,-t,t*.6)+fbm(p*2.+t)*1.4);
+        ${detail.light ? '// Forty-eight noises for each pixel made it dearer than all planets together. The second bends the first, as before.\n        float a=n3(p*3.6+vec3(t,-t,t*.6)+n3(p*2.+t)*1.4)*.8+.1;' : 'float a=fbm(p*3.2+vec3(t,-t,t*.6)+fbm(p*2.+t)*1.4);'}
         float cells=smoothstep(.42,.62,a);
         // Clamped: a negative base gives NaN, and bloom spreads it over the frame.
         float rim=pow(1.-clamp(dot(normalize(vN),normalize(vV)),0.,1.),2.2);

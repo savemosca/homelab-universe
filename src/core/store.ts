@@ -466,4 +466,7 @@ export function connect(): () => void {
 }
 
 const still = matchMedia('(prefers-reduced-motion: reduce)')
-export const reducedMotion = () => still.matches
+/** Asked thousands of times a second, and the browser is slow to answer. */
+let calm = still.matches
+still.addEventListener('change', () => { calm = still.matches })
+export const reducedMotion = () => calm

@@ -71,7 +71,7 @@ function Sky() {
   }), []))
   const clouds = useMemo(() => {
     // Each covers much of the window: they are the dearest thing in the sky.
-    const r = seeded(21), count = detail.light ? 9 : 22
+    const r = seeded(21), count = detail.light ? 6 : 22
     return Array.from({ length: count }, (_, i) => {
       const a = (i / count) * TAU + r() * 0.4, d = 1150, y = -900 + r() * 1100
       return { position: [Math.cos(a) * d, y, Math.sin(a) * d] as [number, number, number], color: ['#1b1fff', '#3a12c9', '#0e5f58', '#7a1240', '#1436e0'][Math.floor(r() * 5)], size: 420 + r() * 560, turn: r() * TAU, opacity: 0.12 + r() * 0.16 }
