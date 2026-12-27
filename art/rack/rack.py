@@ -1,8 +1,10 @@
 """The rack on the desk of the intro, in millimetres. See README.md.
 
     python rack.py wide|tall OUT.png SCALE SAMPLES
+
+It also writes OUT.json: where the lights are that the intro switches on, for desk.json.
 """
-import bpy, bmesh, math, sys
+import bpy, bmesh, json, math, sys
 from mathutils import Vector
 view, out, scale, samples = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 K=.01 # millimetres to units
@@ -33,6 +35,12 @@ DARK=mat('dark',(.25,.235,.215),.5); BLACK=mat('black',(.045,.043,.042),.55,bump
 GOLD=mat('gold',(.85,.62,.25),.3,1,bump=0); CABLE=mat('cable',(.66,.62,.55),.5,bump=0); OCHRE=mat('ochre',(.56,.30,.13),.5,bump=0)
 KEY=mat('jack',(.62,.57,.48),.5); CREAM=mat('dial',(.98,.82,.52),.5,emit=.35); INK=mat('ink',(.10,.09,.08),.6,bump=0,grime=0); WHITE=mat('white',(.88,.84,.76),.6,bump=0,grime=0)
 GREEN=mat('green',(.55,1,.0),emit=1.7); AMBER=mat('amber',(1,.52,.0),emit=1.0); RED=mat('red',(1,.02,.0),emit=.75); OFF=mat('off',(.20,.23,.10),.25,bump=0)
+
+UNLIT=mat('unlit',(.26,.17,.08),.25,bump=0)
+lights=[]
+def light(kind,color,x,z,w,h):
+    """Drawn dark: the page lights it."""
+    lights.append((kind,color,x,z,w,h))
 
 def obj(bm,m,bevel=0,seg=2,smooth=False):
     me=bpy.data.meshes.new('m'); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free(); me.materials.append(m)
@@ -127,7 +135,8 @@ panel(4,1,PUTTY,[R(Q[0]-8,zh-8,16*7+16,14.6)])
 lit=set(links.values())
 for i,x in enumerate(Q):
     jack(x,zh,KEY,i in lit); text(str(i+1),x-2.6,z+7.4,4.2,PF-.1,INK,'CENTER')
-    disc(x+2.4,z+8.9,1.6,PF-1.3,PF,GREEN if i in lit else OFF,.5,20)
+    disc(x+2.4,z+8.9,1.6,PF-1.3,PF,OFF,.5,20)
+    if i in lit: light('net','green',x+2.4,z+8.9,3.2,3.2)
 text('LINK',Q[0]-19,z+7.6,3.6,PF-.1,INK)
 text('10BASE-T',199,z+33,5.2,PF-.1,INK); text('8 PORT HUB',199,z+27,3.6,PF-.1,INK)
 disc(194,z+13.5,7.2,PF-1.2,PF,NICKEL,.3,6); disc(194,z+13.5,5.6,PF-11,PF,NICKEL,.4); disc(194,z+13.5,4.1,PF-11.2,PF-11,BLACK,0); disc(194,z+13.5,1,PF-11.5,PF-11,GOLD,0)
@@ -143,19 +152,20 @@ slots=[R(44+i*5,z+16,2.4,57) for i in range(8)]
 panel(2,2,PUTTY,[R(x,q,101.6,25.4) for x,q in bays]+slots)
 x,q=bays[0]; slot=prism([[(x+7,q+13.6),(x+38,q+13.6),(x+38,q+11.6),(x+63,q+11.6),(x+63,q+13.6),(x+94,q+13.6),(x+94,q+17.6),(x+63,q+17.6),(x+63,q+19.6),(x+38,q+19.6),(x+38,q+17.6),(x+7,q+17.6)]],PF-5,8,BLACK)
 box(x+.5,q+.5,100.6,24.4,PF-1.4,11,PUTTY2,.6,slot); box(x+7,q+14.3,87,2.6,3,6,BLACK,0)
-box(x+80,q+4,12,5.4,PF-4,PF,PUTTY,.6); box(x+9,q+5,5,2.6,PF-1.8,PF,GREEN,.2); text('1.44',x+20,q+4.8,4,PF-1.5,INK)
+box(x+80,q+4,12,5.4,PF-4,PF,PUTTY,.6); box(x+9,q+5,5,2.6,PF-1.8,PF,OFF,.2); light('floppy','green',x+11.5,q+6.3,5,2.6); text('1.44',x+20,q+4.8,4,PF-1.5,INK)
 x,q=bays[1]; box(x+.5,q+.5,100.6,24.4,PF-1.4,11,PUTTY2,.6)
 box(x+7,q+7,66,13,PF-1.9,PF,DARK,.5); box(x+9,q+12.7,62,.6,PF-2.1,PF,BLACK,0)
-box(x+80,q+4,12,5.4,PF-4,PF,PUTTY,.6); box(x+80,q+15,5,2.6,PF-1.8,PF,AMBER,.2)
+box(x+80,q+4,12,5.4,PF-4,PF,PUTTY,.6); box(x+80,q+15,5,2.6,PF-1.8,PF,UNLIT,.2); light('disk','amber',x+82.5,q+16.3,5,2.6)
 box(bx,z+78,42,7,PF-.6,PF,BLACK,.3); text('SERVER 01',bx+21,z+79.7,5,PF-.7,WHITE,'CENTER')
 for hx in(34,236):
     tube([((hx,PF,z+16),(0,-9,0)),((hx,PF-22,z+24),(0,-1,7)),((hx,PF-22,z+65),(0,1,7)),((hx,PF,z+73),(0,9,0))],3.2,NICKEL)
     for k in(16,73): disc(hx,z+k,5.4,PF-1.6,PF,NICKEL,.5)
 disc(212,z+66,7.4,PF-1.5,PF,NICKEL,.5); disc(212,z+66,5.6,PF-2.6,PF,NICKEL,.4); box(211.3,z+62.5,1.4,7,PF-2.8,PF-2.4,BLACK,0)
 for i,(m,t) in enumerate(((GREEN,'POWER'),(AMBER,'DISK'))):
-    disc(204,z+50-i*8,1.8,PF-1.5,PF,m,.6,20); text(t,209,z+48.6-i*8,3.6,PF-.1,INK)
+    disc(204,z+50-i*8,1.8,PF-1.5,PF,m if t=='POWER' else UNLIT,.6,20); text(t,209,z+48.6-i*8,3.6,PF-.1,INK)
 box(203,z+15,19,20,PF-.9,PF,BLACK,.6); box(205,z+17,15,16,PF-3,PF,PUTTY2,.8); box(211.9,z+27,1.2,4,PF-3.15,PF-2.8,INK,0)
 disc(212.5,z+21.5,1.7,PF-3.1,PF-2.8,INK,0); disc(212.5,z+21.5,1.1,PF-3.2,PF-2.8,PUTTY2,0)
+light('disk','amber',204,z+42,3.6,3.6)
 # 1: mains, with a needle
 z=z_of(1)
 panel(1,1,DARK,[])
@@ -179,6 +189,10 @@ D=1000; big=max(C['w'],C['h']); s=C['s']
 cd=bpy.data.cameras.new('c'); cam=bpy.data.objects.new('c',cd); col.objects.link(cam); sc.camera=cam
 cam.location=((C['vx']-C['left'])/s*K,-D*K,((C['base']-C['vy'])/s-5)*K); cam.rotation_euler=(math.pi/2,0,0)
 cd.lens=s*D*36/big; cd.shift_x=(C['w']/2-C['vx'])/big; cd.shift_y=-(C['h']/2-C['vy'])/big; cd.clip_end=1000
+# where the page puts each light, in parts of the picture
+k=s*D/(D+PF-1.5); cx=(C['vx']-C['left'])/s; cz=(C['base']-C['vy'])/s-5
+spots=[dict(kind=t,color=c,x=round((C['vx']+(x-cx)*k)/C['w'],5),y=round((C['vy']-(z-cz)*k)/C['h'],5),w=round(w*k/C['w'],5),h=round(h*k/C['h'],5)) for t,c,x,z,w,h in lights]
+json.dump([p for p in spots if p['x']<1],open(out.rsplit('.',1)[0]+'.json','w'))
 # the desk takes the shadow only
 bm=bmesh.new(); bmesh.ops.create_grid(bm,x_segments=1,y_segments=1,size=30); fl=obj(bm,mat('desk',(.33,.19,.11),.5)); fl.location.z=-5*K; fl.is_shadow_catcher=True
 def area(p,at,size,power,rgb):

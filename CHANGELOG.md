@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- **The rack on the desk of the intro is alive**: its links flicker as traffic passes and its disks work in bursts.
+
 ## 0.26.0
 
 ### New
