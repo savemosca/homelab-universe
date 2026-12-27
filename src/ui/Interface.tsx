@@ -6,6 +6,7 @@ import type { Board } from '../core/arrange.ts'
 import { ago, aside, bytes, cores, daysLeft, expiring, fullness, headline, needsAttention, percent, plural, statusLabel } from '../core/format.ts'
 import type { Effect, Impact } from '../core/impact.ts'
 import { lenses } from '../core/lens.ts'
+import { steadyTaps } from './taps.ts'
 import { SinceVisit, TodoList } from './Todo.tsx'
 import { faultsOf } from '../core/cause.ts'
 import { planFor } from '../core/plan.ts'
@@ -62,6 +63,8 @@ export function Interface({ theme }: { theme: Theme }) {
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
   }, [])
+
+  useEffect(steadyTaps, [])
 
   // `?tour=worlds` starts one by itself, for a screen on the wall.
   useEffect(() => {
@@ -254,7 +257,8 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
     <header className="top">
       <nav className="path" aria-label="Where you are">
         <button onClick={() => travel({})} aria-current={!board && !atHost}><b>{title}</b>{mode === 'demo' && <em>demo</em>}</button>
-        {host && (atHost || board?.inside) && <button onClick={() => travel({ boardId: host.id })} aria-current={atHost}>{host.name}</button>}
+        {/* On a phone this is the arrow back, and goes where the one in the panel goes. */}
+        {host && (atHost || board?.inside) && <button onClick={() => travel(matchMedia('(max-width: 759px) and (orientation: portrait)').matches ? {} : { boardId: host.id })} aria-current={atHost}>{host.name}</button>}
         {board && <button onClick={() => travel({ boardId: board.id })} aria-current={!body}>{board.name}</button>}
         {body && <span aria-current="true">{body.name}</span>}
       </nav>

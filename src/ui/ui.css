@@ -219,3 +219,6 @@ html[data-crt] .past { right: var(--tube-x); bottom: var(--tube-y); }
 .past .ends button { min-height: 0; padding: 2px 8px; font-size: 11px; color: inherit; } .past .ends [aria-checked='true'] { color: var(--accent); }
 .todos header { display: flex; align-items: center; justify-content: space-between; min-height: 36px; } .todos header h2 { margin: 0; } .todos header .link { margin: 0; padding: 0 10px; }
 @media (pointer: coarse) { .link { min-height: 44px; } }
+.moves button, .path button, .tour button { touch-action: none; }
+/* On a phone the arrow and the name look like one button, so all of it goes back. */
+@media (max-width: 759px) and (orientation: portrait) { .path { position: relative; } .path > :nth-last-child(2) { position: static; } .path > :nth-last-child(2)::after { content: ''; position: absolute; inset: 0; } }
