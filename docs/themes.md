@@ -68,7 +68,7 @@ It goes through stages: `off`, until somebody switches the computer on, as brows
 | `line`, `load`, `batt` | lamps of the mains, together with the needle: when the volts drop, the first two go dim and the battery blinks |
 | `needle` | the needle of the volts. It turns round its lower end; upright is the middle of the dial |
 
-`color` is `green`, `amber` or `red`. Links and disks have a pace of their own, so that they do not blink together; the mains share one of 11 seconds. A new kind is a rule for `.led[data-kind='…']` and its `@keyframes` in `intro.css`; animate only `opacity` and `transform`, which cost next to nothing.
+`color` is `green`, `amber` or `red`. Links and disks have a pace of their own, so that they do not blink together; the mains share one of 11 seconds. A new kind is a rule for `.led[data-kind='…']` and its `@keyframes` in `intro.css`; look at it in a build too, not only in `npm run dev`, as the build rewrites the CSS. Animate only `opacity` and `transform`, which cost next to nothing.
 The lights are there for the look: they know nothing of the homelab. On the map itself, motion carries meaning.
 
 The rack is made in [`art/rack/`](../art/rack/README.md), which also says how to change it.

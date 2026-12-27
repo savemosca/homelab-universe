@@ -13,10 +13,12 @@
 .led[data-kind='floppy'] { animation-name: floppy; animation-duration: 13s; }
 .led[data-shape='flat'] { border-radius: 25%; }
 /* The mains go together: now and then the volts drop, the lamps go dim, and the battery steps in. */
-.led:is([data-kind='line'], [data-kind='load'], [data-kind='batt'], [data-kind='needle']) { animation: 11s ease-in-out infinite; }
-.led[data-kind='line'] { animation-name: line-lamp; } .led[data-kind='load'] { animation-name: load-lamp; } .led[data-kind='batt'] { animation-name: batt-lamp; animation-timing-function: step-end; }
+/* Each with its name in the shorthand: without one, the build turns it into none. */
+.led[data-kind='line'] { animation: line-lamp 11s ease-in-out infinite; }
+.led[data-kind='load'] { animation: load-lamp 11s ease-in-out infinite; }
+.led[data-kind='batt'] { animation: batt-lamp 11s step-end infinite; }
 .led[data-color='red'] { color: #ff3524; background: radial-gradient(#ff9a86, currentColor 65%); }
-.led[data-kind='needle'] { border-radius: 0; background: #1a1512; box-shadow: none; transform-origin: 50% 100%; animation-name: needle; }
+.led[data-kind='needle'] { border-radius: 0; background: #1a1512; box-shadow: none; transform-origin: 50% 100%; animation: needle 11s ease-in-out infinite; }
 @keyframes needle { 0%, 100% { transform: rotate(9deg); } 7% { transform: rotate(14deg); } 14% { transform: rotate(5deg); } 22% { transform: rotate(12deg); } 31% { transform: rotate(3deg); } 40% { transform: rotate(13deg); } 49% { transform: rotate(6deg); } 58% { transform: rotate(11deg); } 62% { transform: rotate(-30deg); } 66% { transform: rotate(-22deg); } 71% { transform: rotate(-28deg); } 76% { transform: rotate(18deg); } 81% { transform: rotate(4deg); } 87% { transform: rotate(12deg); } }
 @keyframes line-lamp { 0%, 24%, 30%, 58%, 77%, 100% { opacity: 1; } 27% { opacity: .75; } 62%, 72% { opacity: .3; } }
 @keyframes load-lamp { 0%, 22%, 45%, 78%, 100% { opacity: 1; } 11%, 34%, 56%, 90% { opacity: .55; } 62%, 72% { opacity: .2; } }
