@@ -5,8 +5,9 @@ import type { Layout, Rect } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
 import { fbm, hash, seeded } from '../../../shared/rules/random.ts'
 import { grid, route, settle, type Claim } from './territory.ts'
-import { landmarksOf, type Landmark } from '../../../shared/rules/landmarks.ts'
+import { elders, landmarksOf, type Landmark } from '../../../shared/rules/landmarks.ts'
 import { bridge, bridgeFor, deckColor, HALF, type Bridge } from './bridges.ts'
+import { monument } from './monuments.ts'
 import { afloat, airborne, type Egg, type Plant, type Wild, type World } from './worlds.ts'
 
 export interface Country {
@@ -80,7 +81,7 @@ function paint(g: THREE.BufferGeometry, color: THREE.ColorRepresentation) {
   return flat
 }
 
-type Prop = Landmark | Wild | Plant | Egg | 'fir' | 'house' | 'dome' | 'tower'
+type Prop = Landmark | Wild | Plant | Egg | 'fir' | 'house' | 'dome' | 'tower' | 'monument'
 /** What people build, by purpose. What grows between it belongs to the planet. */
 const homes: Prop[] = ['house', 'dome', 'tower']
 
@@ -145,6 +146,7 @@ function prop(kind: Prop, green: string, roof: THREE.Color, random: () => number
     case 'fir': return [paint(up(new THREE.ConeGeometry(0.42, 0.5, 7), 0.34), '#1f7a4c'), paint(up(new THREE.ConeGeometry(0.32, 0.45, 7), 0.62), '#1f7a4c'), paint(up(new THREE.ConeGeometry(0.2, 0.38, 7), 0.9), '#1f7a4c'), paint(up(new THREE.OctahedronGeometry(0.11, 0), 1.14), '#ffe36a'), ...Array.from({ length: 9 }, (_, i) => paint(new THREE.SphereGeometry(0.045, 5, 4).translate(Math.cos(i * 2.4) * (0.36 - i * 0.03), 0.2 + i * 0.09, Math.sin(i * 2.4) * (0.36 - i * 0.03)), ['#ff5a4d', '#ffd24a', '#6fb8ff'][i % 3]))]
     case 'rock': return [paint(new THREE.IcosahedronGeometry(0.4, 0).scale(1, 0.6 + random() * 0.5, 0.8).translate(0, 0.12, 0), green)]
     case 'spike': return [paint(up(new THREE.ConeGeometry(0.2, 0.9, 5), 0.42).rotateZ((random() - 0.5) * 0.5), green)]
+    case 'monument': return []
     case 'tower': {
       const h = 0.6 + random() * 0.8
       return [paint(up(new THREE.BoxGeometry(0.34, h, 0.34), h / 2), '#c9d6e2'), paint(up(new THREE.BoxGeometry(0.37, 0.05, 0.37), h * 0.7), '#7fe0d0')]
@@ -228,13 +230,13 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   const parts: THREE.BufferGeometry[] = [g]
   const up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), spin = new THREE.Quaternion(), roof = new THREE.Color()
   const stood: { kind: Prop; low: number; owned: boolean }[] = []
-  const stand = (f: number, kind: Prop, green: string, size: number) => {
+  const stand = (f: number, kind: Prop, green: string, size: number, shape?: THREE.BufferGeometry[]) => {
     stood.push({ kind, low: Math.min(...[0, 1, 2].map((k) => heights[corner[f * 3 + k]])), owned: owner[f] >= 0 })
     // On the ground as it was built, which may be a slope.
     v.x = wet(f) ? 1.002 : height(f)
     q.setFromUnitVectors(up, middle[f]).multiply(spin.setFromAxisAngle(up, random() * 6.28))
     m.compose(middle[f].clone().multiplyScalar(v.x - (wet(f) ? 0 : 0.006)), q, new THREE.Vector3(size, size * 1.15, size))
-    for (const s of prop(kind, green, roof, random)) {
+    for (const s of shape ?? prop(kind, green, roof, random)) {
       parts.push(s.applyMatrix4(m))
       for (let k = s.getAttribute('position').count; k--;) owners.push(owner[f])
     }
@@ -268,10 +270,16 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   const roomFor = (kind: string) => (afloat.has(kind) ? water : airborne.has(kind) ? sky : dry)
   const beacons: THREE.Vector3[] = [], keepers: number[] = [], sails: Mover[] = [], ways: Road[] = []
   // First what is seen from afar as well: landmarks, roads, and the sights of an empty land.
+  const old = board.kind === 'node' ? elders(board.tiles).slice(0, world.monuments?.length ?? 0).map((t) => t.key) : []
   list.forEach((x, i) => {
     if (!x.tile || dead) return
     roof.copy(purposes[i]).offsetHSL(0.03, 0.15, -0.08)
     const room = Math.sqrt(x.share), near0 = [...faces[i]].sort((a, b) => middle[a].angleTo(x.at) - middle[b].angleTo(x.at)), taken = [x.at]
+    if (old.includes(x.tile.key)) {
+      const s = Math.min(0.13, 0.07 + room * 0.3), f = near0.find((f) => middle[f].angleTo(x.at) > s * 0.8) ?? near0.at(-1) ?? middle.reduce((best, _, f) => (owner[f] === i && (best < 0 || height(f) > height(best)) ? f : best), -1)
+      // The smallest countries have no ground of their own all around: there, the highest.
+      if (f >= 0) { taken.push(middle[f]); stand(f, 'monument', '', s, monument(world.monuments![old.indexOf(x.tile.key)]).map(([g, color]) => paint(g, color))) }
+    }
     for (const { kind, size } of landmarksOf(x.tile).slice(0, Math.max(1, Math.round(room * 26)))) {
       const s = Math.min(0.15, 0.06 + room * 0.42) * size, f = near0.find((f) => taken.every((t) => t.angleTo(middle[f]) > s * 1.05))
       if (f === undefined) break

@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ### New
 
 - **Roads on the planets go round the water**, and over a bridge where they have to cross it: some of them you may know, from San Francisco, New York, Sydney, London, Florence and Venice.
+- **The oldest apps of a planet have monuments**, once they are a month old: from one to four, all different, small, and in keeping with the landscape.
 
 ## 0.28.0
 

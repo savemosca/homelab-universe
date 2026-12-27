@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import * as THREE from 'three'
 import type { Board } from '../../../shared/rules/arrange.ts'
 import { bridge, bridgeFor, type Bridge } from './bridges.ts'
+import { monument, type Monument } from './monuments.ts'
 import { buildPlanet, type Land, type Road } from './planet.ts'
 import { grid, route } from './territory.ts'
 import { afloat, airborne, worlds, worldsFor } from './worlds.ts'
@@ -54,6 +55,18 @@ it('builds every bridge around the road, from bank to bank, and leaves the way f
       const inTheWay = Math.min(...across) < 0.004 && Math.max(...across) > -0.004 && Math.min(...high) < 0.022 && Math.max(...high) > 0.003
       expect([kind, inTheWay]).toEqual([kind, false])
     }
+  }
+})
+
+it('has a monument for every world, all different, on the ground and light to draw', () => {
+  const kinds = Object.values(worlds).flatMap((w) => w.monuments ?? [])
+  expect(new Set(kinds).size).toBe(12)
+  for (const w of Object.values(worlds)) expect(new Set(w.monuments).size).toBe(w.monuments?.length ?? 0)
+  expect(new Set(Object.values(worlds).flatMap((w) => w.monuments?.[0] ?? [])).size).toBe(12)
+  for (const kind of kinds as Monument[]) {
+    const all = monument(kind).map(([g]) => { g.computeBoundingBox(); return g })
+    expect([kind, Math.min(...all.map((g) => g.boundingBox!.min.y)) > -0.08, Math.max(...all.map((g) => g.boundingBox!.max.y)) < 1.3]).toEqual([kind, true, true])
+    expect(all.reduce((n, g) => n + (g.getIndex()?.count ?? g.getAttribute('position').count), 0)).toBeLessThan(4500)
   }
 })
 

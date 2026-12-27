@@ -28,6 +28,7 @@ const legend: LegendGroup[] = [
     { name: 'Silo', text: 'A volume with its data, up to three; larger for more room.', art: [['M8 11a5 5 0 0 1 10 0v11H8zM22 7a6 6 0 0 1 12 0v15H22z', '#c9d2d9']] },
     { name: 'Windmill', text: 'It has scheduled jobs.', art: [['M18 10h4l2 12h-8z', '#efe4cc'], ['M12 2l16 16M28 2L12 18', white, 2.2]] },
     { name: 'Twin towers', text: 'It runs more than one copy.', art: [['M12 3h6v19h-6zM22 3h6v19h-6z', '#dce6ee'], ['M18 11h4v2.500h-4z', grey]] },
+    { name: 'Monument', text: 'One of the oldest apps on the planet, a month old or more. Which monument it is depends on the landscape.', art: [['M11 21h18v2H11zM13 9h2.500v11H13zM18.700 9h2.500v11h-2.500zM24.500 9H27v11h-2.500zM10 6h20v2.500H10zM20 1l10 4H10z', '#d8c9a6']] },
     { name: 'Crane', text: 'It is less than a week old.', art: [['M14 22V4M8 5h25M29 5v8', gold, 2.2], ['M23 14h11v8H23z', '#b9a78c']] },
   ] },
   { title: 'Life', signs: [

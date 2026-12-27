@@ -5,8 +5,9 @@ import { sharesOn } from '../../shared/rules/gpu.ts'
 import { group, lenses, type LensId } from '../../shared/rules/lens.ts'
 import { birthdays, news, showerOn } from '../../shared/rules/news.ts'
 import { beats, flowing, working } from '../../shared/rules/pulse.ts'
+import { arrange } from '../../shared/rules/arrange.ts'
 import { toursOf } from '../../shared/rules/tour.ts'
-import { landmarksOf } from '../../shared/rules/landmarks.ts'
+import { elders, landmarksOf } from '../../shared/rules/landmarks.ts'
 import { themeOf, themes } from '../themes.ts'
 
 /** The same from one question to the next, so that a server may keep what it has read of it. */
@@ -44,6 +45,8 @@ export function signsOn(u: Universe, b: Body, voice?: string, lens: LensId = 'pu
     database: 'Stack of discs: it is a database', silo: `${b.volumes.length > 1 ? 'Silos' : 'Silo'}: ${plural(b.volumes.length, 'volume')} of data`, twins: `Twin towers: ${plural(b.moons.length, 'copy', 'copies')}`, crane: 'Crane: it is less than a week old',
     windmill: `Windmill: it has scheduled jobs${working(b) ? '; it turns, as one ran in the last ten minutes' : '; it stands still, as none ran in the last ten minutes'}`, lighthouse: `Lighthouse: it has a page to open${expiring(b) ? `; its lamp is red, as the certificate ends in ${plural(daysLeft(b)!, 'day')}` : ''}`,
   }[s])
+  const ruled = b.kind === 'app' ? arrange(u).boards.filter((x) => x.kind === 'node' && elders(x.tiles).some((t) => t.body.id === b.id)) : []
+  if (ruled.length) out.push(`Monument: it is one of the oldest apps on ${some(ruled.map((x) => x.name))}`)
   out.push(holed(b) && `Glowing crack: ${b.risk!.exploited ? `${plural(b.risk!.exploited, 'hole')} that attackers use` : `${plural(b.risk!.critical, 'critical hole')} with a fix, and it is open to the internet`}`,
     b.kind === 'app' && restartedToday(b) && 'Meteor: it restarted in the last 24 hours',
     b.backup && (b.backup.good || b.status !== 'dormant') && (b.backup.good ? 'Dome: it has a recent backup' : `Red dome with holes: ${b.backup.failed ? 'the last backup failed' : 'the backup is old'}`),
