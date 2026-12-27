@@ -37,6 +37,7 @@ export class Mirror {
   /** From the place a label belongs to, to its middle. */
   readonly offset = { x: 0, y: 0 }
   private box = { left: 0, top: 0 }
+  private sliding?: { el: HTMLInputElement; own: boolean }
   private stale = true
   private canvas = document.createElement('canvas')
   private watch = new MutationObserver(() => { this.stale = true })
@@ -199,6 +200,8 @@ export class Mirror {
 
   private field(c: CanvasRenderingContext2D, el: HTMLInputElement | HTMLTextAreaElement, s: CSSStyleDeclaration, r: DOMRect) {
     if (el.type === 'range') {
+      // Some have their place drawn beside them.
+      if ('drawn' in el.dataset) return
       const { min, max, value } = el as HTMLInputElement, low = px(min), at = (Number(value) - low) / ((max === '' ? 100 : Number(max)) - low || 1), y = r.top + r.height / 2
       c.lineWidth = 3; c.strokeStyle = c.fillStyle = s.color
       c.globalAlpha *= 0.4; c.beginPath(); c.moveTo(r.left, y); c.lineTo(r.right, y); c.stroke(); c.globalAlpha /= 0.4
@@ -237,13 +240,21 @@ export class Mirror {
     el?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
     this.stale = true
   }
-  /** Drags the knob of a slider under the ray. */
+  /** Drags the knob of a slider under the ray. One that has its own way with a pointer, as the line of the past, keeps it. */
   slide(el: HTMLInputElement, uv: { x: number }) {
-    const r = el.getBoundingClientRect(), k = THREE.MathUtils.clamp((this.box.left + uv.x * this.width - r.left) / r.width, 0, 1)
+    const clientX = this.box.left + uv.x * this.width, event = (type: string) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerType: 'mouse', clientX })
+    if (this.sliding?.el !== el) this.sliding = { el, own: !el.dispatchEvent(event('pointerdown')) }
+    else if (this.sliding.own) el.dispatchEvent(event('pointermove'))
+    if (this.sliding.own) return
+    const r = el.getBoundingClientRect(), k = THREE.MathUtils.clamp((clientX - r.left) / r.width, 0, 1)
     const low = px(el.min), high = el.max === '' ? 100 : Number(el.max)
     // React only hears of a value that was set behind its back.
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, String(low + k * (high - low)))
     el.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  letGo() {
+    if (this.sliding?.own) this.sliding.el.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }))
+    this.sliding = undefined
   }
   scroll(by: number) {
     const el = this.el && [this.el, ...this.el.querySelectorAll<HTMLElement>('*')].find((e) => e.scrollHeight > e.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(e).overflowY))

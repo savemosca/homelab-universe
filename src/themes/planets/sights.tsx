@@ -10,6 +10,7 @@ import { flowing } from '../../../shared/rules/pulse.ts'
 import type { Country } from './planet.ts'
 import { grid } from './territory.ts'
 import { fbm, hash, seeded } from '../../../shared/rules/random.ts'
+import { dotScale } from '../../scene/Headset.tsx'
 import { reducedMotion } from '../../core/store.ts'
 
 /** More networks than this share the last bands. */
@@ -176,7 +177,7 @@ export function Clients({ list, owner, geometry }: { list: Country[]; owner: Int
       vC=mix(vec3(1.,.9,.68),vec3(.45,.8,1.)*(.55+.45*sin(uTime*(2.+a*3.)+a*40.)),air);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(26.*uScale,uScale*length(modelViewMatrix[0].xyz)*150./-m.z);}`,
     fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vC*(exp(-r*4.)*(1.-smoothstep(.6,1.,r))*.8+exp(-r*r*30.))*1.4,1.);\n#include <colorspace_fragment>\n}',
   }), []))
-  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
+  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = dotScale(gl); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
   return points.getAttribute('position').count ? <points geometry={points} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
 
@@ -213,7 +214,7 @@ export function Lamps({ places, late }: { places: THREE.Vector3[]; /** Which of 
     fragmentShader: 'varying float vL;varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*(1.-smoothstep(.6,1.,r))+exp(-r*24.);gl_FragColor=vec4(vC*g*vL*1.5,1.);\n#include <colorspace_fragment>\n}',
   }), []))
   const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places).setAttribute('late', new THREE.Float32BufferAttribute(places.map((_, i) => Number(!!late[i])), 1)), [places, late.join()])) // eslint-disable-line react-hooks/exhaustive-deps
-  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
+  useFrame(({ clock, gl }) => { material.uniforms.uScale.value = dotScale(gl); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
   return places.length ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
 
@@ -223,7 +224,7 @@ export function Towns({ places, share, day }: { places: THREE.Vector3[][]; /** H
   const lit = places.map((p, i) => Math.ceil(p.length * Math.min(1, Math.abs(share[i] ?? 0)))), dim = share.map((s) => (s < 0 ? 0.15 : 1))
   const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places.flatMap((p, i) => p.slice(0, lit[i])))
     .setAttribute('dim', new THREE.Float32BufferAttribute(places.flatMap((p, i) => p.slice(0, lit[i]).map(() => dim[i])), 1)), [places, lit.join(), dim.join()])) // eslint-disable-line react-hooks/exhaustive-deps
-  useFrame(({ gl }) => { material.uniforms.uScale.value = gl.getPixelRatio() })
+  useFrame(({ gl }) => { material.uniforms.uScale.value = dotScale(gl) })
   return lit.some(Boolean) ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
 

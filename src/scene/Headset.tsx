@@ -64,6 +64,7 @@ export function LabelSheet({ html, position }: { html: RefObject<HTMLDivElement 
 const SHEETS = [
   { find: '.ui > .panel', left: 50, up: 0.38, far: 1.2, hang: -0.5, size: 0.0013, order: 100 },
   { find: '.ui > .top > .tools', left: 50, up: 0.42, far: 1.2, hang: 0.5, size: 0.0012, order: 100 },
+  { find: '.ui > .top > .path', left: 50, up: 0.48, far: 1.2, hang: 0.5, size: 0.0012, order: 100 },
   { find: '.ui > .notices', left: -45, up: 0.3, far: 1.3, hang: -0.5, size: 0.0013, order: 100 },
   { find: '.ui > .past, .ui > .tour', left: 0, up: -0.62, far: 0.85, hang: 0, size: 0.0009, order: 100 },
   { find: '.ui > .caption', left: 0, up: 0.42, far: 1.5, hang: 0, size: 0.0014, order: 100 },
@@ -91,6 +92,16 @@ const handle = new THREE.CapsuleGeometry(0.014, 0.08, 4, 10).rotateX(Math.PI / 2
 const mouse = (type: string, id: number, [x, y]: [number, number], buttons: number) =>
   Object.defineProperties(new PointerEvent(type, { pointerId: id, pointerType: 'mouse', button: 0, buttons, clientX: x, clientY: y }), { offsetX: { value: x, enumerable: true }, offsetY: { value: y, enumerable: true } })
 const POINTER = 7001
+
+/**
+ * For points of light whose size is given in pixels of the window: how many there are to one of those. A headset sees much
+ * wider than the window, so what covers the same part of a planet is fewer pixels.
+ */
+export function dotScale(gl: THREE.WebGLRenderer) {
+  const eye = gl.xr.isPresenting ? gl.xr.getCamera().cameras[0] : undefined
+  // Pixels to a radian, here and on a window 900 high with a lens of 26 degrees.
+  return eye?.viewport ? (eye.projectionMatrix.elements[5] * eye.viewport.height) / 2 / 1949 : gl.getPixelRatio()
+}
 
 /** Everything that only exists while a headset is worn. */
 class Worn {
@@ -135,7 +146,7 @@ class Worn {
     }
     const off = [
       on('selectstart', (h) => { this.active = h; this.aim(h, true); this.press(h) }),
-      on('select', (h) => this.release(h, true)),
+      on('select', (h) => this.release(h, h.body.visible)),
       on('selectend', (h) => this.release(h, false)),
       on('squeezestart', (h) => { h.holds = true }),
       on('squeezeend', (h) => { h.holds = false }),
@@ -230,6 +241,16 @@ class Worn {
     return best
   }
 
+  /** Nobody points at anything. */
+  private pointAway() {
+    const { events, internal } = this.get()
+    this.dot.visible = false
+    this.aimed.on = undefined
+    for (const mirror of mirrors) mirror.hover(undefined)
+    internal.lastEvent.current = null
+    events.handlers?.onPointerLeave({} as PointerEvent)
+  }
+
   private press(hand: Hand) {
     const best = this.aim(hand, true)
     const uv = best?.hit.uv?.clone() ?? new THREE.Vector2()
@@ -263,6 +284,7 @@ class Worn {
     const { press } = hand
     if (!press) return
     const click = meant && !press.moved, onScene = press.down
+    press.mirror?.letGo()
     this.lift(hand)
     if (press.moved && !press.mirror) hand.holds = false
     if (click && onScene) this.send('onClick', hand)
@@ -293,7 +315,7 @@ class Worn {
   private limits(): [number, number] { return [this.size / 25, this.size * 6] }
 
   private holding() {
-    const { table, held } = this, hands = [...this.hands.values()].filter((h) => h.holds).slice(0, 2)
+    const { table, held } = this, hands = [...this.hands.values()].filter((h) => h.holds && h.body.visible).slice(0, 2)
     if (!table) return
     if (hands.length && hands.length === held.hands.length && hands.every((h, i) => h === held.hands[i])) {
       const at = table.at.clone(), { turn } = table
@@ -374,7 +396,8 @@ class Worn {
     this.bring({ at: headAt, yaw: yawOf(headTurn) })
     this.fly(dt)
     if (!this.table) return
-    for (const hand of this.hands.values()) { this.drag(hand); this.stick(hand, dt) }
+    // One out of sight of the headset does nothing until it is back.
+    for (const hand of this.hands.values()) if (hand.body.visible) { this.drag(hand); this.stick(hand, dt) }
     this.holding()
     layRoom(room, this.table)
     // The eyes are in the room. The camera of the scene goes where the head is, so all that follows it need not know.
@@ -383,9 +406,9 @@ class Worn {
     camera.projectionMatrix.copy(this.eye.projectionMatrix); camera.projectionMatrixInverse.copy(this.eye.projectionMatrixInverse)
     camera.updateMatrixWorld(true)
     this.look()
-    if (!this.active || !this.hands.has(this.active.source)) this.active = [...this.hands.values()].find((h) => h.body.visible)
+    if (!this.active?.body.visible || !this.hands.has(this.active.source)) this.active = [...this.hands.values()].find((h) => h.body.visible)
     if (this.active && !this.active.press?.mirror) this.aim(this.active)
-    if (!this.active) this.dot.visible = false
+    if (!this.active && this.dot.visible) this.pointAway()
   }
   render() {
     const { gl, scene, camera } = this.get()
