@@ -1,0 +1,52 @@
+# Models of your own
+
+Some models can be replaced without a build: put a file with the right name into one folder on the server. Every browser and headset that opens the map gets it from there.
+
+| File | What it replaces | Objects it must have |
+|---|---|---|
+| `keeper.glb` | who looks out of the bathysphere | |
+| `diver.glb` | who walks over the sand and bores into it | `body`, `leg`, `arm`, `sleeve`, `drill` |
+| `bathysphere.glb` | the bathysphere | |
+| `radio.glb` | the old radio | |
+| `bronzes.glb` | the two bronzes in the sand | |
+| `temple.glb` | the fallen column and the jars | |
+
+Where there is no file, the model of the project is shown. A file that cannot be used changes nothing either, and the reason is in the log of the server or in the console of the browser.
+The list is in [`shared/models.ts`](../shared/models.ts). The animals are not in it: their colours and strokes say how an app is doing.
+
+## The folder
+
+It is `config/models/`, or what `MODELS_DIR` says. In the image it is `/models`:
+
+```sh
+docker run --rm -p 127.0.0.1:8420:8420 -e DEMO=1 -v ./config/models:/models:ro ghcr.io/savemosca/homelab-universe
+```
+
+On Kubernetes mount a volume there, read only. A ConfigMap holds 1 MB at most, which is little for a model. New files are found when the page is loaded again.
+
+`config/models/` is left out of git and of the image, so what is in it stays with you. Whether you may use a model is between you and whoever made it. If others can reach your server they can download it: set a [login](access.md).
+
+## The file
+
+- Binary glTF (`.glb`), 32 MB at most, with its pictures inside. Meshopt compression works, Draco and KTX2 do not.
+- `y` is up, and the front looks along `+z`. Sizes are those of our models:
+  - `keeper`: the origin is the middle of the window. About 0.6 wide, from -0.9 to 0.55 high. The window shows a circle with a radius of 0.6.
+  - `diver`: feet at 0, about 2.7 high.
+  - `bathysphere`: feet at 0, 3.4 high, with the window at a height of 1.55.
+  - `radio`: foot at 0, 1.6 high.
+  - `bronzes` and `temple`: the sand is at 0. They share an origin and lie up to 5 away from it.
+- A few hundred flat faces look best beside the rest.
+
+Two names of materials mean something:
+
+- `theme`: lit as everything around it, with the net of light and the night. It takes its colours from the corners (`COLOR_0`).
+- `lamp`: shines in the colour of the moment, for the lamps of the diver.
+
+Any other material stays as it is in the file.
+
+**The diver moves**, so its objects stand at their joints: `leg` at the left hip (it is used for both), `arm` at the left shoulder, and `sleeve` at the right one. `drill` hangs on `sleeve`, turns about its own `z`, and is about 1.25 long. `x` is positive on its left.
+An empty object called `glow` says where the shine of its lamps is.
+
+## Another model that can be replaced
+
+Add its name to `MODELS`, and put ours inside `<Model name="…">` from [`src/scene/swap.tsx`](../src/scene/swap.tsx). If parts of it move, name them in `parts`, and use `useSwap` with one `<Piece>` for each.

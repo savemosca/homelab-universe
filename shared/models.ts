@@ -1,0 +1,16 @@
+/** Models that whoever runs this may replace with files of their own, see docs/models.md. Everything the server gives out and the page asks for is named here. */
+export interface Slot {
+  what: string
+  /** Objects that have to be in the file by this name, because they move by themselves. Without any, the whole file is one piece. */
+  parts?: readonly string[]
+}
+export const MODELS = {
+  keeper: { what: 'Who looks out of the bathysphere' },
+  diver: { what: 'Who walks over the sand and bores into it', parts: ['body', 'leg', 'arm', 'sleeve', 'drill'] },
+  bathysphere: { what: 'The bathysphere' },
+  radio: { what: 'The old radio' },
+  bronzes: { what: 'The two bronzes in the sand' },
+  temple: { what: 'The fallen column and the jars' },
+} as const satisfies Record<string, Slot>
+export type ModelName = keyof typeof MODELS
+export const isModel = (name: string): name is ModelName => Object.hasOwn(MODELS, name)

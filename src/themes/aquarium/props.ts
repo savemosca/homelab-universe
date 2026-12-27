@@ -101,6 +101,8 @@ export function buildWreck() {
   s.add(box(0.25, 0.12, 0.17).translate(0, 0.31, -0.4), c('#7a5038')).add(box(0.28, 0.015, 0.2).translate(0, 0.375, -0.4), c('#94694a')).add(tube(0.008, 0.013, 0.26, 5).rotateX(1.15).translate(0, 0.33, 0.6), c('#5e3f2c'))
   for (const [z, h, lean] of [[-0.14, 0.62, 0.06], [0.14, 0.42, -0.12]]) { s.add(tube(0.009, 0.015, h, 6).translate(0, h / 2, 0).rotateZ(lean).translate(0, 0.15, z), c('#5e3f2c')); for (const q of [0.55, 0.85]) s.add(tube(0.005, 0.006, 0.34 - q * 0.12, 4).rotateZ(Math.PI / 2).translate(0, h * q, 0).rotateZ(lean).translate(0, 0.15, z), c('#6b4a35')) }
   s.fan([[-0.13, 0.62, -0.13], [0.1, 0.64, -0.13], [0.13, 0.5, -0.1], [0.05, 0.53, -0.08], [0.01, 0.42, -0.07], [-0.07, 0.5, -0.09]], c('#cfc7ad')).fan([[-0.1, 0.45, 0.15], [0.08, 0.47, 0.15], [0.03, 0.36, 0.19], [-0.06, 0.38, 0.19]], c('#bfb79d'))
+  s.add(tube(0.005, 0.008, 0.065).translate(0, 0.395, -0.34), c('#56361e'))
+  for (let i = 0; i < 4; i++) s.add(box(0.004, 0.078, 0.004).rotateZ(i * Math.PI / 4).translate(0, 0.42, -0.33), c('#dba668'))
   s.add(new THREE.TorusGeometry(0.03, 0.005, 4, 10).translate(0, 0.42, -0.33), c('#c79a5a'))
   const ports = [-0.42, -0.3, 0.07, 0.2].map((z): P => { const [x, y] = z < -0.35 ? [0.127, 0.3] : onHull(0.115, z); return [x + 0.002, y, z] })
   for (const [x, y, z] of ports) for (const side of [-1, 1]) s.add(new THREE.TorusGeometry(0.017, 0.005, 4, 8).rotateY(Math.PI / 2).translate(side * x, y, z), c('#d8a94e'))
@@ -109,17 +111,33 @@ export function buildWreck() {
 
 const one = <T,>(make: () => T) => { let kept: T | undefined; return () => (kept ??= make()) }
 export const chest = one(() => new Solid().add(box(0.62, 0.28, 0.4).translate(0, 0.14, 0), c('#8f5a34')).add(new THREE.CylinderGeometry(0.2, 0.2, 0.62, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI).rotateX(-0.35).translate(0, 0.3, -0.05), c('#a96f40')).add(box(0.52, 0.06, 0.3).translate(0, 0.29, 0.03), c('#ffd35a')).add(box(0.07, 0.3, 0.42).translate(-0.2, 0.145, 0), c('#d9a63f')).add(box(0.07, 0.3, 0.42).translate(0.2, 0.145, 0), c('#d9a63f')).add(box(0.1, 0.12, 0.05).translate(0, 0.2, 0.21), c('#ffe7a0')).build())
-export const hook = one(() => new Solid().add(new THREE.TorusGeometry(0.16, 0.026, 5, 10, Math.PI * 1.15).rotateZ(Math.PI * 0.95), c('#ff4a2a')).add(tube(0.001, 0.055, 0.12, 4).rotateZ(0.5).translate(-0.14, 0.09, 0), c('#ff4a2a')).add(tube(0.024, 0.024, 0.5, 5).translate(0.16, 0.25, 0), c('#ff4a2a')).add(tube(0.006, 0.006, 9, 3).translate(0.16, 5, 0), c('#ffd9cc')).build())
-export const submarine = one(() => { const s = new Solid().loft([[0.62, 0.03, 0.03], [0.55, 0.14, 0.14], [0.38, 0.21, 0.21], [0, 0.23, 0.23], [-0.36, 0.17, 0.17], [-0.6, 0.05, 0.05]], (r, a) => c(r === 2 ? '#f4b63c' : a > 0.5 ? '#d98f22' : '#ffc94d'), undefined, 12); s.add(tube(0.09, 0.12, 0.2, 8).translate(0, 0.28, 0.05), c('#ffd772')).add(tube(0.014, 0.014, 0.2, 5).translate(0, 0.46, 0.05), c('#cf8b2a')).add(box(0.03, 0.03, 0.1).translate(0, 0.55, 0.08), c('#cf8b2a')); for (const x of [-1, 1]) for (const z of [0.26, 0.04, -0.18]) s.add(tube(0.055, 0.055, 0.03, 9).rotateZ(Math.PI / 2).translate(x * 0.22, 0.03, z), c('#dff9ff')); for (let i = 0; i < 4; i++) s.add(box(0.05, 0.24, 0.015).translate(0, 0.12, 0).rotateZ((i / 4) * Math.PI * 2).translate(0, 0, -0.66), c('#8f6a2a')); return s.fan([[0, 0.05, -0.4], [0, 0.26, -0.62], [0, 0.05, -0.58]], c('#d98f22')).build() })
-export const crate = one(() => new Solid().add(box(0.3, 0.26, 0.3), c('#c7955a')).add(box(0.32, 0.05, 0.32), c('#8a5f34')).build())
-export const starfish = one(() => { const s = new Solid(); for (let i = 0; i < 5; i++) { const at = (a: number, r: number, z: number): P => [Math.sin(a) * r, Math.cos(a) * r, z], a = (i / 5) * Math.PI * 2; s.fan([[0, 0, 0.24], at(a - 0.63, 0.38, 0), at(a, 1, 0)], c('#ff9d5c')).fan([[0, 0, 0.24], at(a, 1, 0), at(a + 0.63, 0.38, 0)], c('#ff7d4a')) } return s.build() })
-export const buoy = one(() => new Solid().add(rock(0.075, 1), c('#ff5238')).add(tube(0.077, 0.077, 0.03, 8), c('#ffffff')).build())
+export const hook = one(() => new Solid().add(new THREE.TorusGeometry(0.16, 0.026, 5, 10, Math.PI * 1.15).rotateZ(Math.PI * 0.95), c('#ff4a2a')).add(tube(0.001, 0.045, 0.13, 4).rotateZ(-0.45).translate(-0.13, 0.075, 0), c('#ff4a2a')).add(tube(0.024, 0.024, 0.5, 5).translate(0.16, 0.25, 0), c('#ff4a2a')).add(tube(0.006, 0.006, 9.02, 3).translate(0.16, 5, 0), c('#ffd9cc')).build())
+export const submarine = one(() => { const s = new Solid().loft([[0.62, 0.03, 0.03], [0.55, 0.14, 0.14], [0.38, 0.21, 0.21], [0, 0.23, 0.23], [-0.36, 0.17, 0.17], [-0.6, 0.05, 0.05]], (r, a) => c(r === 2 ? '#f4b63c' : a > 0.5 ? '#d98f22' : '#ffc94d'), undefined, 12); s.add(tube(0.09, 0.12, 0.2, 8).translate(0, 0.28, 0.05), c('#ffd772')).add(tube(0.014, 0.014, 0.2, 5).translate(0, 0.46, 0.05), c('#cf8b2a')).add(box(0.03, 0.03, 0.1).translate(0, 0.55, 0.08), c('#cf8b2a'))
+  for (const x of [-1, 1]) for (const [z, width] of [[0.26, 0.208], [0.04, 0.216], [-0.18, 0.19]]) {
+    s.add(tube(0.068, 0.068, 0.055, 9).rotateZ(Math.PI / 2).translate(x * width, 0.03, z), c('#754725'))
+    s.add(tube(0.05, 0.05, 0.036, 9).rotateZ(Math.PI / 2).translate(x * (width + 0.014), 0.03, z), c('#dff9ff'))
+  }
+  s.add(tube(0.033, 0.046, 0.14, 8).rotateX(Math.PI / 2).translate(0, 0, -0.63), c('#6b4928'))
+  for (let i = 0; i < 4; i++) s.add(box(0.05, 0.21, 0.015).rotateY(0.44).translate(0, 0.11, 0).rotateZ(i * Math.PI / 2).translate(0, 0, -0.66), c('#8f6a2a'))
+  s.pair([[0, 0, -0.36], [0.23, 0, -0.58], [0, 0, -0.55]], c('#efa736'))
+  return s.fan([[0, 0.05, -0.4], [0, 0.26, -0.62], [0, 0.05, -0.58]], c('#d98f22')).build() })
+export const crate = one(() => {
+  const s = new Solid().add(box(0.3, 0.26, 0.3), c('#c7955a'))
+  for (const sign of [-1, 1]) {
+    s.add(box(0.32, 0.035, 0.32).translate(0, sign * 0.115, 0), c('#8a5f34'))
+    s.add(box(0.035, 0.33, 0.02).rotateZ(0.92).translate(0, 0, sign * 0.15), c('#935d32'))
+  }
+  return s.build()
+})
+export const starfish = one(() => { const s = new Solid(); for (let i = 0; i < 5; i++) { const at = (a: number, r: number, z: number): P => [Math.sin(a) * r, Math.cos(a) * r, z], a = (i / 5) * Math.PI * 2; s.fan([[0, 0, 0.24], at(a - Math.PI / 5, 0.38, 0), at(a, 1, 0)], c('#ff9d5c')).fan([[0, 0, 0.24], at(a, 1, 0), at(a + Math.PI / 5, 0.38, 0)], c('#ff7d4a')) } return s.build() })
+export const buoy = one(() => new Solid().add(rock(0.075, 1), c('#ff5238')).add(tube(0.079, 0.079, 0.03, 12), c('#ffffff')).build())
 
 /** A giant of a hall that no longer stands, who holds up a ring. */
 function titan(s: Solid, x: number, y: number, z: number, k: number, hex: string) {
   const put = (g: THREE.BufferGeometry) => s.add(g.scale(k, k, k).translate(x, y, z), c(hex))
-  put(box(3.4, 5, 2.4).translate(0, 2.5, 0)); put(tube(1.5, 1, 3.4, 6).scale(1, 1, 0.7).translate(0, 6.6, 0)); put(tube(0.5, 0.42, 1.5, 6).translate(0, 9.3, 0)); put(box(0.9, 0.35, 1).translate(0, 10, 0))
+  put(box(3.4, 5, 2.4).translate(0, 2.5, 0)); put(tube(1.5, 1, 3.4, 6).scale(1, 1, 0.7).translate(0, 6.6, 0)); put(tube(0.5, 0.42, 1.9, 6).translate(0, 9.15, 0)); put(box(0.9, 0.35, 1).translate(0, 10, 0))
   for (const q of [-1, 1]) { put(tube(0.34, 0.5, 3, 5).translate(0, 1.5, 0).rotateZ(-q * 0.75).translate(q * 1.15, 7.9, 0)); put(tube(0.24, 0.34, 3, 5).translate(0, 1.5, 0).rotateZ(q * 0.42).translate(q * 3.1, 10, 0)) }
+  for (const side of [-1, 1]) put(rock(0.38).translate(side * 1.86, 12.8, 0))
   put(new THREE.TorusGeometry(1.9, 0.22, 5, 14).translate(0, 14, 0))
 }
 /**
@@ -196,9 +214,24 @@ function vault(s: Solid, den: Solid | undefined, wreck: Bay['wreck'], { long, in
     }
     s.fan(pts, c(`#${tint.getHexString()}`))
   }
-  for (let i = 0; i < S; i++) for (let j = 0; j < A; j++) { const u0 = (i / S) * 2 - 1, u1 = ((i + 1) / S) * 2 - 1, v0 = j / A, v1 = (j + 1) / A; for (const [skin, within] of [[shell, 0], [tunnel, 1]] as const) { const [p, q, t, w] = [skin(u0, v0), skin(u1, v0), skin(u1, v1), skin(u0, v1)]; if (p[1] === q[1] && q[1] === t[1]) continue; stone([p, q, t], within, u0); stone([p, t, w], within, u0) } }
-  // Under the walls too: towards the closed end the gap between their feet rises out of the sand.
-  if (den) for (let i = 0; i < S; i++) { const u0 = (i / S) * 2 - 1, u1 = ((i + 1) / S) * 2 - 1, [p, q, t, w] = [tunnel(u0, 1), tunnel(u1, 1), tunnel(u1, 0), tunnel(u0, 0)]; stone([p, q, t], 1, u0); stone([p, t, w], 1, u0) }
+  // At the closed tip both edges meet at a single point. Only the first triangle has area.
+  for (let i = 0; i < S; i++) {
+    const u0 = (i / S) * 2 - 1, u1 = ((i + 1) / S) * 2 - 1
+    for (let j = 0; j < A; j++) {
+      const v0 = j / A, v1 = (j + 1) / A
+      for (const [skin, within] of [[shell, 0], [tunnel, 1]] as const) {
+        const p = skin(u0, v0), q = skin(u1, v0), t = skin(u1, v1), w = skin(u0, v1)
+        if (p[1] !== q[1] || q[1] !== t[1]) stone([p, q, t], within, u0)
+        if ((!blind || i > 0) && (p[1] !== t[1] || t[1] !== w[1])) stone([p, t, w], within, u0)
+      }
+    }
+    // Under the walls too: towards the closed end the gap between their feet rises out of the sand.
+    if (den) {
+      const p = tunnel(u0, 1), t = tunnel(u1, 0)
+      stone([p, tunnel(u1, 1), t], 1, u0)
+      if (i > 0) stone([p, t, tunnel(u0, 0)], 1, u0)
+    }
+  }
   for (const u of blind ? [1] : [-1, 1]) {
     const f = frame(u), lip = (v: number): P => { const a = tunnel(u, v), b = shell(u, v), k = 0.9 + rough(b, 0.7, 0.6); return [(a[0] * 0.45 + b[0] * 0.55) + f.fx * u * k, a[1] * 0.45 + b[1] * 0.55, (a[2] * 0.45 + b[2] * 0.55) + f.fz * u * k] }
     for (let j = 0; j < A; j++) { const v0 = j / A, v1 = (j + 1) / A, [a, b, d, e, g, h] = [tunnel(u, v0), tunnel(u, v1), lip(v0), lip(v1), shell(u, v0), shell(u, v1)]; stone([a, b, e], 0, u); stone([a, e, d], 0, u); stone([d, e, h], 0, u); stone([d, h, g], 0, u) }
@@ -246,7 +279,15 @@ export function buildRocks({ wreck, half }: Bay) {
 export const bathysphere = one(() => { const s = new Solid(), brass = '#b5853f'
   // Leave the forward cap open under the brass rim.
   const opening = Math.asin(0.66 / 1.25)
-  s.add(new THREE.SphereGeometry(1.25, 16, 10, 0, Math.PI * 2, opening, Math.PI - opening).rotateX(Math.PI / 2).translate(0, 1.55, 0), c('#8f6630')).add(new THREE.TorusGeometry(1.26, 0.1, 5, 18, Math.PI * 2 - 1.2).rotateZ(Math.PI / 2 + 0.6).rotateX(Math.PI / 2).translate(0, 1.55, 0), c(brass)).add(new THREE.TorusGeometry(0.66, 0.12, 6, 16).translate(0, 1.55, 1.08), c('#d0a052')).add(tube(0.32, 0.5, 0.4, 8).translate(0, 2.9, 0), c(brass)).add(new THREE.TorusGeometry(0.2, 0.05, 5, 10).translate(0, 3.25, 0), c('#59615f'))
+  s.add(new THREE.SphereGeometry(1.25, 12, 7, 0, Math.PI * 2, opening, Math.PI - opening).rotateX(Math.PI / 2).translate(0, 1.55, 0), c('#8f6630')).add(new THREE.TorusGeometry(1.26, 0.1, 4, 12, Math.PI * 2 - 1.2).rotateZ(Math.PI / 2 + 0.6).rotateX(Math.PI / 2).translate(0, 1.55, 0), c(brass)).add(new THREE.TorusGeometry(0.66, 0.12, 5, 12).translate(0, 1.55, 1.08), c('#d0a052')).add(tube(0.32, 0.5, 0.4, 8).translate(0, 2.9, 0), c(brass)).add(new THREE.TorusGeometry(0.2, 0.05, 4, 8).translate(0, 3.25, 0), c('#59615f'))
+  for (let i = 0; i < 12; i++) {
+    const a = i * Math.PI / 6
+    s.add(tube(0.036, 0.044, 0.045, 4).rotateX(Math.PI / 2).translate(Math.cos(a) * 0.66, 1.55 + Math.sin(a) * 0.66, 1.18), c('#82592f'))
+  }
   for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; s.add(tube(0.08, 0.11, 0.9, 6).translate(Math.cos(a) * 0.85, 0.35, Math.sin(a) * 0.85), c('#59615f')).add(tube(0.24, 0.26, 0.1, 7).translate(Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85), c('#59615f')) }
   return s.build() })
-export const radio = one(() => { const s = new Solid().add(box(1, 1.1, 0.5).translate(0, 0.55, 0), c('#6b3f24')).add(tube(0.5, 0.5, 0.5, 12).rotateX(Math.PI / 2).translate(0, 1.1, 0), c('#7c4b2b')).add(box(0.8, 0.07, 0.54).translate(0, 0.45, 0), c('#c79a5a')); for (let i = -2; i < 3; i++) s.add(box(0.05, 0.6, 0.54).translate(i * 0.15, 0.98, 0), c('#c79a5a')); for (const x of [-0.24, 0.24]) s.add(tube(0.08, 0.08, 0.12, 8).rotateX(Math.PI / 2).translate(x, 0.22, 0.27), c('#e8cf96')); return s.build() })
+export const radio = one(() => { const s = new Solid().add(box(1, 1.1, 0.5).translate(0, 0.55, 0), c('#6b3f24')).add(tube(0.5, 0.5, 0.49, 12).rotateX(Math.PI / 2).translate(0, 1.1, 0), c('#7c4b2b')).add(box(0.8, 0.07, 0.54).translate(0, 0.45, 0), c('#c79a5a'))
+  s.add(box(0.68, 0.58, 0.018).translate(0, 0.96, 0.25), c('#402923'))
+    .add(box(0.29, 0.105, 0.02).translate(0, 0.22, 0.25), c('#ffc66c'))
+    .add(box(0.017, 0.09, 0.018).translate(0.045, 0.22, 0.265), c('#9e3929'))
+  for (let i = -2; i < 3; i++) s.add(box(0.05, 0.6, 0.54).translate(i * 0.15, 0.98, 0), c('#c79a5a')); for (const x of [-0.24, 0.24]) s.add(tube(0.08, 0.08, 0.12, 8).rotateX(Math.PI / 2).translate(x, 0.22, 0.27), c('#e8cf96')); return s.build() })

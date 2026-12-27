@@ -61,6 +61,7 @@ identity provider before you open it to a network: [docs/access.md](docs/access.
 | [Installing](docs/deployment.md) | Docker, Kubernetes, reverse proxies, updating |
 | [Configuration](docs/configuration.md) | systems, machines and links written by hand, settings |
 | [Sources](docs/sources.md) | each integration, and the least rights it needs |
+| [Models of your own](docs/models.md) | other 3D models in place of ours |
 | [Access](docs/access.md) | password, OpenID Connect, kiosks |
 | [Questions to a model](docs/assistant.md) | which models, and what they are sent |
 | [Security holes](docs/scan.md) | the nightly scan |

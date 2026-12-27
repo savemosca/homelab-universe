@@ -25,14 +25,19 @@ export const joint = one(() => new Solid().loft([[0.72, 0.72, 0.76], [0.3, 1, 1.
 export const skull = one(() => {
   const s = new Solid().loft([[2.5, 0.24, 0.12, 0.2], [2, 0.5, 0.26, 0.26], [1, 0.72, 0.42, 0.38], [0.2, 1, 0.66, 0.4], [-0.6, 0.98, 0.8, 0.2], [-1.1, 0.72, 0.7, 0]], skin, undefined, 9)
   for (const x of [-1, 1]) {
+    s.add(new THREE.IcosahedronGeometry(1, 1).scale(0.23, 0.27, 0.34).translate(x * 0.7, 0.69, 0.62), ['#10242e', 0])
+    s.add(new THREE.IcosahedronGeometry(0.09).scale(0.8, 0.6, 1.3).translate(x * 0.22, 0.38, 2.12), [dark, 0])
     // A ridge over the eye makes it look angry, and spines behind the head make it large.
-    s.fan([[x * 0.55, 0.92, 1.05], [x * 1.12, 0.98, 0.2], [x * 0.7, 1.3, -0.3]], [dark, 0])
-    for (let i = 0; i < 4; i++) s.fan([[x * 0.8, 0.6 - i * 0.35, -0.3], [x * (1.9 - i * 0.12), 1.35 - i * 0.7, -1.5], [x * 0.75, 0.25 - i * 0.35, -0.7]], [i % 2 ? '#3f8f86' : '#5fb3a1', 0])
-    for (let i = 0; i < 6; i++) tooth(s, x * (0.26 + i * 0.09), 0.1, 2.3 - i * 0.32, -0.42 + (i % 2) * 0.14)
+    s.fan([[x * 0.43, 0.74, 0.98], [x * 1.12, 0.98, 0.2], [x * 0.53, 1.12, -0.3]], [dark, 0])
+    for (let i = 0; i < 4; i++) s.fan([[x * 0.55, 0.58 - i * 0.3, -0.3], [x * (1.9 - i * 0.12), 1.35 - i * 0.7, -1.5], [x * 0.42, 0.25 - i * 0.25, -0.7]], [i % 2 ? '#3f8f86' : '#5fb3a1', 0])
+    for (let i = 0; i < 6; i++) tooth(s, x * (0.19 + i * 0.072), 0.17, 2.3 - i * 0.32, -0.42 + (i % 2) * 0.14)
   }
   // The stalk of its lamp.
-  let at: P = [0, 0.95, 0.7]; for (const to of [[0, 1.7, 1], [0, 2.2, 1.7], [0, 2.2, 2.5], [0, 1.9, 3]] as P[]) { s.fan([[-0.05, at[1], at[2]], [0.05, at[1], at[2]], [0.05, to[1], to[2]], [-0.05, to[1], to[2]]], [back, 0]).fan([[0, at[1] - 0.05, at[2]], [0, at[1] + 0.05, at[2]], [0, to[1] + 0.05, to[2]], [0, to[1] - 0.05, to[2]]], [back, 0]); at = to }
+  const stalk: P[] = [[0, 0.73, 0.7], [0, 1.7, 1], [0, 2.2, 1.7], [0, 2.2, 2.5], [0, 1.8, 3.05]]
+  for (let i = 1; i < stalk.length; i++) {
+    s.link(stalk[i-1], stalk[i], 0.09 - i * 0.01, 0.08 - i * 0.01, back)
+  }
   return s.build()
 })
 /** It turns about its own back end. */
-export const jaw = one(() => { const s = new Solid().loft([[2.55, 0.2, 0.08, 0.04], [1.6, 0.5, 0.16], [0.6, 0.72, 0.22], [0, 0.7, 0.3]], (_, a) => [a > 0.5 ? pale : '#6b2f3a', 0], undefined, 8); for (const x of [-1, 1]) for (let i = 0; i < 5; i++) tooth(s, x * (0.2 + i * 0.09), 0.08, 2.4 - i * 0.36, 0.4 - (i % 2) * 0.14); return s.build() })
+export const jaw = one(() => { const s = new Solid().loft([[2.55, 0.2, 0.08, 0.04], [1.6, 0.5, 0.16], [0.6, 0.72, 0.22], [0, 0.7, 0.3]], (_, a) => [a > 0.5 ? pale : '#6b2f3a', 0], undefined, 8); for (const x of [-1, 1]) for (let i = 0; i < 5; i++) tooth(s, x * (0.14 + i * 0.09), 0.035, 2.4 - i * 0.36, 0.4 - (i % 2) * 0.14); return s.build() })

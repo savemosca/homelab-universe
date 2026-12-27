@@ -12,3 +12,4 @@ secrets
 **/*.test.ts
 .github
 examples
+config/models

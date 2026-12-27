@@ -8,3 +8,4 @@ config/universe.local.yaml
 *.tsbuildinfo
 config/universe.yaml
 secrets/
+config/models/

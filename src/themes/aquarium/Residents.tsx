@@ -51,21 +51,37 @@ export function Moray({ long }: { long: number }) {
 
 /** The UPS: as much of it shines as there is charge. It lies on the sand, and is up and sparks while it carries everything. */
 function Eel({ bay }: { bay: Bay }) {
+  const end = useMemo(() => new THREE.Vector3(), []), eyes = useRef<THREE.Group>(null)
   const power = useStore((s) => s.universe?.power), mesh = useRef<THREE.InstancedMesh>(null), glow = useRef<THREE.SpriteMaterial>(null), lift = useRef(0), N = 30, { x: x0, z: z0 } = standing(bay).eel, charge = power?.charge ?? 1
   useFrame(({ clock }, dt) => {
     if (!mesh.current || !power) return
     const t = reducedMotion() ? 0 : clock.elapsedTime; lift.current += (Number(power.battery) - lift.current) * Math.min(1, dt)
     for (let i = 0; i < N; i++) {
-      const q = i / (N - 1), on = 1 - q <= charge + 0.001, x = x0 + q * 9, z = z0 + Math.sin(q * 9 + t * (0.4 + lift.current * 2)) * 0.45, r = 0.27 * (1 - (1 - q) * 0.72)
-      dummy.position.set(x, bottom(x, z, bay.wreck) + 0.3 + lift.current * (1.5 + Math.sin(q * 6 + t * 1.6) * 0.5), z); dummy.scale.set(r * 1.25, r, r); dummy.updateMatrix(); mesh.current.setMatrixAt(i, dummy.matrix)
+      const q = i / (N - 1), on = i >= N - Math.round(charge * N), x = x0 + q * 9, z = z0 + Math.sin(q * 9 + t * (0.4 + lift.current * 2)) * 0.45, r = 0.27 * (1 - (1 - q) * 0.72)
+      const y = bottom(x, z, bay.wreck) + r + lift.current * (1.5 + Math.sin(q * 6 + t * 1.6) * 0.5)
+      if (!i) end.set(x - r, y, z)
+      dummy.position.copy(end)
+      end.set(x, y, z)
+      dummy.lookAt(end)
+      const length = dummy.position.distanceTo(end)
+      dummy.position.lerp(end, 0.5)
+      dummy.scale.set(r, r, length * 0.5 + r * 0.66)
+      dummy.updateMatrix()
+      mesh.current.setMatrixAt(i, dummy.matrix)
+      if (i === N - 1 && eyes.current) {
+        eyes.current.position.copy(dummy.position)
+        eyes.current.quaternion.copy(dummy.quaternion)
+      }
       const spark = lift.current * (Math.sin(t * 9 - i * 0.9) > 0.55 ? 1 : 0.15)
       mesh.current.setColorAt(i, tint.set(on ? (power.low ? '#ff6a4a' : '#35c9f2') : '#24424c').multiplyScalar(on ? 0.75 + spark * 1.3 : 1))
     }
-    dummy.scale.setScalar(1); mesh.current.instanceMatrix.needsUpdate = true; if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
+    dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1); mesh.current.instanceMatrix.needsUpdate = true; if (mesh.current.instanceColor) mesh.current.instanceColor.needsUpdate = true
     if (glow.current) glow.current.opacity = lift.current * (0.35 + 0.2 * Math.sin(t * 9))
   })
   if (!power) return null
-  return <group onClick={(e) => say(`${power.battery ? 'On battery' : 'The battery'}${power.charge === undefined ? '' : `: ${percent(power.charge)}`}${power.minutes ? `, enough for ${Math.round(power.minutes)} minutes` : ''}`)(e)} {...hand}><instancedMesh ref={mesh} args={[ball, undefined, N]} frustumCulled={false}><meshBasicMaterial toneMapped={false} /></instancedMesh><sprite position={[x0 + 5, bay.wreck!.y + 2, z0 + 0.5]} scale={[13, 5, 1]} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#49d8ff" opacity={0} {...additive} /></sprite></group>
+  return <group onClick={(e) => say(`${power.battery ? 'On battery' : 'The battery'}${power.charge === undefined ? '' : `: ${percent(power.charge)}`}${power.minutes ? `, enough for ${Math.round(power.minutes)} minutes` : ''}`)(e)} {...hand}><instancedMesh ref={mesh} args={[ball, undefined, N]} frustumCulled={false}><meshBasicMaterial toneMapped={false} /></instancedMesh>
+    <group ref={eyes}>{[-1, 1].map(side => <mesh key={side} geometry={ball} scale={0.06} position={[side * 0.19, 0.12, 0.15]}><meshBasicMaterial color="#092036" /></mesh>)}</group>
+    <sprite position={[x0 + 5, bay.wreck!.y + 2, z0 + 0.5]} scale={[13, 5, 1]} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#49d8ff" opacity={0} {...additive} /></sprite></group>
 }
 
 /** What lives on the sand before the wreck, all year round: disks, addresses that are kept out, and sources. */
@@ -88,7 +104,7 @@ function Squid({ bay }: { bay: Bay }) {
   const all = useRef<THREE.Group>(null), { material, uniforms } = useMemo(skin, [])
   useDispose(material)
   useFrame(({ clock }) => { const p = since('squid'), g = all.current; if (!g) return; g.visible = p !== undefined; room('squid', g, 3, g.visible); if (p === undefined) return; const X = bay.half.x + 14, spurt = p + Math.sin(p * 44) * 0.008; g.position.set((spurt * 2 - 1) * X, bay.high * 0.78 + Math.sin(p * 9) * bay.high * 0.07, -15); g.rotation.set(-Math.cos(p * 9) * 0.35, Math.PI / 2, 0, 'YXZ'); uniforms.uPhase.value = clock.elapsedTime * 7; material.color.set('#ff8f7a'); material.emissive.setScalar(0.35) })
-  return <group ref={all} visible={false}><mesh geometry={squid()} material={material} scale={7} onClick={say(texts.squid)} />{[-1, 1].map((s) => <sprite key={s} position={[s * 1.1, 0, -0.7]} scale={7} raycast={nothing}><spriteMaterial map={glowTexture()} color="#fff0a8" opacity={0.7} {...additive} /></sprite>)}</group>
+  return <group ref={all} visible={false}><mesh geometry={squid()} material={material} scale={7} onClick={say(texts.squid)} />{[-1, 1].map((s) => <sprite key={s} position={[s * 0.63, 0.14, -0.7]} scale={3.5} raycast={nothing}><spriteMaterial map={glowTexture()} color="#fff0a8" opacity={0.7} {...additive} /></sprite>)}</group>
 }
 
 /** A copy is brought to safety, right before the reader's eyes. */
@@ -115,6 +131,7 @@ function Dolphins({ bay }: { bay: Bay }) {
 /** A machine has stopped, and it comes out of the grotto: first its lamp in the dark, then all of it. It looks at whoever watches, roars, and goes back. */
 export const serpentOut = () => since('serpent') !== undefined
 function Serpent({ bay }: { bay: Bay }) {
+  const spot = useMemo(() => new THREE.Object3D(), [])
   const all = useRef<THREE.Group>(null), head = useRef<THREE.Group>(null), mouth = useRef<THREE.Mesh>(null), body = useRef<THREE.InstancedMesh>(null), spots = useRef<THREE.InstancedMesh>(null), glow = useRef<THREE.SpriteMaterial>(null)
   const { x, z, way } = grotto(bay.half.x), y = bottom(x, 0, bay.wreck) + CAVE.up, here = useMemo(() => new THREE.Vector3(), []), eye = useMemo(() => new THREE.Vector3(), []), at = useMemo(() => Array.from({ length: 6 }, () => ({ at: new THREE.Vector3(), r: 3 })), [])
   useEffect(() => () => at.forEach((_, i) => bodies.delete(`serpent/${i}`)), [at])
@@ -123,22 +140,46 @@ function Serpent({ bay }: { bay: Bay }) {
     g.visible = p !== undefined; if (p === undefined) { at.forEach((_, i) => bodies.delete(`serpent/${i}`)); return }
     const t = clock.elapsedTime, far = reach(p), loud = roar(p)
     for (let i = 0; i < JOINTS; i++) {
-      const q = far - 1.4 - i * SPACE, r = q < 0 ? 0.0001 : girth(i), next = coil(q + 0.4, t); here.set(...coil(q, t))
-      dummy.position.copy(here); dummy.up.set(0, 1, 0); dummy.lookAt(...next); dummy.scale.set(r, r, 0.95); dummy.updateMatrix(); body.current.setMatrixAt(i, dummy.matrix)
+      const q = far - 1.4 - i * SPACE, r = q < 0 ? 0 : girth(i)
+      // Fit each scale between successive points, including the steepest turn outside the cave.
+      here.set(...coil(q, t))
+      eye.set(...coil(q + SPACE, t))
+      dummy.position.copy(eye)
+      const length = dummy.position.distanceTo(here)
+      dummy.position.lerp(here, 0.5)
+      dummy.lookAt(eye)
+      dummy.scale.set(r, r, r ? Math.max(0.73, length * 1.1) : 0)
+      dummy.updateMatrix()
+      body.current.setMatrixAt(i, dummy.matrix)
       // Black as the grotto itself until it is out of it.
       const out = smooth(here.z, 7, 14); body.current.setColorAt(i, tint.setScalar(0.04 + 0.96 * out))
-      for (const s of [0, 1]) { dummy.position.set((s ? 1 : -1) * 0.98, 0.12, 0).applyMatrix4(dummy.matrix); dummy.scale.setScalar(r * (0.1 + 0.05 * Math.sin(t * 3 - i * 0.6))); const m = dummy.matrix.clone(); dummy.updateMatrix(); spots.current.setMatrixAt(i * 2 + s, dummy.matrix); dummy.matrix.copy(m) }
+      spot.scale.setScalar(r * (0.1 + 0.05 * Math.sin(t * 3 - i * 0.6)))
+      for (let side = 0; side < 2; side++) {
+        spot.position.set(side ? 0.96 : -0.96, 0.12, 0).applyMatrix4(dummy.matrix)
+        spot.updateMatrix()
+        spots.current.setMatrixAt(i * 2 + side, spot.matrix)
+      }
       if (i % 7 === 0 && i / 7 < at.length) { const b = at[i / 7]; if (q > 11) { g.localToWorld(b.at.copy(here)); bodies.set(`serpent/${i / 7}`, b) } else bodies.delete(`serpent/${i / 7}`) }
     }
     body.current.instanceMatrix.needsUpdate = spots.current.instanceMatrix.needsUpdate = true; if (body.current.instanceColor) body.current.instanceColor.needsUpdate = true
-    here.set(...coil(far, t)); head.current.position.copy(here); g.worldToLocal(eye.copy(camera.position)).sub(here).normalize(); dummy.position.copy(here).set(...coil(far + 0.5, t)); dummy.position.sub(here).normalize().lerp(eye, 0.75 * smooth(p, 0.4, 0.52) * (1 - smooth(p, 0.7, 0.8))).add(here); eye.copy(dummy.position); dummy.position.copy(here); dummy.lookAt(eye); head.current.quaternion.copy(dummy.quaternion)
+    // Pivot at the neck. The head can follow the viewer without turning back through the body.
+    here.set(...coil(far - 1.4, t))
+    eye.set(...coil(far + 0.6, t))
+    dummy.position.copy(here)
+    dummy.lookAt(eye)
+    head.current.quaternion.copy(dummy.quaternion)
+    dummy.lookAt(g.worldToLocal(eye.copy(camera.position)))
+    const attention = smooth(p, 0.4, 0.52) * (1 - smooth(p, 0.7, 0.8))
+    head.current.quaternion.rotateTowards(dummy.quaternion, attention * 0.68)
+    head.current.position.copy(here)
+    head.current.translateZ(1.55)
     head.current.rotateZ(Math.sin(t * 9) * 0.05 * loud); mouth.current.rotation.x = 0.14 + Math.sin(t * 1.4) * 0.05 + loud * 0.62; if (glow.current) glow.current.opacity = smooth(p, 0, 0.06) * (0.75 + 0.2 * Math.sin(t * 5.3) * Math.sin(t * 2.1))
     dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1)
   })
   return <group ref={all} visible={false} position={[x, y, z]} rotation={[0, Math.atan2(way.x, way.z), 0]} onClick={say(texts.serpent)}>
     <instancedMesh ref={body} args={[joint(), rocky, JOINTS]} frustumCulled={false} /><instancedMesh ref={spots} args={[ball, undefined, JOINTS * 2]} frustumCulled={false} raycast={nothing}><meshBasicMaterial color="#5ff0d8" toneMapped={false} /></instancedMesh>
     <group ref={head} scale={1.55}><mesh geometry={skull()} material={rocky} frustumCulled={false} /><mesh ref={mouth} geometry={jaw()} material={rocky} position={[0, -0.12, -0.2]} frustumCulled={false} />
-      {[-1, 1].map((s) => <mesh key={s} geometry={ball} position={[s * 0.8, 0.72, 0.62]} scale={[0.16, 0.2, 0.26]} raycast={nothing}><meshBasicMaterial color="#ffb52e" fog={false} toneMapped={false} /></mesh>)}
+      {[-1, 1].map((s) => <mesh key={s} geometry={ball} position={[s * 0.82, 0.72, 0.745]} scale={[0.17, 0.2, 0.255]} raycast={nothing}><meshBasicMaterial color="#ffb52e" fog={false} toneMapped={false} /></mesh>)}
       <mesh geometry={ball} position={[0, 1.8, 3.05]} scale={0.2} raycast={nothing}><meshBasicMaterial color="#d6fff4" fog={false} toneMapped={false} /></mesh><sprite position={[0, 1.8, 3.05]} scale={5} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#7dffe2" fog={false} {...additive} /></sprite></group>
   </group>
 }

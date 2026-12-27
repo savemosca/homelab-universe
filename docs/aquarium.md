@@ -46,6 +46,12 @@ Everything that lives or happens in the tank follows a reading of the cluster. T
 | Days without a break in the readings | Starfish on the wreck |
 | Apps that run | Lit rows of windows in the city |
 
+## Lanternfish
+
+With *Day and night* enabled, five schools of twelve lanternfish appear when it gets dark. Their turquoise
+stripes and rows of lights brighten after sunset and fade at sunrise, in the city of your time zone.
+In *Past* they follow the time of the reading. They are scenery and never signal an alert.
+
 ## Places, and how one sees them
 
 All that the host carries roams through the whole tank, each shoal on a round of its own: through one street

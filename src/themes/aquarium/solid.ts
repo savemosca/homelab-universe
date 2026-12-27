@@ -29,6 +29,14 @@ export class Solid {
     g.dispose(); flat.dispose()
     return this
   }
+  /** A tapered link whose end faces are centred on the two joints. */
+  link(from: P, to: P, base: number, tip: number, color: string) {
+    const start = new THREE.Vector3(...from), end = new THREE.Vector3(...to)
+    const axis = end.clone().sub(start), length = axis.length(), mid = start.lerp(end, 0.5)
+    const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize())
+    return this.add(new THREE.CylinderGeometry(tip, base, length, 5).applyQuaternion(turn)
+      .translate(mid.x, mid.y, mid.z), [color, 0])
+  }
   /** A finished solid, with its colours, moved into place. */
   take(g: THREE.BufferGeometry, m: THREE.Matrix4) {
     const at = (name: string) => g.getAttribute(name) as THREE.BufferAttribute, p = at('position'), v = new THREE.Vector3(), color = at('color').array, paint = at('paint').array
@@ -39,7 +47,13 @@ export class Solid {
   loft(rings: [z: number, wide: number, high: number, lift?: number][], coat: (ring: number, around: number) => Coat, sway: Sway = still, sides = 10) {
     const at = rings.map(([z, w, h, y = 0]) => Array.from({ length: sides }, (_, i): P => { const a = ((i + 0.5) / sides) * Math.PI * 2; return [Math.cos(a) * w, Math.sin(a) * h + y, z] }))
     for (let r = 0; r + 1 < at.length; r++) for (let i = 0; i < sides; i++) { const j = (i + 1) % sides, c = coat(r, i / sides); this.tri(at[r][i], at[r + 1][i], at[r + 1][j], c, sway).tri(at[r][i], at[r + 1][j], at[r][j], c, sway) }
-    for (const r of [0, at.length - 1]) { const [z, , , y = 0] = rings[r]; for (let i = 0; i < sides; i++) this.tri(at[r][i], at[r][(i + 1) % sides], [0, y, z], coat(Math.min(r, at.length - 2), i / sides), sway) }
+    for (const r of [0, at.length - 1]) {
+      const [z, , , y = 0] = rings[r]
+      for (let i = 0; i < sides; i++) {
+        const a = at[r][i], b = at[r][(i + 1) % sides]
+        this.tri(r === 0 ? a : b, r === 0 ? b : a, [0, y, z], coat(Math.min(r, at.length - 2), i / sides), sway)
+      }
+    }
     return this
   }
   eyes(x: number, y: number, z: number, size = 0.035, sway: Sway = still) {

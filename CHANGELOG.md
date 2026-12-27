@@ -2,6 +2,27 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- **Models of your own.** Put a `.glb` in one folder on the server, and everybody who looks sees it in place of ours: for now six in the aquarium, such as the diver and who looks out of the bathysphere. See [docs/models.md](docs/models.md).
+- In the aquarium, lanternfish light up at night, and fade at dawn.
+
+### Changed
+
+- The diver of the aquarium is a new machine: Limpet, with a ribbed shell, a claw and a screw for the sand.
+- The animals, the two bronzes, the sea serpent and the things on the bottom of the aquarium are modelled anew, still in few flat faces.
+
+### Fixed
+
+- On tablets and older machines, light detail that settles for 30 pictures a second now keeps to them: not 15 where the browser itself gives only 30, as when an iPad saves power, and not more while the camera moves, as it always does in the aquarium.
+- *Automatic* detail no longer takes a browser that saves power for a slow machine. Where the browser itself gives only 30 pictures a second, full detail, ray tracing and sharpness stay.
+
+### Fixed
+
+- In the legend and other wide windows the title and the bar below it have the colour of the window, also beside the scroll bar, and nothing shows through from behind.
+
 ## 0.34.0
 
 ### New

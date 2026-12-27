@@ -17,6 +17,7 @@ import { accessRoutes, forScreens, gate, type Gate } from './access.ts'
 import { chronicle } from './assistant/signs.ts'
 import { askSchema, assistant, pretend } from './assistant/index.ts'
 import { kindOf, MOST_AUDIO, pretendSpeech, speakSchema, speech, type Speech } from './assistant/speech.ts'
+import { modelFile, replaced } from './models.ts'
 import { openbao } from './openbao.ts'
 import { Trouble } from './trouble.ts'
 
@@ -170,6 +171,13 @@ export async function buildServer(config?: Config) {
     if (!image) return reply.code(404).send()
     return reply.header('Content-Security-Policy', "default-src 'none'; frame-ancestors 'self'; sandbox")
       .type(image.type).send(image.data)
+  })
+  app.get('/api/models', async (_, reply) => reply.header('Cache-Control', 'no-store').send(await replaced()))
+  app.get<{ Params: { name: string } }>('/api/models/:name', async (request, reply) => {
+    const data = await modelFile(request.params.name)
+    if (!data) return reply.code(404).send()
+    // The page asks with the version in the address. With a login, nothing stays behind in the browser.
+    return reply.header('Cache-Control', access ? 'no-store' : 'private, max-age=31536000, immutable').type('model/gltf-binary').send(data)
   })
   app.get('/api/events', (request, reply) => {
     if (clients.size >= MAX_WATCHERS) return void reply.code(503).header('Retry-After', '30').send()
