@@ -46,7 +46,11 @@ export function wet<T extends THREE.MeshStandardMaterial>(m: T, sway = false, cu
 export const stone = () => wet(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide }), false, true)
 /** Corals, which shine by themselves at night. */
 export const coral = () => wet(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide }), false, true, true)
+/** Bronze: still a little bright. */
+export const alloy = () => wet(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.42, metalness: 0.3 }))
 export const ground = () => wet(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.9, side: THREE.DoubleSide }))
+/** It hides something, so it never dissolves. */
+export const veil = () => wet(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, side: THREE.DoubleSide }), true)
 export const weed = () => wet(new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7, side: THREE.DoubleSide }), true, true)
 
 /** Each animal has a material of its own, for its stroke and its light; all share one program. */

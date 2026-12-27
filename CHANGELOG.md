@@ -8,14 +8,20 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - **Ray tracing and photos in every theme.** On the planets mountains, towers and moons throw shadows away from the star; in the aquarium light falls through the city, the wreck and the shoals; on the blueprint shadows are washed in with thin ink. There a photo develops the light by path tracing, and the world holds still meanwhile.
 - **Day and night in the aquarium.** The sun rises and sets when it really does in the city of your time zone. At sunset the water turns warm; at night the moon comes in through the windows of the house and a lamp on the table lights the animals, lanterns light the sand, corals shine and the windows of the city are brighter. Names, animals and signs stay as easy to read. The room that one sees on the way in has the same hour. *Appearance*, *Day and night* switches it off.
+- A sea serpent lives in the grotto of the aquarium, and comes out when a machine stops. `?sky=serpent` shows it now.
 
 ### Changed
 
 - With *Detail* on *Automatic*, ray tracing that is not smooth first casts fewer rays, then draws a less sharp picture, and is switched off only if neither helps. So it stays on more often on large screens and with the CRT screen.
+- In the overview of the aquarium dragging turns the head instead of swinging the view round the middle of the tank, the wheel swims to the pointer without coming to an end, and the view slides along what is solid. The camera leaves a place that you have found alone for a minute and a half.
+- The grotto is black behind a curtain of kelp. No light and no shoal is in it, and its rock no longer dissolves.
+- Shoals have different rounds and keep further apart, and so do the fish in them and the groups near the bottom.
+- The two bronzes are modelled anew and lie half in the sand, beside a column that has fallen.
 
 ### Fixed
 
 - In the legend the title and the text no longer show through the bar with the names of its parts, and a part that is chosen there comes to rest right below it, also when the bar takes two lines.
+- Two fingers apart on a trackpad moved the lens of the camera in the aquarium, and nothing moved it back.
 
 ## 0.32.1
 

@@ -13,14 +13,14 @@ import { cloudTexture, glowTexture } from '../planets/materials.ts'
 import { shapeOf, shark } from './animals.ts'
 import { bottom, type Bay, type Spot } from './bay.ts'
 import { diver, JOINTS, portholes } from './diver.ts'
-import { temple } from './bronzes.ts'
+import { bronzes, temple } from './bronzes.ts'
 import { choreAt } from './stroll.ts'
 import { girl } from './girl.ts'
 import { bathysphere, buildCity, buildRocks, buildFloor, buildWreck, crate, onHull, radio, ROW, starfish, submarine } from './props.ts'
 import { standing } from './solids.ts'
-import { Moray } from './Residents.tsx'
+import { Moray, serpentOut } from './Residents.tsx'
 import { glassMaterial, glowMaterial, sea, shaftMaterial, surfaceMaterial } from './water.ts'
-import { additive, air, bodies, bubble, cliff, ease, leafy, nothing, places, plane, reef, rocky, useDispose } from './shared.ts'
+import { additive, air, bodies, bubble, cliff, ease, hiding, leafy, metal, nothing, places, plane, reef, rocky, useDispose } from './shared.ts'
 
 const dummy = new THREE.Object3D(), a = new THREE.Vector3(), b = new THREE.Vector3(), smooth = THREE.MathUtils.smoothstep
 const say = (text: string) => (e: { stopPropagation(): void; delta: number }) => { if (e.delta < slack()) { e.stopPropagation(); useSky.getState().say(text) } }
@@ -217,34 +217,27 @@ function Guardian({ bay }: { bay: Bay }) {
   </group></>
 }
 
-/** What lives at the end of the grotto. Nobody knows: there is a glimmer that breathes, and there are eyes, which close when somebody comes near. */
+/** What lives in the grotto shows its eyes once in a while, looks, and is gone. */
 function Dweller({ x, y, z, way }: { x: number; y: number; z: number; way: THREE.Vector3 }) {
-  const eyes = useRef<(THREE.Group | null)[]>([]), glow = useRef<THREE.SpriteMaterial>(null), open = useRef([0, 0, 0, 0]), at = useMemo(() => [[-2.9, 1.5, -6.6, 0.3], [2.6, -1.3, -7.3, 0.22], [0.3, 2.9, -7, 0.17], [-0.4, 0.9, -5.6, 0.62]].map(([a, b, d, size]) => ({ p: new THREE.Vector3(x + way.z * a + way.x * d, y + b, z - way.x * a + way.z * d), size })), [x, y, z, way]), turn = Math.atan2(way.x, way.z)
+  const eyes = useRef<THREE.Group>(null), open = useRef(0)
   useFrame(({ clock }, dt) => {
-    const t = reducedMotion() ? 4 : clock.elapsedTime
-    if (glow.current) glow.current.opacity = 0.05 + 0.03 * Math.sin(t * 0.6)
-    at.forEach(({ p }, i) => {
-      let shy = false; for (const b of bodies.values()) if (b.at.distanceToSquared(p) < 30) { shy = true; break }
-      // The large ones open once in a while, look, and are gone.
-      const awake = i === 3 ? t % 41 > 34 && t % 41 < 39 && (t % 41) % 2.6 > 0.18 : !shy && Math.sin(t * 0.21 + i * 2.1) > -0.35 && (t + i * 1.7) % 5.3 > 0.16
-      open.current[i] += (Number(awake) - open.current[i]) * ease(awake ? 2 : 14, dt); eyes.current[i]?.scale.set(1, Math.max(0.001, open.current[i]), 1); if (eyes.current[i]) eyes.current[i]!.visible = open.current[i] > 0.08
-    })
+    const t = (reducedMotion() ? 36 : clock.elapsedTime) % 53, awake = !serpentOut() && t > 34 && t < 40 && (t - 34) % 2.6 > 0.18
+    open.current += (Number(awake) - open.current) * ease(awake ? 1.6 : 14, dt); if (eyes.current) { eyes.current.scale.y = Math.max(0.001, open.current); eyes.current.visible = open.current > 0.08 }
   })
-  return <><sprite position={[x - way.x * 6, y - 0.6, z - way.z * 6]} scale={[10, 8, 1]} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#2b4a8c" opacity={0.05} {...additive} /></sprite>
-    {at.map(({ p, size }, i) => <group key={i} ref={(g) => { eyes.current[i] = g }} position={p} rotation={[0, turn, 0]}>{[-1, 1].map((q) => <mesh key={q} position={[q * size * 1.5, 0, 0]} rotation={[0, 0, q * 0.35]} scale={[size, size * 0.6, size * 0.4]} geometry={bubble} raycast={nothing}><meshBasicMaterial color={i === 3 ? '#c8892e' : '#a9c46a'} fog={false} toneMapped={false} /></mesh>)}</group>)}</>
+  return <group ref={eyes} visible={false} position={[x - way.x * 3, y + 0.4, z - way.z * 3]} rotation={[0, Math.atan2(way.x, way.z), 0]}>{[-1, 1].map((q) => <mesh key={q} position={[q * 0.95, 0, 0]} rotation={[0, 0, q * 0.35]} scale={[0.6, 0.34, 0.24]} geometry={bubble} raycast={nothing}><meshBasicMaterial color="#c8892e" fog={false} toneMapped={false} /></mesh>)}</group>
 }
 
 /** Far off in the haze, a city that cannot be there. A window is lit for every app that runs. */
 export function City({ bay, city: { towers, lights, windows } }: { bay: Bay; city: ReturnType<typeof buildCity> }) {
   const on = useStore((s) => s.view.host?.status !== 'down'), mesh = useRef<THREE.InstancedMesh>(null), stone = useMemo(() => buildRocks(bay), [bay])
-  useDispose(towers); useDispose(lights); useDispose(stone.rocks); useDispose(stone.lights); useDispose(stone.den); useDispose(stone.shade)
+  useDispose(towers); useDispose(lights); useDispose(stone.rocks); useDispose(stone.hill); useDispose(stone.weeds); useDispose(stone.den); useDispose(stone.shade)
   const lit = useStore((s) => { const on = new Set<string>(); if (s.view.host?.status !== 'down') for (const b of s.view.boards) if (b.kind !== 'stranded' && b.machine?.status !== 'down') for (const t of b.tiles) if (t.body.kind === 'app' && t.body.status !== 'down' && t.body.status !== 'dormant') on.add(t.body.id); return Math.min(windows.length, on.size * ROW) })
   useEffect(() => { if (!mesh.current) return; for (let i = 0; i < windows.length; i++) { dummy.position.set(...windows[i]); dummy.rotation.set(0, 0, 0); dummy.scale.set(0.26, 0.62, 0.1); dummy.updateMatrix(); mesh.current.setMatrixAt(i, dummy.matrix) } mesh.current.instanceMatrix.needsUpdate = true }, [windows])
   const strips = useRef<THREE.MeshBasicMaterial>(null)
   // The same windows at every hour, as they count the apps; at night they are brighter.
   useFrame(() => { const k = 1 + sea.lit.value * 0.9; strips.current?.color.setScalar(k); if (mesh.current) { mesh.current.count = lit; (mesh.current.material as THREE.MeshBasicMaterial).color.set('#ffc56a').multiplyScalar(k) } })
   return <><mesh geometry={towers} material={cliff} raycast={nothing} />{on && <mesh geometry={lights} raycast={nothing}><meshBasicMaterial ref={strips} vertexColors toneMapped={false} /></mesh>}<instancedMesh ref={mesh} args={[undefined, undefined, windows.length]} frustumCulled={false} raycast={nothing}><boxGeometry /><meshBasicMaterial color="#ffc56a" toneMapped={false} /></instancedMesh>
-    <mesh geometry={stone.rocks} material={cliff} raycast={nothing} /><mesh geometry={stone.den} raycast={nothing}><meshBasicMaterial vertexColors fog={false} /></mesh><mesh geometry={stone.shade} raycast={nothing}><meshBasicMaterial vertexColors transparent depthWrite={false} fog={false} side={THREE.DoubleSide} /></mesh><mesh geometry={stone.lights} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} /></mesh><Dweller x={stone.grotto.x} y={stone.grotto.y} z={stone.grotto.z} way={stone.grotto.way} /></>
+    <mesh geometry={stone.rocks} material={cliff} raycast={nothing} />{/* The rock of the grotto never dissolves, or one would look into it. */}<mesh geometry={stone.hill} material={rocky} raycast={nothing} /><mesh geometry={stone.den} raycast={nothing}><meshBasicMaterial vertexColors fog={false} /></mesh><mesh geometry={stone.shade} raycast={nothing}><meshBasicMaterial vertexColors transparent depthWrite={false} fog={false} side={THREE.DoubleSide} /></mesh><mesh geometry={stone.weeds} material={hiding} raycast={nothing} /><Dweller x={stone.grotto.x} y={stone.grotto.y} z={stone.grotto.z} way={stone.grotto.way} /></>
 }
 
 /** Things that somebody lost, or that were never here. They mean nothing at all, and are in no legend. */
@@ -255,7 +248,7 @@ function Lost({ bay }: { bay: Bay }) {
   const M = (p: { color: string; glow?: string }) => <meshStandardMaterial color={p.color} emissive={p.glow ?? '#000'} flatShading roughness={0.7} />
   return (
     <>
-      <mesh geometry={temple()} material={rocky} position={spots.temple} onClick={say('They waited two thousand years for somebody to find them.')} />
+      <mesh geometry={temple()} material={rocky} position={spots.temple} onClick={say('They waited two thousand years for somebody to find them.')} /><mesh geometry={bronzes()} material={metal} position={spots.temple} onClick={say('They waited two thousand years for somebody to find them.')} />
       {/* An old computer, with a goldfish where the desktop was. */}
       <group position={spots.mac} rotation={[0.08, 0.6, -0.12]} onClick={say('Hello again. The fish came with it.')}><mesh position={[0, 1.2, 0]}><boxGeometry args={[1.9, 2.5, 1.7]} /><M color="#d9cfb2" /></mesh><mesh position={[0, 1.6, 0.8]}><boxGeometry args={[1.45, 1.1, 0.16]} /><M color="#0e6a86" glow="#0a5a78" /></mesh><mesh position={[0.35, 0.65, 0.86]}><boxGeometry args={[0.7, 0.07, 0.03]} /><M color="#4a4436" /></mesh><group ref={gold}><mesh geometry={shapeOf('clown')} scale={0.4}><meshStandardMaterial color="#ff8a1e" emissive="#a03c00" vertexColors flatShading /></mesh></group></group>
       <group position={spots.pot} rotation={[0.3, 0.8, 0.45]} scale={0.7} onClick={say('So this is where it came down.')}><mesh position={[0, 0.6, 0]} scale={[1.1, 0.85, 1.1]}><sphereGeometry args={[1, 12, 8]} /><M color="#fbf8f0" /></mesh><mesh position={[1.3, 0.85, 0]} rotation={[0, 0, -0.9]}><cylinderGeometry args={[0.1, 0.26, 1, 8]} /><M color="#fbf8f0" /></mesh><mesh position={[-1.05, 0.65, 0]} rotation={[0, 0, Math.PI / 2]}><torusGeometry args={[0.5, 0.11, 6, 12, Math.PI]} /><M color="#fbf8f0" /></mesh><mesh position={[0, 1.52, 0]}><sphereGeometry args={[0.18, 8, 6]} /><M color="#4a7fd0" /></mesh></group>
