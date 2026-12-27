@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { ControlRoom, css, MIDDLE, paint, Shape, type Shown } from './controlroom.ts'
+import { ControlRoom, css, MIDDLE, type Shown } from './controlroom.ts'
 import { Mirror } from './mirror.ts'
 import type { Head } from './table.ts'
 
@@ -98,55 +98,30 @@ export class Console {
     this.group.position.copy(seat.at); this.group.rotation.y = seat.yaw
     // Not every headset knows its floor, and some have it wrong.
     const down = THREE.MathUtils.clamp(floor === undefined ? 1.4 : seat.at.y - floor, 1.05, 2.1)
-    if (this.table && Math.abs(down - this.down) < 0.02) return
+    if (this.room && Math.abs(down - this.down) < 0.02) return
     this.down = down
     this.clear()
-    const { wall, dark, stripe, accent, white, wood } = paint(), s = new Shape(), black = dark.clone().multiplyScalar(0.45)
-    const turned = (points: [number, number][], color: THREE.Color, from = 0, round = Math.PI * 2) => s.add(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), 96, from, round), color, [0, 0, MIDDLE])
-    // The table, from its foot to the glass sunk in the middle. That has the colour of the theme, as names are written to be read on it.
-    turned([[0.66, -down], [0.66, 0.03 - down], [0.34, 0.12 - down], [0.27, 0.3 - down], [0.3, -0.98], [0.66, -0.84], [0.98, -0.75]], dark)
-    turned([[0.98, -0.75], [1.02, -0.73], [1.03, -0.695], [1.015, -0.665], [RIM.to, RIM.down]], stripe)
-    turned([[RIM.to, RIM.down], [RIM.from, RIM.up]], white)
-    turned([[RIM.from, RIM.up], [0.64, -0.5], [0.625, GLASS]], dark)
-    s.add(new THREE.CircleGeometry(0.625, 64).rotateX(-Math.PI / 2), new THREE.Color(css('--bg', '#05070d')), [0, GLASS, MIDDLE])
-    const strip = (from: number, to: number, a: number, b: number, color: THREE.Color, out = 0.0015) => turned([[b, onRim(0, b, out)[1]], [a, onRim(0, a, out)[1]]], color, from, to - from)
-    strip(-0.73, 0.73, RIM.from + 0.03, RIM.to - 0.03, black)
-    // Instruments all the way round, on both hands of the keys.
-    const put = (g: THREE.BufferGeometry, color: THREE.Color, turn: number, r: number, out: number) => s.add(g, color, onRim(turn, r, out), turn, LEAN)
-    const post = (r: number, r2: number, h: number) => new THREE.CylinderGeometry(r, r2, h, 24).rotateX(Math.PI / 2)
-    for (let i = 0; i < 18; i++) {
-      const t = 0.87 + i * ((Math.PI * 2 - 1.74) / 17), kind = Math.min(i, 17 - i) % 5
-      strip(t - 0.125, t + 0.125, RIM.from + 0.03, RIM.to - 0.03, kind % 2 ? wall : black)
-      if (kind === 0) {
-        // A dial, with its scale.
-        put(post(0.052, 0.06, 0.04), white, t, 0.83, 0.02); put(new THREE.PlaneGeometry(0.008, 0.045).translate(0, 0.022, 0).rotateZ(i * 0.9), stripe, t, 0.83, 0.0415)
-        for (let k = 0; k < 11; k++) put(new THREE.PlaneGeometry(0.004, 0.014).translate(0, 0.08, 0).rotateZ((k - 5) * 0.48), white, t, 0.83, 0.003)
-      } else if (kind === 1) for (let k = 0; k < 12; k++) put(new THREE.BoxGeometry(0.036, 0.036, 0.016), k === 4 ? stripe : k % 5 === 2 ? wood : k % 2 ? dark : white, t + ((k % 4) - 1.5) * 0.056, 0.76 + Math.floor(k / 4) * 0.065, 0.008)
-      else if (kind === 2) {
-        // A round gauge under glass.
-        put(post(0.085, 0.095, 0.03), stripe, t, 0.83, 0.015); put(new THREE.CircleGeometry(0.074, 28), white, t, 0.83, 0.031)
-        for (let k = 0; k < 9; k++) put(new THREE.PlaneGeometry(0.004, 0.014).translate(0, 0.06, 0).rotateZ((k - 4) * 0.3), black, t, 0.83, 0.032)
-        put(new THREE.PlaneGeometry(0.005, 0.058).translate(0, 0.022, 0).rotateZ(0.5), black, t, 0.83, 0.033)
-      } else if (kind === 3) for (const x of [-1, 0, 1]) { put(new THREE.PlaneGeometry(0.01, 0.18), black, t + x * 0.062, 0.83, 0.003); put(new THREE.BoxGeometry(0.034, 0.024, 0.03), x ? white : stripe, t + x * 0.062, 0.8 + x * 0.035, 0.016) }
-      else for (const x of [-1, 1]) for (const r of [0.77, 0.89]) { put(new THREE.BoxGeometry(0.055, 0.07, 0.008), black, t + x * 0.045, r, 0.004); s.add(new THREE.BoxGeometry(0.036, 0.05, 0.022), x === 1 && r > 0.8 ? stripe : white, onRim(t + x * 0.045, r, 0.012), t + x * 0.045, LEAN + 0.2) }
-    }
-    if (walls) {
-      // The screen at the left stands on a pole.
-      const a = (40 * Math.PI) / 180
-      s.add(new THREE.CylinderGeometry(0.022, 0.022, down - 0.1, 10), dark, [-Math.sin(a) * 1.5, (-down - 0.1) / 2, -Math.cos(a) * 1.5])
-      s.add(new THREE.CylinderGeometry(0.16, 0.2, 0.03, 20), dark, [-Math.sin(a) * 1.5, -down + 0.015, -Math.cos(a) * 1.5])
-      this.group.add((this.room = new ControlRoom(down)).group)
-    }
-    this.table = new THREE.Mesh(s.build(accent), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }))
-    this.group.add(this.table)
+    this.room = new ControlRoom(down, walls)
+    // The glass has the colour of the theme, as names are written to be read on it.
+    this.glass = new THREE.Mesh(new THREE.CircleGeometry(0.624, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: css('--bg', '#05070d'), toneMapped: false, fog: false }))
+    this.glass.position.set(0, GLASS, MIDDLE)
+    this.group.add(this.room.group, this.glass)
+    if (!walls) return
+    // The screen at the left stands on a pole.
+    const a = (40 * Math.PI) / 180, foot = [new THREE.CylinderGeometry(0.022, 0.022, down - 0.1, 12).translate(0, (-down - 0.1) / 2, 0), new THREE.CylinderGeometry(0.16, 0.2, 0.03, 32).translate(0, -down + 0.015, 0)]
+    this.pole = new THREE.Mesh(mergeGeometries(foot), new THREE.MeshBasicMaterial({ color: '#2a2521', toneMapped: false, fog: false }))
+    for (const g of foot) g.dispose()
+    this.pole.position.set(-Math.sin(a) * 1.5, 0, -Math.cos(a) * 1.5)
+    this.group.add(this.pole)
   }
-  private table?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+  private glass?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+  private pole?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   private room?: ControlRoom
   private down = 0
   private clear() {
-    this.table?.removeFromParent(); this.table?.geometry.dispose(); this.table?.material.dispose()
+    for (const o of [this.glass, this.pole]) { o?.removeFromParent(); o?.geometry.dispose(); o?.material.dispose() }
     this.room?.dispose()
-    this.table = this.room = undefined
+    this.glass = this.pole = this.room = undefined
   }
 
   /** `held` is what a finger is on. While somebody writes, the keyboard lies where the keys are. */
