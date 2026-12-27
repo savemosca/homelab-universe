@@ -184,6 +184,12 @@ function risk(images: string[], { images: known }: Findings): Body['risk'] {
   if (holes.length) return { exploited: found.reduce((n, f) => n + f.exploited, 0), critical: found.reduce((n, f) => n + f.critical, 0), holes: holes.slice(0, 12) }
 }
 
+/** Whether some image has no result: started since the scan, or not readable. */
+const unscanned = (images: string[], { images: known, failed }: Findings): Body['unscanned'] => {
+  const without = images.filter(i => !known[i])
+  if (without.length) return without.some(i => failed.includes(i)) ? 'failed' : 'new'
+}
+
 /** registry:5000/name:tag@sha256:… */
 const tag = (image?: string) => image?.split('@')[0].split('/').at(-1)?.split(':')[1]
 
@@ -304,7 +310,11 @@ export function mapKubernetes(lists: Lists, config: Config, k: KubernetesSetting
       && matches(r.spec?.selector, p.metadata?.labels) && owns(kind, r, p))
     body.version = tag(template?.spec?.containers[0]?.image)
     const images = [...new Set([...template?.spec?.containers ?? [], ...template?.spec?.initContainers ?? []].flatMap(c => c.image ?? []))], labels = { ...r.metadata?.labels, ...template?.metadata?.labels }
-    if (lists.findings) body.risk = risk(images, lists.findings)
+    if (lists.findings) {
+      body.risk = risk(images, lists.findings)
+      // The scan reads what runs, so it never sees an app that is scaled to zero.
+      if (desired) body.unscanned = unscanned(images, lists.findings)
+    }
     // What only prepares the start, often the client of a database, is not the app.
     runs.set(body.id, { images: (template?.spec?.containers ?? []).flatMap(c => c.image ?? []), names: [name(r), labels['app.kubernetes.io/name'], labels['helm.sh/chart']?.replace(/-v?\d.*$/, '')].flatMap(n => n ?? []) })
     if (kind === 'DaemonSet') body.perNode = true

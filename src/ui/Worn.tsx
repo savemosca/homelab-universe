@@ -4,7 +4,7 @@ import { recall, takeOff } from '../core/headset.ts'
 import { canRecord, heard, listen, useSpeech } from '../core/speech.ts'
 import { useStore } from '../core/store.ts'
 
-/** What one needs all the time in a headset, over the map. It also says which map this is: now, the past, or what if. */
+/** What one needs all the time in a headset, over the map. On a console each is a key, at the place `data-slot` says. It also says which map this is: now, the past, or what if. */
 export function WornBar() {
   const { connection, impact, past, focus, tour, panel, filter, universe } = useStore(), { up, simulate, toPresent, set } = useStore.getState()
   const ear = useSpeech((s) => s.ear), mic = !!universe?.assistant?.listen && !past && canRecord()
@@ -19,13 +19,13 @@ export function WornBar() {
   }
   return (
     <nav className="worn" aria-label="In the headset">
-      <b data-state={state}>{name}</b>
-      {(past || impact) && <button onClick={() => { if (past) toPresent(); else simulate() }}>Back to live</button>}
-      <button disabled={!focus.boardId && !tour && !panel && !filter && !impact && !past} onClick={up}>Back</button>
-      <button onClick={recall}>Recentre</button>
-      <button onClick={() => set({ panel: 'search' })}>Find</button>
-      {mic && <button aria-pressed={ear === 'on'} disabled={ear === 'opening' || ear === 'reading'} onClick={speak}>{ear === 'on' ? 'Done' : ear === 'off' ? 'Speak' : 'Wait'}</button>}
-      <button onClick={takeOff}>Leave</button>
+      <b data-slot="0" data-state={state}>{name}</b>
+      {(past || impact) && <button data-slot="1" onClick={() => { if (past) toPresent(); else simulate() }}>Back to live</button>}
+      <button data-slot="2" disabled={!focus.boardId && !tour && !panel && !filter && !impact && !past} onClick={up}>Back</button>
+      <button data-slot="3" onClick={recall}>Recentre</button>
+      <button data-slot="4" onClick={() => set({ panel: 'search' })}>Find</button>
+      {mic && <button data-slot="5" aria-pressed={ear === 'on'} disabled={ear === 'opening' || ear === 'reading'} onClick={speak}>{ear === 'on' ? 'Done' : ear === 'off' ? 'Speak' : 'Wait'}</button>}
+      <button data-slot="6" onClick={takeOff}>Leave</button>
     </nav>
   )
 }

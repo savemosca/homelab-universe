@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { Body } from '../../shared/universe.ts'
 import type { Board, Tile } from '../../shared/rules/arrange.ts'
 import { drawn } from '../core/drawn.ts'
+import { cut } from './console.ts'
 import { useHeadset } from '../core/headset.ts'
 import { bytes, cores, cpuLevel as load, headline, percent } from '../../shared/rules/format.ts'
 import { ROAD, type Layout, type Rect } from '../core/layout.ts'
@@ -371,6 +372,7 @@ function Clock() {
 /** Machines as islands and apps as buildings. */
 function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
   const air = useAir(drawn.hours)
+  useEffect(() => { cut.city = true; return () => { cut.city = false } }, [])
   // On paper, roads and water are the sheet itself.
   const look = useMemo(() => { const bare = (c: string) => (c === drawn.background ? air!.background : c); return drawn.flat && air ? { ...drawn, background: air.background, road: bare(drawn.road), water: bare(drawn.water) } : drawn }, [drawn, air])
   const layout = useStore((s) => s.layout)

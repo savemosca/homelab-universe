@@ -7,6 +7,7 @@ import { arrange, type Arrangement, type Board } from '../../shared/rules/arrang
 import { restartedToday, statusLabel } from '../../shared/rules/format.ts'
 import { detail } from './detail.ts'
 import { firstChoice, firstUpscale, wantsLight, type Quality, type Upscale } from './quality.ts'
+import { mend } from '../../shared/rules/mend.ts'
 import { beats, note } from '../../shared/rules/pulse.ts'
 import { sameStop, stopsOf, toursOf, type TourMode } from '../../shared/rules/tour.ts'
 import { themeById } from '../themes/index.ts'
@@ -45,8 +46,12 @@ interface State {
   notices: Notice[]
   themeId: string
   crt: boolean
+  /** In a theme that has one: the eye goes round by itself while nobody touches anything. */
+  cruise: boolean
   /** The light follows the hour. */
   daylight: boolean
+  /** In a headset the map stands over a console. */
+  console: boolean
   quality: Quality
   /** Shadows, reflections and the glow of windows by rays. Only some themes have them: see `castsRays`. */
   rays: boolean
@@ -96,7 +101,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'daylight' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'console' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -232,7 +237,9 @@ export const useStore = create<State>((set, get) => ({
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
+  cruise: localStorage.getItem('cruise') !== 'off',
   daylight: localStorage.getItem('daylight') !== 'off',
+  console: localStorage.getItem('console') === 'on',
   clean: new URLSearchParams(location.search).has('clean') || localStorage.getItem('clean') === 'on',
   folded: false,
   idle: false,
@@ -258,7 +265,10 @@ export const useStore = create<State>((set, get) => ({
       if (text) changes.push({ id: ++noticeId, bodyId: b.id, status: b.status, text: `${b.name}: ${text}` })
     }
     if (previous) note(beats(previous, universe))
-    if (previous && !impact && themeById(get().themeId).sky) for (const e of news(previous, universe)) useSky.getState().add(e)
+    const mended = previous ? mend(previous, universe) : [], sky = previous && !impact && themeById(get().themeId).sky
+    if (sky) for (const e of news(previous, universe, themeById(get().themeId).words)) useSky.getState().add(e)
+    // One scan may close many at once: one line tells them all.
+    if (sky && mended.length) useSky.getState().add({ kind: 'note', bodyId: mended.length === 1 ? mended[0].id : undefined, text: `${mended.length === 1 ? mended[0].name : `${mended.length} apps`}: security holes closed` })
     const next = derive(universe, impact?.source.id, get().lens)
     set({ universe, ...next, connection: 'open', focus: valid(focus, next.view), notices: [...notices, ...changes].slice(-4) })
   },
@@ -365,7 +375,9 @@ export const useStore = create<State>((set, get) => ({
     travel(stops[at], true)
   },
   set(partial) {
+    if (partial.cruise !== undefined) localStorage.setItem('cruise', partial.cruise ? 'on' : 'off')
     if (partial.daylight !== undefined) localStorage.setItem('daylight', partial.daylight ? 'on' : 'off')
+    if (partial.console !== undefined) localStorage.setItem('console', partial.console ? 'on' : 'off')
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
     if (partial.clean !== undefined) localStorage.setItem('clean', partial.clean ? 'on' : 'off')
     if (partial.rays !== undefined) {

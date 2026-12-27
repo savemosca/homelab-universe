@@ -1,6 +1,7 @@
 import { audio, bed, talk } from './boot.ts'
 import { useSky } from './sky.ts'
 import { useStore } from './store.ts'
+import { themeById } from '../themes/index.ts'
 
 /** calm: the whole picture; near: one machine; dark: a simulated failure. */
 export type Mood = 'calm' | 'near' | 'dark'
@@ -24,8 +25,13 @@ export interface Piece {
   level: number
   /** A slow voice above the rest: for each bar, which notes of the chord it sings and when, as a share of the bar. Silent on some bars. */
   lead?: { wave: OscillatorType; level: number; lines: [at: number, note: number][][] }
-  /** Soft drum, on these beats. */
-  thump?: { beats: number[]; level: number }
+  /**
+   * An electric piano. `arp`: for each bar, which note of the chord sounds on each step, counting on into the octave above; -1 is a rest.
+   * `tune`: for each bar, a step and the note that sings there, as a MIDI note. It is silent during a simulated failure.
+   */
+  keys?: { level: number; length: number; arp: number[][]; tune?: [step: number, note: number][][] }
+  /** Soft drum, on these beats. `near`: only close to a machine. */
+  thump?: { beats: number[]; level: number; near?: boolean }
   /** Wind that rises and falls once in a bar. */
   air?: { level: number; low: number; high: number }
 }
@@ -152,6 +158,9 @@ export const pieces: Piece[] = [
   },
 ]
 
+/** What plays with a theme: its own pieces, or those of the house. */
+export const piecesOf = (themeId: string): Piece[] => themeById(themeId).music ?? pieces
+
 /** Writes the music ahead of time into any audio context, so it can also be rendered to a file. */
 export class Score {
   mood: Mood = 'calm'
@@ -239,7 +248,7 @@ export class Score {
       for (const detune of [-7, 6]) {
         const { osc, gain } = this.tone(pad.wave, start, end, (i / 3 - 0.5) * 1.2 + detune * 0.02, filter)
         osc.detune.value = detune
-        osc.frequency.setValueAtTime(hz(n - (i === bar % 4 ? 12 : pad.glide)), start)
+        osc.frequency.setValueAtTime(hz(n - (pad.glide && i === bar % 4 ? 12 : pad.glide)), start)
         osc.frequency.exponentialRampToValueAtTime(hz(n), arrive)
         gain.setValueAtTime(0, start)
         gain.linearRampToValueAtTime(pad.level, Math.min(arrive + 0.6, at + length))
@@ -265,7 +274,16 @@ export class Score {
   }
 
   private extras(at: number, notes: number[]) {
-    const { ctx, bar, mood, piece: { lead, thump, air, bar: length, beats } } = this
+    const { ctx, bar, mood, piece: { lead, thump, air, keys, bar: length, beats } } = this
+    if (keys) {
+      const arp = keys.arp[bar % keys.arp.length], step = length / arp.length
+      arp.forEach((n, s) => {
+        // In the dark every other note is missing.
+        if (n < 0 || (mood === 'dark' && s % 4)) return
+        this.key(at + s * step, notes[n % notes.length] + 12 * Math.floor(n / notes.length), keys.level * (s % 4 ? 0.62 : 0.85), keys.length, Math.sin(s * 0.8) * 0.4)
+      })
+      if (mood !== 'dark') for (const [s, n] of keys.tune?.[bar % keys.tune.length] ?? []) this.key(at + s * step, n, keys.level, keys.length * 1.7, 0.1)
+    }
     for (const [k, [share, note]] of (mood === 'dark' ? [] : lead?.lines[bar % lead.lines.length] ?? []).entries()) {
       const line = lead!.lines[bar % lead!.lines.length], t = at + share * length, until = at + (line[k + 1]?.[0] ?? 1) * length
       const { osc, gain } = this.tone(lead!.wave, t, until + 1.3, 0.15, this.echo), sway = new OscillatorNode(ctx, { frequency: 4.6 }), depth = new GainNode(ctx, { gain: 0 })
@@ -280,7 +298,7 @@ export class Score {
       gain.setValueAtTime(lead!.level, Math.max(t + 0.26, until - 0.3))
       gain.linearRampToValueAtTime(0, until + 1.2)
     }
-    for (const b of (mood === 'dark' ? thump?.beats.slice(0, 1) : thump?.beats) ?? []) {
+    for (const b of (thump?.near && mood !== 'near' ? [] : mood === 'dark' ? thump?.beats.slice(0, 1) : thump?.beats) ?? []) {
       const t = at + (b * length) / beats, { osc, gain } = this.tone('sine', t, t + 0.4, 0, this.bus)
       osc.frequency.setValueAtTime(108, t)
       osc.frequency.exponentialRampToValueAtTime(42, t + 0.11)
@@ -302,6 +320,20 @@ export class Score {
       wind.start(at); wind.stop(at + length)
       wind.onended = () => side.disconnect()
     }
+  }
+
+  /** One key of an electric piano: a sine that another one bends, brightly when struck and hardly at all as it fades. */
+  private key(at: number, note: number, level: number, length: number, pan: number) {
+    const { osc, gain } = this.tone('sine', at, at + length + 0.05, pan, this.echo), f = hz(note)
+    const tine = new OscillatorNode(this.ctx, { frequency: f * 2 }), depth = new GainNode(this.ctx, { gain: 0 })
+    osc.frequency.value = f
+    tine.connect(depth).connect(osc.frequency)
+    depth.gain.setValueAtTime(f * 1.5, at)
+    depth.gain.exponentialRampToValueAtTime(f * 0.08, at + length * 0.6)
+    tine.start(at); tine.stop(at + length + 0.05)
+    gain.setValueAtTime(0, at)
+    gain.linearRampToValueAtTime(level, at + 0.006)
+    gain.exponentialRampToValueAtTime(0.0004, at + length)
   }
 
   /** Something rare passes in the sky: a few high notes of the chord, far away. */
@@ -331,9 +363,13 @@ export class Score {
 
 /** Browsers allow sound only after the first click or key, so that is when it begins. */
 export function playMusic(): () => void {
-  // Every visit begins with a piece at random, but not the one heard last.
-  const others = pieces.filter((p) => p.id !== useStore.getState().track)
-  useStore.getState().set({ track: others[Math.floor(Math.random() * others.length)].id })
+  const list = () => piecesOf(useStore.getState().themeId)
+  // Every visit begins with a piece at random, but not the one heard last. So does every theme with music of its own.
+  const pick = () => {
+    const others = list().filter((p) => p.id !== useStore.getState().track)
+    useStore.getState().set({ track: (others[Math.floor(Math.random() * others.length)] ?? list()[0]).id })
+  }
+  pick()
   let ctx: AudioContext | undefined, master: GainNode | undefined, score: Score, timer: ReturnType<typeof setInterval> | undefined
   const moodOf = (s: ReturnType<typeof useStore.getState>): Mood => (s.impact ? 'dark' : s.focus.boardId ? 'near' : 'calm')
   const apply = () => {
@@ -351,7 +387,7 @@ export function playMusic(): () => void {
   /** Lets the piece that plays fade while the chosen one begins. */
   const change = (seconds: number) => {
     const now = ctx!.currentTime, { track } = useStore.getState(), old = score as Score | undefined
-    score = new Score(ctx!, master!, pieces.find((p) => p.id === track))
+    score = new Score(ctx!, master!, list().find((p) => p.id === track) ?? list()[0])
     since = now
     if (!old) return
     old.out.gain.setTargetAtTime(0, now, seconds / 4)
@@ -359,7 +395,7 @@ export function playMusic(): () => void {
   }
   const tick = () => {
     // Every few minutes the next piece takes over.
-    if (ctx!.currentTime - since > 210) { const i = pieces.findIndex((p) => p.id === useStore.getState().track); useStore.getState().set({ track: pieces[(i + 1) % pieces.length].id }) }
+    if (ctx!.currentTime - since > 210) { const all = list(), i = all.findIndex((p) => p.id === useStore.getState().track); useStore.getState().set({ track: all[(i + 1) % all.length].id }) }
     score.mood = moodOf(useStore.getState())
     score.advance(ctx!.currentTime + 1.5)
   }
@@ -376,6 +412,7 @@ export function playMusic(): () => void {
     } else if (ctx.state !== 'running' && !document.hidden) void ctx.resume()
   }
   const off = useStore.subscribe((now, before) => {
+    if (now.themeId !== before.themeId && !list().some((p) => p.id === now.track)) return pick()
     // Only if something was pressed: without that a browser stays silent, and the first press begins.
     if (now.phase !== before.phase && navigator.userActivation?.hasBeenActive !== false) { begin(); apply() }
     if (now.music !== before.music || now.volume !== before.volume) { begin(); apply() }

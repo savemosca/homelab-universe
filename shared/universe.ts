@@ -93,6 +93,8 @@ export interface Body {
   backup?: { at?: string; failed: boolean; good: boolean }
   /** Known holes in its images: those that attackers use, and critical ones that have a fix. */
   risk?: { exploited: number; critical: number; holes: Hole[] }
+  /** It runs an image that the scan for holes has not seen yet, or could not read: no `risk` is then no good news. */
+  unscanned?: 'new' | 'failed'
   /** A newer version that waits to be installed. */
   update?: string
   /** ISO timestamp: when the certificate of its address runs out. */

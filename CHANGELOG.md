@@ -10,6 +10,32 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 - **Take a photo**: hold the view still and it develops by path tracing, then save it as PNG.
 - **Upscaling** with AMD FSR 1, for graphics chips of any make: a smaller picture is drawn and sharpened.
 - **Frame rate**: a switch shows how many pictures a second are drawn.
+- **Aquarium**, a theme in low poly, seen from inside the tank. The host is a wreck. Machines are shoals, each round an
+  impossible leader, with a ring of light for memory. Apps are their fish: databases are octopuses, networks jellyfish, and what is down is bones. Whatever happens in the cluster
+  happens in the water. One dives in through the screen of the old computer, and sees the tank, in a room at night, from outside only then. A shoal shows its details when it is chosen.
+- In the aquarium the shoals swim through the whole tank, and the camera goes with them: with the one that you choose, or from one to the next when you
+  touch nothing. *Moving camera* under Appearance turns the latter off.
+- The aquarium has animals that are no fish, each with a meaning: a moray when something breaks, dolphins when all is well again, an eel for
+  the battery, crabs for disks and backups. `docs/aquarium.md` lists what stands for what.
+- A theme can name the signs and events in its own words: `words` in its `about.ts`. The assistant uses them too.
+- A theme can bring music of its own: `music` in its `index.ts`. The aquarium has three pieces for under water.
+
+### Changed
+
+- The legend starts with what is on the map, and has a row of buttons that go to each of its parts. All themes are in one row under Appearance.
+
+## 0.28.0
+
+### New
+
+- **Control room**, a switch under *Appearance* where there is a headset: the same map and theme, projected by a table in a hall as the sixties saw the future, with leather chairs, walnut, walls of instruments and light worked out beforehand, so that it stays easy on a headset. It is fetched only when switched on (6 MB, 4 MB on a standalone headset). The table has keys that go down when pressed and a lamp for *Live*, *Past* or *Simulation*, the panels are screens in frames, there is a lamp on the wall for every app, a screen on the desks for each of the first eight machines, and the reels turn while readings come in. In AR the table stands in your own room. Off, all is as before. It can be switched while the headset is worn.
+
+## 0.27.0
+
+### New
+
+- **Images not scanned yet**: an app whose image is newer than the last scan for security holes says so, instead of looking clean. On the planets its crack goes dark, and closes with a green flash once a scan finds the holes gone.
+- **The rack on the desk of the intro is alive**: its links flicker as traffic passes and its disks work in bursts.
 
 ## 0.26.0
 

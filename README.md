@@ -10,7 +10,7 @@ A living map of your homelab. It shows where everything runs, how much room it t
 - **Look back** over the last day, week or month, with the whole map as it was.
 - **Ask** in any language, if you connect a language model of your own. It explains what the map has worked out, and can only handle the map. With speech models of your own, also by voice.
 - **For a screen on the wall**: tours that never end, and kiosk links that need no login.
-- **Three themes**: planets, an island at night, an engineering drawing.
+- **Four themes**: planets, an island at night, an engineering drawing, an aquarium.
 
 It only reads. There is no agent to install and no database.
 
