@@ -7,7 +7,7 @@ import { panelSize } from '../core/layout.ts'
 import { hash } from '../../shared/rules/random.ts'
 import { roomLeft, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import { lasting, plan, voyage, type View } from './voyage.ts'
-import { airAt, minuteOf, usualMinute, type Air, type Hours } from '../../shared/rules/daylight.ts'
+import { airAt, minuteOf, usualAir, type Air, type Hours } from '../../shared/rules/daylight.ts'
 import { time } from '../../shared/rules/clock.ts'
 import { bend, unbend } from '../themes/crt/signal.ts'
 
@@ -297,6 +297,6 @@ export function Cables({ color }: { color: string }) {
 
 /** The light of the hour on screen, also while looking back. Every new reading looks at the clock. */
 export function useAir<H extends Hours | undefined>(hours: H): H extends Hours ? Air : undefined {
-  const minute = useStore((s) => (!hours ? 0 : s.daylight ? minuteOf(time()) : usualMinute(hours)))
-  return useMemo(() => hours && airAt(hours, minute), [hours, minute]) as H extends Hours ? Air : undefined
+  const minute = useStore((s) => (hours && s.daylight ? minuteOf(time()) : -1))
+  return useMemo(() => hours && (minute < 0 ? usualAir(hours) : airAt(hours, minute)), [hours, minute]) as H extends Hours ? Air : undefined
 }
