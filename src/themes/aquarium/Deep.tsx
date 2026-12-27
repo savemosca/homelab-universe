@@ -193,6 +193,22 @@ function Guardian({ bay }: { bay: Bay }) {
   </group>
 }
 
+/** What lives at the end of the grotto. Nobody knows: there is a glimmer that breathes, and there are eyes, which close when somebody comes near. */
+function Dweller({ x, y, z, way }: { x: number; y: number; z: number; way: THREE.Vector3 }) {
+  const eyes = useRef<(THREE.Group | null)[]>([]), glow = useRef<THREE.SpriteMaterial>(null), open = useRef([0, 0, 0]), at = useMemo(() => [[-2.9, 1.5, -6.6, 0.3], [2.6, -1.3, -7.3, 0.22], [0.3, 2.9, -7, 0.17]].map(([a, b, d, size]) => ({ p: new THREE.Vector3(x + way.z * a + way.x * d, y + b, z - way.x * a + way.z * d), size })), [x, y, z, way]), turn = Math.atan2(way.x, way.z)
+  useFrame(({ clock }, dt) => {
+    const t = reducedMotion() ? 4 : clock.elapsedTime
+    if (glow.current) glow.current.opacity = 0.3 + 0.1 * Math.sin(t * 0.6)
+    at.forEach(({ p }, i) => {
+      let shy = false; for (const b of bodies.values()) if (b.at.distanceToSquared(p) < 30) { shy = true; break }
+      const awake = !shy && Math.sin(t * 0.21 + i * 2.1) > -0.35 && (t + i * 1.7) % 5.3 > 0.16
+      open.current[i] += (Number(awake) - open.current[i]) * ease(awake ? 2 : 14, dt); eyes.current[i]?.scale.set(1, Math.max(0.001, open.current[i]), 1); if (eyes.current[i]) eyes.current[i]!.visible = open.current[i] > 0.08
+    })
+  })
+  return <><sprite position={[x - way.x * 6, y - 0.6, z - way.z * 6]} scale={[10, 8, 1]} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#2fd0d8" opacity={0.3} {...additive} /></sprite>
+    {at.map(({ p, size }, i) => <group key={i} ref={(g) => { eyes.current[i] = g }} position={p} rotation={[0, turn, 0]}>{[-1, 1].map((q) => <mesh key={q} position={[q * size * 1.5, 0, 0]} rotation={[0, 0, q * 0.35]} scale={[size, size * 0.6, size * 0.4]} geometry={bubble} raycast={nothing}><meshBasicMaterial color="#d9ff8a" toneMapped={false} /></mesh>)}</group>)}</>
+}
+
 /** Far off in the haze, a city that cannot be there. A window is lit for every app that runs. */
 export function City({ bay, city: { towers, lights, windows } }: { bay: Bay; city: ReturnType<typeof buildCity> }) {
   const on = useStore((s) => s.view.host?.status !== 'down'), mesh = useRef<THREE.InstancedMesh>(null), stone = useMemo(() => buildRocks(bay), [bay])
@@ -201,7 +217,7 @@ export function City({ bay, city: { towers, lights, windows } }: { bay: Bay; cit
   useEffect(() => { if (!mesh.current) return; for (let i = 0; i < windows.length; i++) { dummy.position.set(...windows[i]); dummy.rotation.set(0, 0, 0); dummy.scale.set(0.26, 0.62, 0.1); dummy.updateMatrix(); mesh.current.setMatrixAt(i, dummy.matrix) } mesh.current.instanceMatrix.needsUpdate = true }, [windows])
   useFrame(() => { if (mesh.current) mesh.current.count = lit })
   return <><mesh geometry={towers} material={cliff} raycast={nothing} />{on && <mesh geometry={lights} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} /></mesh>}<instancedMesh ref={mesh} args={[undefined, undefined, windows.length]} frustumCulled={false} raycast={nothing}><boxGeometry /><meshBasicMaterial color="#ffc56a" toneMapped={false} /></instancedMesh>
-    <mesh geometry={stone.rocks} material={cliff} raycast={nothing} /><mesh geometry={stone.lights} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} /></mesh>{[-5, 0, 4.5].map((z, i) => <sprite key={z} position={[stone.grotto.x + (i - 1) * 1.2, stone.grotto.y - 1, stone.grotto.z + z]} scale={9} raycast={nothing}><spriteMaterial map={glowTexture()} color="#3fd6dc" opacity={0.2} {...additive} /></sprite>)}</>
+    <mesh geometry={stone.rocks} material={cliff} raycast={nothing} /><mesh geometry={stone.lights} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} /></mesh><Dweller x={stone.grotto.x} y={stone.grotto.y} z={stone.grotto.z} way={stone.grotto.way} /></>
 }
 
 /** Things that somebody lost, or that were never here. They mean nothing at all, and are in no legend. */

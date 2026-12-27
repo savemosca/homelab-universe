@@ -2,8 +2,8 @@ import * as THREE from 'three'
 import { fbm, seeded } from '../../../shared/rules/random.ts'
 import { detail } from '../../core/detail.ts'
 import { bottom, level, type Bay } from './bay.ts'
-import { archOf, grotto, type Post } from './course.ts'
-import { ARCH, CAVE, grounds, standing } from './solids.ts'
+import { archOf, grotto, ROWS, type Post } from './course.ts'
+import { ARCH, CAVE, caveWide, grounds, standing } from './solids.ts'
 import { Solid, type Coat, type P } from './solid.ts'
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), tube = (a: number, b: number, h: number, n = 7) => new THREE.CylinderGeometry(a, b, h, n), rock = (r: number, n = 0) => new THREE.IcosahedronGeometry(r, n)
@@ -123,22 +123,28 @@ function titan(s: Solid, x: number, y: number, z: number, k: number, hex: string
   put(new THREE.TorusGeometry(1.9, 0.22, 5, 14).translate(0, 14, 0))
 }
 /**
- * A homage, for those who have been there: towers in steps that stand close together, dark in the haze, with two lines of green light down
- * their fronts, giants between them, and tunnels of glass from one to the next. The routes of the shoals lead through the streets: a tower that
- * would stand in their way is lower, or is not there. Every row of windows has a place; who lights them is another matter. `lights` shine by themselves.
+ * Towers in steps that stand close together, dark in the haze, with two lines of green light down
+ * their fronts, giants between them, and tunnels of glass from one to the next. The shoals swim along the streets between the rows: a tower that
+ * would stand in their way is not there, or is a little lower. Every row of windows has a place; who lights them is another matter. `lights` shine by themselves.
  */
 export function buildCity({ half, high, routes }: Pick<Bay, 'half' | 'high' | 'routes'>) {
-  const s = new Solid(), lights = new Solid(), r = seeded(1946), rows: P[][] = [], posts: Post[] = [], towers: { x: number; y: number; z: number; w: number }[] = [], width = (half.x + 19) * 2, STEP = 5.6, n = Math.floor(width / STEP), lines = [-25, -30, -35.5, -41, -47, -53.5]
-  const way: THREE.Vector3[] = []; for (const route of routes.values()) for (let q = 0; q < route.length; q += 0.9) { const p = new THREE.Vector3(); route.at(q, p); if (p.z < -18) way.push(p) }
-  lines.forEach((line, row) => { let edge = -Infinity; for (let k = 0; k < n; k++) {
+  const s = new Solid(), lights = new Solid(), r = seeded(1946), rows: P[][] = [], posts: Post[] = [], towers: { x: number; y: number; z: number; w: number }[] = [], width = (half.x + 19) * 2, STEP = 5.6, n = Math.floor(width / STEP)
+  const way: THREE.Vector3[] = []; for (const route of routes.values()) for (let q = 0; q < route.length; q += 0.9) { const p = new THREE.Vector3(); route.at(q, p); if (p.z < ROWS[0] + 7) way.push(p) }
+  ROWS.forEach((line, row) => { let edge = -Infinity; for (let k = 0; k < n; k++) {
     // Each row stands in the gaps of the one before it, and the further back the higher, so that one sees them all.
-    const i = row * n + k, x = ((k + 0.5 + (row % 2 ? 0.5 : 0)) / n - 0.5) * width + (r() - 0.5) * 1.6, z = line + (r() - 0.5) * 1.6, main = (i * 7 + row) % 11 === 3, w = main ? 4.6 : 2.7 + r() * 1.5, wish = high * (main ? 0.66 + r() * 0.28 : 0.2 + row * 0.075 + r() * 0.27), rad = w * 0.62
-    let tall = wish; if (x - w / 2 < edge + 0.35) continue
-    for (const p of way) if (Math.hypot(p.x - x, p.z - z) < rad + 1.9) tall = Math.min(tall, p.y - 3)
-    if (tall < 3.4) continue
+    const i = row * n + k, x = ((k + 0.5 + (row % 2 ? 0.5 : 0)) / n - 0.5) * width + (r() - 0.5) * 1.6, z = line + (r() - 0.5) * 0.4, main = (i * 7 + row) % 11 === 3, w = main ? 4.6 : 2.7 + r() * 1.5, wish = high * (main ? 0.66 + r() * 0.28 : 0.2 + row * 0.075 + r() * 0.27)
+    // A tower is wider than deep, so it counts as two posts side by side: a street may pass close to its front.
+    const feet = [-1, 1].map((q) => x + q * (w / 2 - 1.2))
+    let tall = wish, roof = Infinity; if (x - w / 2 < edge + 0.35) continue
+    for (const p of way) { const d = Math.min(...feet.map((f) => Math.hypot(p.x - f, p.z - z))); if (d < 2.95) roof = Math.min(roof, p.y - 3) }
+    tall = Math.min(tall, roof)
+    // One that would be cut down to a stump makes room for a crossing instead.
+    if (tall < wish * 0.6 || tall < 3.4) continue
+    // Along a street they stand taller than whoever swims there.
+    if (tall === wish) for (const p of way) if (p.y < high * 0.36 && Math.hypot(p.x - x, p.z - z) < 5.5) tall = Math.min(roof, Math.max(tall, p.y + (row ? 5 : 2.5) + (i % 3)))
     edge = x + w / 2
     const tone = ['#17414b', '#133841', '#1b4a53', '#15404c'][i % 4], fine = row < 4, steps = tall > high * 0.45 ? [[1, 0.36], [0.74, 0.32], [0.5, 0.2], [0.27, 0.12]] : [[1, 0.52], [0.74, 0.3], [0.44, 0.18]]
-    posts.push({ x, z, r: rad, top: tall })
+    for (const f of feet) posts.push({ x: f, z, r: 1.8, top: tall })
     let y = -4
     for (const [f, h] of steps) {
       const up = (tall + 4) * h, d = 2.8 * f
@@ -155,13 +161,13 @@ export function buildCity({ half, high, routes }: Pick<Bay, 'half' | 'high' | 'r
     towers.push({ x, y: tall, z, w })
   } })
   // Two giants, where there is room between the streets.
-  for (const x of [-0.72, 0.2, 0.86]) { const p = { x: x * half.x, z: -21.5 }; if (way.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 4.5 || q.y > 14)) { titan(s, p.x, -2.4, p.z, 0.72, '#23474a'); posts.push({ ...p, r: 2.6, top: 9.5 }) } }
+  for (const x of [-0.72, 0.2, 0.86]) { const p = { x: x * half.x, z: ROWS[0] + 4 }; if (way.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 4.5 || q.y > 14)) { titan(s, p.x, -2.4, p.z, 0.72, '#23474a'); posts.push({ ...p, r: 2.6, top: 9.5 }) } }
   // Tunnels, low between neighbours and now and then high up, never across a street that is in use.
   towers.forEach((a, i) => { const b = towers[i + 1]; if (!b || Math.hypot(a.x - b.x, a.z - b.z) > 9) return; for (const at of [1.4 + (i % 2) * 1.6, i % 3 === 0 ? Math.min(a.y, b.y) * 0.55 : 0]) {
     if (!at || way.some((p) => Math.abs(p.y - at) < 2.6 && p.x > Math.min(a.x, b.x) - 1 && p.x < Math.max(a.x, b.x) + 1 && Math.abs(p.z - (a.z + b.z) / 2) < 3)) continue
     const long = Math.hypot(b.x - a.x, b.z - a.z), turn = -Math.atan2(b.z - a.z, b.x - a.x); s.add(tube(0.4, 0.4, long, 8).rotateZ(Math.PI / 2).rotateY(turn).translate((a.x + b.x) / 2, at, (a.z + b.z) / 2), c('#2c6f78')); lights.add(box(long * 0.96, 0.05, 0.05).rotateY(turn).translate((a.x + b.x) / 2, at + 0.41, (a.z + b.z) / 2), c('#3f9c98')) } })
   // Rows light up all over the city, the same ones from one reading to the next. The nearest come first: they are seen best.
-  const order = rows.map((row) => ({ row, n: r() + (row[0][2] < -38 ? 1 : 0) })).sort((a, b) => a.n - b.n)
+  const order = rows.map((row) => ({ row, n: r() + (row[0][2] < ROWS[2] ? 1 : 0) })).sort((a, b) => a.n - b.n)
   return { towers: s.build(), lights: lights.build(), posts, /** Windows, `ROW` at a time. */ windows: order.flatMap(({ row }) => row) }
 }
 /** Windows in one row, on both faces of a tower. An app that runs lights one row. */
@@ -172,14 +178,14 @@ interface Vault { long: number; /** Radius of the room in it, and how high that 
 /** One mass of rock with a room in it: an outer skin, the wall inside, and a lip that joins the two at every mouth. */
 function vault(s: Solid, lights: Solid, wreck: Bay['wreck'], { long, inner, flat, wall, roof, blind, frame }: Vault, seed: number): Post {
   const S = Math.max(4, Math.round(long * 1.5)), A = 20, r = seeded(seed), lit = blind, rough = (p: P, k: number, f: number): number => (fbm(p[0] * f + seed, p[1] * f, p[2] * f, 5) - 0.5) * 2 * k
-  // A grotto closes like half an egg; its mouth is a little narrower than the room behind it.
-  const wide = (u: number) => (blind ? (u < 0 ? Math.sqrt(Math.max(0, 1 - u * u)) : 1 - 0.13 * u * u) : 1 + 0.14 * Math.abs(u) ** 3), slim = (u: number) => (blind ? (u < 0 ? Math.sqrt(Math.max(0, 1 - u * u)) : 1 - 0.1 * u * u) : 0.8 + 0.2 * Math.sqrt(Math.max(0, 1 - u * u)))
+  // A grotto closes like half an egg, and its mouth is small in a large face of rock: from outside one sees that it goes in, not how far.
+  const wide = (u: number) => (blind ? caveWide(u) : 1 + 0.14 * Math.abs(u) ** 3), slim = (u: number) => (blind ? (u < 0 ? Math.sqrt(Math.max(0, 1 - u * u)) : 1 - 0.1 * u * u) : 0.8 + 0.2 * Math.sqrt(Math.max(0, 1 - u * u)))
   const tunnel = (u: number, v: number): P => { const f = frame(u), a = -0.75 + v * (Math.PI + 1.5), R0 = inner * wide(u), q: P = [f.x + f.nx * Math.cos(a) * R0, f.y - 0.2 + Math.sin(a) * R0 * flat, f.z + f.nz * Math.cos(a) * R0], k = 1 + rough(q, 0.14, 0.42); return [f.x + (q[0] - f.x) * k, Math.max(f.foot, f.y + (q[1] - f.y) * k), f.z + (q[2] - f.z) * k] }
   const shell = (u: number, v: number): P => { const f = frame(u), a = v * Math.PI, w = slim(u), W = (inner + wall) * w * (1 + 0.22 * (1 - Math.sin(a)) ** 2), H = (f.y - f.foot + inner * flat + roof) * w, out = blind ? u * wall : 0, q: P = [f.x + f.nx * Math.cos(a) * W + f.fx * out, f.foot + Math.sin(a) ** 0.8 * H, f.z + f.nz * Math.cos(a) * W + f.fz * out], k = (rough(q, 1.1, 0.23) + rough(q, 0.45, 0.7)) * Math.min(1, w * 2), up = Math.sin(a); return [q[0] + f.nx * Math.cos(a) * k, q[1] + k * up, q[2] + f.nz * Math.cos(a) * k] }
   // Stone is lighter where it looks up, with moss on it; inside it takes the light of what grows there.
   const tint = new THREE.Color(), stone = (pts: P[], within: number, u: number) => {
     const m = pts.reduce((n, p) => n + p[1], 0) / pts.length, [a, b, d] = pts.map((p) => new THREE.Vector3(...p)), up = Math.abs(b.clone().sub(a).cross(d.clone().sub(a)).normalize().y), grain = rough([pts[0][0], m, pts[0][2]], 1, 0.9)
-    if (within) tint.set('#27343a').lerp(new THREE.Color('#2f8f92'), lit ? 0.12 + 0.6 * Math.max(0, 1 - (u - 0.25) ** 2 * 1.6) : 0.1).multiplyScalar(1 + grain * 0.25)
+    if (within) tint.set(lit ? '#0c181d' : '#27343a').lerp(new THREE.Color('#2f8f92'), lit ? 0.6 * Math.max(0, -u - 0.05) ** 1.3 : 0.1).multiplyScalar(1 + grain * 0.25)
     else tint.set('#4c6166').lerp(new THREE.Color(up > 0.72 ? '#5f8f6c' : '#71858a'), up > 0.72 ? 0.65 : 0.4 + grain * 0.5).multiplyScalar(0.92 + grain * 0.2)
     s.fan(pts, c(`#${tint.getHexString()}`))
   }
@@ -189,20 +195,22 @@ function vault(s: Solid, lights: Solid, wreck: Bay['wreck'], { long, inner, flat
     for (let j = 0; j < A; j++) { const v0 = j / A, v1 = (j + 1) / A, [a, b, d, e, g, h] = [tunnel(u, v0), tunnel(u, v1), lip(v0), lip(v1), shell(u, v0), shell(u, v1)]; stone([a, b, e], 0, u); stone([a, e, d], 0, u); stone([d, e, h], 0, u); stone([d, h, g], 0, u) }
     // Boulders at the feet of either mouth, and teeth of stone that hang from its edge.
     for (const side of [-1, 1]) for (let n = 0; n < 5; n++) { const k = 0.5 + r() * 1.1, out = inner + 0.8 + r() * wall, x = f.x + f.nx * side * out + f.fx * u * (0.6 + r() * 1.8), z = f.z + f.nz * side * out + f.fz * u * (0.6 + r() * 1.8); s.add(rock(k, 1).scale(1.2, 0.8, 1).rotateY(r() * 6).translate(x, bottom(x, z, wreck) + k * 0.15, z), c(['#54686c', '#5f7478', '#4a5d62'][n % 3])) }
+    // The face of a grotto is a heap that has come down round a hole: large ones beside the mouth and over it, none in the way.
+    if (blind) for (let n = 0; n < 15; n++) { const a = -0.1 + (n / 14) * (Math.PI + 0.2), k = 1.1 + r() * 0.8, out = inner * wide(1) + k + 0.7 + r() * 1.6, y = Math.max(f.foot + 1.2, f.y + Math.sin(a) * out * 0.92), ahead = 0.4 + r() * 1.3 + (y < f.y ? 0.8 : 0); s.add(rock(k, 1).scale(1.2, 0.85, 1).rotateY(r() * 6).rotateZ(r() - 0.5).translate(f.x + f.nx * Math.cos(a) * out + f.fx * ahead, y, f.z + f.nz * Math.cos(a) * out + f.fz * ahead), c(['#54686c', '#5f7478', '#4a5d62', '#55705f'][n % 4])) }
     if (lit) for (const v of [0.34, 0.42, 0.47, 0.56, 0.65]) { const [x, y, z] = tunnel(u * 0.94, v), h = 0.7 + r() * 0.9; s.add(new THREE.ConeGeometry(0.26, h, 5).rotateX(Math.PI).translate(x, y - h / 2 + 0.25, z), c('#5d7276')) }
   }
-  // Crystals in clusters along the walls, never where somebody swims.
-  if (lit) for (let n = 0; n < 9; n++) { const u = -0.8 + (n / 8) * 1.55, v = n % 2 ? 0.12 + r() * 0.14 : 0.88 - r() * 0.14, root = new THREE.Vector3(...tunnel(u, v)), f = frame(u), aim = new THREE.Vector3(f.x, f.y + 0.6, f.z).sub(root).normalize(); for (let q = 0; q < 5; q++) { const h = 0.8 + r() * 1.3, lean = aim.clone().add(new THREE.Vector3(r() - 0.5, r() * 0.6, r() - 0.5).multiplyScalar(0.9)).normalize(); lights.add(new THREE.CylinderGeometry(0.04, 0.2, h, 5).translate(0, h / 2 - 0.1, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), lean)).translate(root.x, root.y, root.z), c(['#58e6f0', '#8f9cff', '#62f0b8'][n % 3])) } }
+  // Crystals in clusters along the walls, never where somebody swims, and only far in: the front is dark.
+  if (lit) for (let n = 0; n < 9; n++) { const u = -0.88 + (n / 8) * 0.8, v = n % 2 ? 0.12 + r() * 0.14 : 0.88 - r() * 0.14, root = new THREE.Vector3(...tunnel(u, v)), f = frame(u), aim = new THREE.Vector3(f.x, f.y + 0.6, f.z).sub(root).normalize(); for (let q = 0; q < 5; q++) { const h = 0.8 + r() * 1.3, lean = aim.clone().add(new THREE.Vector3(r() - 0.5, r() * 0.6, r() - 0.5).multiplyScalar(0.9)).normalize(); lights.add(new THREE.CylinderGeometry(0.04, 0.2, h, 5).translate(0, h / 2 - 0.1, 0).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), lean)).translate(root.x, root.y, root.z), c(['#58e6f0', '#8f9cff', '#62f0b8'][n % 3])) } }
   // What has settled on its back.
   for (let n = 0; n < (lit ? 16 : 8); n++) { const [x, y, z] = shell((r() - 0.5) * 1.5, 0.22 + r() * 0.56), hue = ['#ff8f6b', '#e86f8f', '#ffc65c', '#b68cf0'][n % 4]; for (let b = 0; b < 4; b++) { const h = 0.5 + r() * 0.8, a = (b / 4) * 6.28 + r(); s.add(tube(0.06, 0.13, h, 5).translate(0, h / 2 - 0.1, 0).rotateZ(0.25 + r() * 0.4).rotateY(a).translate(x, y, z), c(n % 3 ? hue : '#3fae72')) } }
   const { x, y, z } = frame(0); return { x, z, r: inner + wall * 0.5, top: y + inner * flat + roof }
 }
-/** The grotto beside the wreck, lit by what grows in it, with one mouth, and a bare arch behind the wreck. The shoals go into the one and through the other. */
+/** The grotto beside the wreck, dark, with one mouth and a glimmer far in, and a bare arch behind the wreck. The shoals go into the one and through the other. */
 export function buildRocks({ wreck, half }: Bay) {
-  const s = new Solid(), lights = new Solid(), g = grotto(half.x), gate = archOf(half.x), foot = bottom(g, 0, wreck)
-  const cave = vault(s, lights, wreck, { ...CAVE, blind: true, frame: (u) => ({ x: g, y: foot + CAVE.up, z: CAVE.z + u * CAVE.long, nx: 1, nz: 0, fx: 0, fz: 1, foot: foot - 1.2 }) }, 88)
+  const s = new Solid(), lights = new Solid(), { x: g, z: gz, way } = grotto(half.x), gate = archOf(half.x), foot = bottom(g, 0, wreck)
+  const cave = vault(s, lights, wreck, { ...CAVE, blind: true, frame: (u) => ({ x: g + way.x * u * CAVE.long, y: foot + CAVE.up, z: gz + way.z * u * CAVE.long, nx: way.z, nz: -way.x, fx: way.x, fz: way.z, foot: foot - 1.2 }) }, 88)
   const arch = vault(s, lights, wreck, { ...ARCH, flat: 1, blind: false, frame: (u) => ({ x: gate.x + gate.way.x * u * 2, y: gate.y, z: gate.z + gate.way.z * u * 2, nx: gate.way.z, nz: -gate.way.x, fx: gate.way.x, fz: gate.way.z, foot: bottom(gate.x, gate.z, wreck) - 0.8 }) }, 31)
-  return { rocks: s.build(), lights: lights.build(), posts: [cave, arch], grotto: { ...cave, y: foot + CAVE.up } }
+  return { rocks: s.build(), lights: lights.build(), posts: [cave, arch], grotto: { ...cave, y: foot + CAVE.up, way } }
 }
 
 export const bathysphere = one(() => { const s = new Solid(), brass = '#b5853f'

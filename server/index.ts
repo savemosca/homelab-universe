@@ -162,7 +162,7 @@ export async function buildServer(config?: Config) {
     const { speak } = voice, asked = speakSchema.safeParse(request.body)
     if (!speak) return reply.code(404).send()
     if (!asked.success) return reply.code(400).send()
-    return voiced(reply, async (gone) => { const { type, audio } = await speak(asked.data.text, gone); return reply.type(type).send(audio) })
+    return voiced(reply, async (gone) => { const { type, audio } = await speak(asked.data.text, gone, asked.data.theme); return reply.type(type).send(audio) })
   })
   app.get('/api/health', async () => ({ ok: true, mode: store.current.mode }))
   app.get<{ Params: { id: string } }>('/api/icon/:id', async (request, reply) => {
