@@ -6,6 +6,7 @@ import { finder, mentions, type Finder } from '../core/names.ts'
 import { useStore } from '../core/store.ts'
 import { todosOf } from '../core/todo.ts'
 import { Said } from './Said.tsx'
+import { Wait } from './Wait.tsx'
 import './ask.css'
 
 interface Desk { name: string; greeting: string; /** The line above an answer. */ from: string; aim: string; asking: string; reading: string; thinking: string }
@@ -68,7 +69,7 @@ function Progress({ e }: { e: Exchange }) {
   return (
     <div className="progress">
       <span>{e.ahead ? `${plural(e.ahead, 'question')} before yours` : e.state === 'thinking' ? desk.thinking : e.about.length || e.read.length ? desk.reading : desk.asking}, <Seconds since={e.since} /> s</span>
-      <i aria-hidden="true" />
+      <Wait way={e.state === 'thinking' ? 'round' : e.about.length || e.read.length ? 'in' : 'out'} />
       {late && <small>{e.deep ? 'Thinking takes a minute or two.' : 'The model may be busy with something else. It answers one question at a time.'}</small>}
     </div>
   )
@@ -128,7 +129,7 @@ export function Ask() {
   }, [list])
 
   // While it works, what is being looked up lights up on the map; then what the answer speaks of, until something else is asked, chosen or closed.
-  const lit = !last ? '' : last.state === 'done' ? mentions(last.answer, find).join('\n') : going ? last.about.join('\n') : ''
+  const lit = !last || last.acted ? '' : last.state === 'done' ? mentions(last.answer, find).join('\n') : going ? last.about.join('\n') : ''
   useEffect(() => {
     const { set, filter: before } = useStore.getState()
     if (!lit || before) return
@@ -142,7 +143,7 @@ export function Ask() {
     <section className="ask" data-desk={theme} aria-label="Ask about the homelab">
       <header>
         <Beacon working={going} /><h2>{desk.name}</h2>
-        {list.length > 0 && <button className="link" onClick={() => { clear(); input.current?.focus() }}>New</button>}
+        {list.length > 0 && <button className="link" onClick={() => { clear(); input.current?.focus() }} title="Forget this conversation">Clear</button>}
         <button className="close" onClick={() => show(false)} aria-label="Close"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></button>
       </header>
       <div className="talk" ref={talk} onWheel={() => { follow.current = false }} onTouchMove={() => { follow.current = false }}>
@@ -159,7 +160,7 @@ export function Ask() {
         />
         <button className="button" disabled={going || !draft.trim()} aria-label="Send"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 13.500V3M3.500 7.500L8 3l4.500 4.500" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></button>
       </form>
-      <p className="fine">It can be wrong. It only reads, and changes nothing.</p>
+      <p className="fine">It can be wrong. It moves the map, and changes nothing in the homelab.</p>
     </section>
   )
 }

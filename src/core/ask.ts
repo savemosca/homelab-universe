@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Part } from '../../shared/ask.ts'
+import { perform } from './act.ts'
 import { useStore } from './store.ts'
 
 /** One question and what came of it. */
@@ -14,6 +15,8 @@ export interface Exchange {
   ahead?: number
   about: string[]
   read: string[]
+  /** It moved the map: what it is about is in view, and nothing need light up. */
+  acted?: boolean
   /** When it was asked, and when the first word came. */
   since: number
   trouble?: string
@@ -70,6 +73,7 @@ export const useAsk = create<Asking>((set, get) => ({
           const p = JSON.parse(l) as Part
           if (p.ahead !== undefined) change({ ahead: p.ahead })
           if (p.about) change({ about: p.about, read: p.read ?? [], ahead: undefined })
+          if (p.act) { change({ acted: true }); perform(p.act) }
           if (p.thinking) change({ state: 'thinking' })
           if (p.text) { words += p.text; drawing ||= requestAnimationFrame(draw) }
           if (p.cut) change({ cut: true })

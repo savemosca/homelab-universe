@@ -26,13 +26,19 @@ const vertex = 'varying vec3 vP;void main(){vP=position;gl_Position=projectionMa
 let moonShape: THREE.BufferGeometry | undefined
 function moon() {
   if (moonShape) return moonShape
-  const g = new THREE.IcosahedronGeometry(1, 5), p = g.getAttribute('position'), v = new THREE.Vector3(), colors = new Float32Array(p.count * 3), c = new THREE.Color()
+  const g = new THREE.IcosahedronGeometry(1, 14), p = g.getAttribute('position'), v = new THREE.Vector3(), colors = new Float32Array(p.count * 3), c = new THREE.Color(), random = seeded(41)
+  const craters = Array.from({ length: 26 }, (_, i) => ({ at: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), size: i < 5 ? 0.3 + random() * 0.16 : 0.09 + random() * 0.13 }))
   for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i)
-    const n = fbm(v.x * 3 + 4, v.y * 3, v.z * 3, 77), pit = Math.max(0, 0.42 - n) * 1.6
-    c.set('#e4e0d6').multiplyScalar(0.95 - pit * 2.2).toArray(colors, i * 3)
-    v.multiplyScalar(1 - pit * 0.5)
-    p.setXYZ(i, v.x, v.y, v.z)
+    v.fromBufferAttribute(p, i).normalize()
+    // Dark seas, and craters with a sunken floor and a bright rim.
+    const sea = Math.max(0, Math.min(1, (0.5 - fbm(v.x * 1.6 + 4, v.y * 1.6, v.z * 1.6, 77)) * 5))
+    let high = 1 + (fbm(v.x * 6, v.y * 6, v.z * 6, 12) - 0.5) * 0.05 - sea * 0.015, shade = 0.92 - sea * 0.42
+    for (const { at, size } of craters) {
+      const d = v.angleTo(at) / size
+      if (d < 1) { high -= size * 0.2 * (1 - d ** 4); shade *= 0.8 } else if (d < 1.35) { const rim = 1 - (d - 1) / 0.35; high += size * 0.09 * rim; shade += 0.16 * rim }
+    }
+    c.set('#e9e4d8').multiplyScalar(Math.min(1.1, shade)).toArray(colors, i * 3)
+    p.setXYZ(i, v.x * high, v.y * high, v.z * high)
   }
   g.computeVertexNormals()
   return (moonShape = g.setAttribute('color', new THREE.BufferAttribute(colors, 3)))
@@ -40,20 +46,19 @@ function moon() {
 
 /** One orbit for each card: no two share a plane, a distance or a speed. */
 const orbits = [{ r: 1.47, tilt: [0.42, 0, -0.18], speed: 0.22 }, { r: 1.58, tilt: [-0.5, 0, 0.5], speed: -0.13 }, { r: 1.53, tilt: [0.95, 0, 0.35], speed: 0.33 }, { r: 1.64, tilt: [-0.12, 0, -0.75], speed: -0.27 }] as const
-const pie = new THREE.CircleGeometry(1.16, 48)
-/** The slices of a card face the reader, so that all can be counted from anywhere. */
-function Slices({ shares, taken }: { shares: number; taken: number }) {
+const halo = new THREE.RingGeometry(1.2, 1.62, 64)
+/** An arc for each share of the card, as the ring of a planet tells its memory. It faces the reader, so that all can be counted from anywhere. */
+function Shares({ shares, taken }: { shares: number; taken: number }) {
   const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
-    uniforms: { uShares: { value: 1 }, uTaken: { value: 0 } }, vertexShader: vertex, transparent: true, depthWrite: false,
+    uniforms: { uShares: { value: 1 }, uTaken: { value: 0 } }, vertexShader: vertex, transparent: true, depthWrite: false, side: THREE.DoubleSide,
     fragmentShader: `uniform float uShares,uTaken;varying vec3 vP;
-      void main(){float r=length(vP.xy),t=fract(.25-atan(vP.y,vP.x)/6.28318)*uShares,i=floor(t),f=fract(t);
-        float edge=min(f,1.-f)/uShares*6.28318*r,w=fwidth(r)*1.2,seam=uShares>1.5?1.-smoothstep(.05,.05+w,edge):0.,lit=step(i+.5,uTaken);
-        float rim=smoothstep(1.02-w,1.02,r)*(1.-smoothstep(1.16-w,1.16,r)),in_=1.-smoothstep(1.02-w,1.02,r);
-        vec3 c=mix(vec3(.02,.03,.05),vec3(.78,1.,.16),lit);float a=max(in_*mix(.5,.42,lit),rim*mix(.35,1.,lit));
-        c=mix(c,vec3(.01,.015,.03),seam);a=mix(a,in_*.95,seam);gl_FragColor=vec4(c,a);}`,
+      void main(){float r=length(vP.xy),t=fract(.25-atan(vP.y,vP.x)/6.28318)*uShares,i=floor(t),f=fract(t),w=fwidth(r);
+        float gap=uShares>1.5?smoothstep(.1,.1+w,min(f,1.-f)/uShares*6.28318*r):1.,lit=step(i+.5,uTaken);
+        float line=smoothstep(1.36-w,1.36,r)*(1.-smoothstep(1.46,1.46+w,r)),glow=exp(-pow((r-1.41)*9.,2.))*.3*lit;
+        gl_FragColor=vec4(mix(vec3(.45,.52,.6),vec3(.74,.93,1.),lit),gap*max(line*mix(.4,1.,lit),glow));}`,
   }), []))
   material.uniforms.uShares.value = shares; material.uniforms.uTaken.value = taken
-  return <Billboard><mesh position={[0, 0, 1.05]} geometry={pie} material={material} raycast={() => null} /></Billboard>
+  return <Billboard><mesh geometry={halo} material={material} raycast={() => null} /></Billboard>
 }
 /** A moon for every graphics card of a machine. Which card an app is on is not known: they are filled one after the other. */
 export function Moons({ id, cards, shares, taken }: { id: string; cards: number; shares: number; taken: number }) {
@@ -62,12 +67,15 @@ export function Moons({ id, cards, shares, taken }: { id: string; cards: number;
     if (!reducedMotion()) turn.current += Math.min(dt, 0.1)
     all.current?.children.forEach((orbit, i) => {
       const { r, speed } = orbits[i], a = -turn.current * speed + i * 2.1
-      orbit.children[0].position.set(Math.cos(a) * r, Math.sin(a) * r * 0.22, Math.sin(a) * r)
+      const card = orbit.children[0]
+      card.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.22, Math.sin(a) * r)
+      // As our own moon, it always shows the planet the same side.
+      card.children[0].rotation.y = -a
     })
   })
-  return <group ref={all}>{orbits.slice(0, n).map(({ tilt }, i) => <group key={i} rotation={[...tilt]}><group scale={0.12}>
+  return <group ref={all}>{orbits.slice(0, n).map(({ tilt }, i) => <group key={i} rotation={[...tilt]}><group scale={0.095}>
     <mesh geometry={moon()} raycast={() => null}><meshStandardMaterial vertexColors roughness={0.95} /></mesh>
-    <Slices shares={shares} taken={Math.max(0, Math.min(shares, taken - i * shares))} />
+    <Shares shares={shares} taken={Math.max(0, Math.min(shares, taken - i * shares))} />
   </group></group>)}</group>
 }
 

@@ -5,6 +5,7 @@ import type { Part } from '../shared/ask.ts'
 import { todosOf } from '../src/core/todo.ts'
 import { finder, mentions } from '../src/core/names.ts'
 import { assistant, type Ask } from './assistant.ts'
+import { actOf, plainAct, sieve, wantsAct } from './acts.ts'
 import { brief, named } from './brief.ts'
 import { demo } from './demo.ts'
 import { buildServer } from './index.ts'
@@ -55,7 +56,7 @@ it('gives the facts that a question is about, and stays small', () => {
   const shared = structuredClone(u), two = shared.systems.flatMap((x) => x.bodies).filter((b) => b.kind === 'app').slice(0, 2)
   two.forEach((b, i) => { b.volumes = [{ name: `media-${i}`, capacityBytes: 1e12, usedBytes: 9e11, source: `//nas.lan/folder-${i}`, fullInDays: 1, shared: true }] })
   expect(brief(shared, ask('which disk is full?')).user.match(/The share on nas, used by/g)).toHaveLength(1)
-  expect(brief(u, ask('hello')).read).toEqual(['the list of things to do'])
+  expect(brief(u, ask('tell me something')).read).toEqual(['the list of things to do'])
   // An item of the list by its title, and a simulation that is on the map.
   const item = todosOf(u)[0], how = brief(u, ask(`${item.title}: what does it mean?`))
   expect(how.about).toEqual(expect.arrayContaining(item.ids))
@@ -110,4 +111,42 @@ it('lets only this page ask', async () => {
 it('finds names in an answer, but not inside other words', () => {
   const f = finder([{ id: 'a', name: 'Plex', kind: 'app' }, { id: 'b', name: 'node', kind: 'app' }, { id: 'c', name: 'Open WebUI', kind: 'app' }] as typeof all)
   expect(mentions('Open WebUI calls Plex; Plexiglas and the node do not. Plex-exporter neither.', f)).toEqual(['c', 'a'])
+})
+
+it('opens what it is asked to open', async () => {
+  const sick = body('Greenhouse')
+  expect([plainAct(u, 'apri Greenhouse'), plainAct(u, 'Show me Greenhouse on the map'), plainAct(u, 'simula Greenhouse')]).toEqual([{ kind: 'open', id: sick.id }, { kind: 'open', id: sick.id }, { kind: 'simulate', id: sick.id }])
+  // More than an order: that is for the model.
+  expect([plainAct(u, 'apri il pianeta con la gpu'), plainAct(u, 'apri Greenhouse e dimmi perché non va'), plainAct(u, 'Why is Greenhouse down?')]).toEqual([undefined, undefined, undefined])
+  expect([actOf(u, '>>open "greenhouse"'), actOf(u, '>> simulate Greenhouse'), actOf(u, '>>overview'), actOf(u, '>>open Nothing'), actOf(u, 'open Greenhouse')]).toEqual([{ kind: 'open', id: sick.id }, { kind: 'simulate', id: sick.id }, { kind: 'overview' }, undefined, undefined])
+  const orders = ['light Greenhouse, Lightbox', 'color data', 'colour red', 'tour wall', `tour ${u.systems[0].name}`, 'theme island', 'crt off', 'music maybe', 'past 24', 'past x', 'delete Greenhouse', 'end']
+  expect(orders.map((o) => actOf(u, `>>${o}`))).toEqual([{ kind: 'light', ids: [sick.id, body('Lightbox').id] }, { kind: 'colour', to: 'data' }, undefined, { kind: 'tour', to: 'wall' }, { kind: 'tour', to: `purpose:${u.systems[0].id}` }, { kind: 'theme', to: 'night-desk' }, { kind: 'crt', on: false }, undefined, { kind: 'past', hours: 24 }, undefined, undefined, { kind: 'end' }])
+  const said1 = async (question: string) => { const { url } = await fake([said({ content: '>>op' }), said({ content: 'en Greenhouse\n' }), said({ content: '\nEcco ' }), said({ content: 'la serra.' })]); const parts = await collect(assistant({ url, model: 'm' })(() => u, ask(question), new AbortController().signal)); model!.close(); return parts }
+  const parts = await said1('apri il pianeta verde')
+  expect([parts.find((p) => p.act)?.act, parts.map((p) => p.text ?? '').join('')]).toEqual([{ kind: 'open', id: sick.id }, 'Ecco la serra.'])
+  // Nobody asked: the map stays where it is, and the order is not read out.
+  const quiet = await said1('come va?')
+  expect([quiet.some((p) => p.act), quiet.map((p) => p.text ?? '').join('')]).toEqual([false, 'Ecco la serra.'])
+})
+it('lets text through, but for orders', () => {
+  const orders: string[] = [], pass = sieve((l) => orders.push(l))
+  expect(['Hi > there\n', '>', '>overview', '\nBye\n', '\n- x', '\n> quote'].map((x) => pass(x)).join('') + pass('', true)).toBe('Hi > there\nBye\n\n- x\n> quote')
+  expect(orders).toEqual(['>>overview'])
+  expect([wantsAct('apri il pianeta con la gpu'), wantsAct('torna alla vista completa'), wantsAct('perché è lento?')]).toEqual([true, true, false])
+})
+it('needs no facts for a greeting', () => {
+  expect(brief(u, ask('come ti chiami?'))).toMatchObject({ read: [], about: [], user: 'QUESTION\ncome ti chiami?' })
+  expect(brief(u, ask('ciao, perché Greenhouse non va?')).read).toContain('Greenhouse')
+})
+
+it('takes orders only at the start, and one view at a time', async () => {
+  const one = async (question: string, text: string) => { const { url } = await fake([said({ content: text })]); const parts = await collect(assistant({ url, model: 'm' })(() => u, ask(question), new AbortController().signal)); model!.close(); return [parts.flatMap((p) => p.act?.kind ?? []), parts.map((p) => p.text ?? '').join('')] }
+  expect(await one('mi mostri un pianeta?', '>>open Greenhouse\n>>light Greenhouse\n>>colour data\nEcco.\n>>overview\nFine.')).toEqual([['colour', 'light'], 'Ecco.\nFine.'])
+  expect(await one('mostra tutto', '>>overview')).toEqual([['overview'], 'Fatto.'])
+})
+it('says on which machine a weak app runs', () => {
+  const { user } = brief(u, ask('mostrami un pianeta con una cve')), weak = all.find((b) => b.risk?.exploited)!, on = all.find((b) => b.id === weak.moons[0].nodeId)!
+  expect(user).toContain(`App ${weak.name}, on ${on.name}`)
+  expect(user).toMatch(new RegExp(`Node ${on.name}.*: \\d+ apps? with holes`))
+  expect(user).toMatch(/ is the safest: /)
 })

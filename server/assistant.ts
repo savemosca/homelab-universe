@@ -4,8 +4,9 @@ import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { z } from 'zod'
 import type { Universe } from '../shared/universe.ts'
-import type { Part } from '../shared/ask.ts'
+import type { Act, Part } from '../shared/ask.ts'
 import { todosOf } from '../src/core/todo.ts'
+import { actOf, done, inOrder, plainAct, sieve, wantsAct } from './acts.ts'
 import { brief } from './brief.ts'
 import type { Config } from './config.ts'
 import type { SecretStore } from './openbao.ts'
@@ -34,6 +35,8 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
     } catch { throw new Trouble('The key of the model is missing.') }
   }
   async function* answer(universe: () => Universe, ask: Ask, gone: AbortSignal): AsyncGenerator<Part> {
+    const quick = plainAct(universe(), ask.question)
+    if (quick) { yield { act: quick }; yield { text: done(universe(), quick, ask.question) }; return }
     const { system, user, about, read } = brief(universe(), ask), deep = ask.deep && !!config.deepModel
     yield { about, read, at: universe().generatedAt }
     const slow = new AbortController(), first = setTimeout(() => slow.abort(), FIRST), whole = setTimeout(() => slow.abort(), WHOLE)
@@ -49,6 +52,16 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
       })
       if (!reply.ok || !reply.body) { await reply.body?.cancel(); throw refusal(reply.status) }
       let rest = '', said = false, thinking = false
+      const may = wantsAct(ask.question), acts: Act[] = [], pass = sieve((l) => {
+        // Orders come first. What looks like one further down is only talk.
+        const act = may && !said && acts.length < 6 ? actOf(universe(), l) : undefined
+        if (act) acts.push(act)
+      })
+      function* say(piece: string, end = false): Generator<Part> {
+        const out = pass(piece, end), first = !said && !!out.trim()
+        if (first || (end && !said)) for (const act of inOrder(acts)) yield { act }
+        if (said || first) { if (out) yield { text: first ? out.trimStart() : out }; said = true }
+      }
       const decoder = new TextDecoder()
       for await (const chunk of reply.body) {
         rest += decoder.decode(chunk, { stream: true })
@@ -62,10 +75,12 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
           const { delta, finish_reason: end } = got.choices?.[0] ?? {}
           clearTimeout(first)
           if (delta?.reasoning_content && !thinking) { thinking = true; yield { thinking } }
-          if (delta?.content) { said = true; yield { text: delta.content } }
+          if (delta?.content) for (const l of delta.content.match(/[^\n]*\n|[^\n]+$/g) ?? []) yield* say(l)
           if (end === 'length') yield { cut: true }
         }
       }
+      yield* say('', true)
+      if (!said && acts.length) { said = true; yield { text: done(universe(), acts[0], ask.question) } }
       if (!said) throw new Trouble('The model came back without an answer. Try asking in another way.')
     } catch (error) {
       if (gone.aborted) return
@@ -88,6 +103,8 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
 export async function* pretend(universe: () => Universe, ask: Ask, gone: AbortSignal): AsyncGenerator<Part> {
   const { about, read } = brief(universe(), ask), all = universe().systems.flatMap((s) => s.bodies), body = all.find((b) => b.id === about[0])
   const todos = todosOf(universe()).filter((t) => !body || t.ids.includes(body.id)).slice(0, 3)
+  const quick = plainAct(universe(), ask.question)
+  if (quick) { yield { act: quick }; yield { text: done(universe(), quick, ask.question) }; return }
   yield { about, read, at: universe().generatedAt }
   await sleep(ask.deep ? 1500 : 700)
   if (ask.deep) { yield { thinking: true }; await sleep(1500) }

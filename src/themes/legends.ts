@@ -13,7 +13,7 @@ export const planets: LegendGroup[] = [
     { name: 'Spin and polar lights', text: 'How busy the CPU is.', art: [[disc(20, 13, 8), blue], ['M12 6q4-5 8-2t8-2', '#7fe8a4', 2.2]] },
     { name: 'Craft in orbit', text: 'More apps, more craft. More CPU, more speed.', art: [[disc(20, 12, 6), blue], ['M4 15l7-2M29 8l7-2', white, 2]] },
     { name: 'Volcano', text: 'On a machine with a GPU. It glows and smokes as the GPU works.', art: [['M8 22L17 9h6l9 13z', '#6b5148'], ['M17 9h6l-1.500 5-1.500-2-1.500 3z', '#ff5a1e'], ['M20 6q-4-3 0-5', grey, 2]] },
-    { name: 'Moon', text: 'A graphics card. When apps share it, it is cut in as many slices, and those that are taken shine. Each card has its own orbit and speed.', art: [[disc(16, 13, 7), blue], [disc(31, 7, 3.5), '#d9d5ca']] },
+    { name: 'Moon', text: 'A graphics card. The ring around it has an arc for each share that an app can hold, and those that are taken shine. Each card has its own orbit and speed.', art: [[disc(16, 13, 7), blue], [disc(31, 7, 3.5), '#d9d5ca']] },
     { name: 'Bands around Networks', text: 'One for each network. The light on it runs faster with more traffic.', art: [[disc(20, 12, 6), '#4aa8e0'], ['M4 15a17 5 -14 1 0 32-7', white, 1.8]] },
   ] },
   { title: 'Land', signs: [

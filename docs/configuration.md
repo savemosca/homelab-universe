@@ -124,7 +124,8 @@ Any server with the OpenAI chat API works. Without this block the button **Ask**
 
 The server looks up what a question is about and sends only that, about 6,000 tokens at most, with the names of everything on the map and the last three
 questions. The map's own rules do the counting: causes, *What if it stops?*, the steps to switch something off and the list of things to do.
-The model explains them. It has no tools, so it can read nothing else and change nothing.
+The model explains them. It can read nothing else. Asked to, it handles the map as you would: opens, lights up and colours, simulates a stop, starts a tour, goes
+back in time, changes the look (`server/acts.ts` has the whole list). Nothing on that list reaches the homelab.
 
 What it is sent describes your homelab, holes and open addresses included: choose a model that runs at home, or a provider you trust with that.
 Questions are answered one at a time, with up to three waiting. The server keeps none; the browser forgets them when the tab closes.
