@@ -7,6 +7,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ### New
 
 - **Images not scanned yet**: an app whose image is newer than the last scan for security holes says so, instead of looking clean. On the planets its crack goes dark, and closes with a green flash once a scan finds the holes gone.
+- **The rack on the desk of the intro is alive**: its links flicker as traffic passes and its disks work in bursts.
 
 ## 0.26.0
 
