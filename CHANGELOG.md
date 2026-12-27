@@ -4,6 +4,22 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+### New
+
+- **Aquarium**, a theme in low poly, seen from inside the tank. The host is a wreck. Machines are shoals, each round an
+  impossible leader, with a ring of light for memory. Apps are their fish: databases are octopuses, networks jellyfish, and what is down is bones. Whatever happens in the cluster
+  happens in the water. One dives in through the screen of the old computer, and sees the tank, in a room at night, from outside only then. A shoal shows its details when it is chosen.
+- In the aquarium the shoals swim through the whole tank, and the camera goes with them: with the one that you choose, or from one to the next when you
+  touch nothing. *Moving camera* under Appearance turns the latter off.
+- The aquarium has animals that are no fish, each with a meaning: a moray when something breaks, dolphins when all is well again, an eel for
+  the battery, crabs for disks and backups. `docs/aquarium.md` lists what stands for what.
+- A theme can name the signs and events in its own words: `words` in its `about.ts`. The assistant uses them too.
+- A theme can bring music of its own: `music` in its `index.ts`. The aquarium has three pieces for under water.
+
+### Changed
+
+- The legend starts with what is on the map, and has a row of buttons that go to each of its parts. All themes are in one row under Appearance.
+
 ## 0.21.0
 
 ### New

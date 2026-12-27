@@ -134,7 +134,7 @@ export async function buildServer(config?: Config) {
     // Something now and then, or a proxy may take the wait of a long thought for a dead line.
     const alive = setInterval(() => say({}), 15000)
     try {
-      for await (const part of answer(() => store.current, ask.data, gone.signal, log.lately)) say(part)
+      for await (const part of answer(() => store.current, ask.data, gone.signal, (voice) => log.lately(Date.now(), voice))) say(part)
       say({ done: true })
     } catch (error) {
       if (!(error instanceof Trouble)) console.error('Question not answered:', error instanceof Error ? error.message : error)

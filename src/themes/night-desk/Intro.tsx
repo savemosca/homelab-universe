@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import desks from './desk.json'
 import { Boot } from '../../core/boot.ts'
 import { attention, plural } from '../../../shared/rules/format.ts'
@@ -10,7 +10,7 @@ const GLASS = `polygon(${Array.from({ length: 72 }, (_, i) => { const a = (i / 7
 const COMMAND = 'homelab --map'
 
 /** A dark computer on a desk that somebody has to switch on, as browsers allow no sound before that. Then the terminal reads the real homelab and waits for a press of its button, then the glass becomes the window, or the start of a way in. */
-export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: ComponentType<{ onDone: () => void }> }) {
+export function DeskIntro({ onDone, Way, call = Way ? 'Enter the universe' : 'Enter the homelab', logo }: { onDone: () => void; Way?: ComponentType<{ onDone: () => void }>; /** What its button says. */ call?: string; /** What it shows while it starts, in a box of 32 by 32. */ logo?: ReactNode }) {
   const universe = useStore((s) => s.universe)
   const connection = useStore((s) => s.connection)
   const [stage, setStage] = useState<'off' | 'desk' | 'type' | 'scan' | 'ready' | 'enter'>('off')
@@ -91,7 +91,7 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
         <img key={desk.src} src={desk.src} alt="" />
         <div className="crt" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`, '--glass': GLASS } as React.CSSProperties} role="status">
           {stage === 'off' ? <span className="crt-hint">Press to start<i className="caret" /></span> : stage === 'desk' ? (<>
-            <svg className="crt-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="6" /><ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" /></svg>
+            <svg className="crt-logo" viewBox="0 0 32 32" aria-hidden="true">{logo ?? <><circle cx="16" cy="16" r="6" /><ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" /></>}</svg>
             <span className="crt-load" aria-hidden="true"><i /></span>
           </>) : (
             <>
@@ -103,7 +103,7 @@ export function DeskIntro({ onDone, Way }: { onDone: () => void; Way?: Component
                 <>
                   <p className="bar"><span>mapping your homelab</span><span className="track"><i style={{ width: `${done * 100}%` }} /></span><span>{Math.round(done * 100)}%</span></p>
                   <ul>{lines.slice(0, shown).map(([a, b]) => <li key={a}><b>✓</b> {a}<span>{b}</span></li>)}</ul>
-                  {(stage === 'ready' || stage === 'enter') && <button className="crt-enter" onClick={enter}>{Way ? 'Enter the universe' : 'Enter the homelab'}<i className="caret" /></button>}
+                  {(stage === 'ready' || stage === 'enter') && <button className="crt-enter" onClick={enter}>{call}<i className="caret" /></button>}
                 </>
               )}
             </>

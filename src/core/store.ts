@@ -45,6 +45,8 @@ interface State {
   notices: Notice[]
   themeId: string
   crt: boolean
+  /** In a theme that has one: the eye goes round by itself while nobody touches anything. */
+  cruise: boolean
   quality: Quality
   /** During a tour, show the scene and nothing else. */
   clean: boolean
@@ -84,7 +86,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -220,6 +222,7 @@ export const useStore = create<State>((set, get) => ({
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
+  cruise: localStorage.getItem('cruise') !== 'off',
   clean: new URLSearchParams(location.search).has('clean') || localStorage.getItem('clean') === 'on',
   folded: false,
   idle: false,
@@ -241,7 +244,7 @@ export const useStore = create<State>((set, get) => ({
       if (text) changes.push({ id: ++noticeId, bodyId: b.id, status: b.status, text: `${b.name}: ${text}` })
     }
     if (previous) note(beats(previous, universe))
-    if (previous && !impact && themeById(get().themeId).sky) for (const e of news(previous, universe)) useSky.getState().add(e)
+    if (previous && !impact && themeById(get().themeId).sky) for (const e of news(previous, universe, themeById(get().themeId).words)) useSky.getState().add(e)
     const next = derive(universe, impact?.source.id, get().lens)
     set({ universe, ...next, connection: 'open', focus: valid(focus, next.view), notices: [...notices, ...changes].slice(-4) })
   },
@@ -346,6 +349,7 @@ export const useStore = create<State>((set, get) => ({
     travel(stops[at], true)
   },
   set(partial) {
+    if (partial.cruise !== undefined) localStorage.setItem('cruise', partial.cruise ? 'on' : 'off')
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
     if (partial.clean !== undefined) localStorage.setItem('clean', partial.clean ? 'on' : 'off')
     if (partial.quality) {

@@ -1,0 +1,109 @@
+import * as THREE from 'three'
+import type { Species } from './bay.ts'
+import { coat, Solid, still, type Coat, type P, type Sway } from './solid.ts'
+
+/** Every animal is about one long and looks towards +z. */
+const wag = (k = 0.12): Sway => ([, , z]) => [0.012 + k * Math.max(0, 0.45 - z) ** 1.6, 0, 0]
+const beat = (k = 0.1): Sway => ([, , z]) => [0, k * Math.max(0, 0.3 - z) ** 1.5, 0]
+const FIN: Coat = ['#8f8f8f', 1], PALE: Coat = ['#fff4e0', 0.05], INK: Coat = ['#141b2c', 0.1]
+
+const clown = () => { const w = wag()
+  return new Solid().loft([[0.46, 0.02, 0.03], [0.4, 0.09, 0.12], [0.3, 0.13, 0.19], [0.24, 0.142, 0.21], [0.12, 0.15, 0.235], [0, 0.145, 0.235], [-0.07, 0.135, 0.22], [-0.2, 0.09, 0.15], [-0.26, 0.07, 0.11], [-0.33, 0.035, 0.08]], coat((r) => (r === 3 || r === 6 ? PALE : r === 8 ? PALE : undefined)), w)
+    .fan([[0, 0.08, -0.32], [0, 0.17, -0.44], [0, 0.12, -0.55], [0, 0, -0.52], [0, -0.12, -0.55], [0, -0.17, -0.44], [0, -0.08, -0.32]], FIN, w)
+    .fan([[0, 0.19, 0.2], [0, 0.32, 0.12], [0, 0.27, 0], [0, 0.31, -0.1], [0, 0.22, -0.2], [0, 0.12, -0.2]], FIN, w).fan([[0, -0.2, 0], [0, -0.32, -0.08], [0, -0.22, -0.2], [0, -0.12, -0.2]], FIN, w)
+    .pair([[0.13, 0, 0.16], [0.27, 0.05, 0.05], [0.29, -0.05, 0], [0.24, -0.11, 0.03], [0.13, -0.06, 0.1]], FIN, w).eyes(0.105, 0.06, 0.345, 0.036, w).build() }
+const angel = () => { const w = wag(0.09)
+  return new Solid().loft([[0.42, 0.015, 0.02], [0.35, 0.05, 0.1], [0.25, 0.075, 0.22], [0.14, 0.085, 0.31], [0.05, 0.085, 0.34], [-0.06, 0.08, 0.33], [-0.14, 0.07, 0.27], [-0.24, 0.045, 0.14], [-0.3, 0.03, 0.08]], coat((r) => (r === 2 || r === 5 ? INK : r === 3 ? PALE : undefined)), w)
+    .fan([[0, 0.3, 0.12], [0, 0.5, -0.12], [0, 0.72, -0.42], [0, 0.42, -0.26], [0, 0.18, -0.24]], FIN, w).fan([[0, -0.3, 0.12], [0, -0.5, -0.12], [0, -0.7, -0.4], [0, -0.4, -0.26], [0, -0.18, -0.24]], FIN, w)
+    .fan([[0, 0.07, -0.29], [0, 0.18, -0.5], [0, 0, -0.44], [0, -0.18, -0.5], [0, -0.07, -0.29]], FIN, w).pair([[0.07, -0.04, 0.2], [0.2, -0.02, 0.06], [0.14, -0.12, 0.06]], FIN, w).eyes(0.055, 0.06, 0.29, 0.034, w).build() }
+const sword = () => { const w = wag(0.13)
+  return new Solid().loft([[0.72, 0.004, 0.004, 0.01], [0.42, 0.018, 0.02, 0.01], [0.36, 0.055, 0.07], [0.24, 0.09, 0.115], [0.08, 0.1, 0.13], [-0.08, 0.09, 0.115], [-0.24, 0.055, 0.07], [-0.38, 0.018, 0.022]], coat((r, a) => (r < 2 ? ['#cfd8dc', 0.2] : a > 0.05 && a < 0.45 && r % 2 ? ['#6a6a6a', 1] : undefined)), w)
+    .fan([[0, 0.1, 0.24], [0, 0.36, 0.16], [0, 0.33, 0], [0, 0.22, -0.16], [0, 0.08, -0.2]], FIN, w).fan([[0, 0, -0.36], [0, 0.24, -0.56], [0, 0.02, -0.42], [0, -0.24, -0.56]], FIN, w).fan([[0, -0.09, -0.04], [0, -0.22, -0.16], [0, -0.07, -0.18]], FIN, w)
+    .pair([[0.08, -0.04, 0.2], [0.27, -0.12, 0.02], [0.08, -0.06, 0.1]], FIN, w).eyes(0.052, 0.025, 0.33, 0.026, w).build() }
+/** Never an app: it only comes as an attack. */
+export const shark = () => { const w = wag(0.13)
+  const s = new Solid().loft([[0.5, 0.015, 0.015, 0.02], [0.43, 0.06, 0.045, 0.015], [0.3, 0.1, 0.09], [0.14, 0.125, 0.125], [-0.02, 0.115, 0.12], [-0.18, 0.075, 0.08], [-0.32, 0.035, 0.042], [-0.4, 0.02, 0.03]], coat((_, a) => (a > 0.52 && a < 0.98 ? ['#f6f6f2', 0.06] : ['#b5b5b5', 1])), w)
+    .fan([[0, 0.11, 0.1], [0, 0.32, -0.07], [0, 0.28, -0.11], [0, 0.1, -0.08]], FIN, w).fan([[0, 0.02, -0.38], [0, 0.28, -0.6], [0, 0.05, -0.47], [0, -0.14, -0.53]], FIN, w)
+    .pair([[0.1, -0.04, 0.17], [0.36, -0.13, -0.05], [0.34, -0.13, -0.09], [0.1, -0.06, 0.02]], FIN, w).fan([[0, 0.05, -0.24], [0, 0.11, -0.32], [0, 0.03, -0.31]], FIN, w).eyes(0.066, 0.03, 0.37, 0.02, w)
+  // Gills, and a grin.
+  for (const z of [0.2, 0.17, 0.14]) s.pair([[0.121, 0.03, z], [0.123, -0.05, z - 0.01], [0.124, -0.05, z + 0.006]], INK, w)
+  return s.pair([[0.0, -0.045, 0.42], [0.075, -0.035, 0.34], [0.02, -0.066, 0.38]], ['#ffffff', 0], w).build() }
+const manta = () => { const flap: Sway = ([x]) => [0, 0.3 * x * x, 0], s = new Solid()
+  s.loft([[0.3, 0.09, 0.02], [0.2, 0.14, 0.055], [0, 0.15, 0.07], [-0.2, 0.09, 0.045], [-0.34, 0.02, 0.015]], coat(), flap, 8)
+  // Wings in strips, so that they bend.
+  for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+    const x = (k: number) => side * (0.12 + k * 0.105), front = (k: number) => 0.24 - k * 0.018 - k * k * 0.012, back = (k: number) => -0.2 + k * 0.022 + (k > 3 ? 0.05 : 0), c: Coat = i % 2 ? ['#9a9a9a', 1] : ['#c4c4c4', 1]
+    s.tri([x(i), 0, front(i)], [x(i + 1), 0, front(i + 1)], [x(i), 0, back(i)], c, flap).tri([x(i + 1), 0, front(i + 1)], [x(i + 1), 0, back(i + 1)], [x(i), 0, back(i)], c, flap)
+    s.tri([x(i), -0.02, front(i)], [x(i + 1), -0.004, front(i + 1)], [x(i), -0.02, back(i)], PALE, flap).tri([x(i + 1), -0.004, front(i + 1)], [x(i + 1), -0.004, back(i + 1)], [x(i), -0.02, back(i)], PALE, flap)
+  }
+  return s.pair([[0.07, 0, 0.28], [0.1, 0.01, 0.42], [0.13, 0, 0.27]], FIN, flap).fan([[0.012, 0, -0.32], [0, 0, -0.9], [-0.012, 0, -0.32]], FIN, ([, , z]) => [0.12 * Math.max(0, -z - 0.3), 0, 0]).pair([[0.05, 0.062, 0.02], [0.1, 0.06, -0.03], [0.05, 0.06, -0.08]], PALE, flap).eyes(0.115, 0.03, 0.25, 0.022, flap).build() }
+const seahorse = () => { const s = new Solid(), w: Sway = ([, y]) => [0.06 * Math.max(0, 0.1 - y), 0, 0], bone: P[] = [[0, 0.3, 0.02], [0, 0.18, -0.03], [0, 0.04, -0.01], [0, -0.1, 0.05], [0, -0.24, 0.03], [0, -0.36, -0.03], [0, -0.44, 0.03], [0, -0.42, 0.11], [0, -0.35, 0.11]], wide = [0.05, 0.085, 0.115, 0.105, 0.065, 0.045, 0.034, 0.026, 0.012]
+  for (let i = 0; i + 1 < bone.length; i++) for (let k = 0; k < 7; k++) {
+    const p = (n: number, q: number): P => { const a = (q / 7) * Math.PI * 2; return [Math.cos(a) * wide[n], bone[n][1], bone[n][2] + Math.sin(a) * wide[n] * 1.15] }, c: Coat = i % 2 ? ['#ffffff', 1] : ['#b9b9b9', 1]
+    s.tri(p(i, k), p(i + 1, k), p(i + 1, k + 1), c, w).tri(p(i, k), p(i + 1, k + 1), p(i, k + 1), c, w)
+  }
+  return s.add(new THREE.IcosahedronGeometry(0.095, 1).scale(0.8, 0.95, 1.15).translate(0, 0.37, 0.05), ['#eeeeee', 1], w).add(new THREE.CylinderGeometry(0.022, 0.04, 0.17, 6).rotateX(Math.PI / 2 + 0.25).translate(0, 0.34, 0.2), ['#dddddd', 1], w)
+    .fan([[0, 0.45, 0.02], [0.03, 0.54, 0.0], [0, 0.5, -0.02], [-0.03, 0.54, -0.04], [0, 0.42, -0.05]], PALE, w).fan([[0, 0.12, -0.13], [0, 0.1, -0.27], [0, -0.02, -0.25], [0, -0.05, -0.1]], ['#fff0c0', 0.4], ([, , z]) => [0.1 * Math.max(0, -z - 0.1), 0, 0]).eyes(0.07, 0.39, 0.09, 0.025, w).build() }
+/** A coelacanth, which was dead for sixty million years until somebody caught one. */
+const lungfish = () => { const w = wag(0.1), s = new Solid().loft([[0.45, 0.03, 0.04, -0.02], [0.37, 0.09, 0.1], [0.24, 0.12, 0.15], [0.06, 0.125, 0.165], [-0.12, 0.1, 0.14], [-0.28, 0.06, 0.1], [-0.4, 0.03, 0.09]], coat((r, a) => ((r * 5 + Math.floor(a * 10) * 3) % 7 === 0 ? ['#f2f2e6', 0.35] : undefined)), w)
+  for (const [y, z, k] of [[0.15, 0.1, 1], [0.12, -0.14, 0.9], [-0.13, -0.12, -0.9]]) s.fan([[0, y, z], [0, y + 0.1 * k, z - 0.02], [0, y + 0.19 * k, z - 0.12], [0, y + 0.08 * k, z - 0.16]], FIN, w)
+  return s.pair([[0.1, -0.06, 0.18], [0.24, -0.15, 0.1], [0.27, -0.2, 0], [0.16, -0.13, 0.05]], FIN, w).fan([[0, 0.09, -0.38], [0, 0.19, -0.48], [0, 0.07, -0.55], [0, 0, -0.62], [0, -0.07, -0.55], [0, -0.19, -0.48], [0, -0.09, -0.38]], FIN, w).eyes(0.09, 0.035, 0.36, 0.034, w).build() }
+const whale = (horn: boolean) => { const b = beat(0.13), s = new Solid()
+  s.loft([[0.47, 0.05, 0.05, -0.01], [0.42, 0.12, 0.12], [0.3, 0.165, 0.165], [0.12, 0.175, 0.175], [-0.06, 0.15, 0.145, 0.005], [-0.24, 0.085, 0.085, 0.015], [-0.38, 0.035, 0.035, 0.02], [-0.44, 0.02, 0.018, 0.02]], coat((r, a) => (a > 0.52 && a < 0.98 && r < 4 ? (Math.floor(a * 20) % 2 ? ['#ffffff', 0.05] : ['#dfe6ea', 0.12]) : horn && (r * 7 + Math.floor(a * 10) * 5) % 6 === 0 ? ['#e8eef0', 0.3] : undefined)), b, 12)
+    .pair([[0, 0.02, -0.41], [0.13, 0.02, -0.5], [0.27, 0.02, -0.6], [0.13, 0.02, -0.57], [0, 0.02, -0.51]], FIN, b).pair([[0.15, -0.07, 0.24], [0.3, -0.16, 0.12], [0.36, -0.2, 0], [0.25, -0.15, 0.04], [0.15, -0.09, 0.12]], FIN, b).fan([[0, 0.13, -0.1], [0, 0.2, -0.19], [0, 0.09, -0.2]], FIN, b).eyes(0.142, -0.015, 0.35, 0.021, b)
+  if (horn) s.add(new THREE.ConeGeometry(0.018, 0.46, 5, 6).rotateX(Math.PI / 2).translate(0, 0.02, 0.69), ['#fff3d2', 0], b)
+  return s.build() }
+/** An ocean sunfish: a disc with two tall fins, which looks as if somebody forgot its tail. */
+const sunfish = () => { const w: Sway = ([, y, z]) => [0.16 * Math.max(0, Math.abs(y) - 0.18) ** 1.3 + 0.03 * Math.max(0, -z), 0, 0]
+  return new Solid().loft([[0.45, 0.025, 0.035, 0.01], [0.4, 0.06, 0.09, 0.01], [0.3, 0.1, 0.2], [0.14, 0.12, 0.29], [-0.04, 0.105, 0.31], [-0.2, 0.07, 0.27], [-0.31, 0.035, 0.21], [-0.37, 0.012, 0.16]], coat((r, a) => (r < 6 && (r * 3 + Math.floor(a * 12) * 5) % 8 === 0 ? ['#f4f6f2', 0.25] : undefined)), w, 12)
+    .fan([[0, 0.24, -0.08], [0, 0.46, -0.2], [0, 0.66, -0.33], [0, 0.62, -0.38], [0, 0.4, -0.34], [0, 0.2, -0.28]], FIN, w).fan([[0, -0.24, -0.08], [0, -0.46, -0.2], [0, -0.64, -0.33], [0, -0.6, -0.38], [0, -0.4, -0.34], [0, -0.2, -0.28]], FIN, w)
+    .fan([[0, 0.2, -0.3], [0, 0.15, -0.43], [0, 0.07, -0.41], [0, 0, -0.45], [0, -0.07, -0.41], [0, -0.15, -0.43], [0, -0.2, -0.3]], PALE, w).pair([[0.11, 0.03, 0.12], [0.2, 0.09, 0], [0.2, 0.01, -0.03], [0.11, -0.03, 0.05]], FIN, w).eyes(0.082, 0.06, 0.325, 0.026, w).build() }
+const plesiosaur = () => { const b: Sway = ([x, , z]) => [0, Math.max(0, Math.abs(x) - 0.12) * 0.42 + 0.05 * Math.max(0, z - 0.2), 0]
+  return new Solid().loft([[0.72, 0.012, 0.012, 0.25], [0.66, 0.045, 0.035, 0.25], [0.59, 0.05, 0.045, 0.24], [0.53, 0.03, 0.034, 0.21], [0.42, 0.032, 0.038, 0.14], [0.31, 0.045, 0.052, 0.075], [0.2, 0.09, 0.085, 0.02], [0.05, 0.15, 0.12], [-0.12, 0.135, 0.105], [-0.27, 0.065, 0.055], [-0.42, 0.025, 0.025], [-0.58, 0.005, 0.006]], coat((r, a) => (r > 5 && a > 0.1 && a < 0.4 && r % 2 ? ['#7d7d7d', 1] : undefined)), b)
+    .pair([[0.12, -0.03, 0.14], [0.3, -0.05, 0.12], [0.47, -0.07, -0.03], [0.28, -0.05, 0.02], [0.13, -0.03, 0.02]], FIN, b).pair([[0.1, -0.03, -0.14], [0.25, -0.05, -0.19], [0.37, -0.06, -0.33], [0.2, -0.05, -0.27], [0.09, -0.03, -0.24]], FIN, b).eyes(0.045, 0.272, 0.61, 0.018, b).build() }
+const octopus = () => { const s = new Solid()
+  s.add(new THREE.IcosahedronGeometry(0.25, 2).scale(0.92, 1.12, 1).translate(0, 0.24, -0.06), ['#eeeeee', 1], ([, y]) => [0, 0.06 * Math.max(0, y - 0.1), 0]).add(new THREE.IcosahedronGeometry(0.17, 1).scale(1, 0.75, 1).translate(0, 0.03, 0.02), ['#cfcfcf', 1])
+  for (let k = 0; k < 8; k++) {
+    const a = ((k + 0.5) / 8) * Math.PI * 2, at = (i: number, side: number): P => { const r = 0.1 + i * 0.095, b = a + Math.sin(i * 0.9 + k) * 0.22 + (side * 0.055 * (6.4 - i)) / (r * 10); return [Math.cos(b) * r, 0 - 0.05 * i + (i > 3 ? (i - 3) ** 2 * 0.035 : 0), Math.sin(b) * r] }
+    const curl: Sway = ([x, , z]) => { const r = Math.hypot(x, z); return [-Math.sin(a) * r * r * 0.16, r * r * 0.16 * (k % 2 ? 1 : -1), Math.cos(a) * r * r * 0.16] }
+    for (let i = 0; i < 6; i++) s.tri(at(i, -1), at(i + 1, -1), at(i + 1, 1), i % 2 ? ['#ffffff', 1] : ['#bdbdbd', 1], curl).tri(at(i, -1), at(i + 1, 1), at(i, 1), i % 2 ? ['#ffffff', 1] : ['#bdbdbd', 1], curl)
+  }
+  return s.eyes(0.13, 0.11, 0.13, 0.045).build() }
+const puffer = () => { const w = wag(0.07), s = new Solid().add(new THREE.IcosahedronGeometry(0.29, 2).scale(0.98, 0.94, 1.05), ['#eeeeee', 1], still).add(new THREE.IcosahedronGeometry(0.265, 1).translate(0, -0.05, 0.015), ['#fff4dc', 0.1], still)
+  const g = new THREE.IcosahedronGeometry(1, 1), p = g.getAttribute('position'), seen = new Set<string>(), v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0)
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); const id = v.toArray().map((n) => n.toFixed(2)).join(); if (seen.has(id) || v.z > 0.75) continue; seen.add(id); s.add(new THREE.ConeGeometry(0.022, 0.12, 4).translate(0, 0.33, 0).applyQuaternion(q.setFromUnitVectors(up, v)), ['#fff7d6', 0.25]) }
+  g.dispose()
+  return s.add(new THREE.TorusGeometry(0.035, 0.016, 5, 8).translate(0, -0.03, 0.31), ['#ffb39a', 0]).fan([[0, 0.05, -0.27], [0, 0.13, -0.42], [0, 0, -0.4], [0, -0.13, -0.42], [0, -0.05, -0.27]], FIN, w).pair([[0.25, 0.02, 0.06], [0.41, 0.09, -0.02], [0.41, -0.07, -0.04], [0.26, -0.05, 0.02]], FIN, ([x]) => [0, 0, 0.35 * Math.max(0, Math.abs(x) - 0.26)]).eyes(0.15, 0.1, 0.23, 0.06).build() }
+const turtle = () => { const GREEN: Coat = ['#8cc07e', 0], b: Sway = ([x]) => [0, Math.max(0, Math.abs(x) - 0.24) * 0.6, 0], s = new Solid()
+  s.add(new THREE.SphereGeometry(0.34, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.92, 0.58, 1.08), ['#f0f0f0', 1]).add(new THREE.CylinderGeometry(0.355, 0.26, 0.09, 9).scale(0.92, 1, 1.08).translate(0, -0.035, 0), ['#f0dfa8', 0.1])
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.add(new THREE.CylinderGeometry(0.075, 0.09, 0.03, 6).rotateX(Math.cos(a) * 0.55).rotateZ(-Math.sin(a) * 0.55).translate(Math.sin(a) * 0.18, 0.152, Math.cos(a) * 0.2), ['#9a9a9a', 1]) }
+  return s.add(new THREE.CylinderGeometry(0.09, 0.1, 0.03, 6).translate(0, 0.198, 0), ['#9a9a9a', 1]).add(new THREE.IcosahedronGeometry(0.105, 1).scale(0.85, 0.8, 1.2).translate(0, 0.03, 0.46), GREEN).pair([[0.24, 0, 0.26], [0.46, 0, 0.24], [0.68, 0, 0.02], [0.46, 0, 0.08], [0.27, 0, 0.1]], GREEN, b).pair([[0.18, 0, -0.26], [0.38, 0, -0.38], [0.36, 0, -0.47], [0.11, 0, -0.34]], GREEN, b).eyes(0.075, 0.06, 0.52, 0.02).build() }
+const jelly = () => { const s = new Solid(), pulse: Sway = ([x, , z]) => [x * 0.16, 0, z * 0.16]
+  s.add(new THREE.SphereGeometry(0.33, 12, 5, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(0, 0.1, 0), ['#ffffff', 0.85], pulse).add(new THREE.SphereGeometry(0.17, 7, 4).scale(1, 0.7, 1).translate(0, 0.2, 0), ['#fff0ff', 0.4])
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r = i % 2 ? 0.27 : 0.1, wide = i % 2 ? 0.012 : 0.035, long = i % 2 ? 0.95 : 0.6, X = Math.cos(a), Z = Math.sin(a), drift: Sway = ([, y]) => [0.12 * Math.max(0, -y), 0, 0.08 * Math.max(0, -y)]
+    for (let k = 0; k < 6; k++) { const at = (n: number, q: number): P => [X * r + Math.sin(n * 1.3 + i) * 0.035 - Z * q * wide * (1 - n / 7), 0.07 - (n / 6) * long, Z * r + Math.cos(n * 1.1 + i) * 0.035 + X * q * wide * (1 - n / 7)]; s.tri(at(k, -1), at(k + 1, -1), at(k + 1, 1), ['#f2ecff', 0.55], drift).tri(at(k, -1), at(k + 1, 1), at(k, 1), ['#f2ecff', 0.55], drift) } }
+  return s.build() }
+
+const nautilus = () => { const s = new Solid(), n = 22, reach: Sway = ([, , z]) => [0.1 * Math.max(0, z - 0.2), 0.07 * Math.max(0, z - 0.2), 0]
+  // A spiral of chambers.
+  const at = (i: number, k: number): P => { const t = i / n, a = -0.5 + t * Math.PI * 2.35, r = 0.31 * Math.exp(-t * 1.35), tube = r * 0.72, b = (k / 9) * Math.PI * 2, R = r + Math.cos(b) * tube * 0.62; return [Math.sin(b) * tube, 0.06 + Math.sin(a) * R, -0.05 + Math.cos(a) * R] }
+  for (let i = 0; i < n; i++) for (let k = 0; k < 9; k++) { const c: Coat = i % 3 === 0 ? ['#fff3df', 0.15] : ['#dddddd', 1]; s.tri(at(i, k), at(i + 1, k), at(i + 1, k + 1), c).tri(at(i, k), at(i + 1, k + 1), at(i, k + 1), c) }
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2, x = Math.cos(a) * 0.09, y = -0.09 + Math.sin(a) * 0.08; s.fan([[x, y, 0.17], [x + 0.02, y + 0.01, 0.17], [x * 1.9, y - 0.05, 0.42 + (i % 3) * 0.05]], ['#ffd9c0', 0.2], reach) }
+  return s.eyes(0.13, -0.02, 0.2, 0.04).build() }
+const shell = () => { const s = new Solid()
+  for (const k of [1, -1]) for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI - Math.PI / 2, b = ((i + 1) / 9) * Math.PI - Math.PI / 2, m = (a + b) / 2, edge = (t: number, r: number, y: number): P => [Math.sin(t) * r, y * k, Math.cos(t) * r - 0.2]
+    const c: Coat = i % 2 ? ['#ffffff', 0.75] : ['#cfcfcf', 0.9]
+    s.fan([[0, 0.05 * k, -0.2], edge(a, 0.24, 0.16), edge(m, 0.27, 0.19), edge(b, 0.24, 0.16)], c).fan([edge(a, 0.24, 0.16), edge(a, 0.44, 0.01), edge(m, 0.48, 0.015), edge(m, 0.27, 0.19)], c).fan([edge(m, 0.27, 0.19), edge(m, 0.48, 0.015), edge(b, 0.44, 0.01), edge(b, 0.24, 0.16)], c) }
+  return s.build() }
+
+const make: Record<Species, () => THREE.BufferGeometry> = { clown, angel, sword, manta, seahorse, lungfish, nautilus, shell, sunfish, whale: () => whale(false), narwhal: () => whale(true), plesiosaur, octopus, puffer, turtle, jelly }
+const made = new Map<Species, THREE.BufferGeometry>()
+/** Drawn once, when first needed. They live as long as the page. */
+export const shapeOf = (s: Species) => { let g = made.get(s); if (!g) made.set(s, (g = make[s]())); return g }
+
+let bare: THREE.BufferGeometry | undefined
+/** What is left of an app that is down. */
+export const bones = () => (bare ??= (() => { const s = new Solid(), B: Coat = ['#ffffff', 0.9]
+  s.add(new THREE.CylinderGeometry(0.014, 0.022, 0.62, 5).rotateX(Math.PI / 2).translate(0, 0, -0.06), B).add(new THREE.IcosahedronGeometry(0.12, 1).scale(0.75, 0.95, 1.2).translate(0, 0, 0.33), B)
+  for (let i = 0; i < 7; i++) { const z = 0.16 - i * 0.07, h = 0.2 - Math.abs(i - 1.5) * 0.022; for (const k of [-1, 1]) s.add(new THREE.CylinderGeometry(0.007, 0.012, h, 4).translate(0, h / 2, 0).rotateX(-0.45 * k).scale(1, k, 1).translate(0, 0, z), B) }
+  return s.fan([[0, 0, -0.35], [0, 0.17, -0.53], [0, 0.03, -0.44], [0, -0.03, -0.44], [0, -0.17, -0.53]], B).add(new THREE.IcosahedronGeometry(0.036, 0).translate(0.075, 0.03, 0.38), INK).add(new THREE.IcosahedronGeometry(0.036, 0).translate(-0.075, 0.03, 0.38), INK).build() })())

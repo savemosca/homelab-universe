@@ -1,0 +1,5 @@
+.aq-round { animation: aq-round 5s ease-in-out infinite; transform-box: fill-box; transform-origin: center; } @keyframes aq-round { 0%, 100% { transform: translateX(-1px); } 45% { transform: translateX(7px); } 50% { transform: translateX(7px) scaleX(-1); } 95% { transform: translateX(-1px) scaleX(-1); } }
+.aq-wait .glass { fill: none; stroke: var(--dim); stroke-width: 1.600; } .aq-wait .line { fill: none; stroke: #6fe6f0; stroke-width: 1.400; } .aq-wait .sand { fill: #e8c98c; opacity: .55; }
+.aq-wait .bubble { fill: #d8fbff; animation: aq-up 3s linear infinite; } .aq-wait[data-way='in'] .bubble { animation-direction: reverse; } @keyframes aq-up { from { transform: none; opacity: 0; } 15%, 85% { opacity: .9; } to { transform: translateY(-42px); opacity: 0; } }
+.aq-wait .swimmer { fill: currentColor; offset-path: path('M92 38Q130 22 170 38T248 38Q262 46 248 50T170 48T92 50Q78 46 92 38z'); offset-rotate: auto; animation: aq-swim 5s linear infinite; } .aq-wait[data-way='round'] .swimmer { animation-duration: 2.200s; } @keyframes aq-swim { to { offset-distance: 100%; } }
+@media (prefers-reduced-motion: reduce) { .aq-round, .aq-wait * { animation: none; } }

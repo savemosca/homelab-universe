@@ -1,6 +1,6 @@
 import type { LegendGroup } from '../../shared/theme.ts'
-import { pieces } from '../core/music.ts'
-import { useStore } from '../core/store.ts'
+import { piecesOf } from '../core/music.ts'
+import { reducedMotion, useStore } from '../core/store.ts'
 import { themeById, themes } from '../themes/index.ts'
 import { Leave } from './Door.tsx'
 import { Arrow, Facts, Out, Sheet, StatusDot, Switch } from './bits.tsx'
@@ -13,14 +13,14 @@ export const about = __ABOUT__
 export const moves = matchMedia('(hover: none)').matches ? [
   ['Tap', 'Opens a machine, then an app on it.'],
   ['Tap on empty space', 'One step out: from the app to its machine, from the machine to everything.'],
-  ['Drag', 'Turns the chosen planet, or moves the view.'],
+  ['Drag', 'Moves the view, or turns the planet you chose.'],
   ['Two fingers', 'Closer or further away.'],
   ['The bar on top of the panel', 'On a phone held upright, folds the panel and brings it back.'],
 ] : [
   ['Click', 'Opens a machine, then an app on it.'],
   ['Click on empty space, or Esc', 'One step out: from the app to its machine, from the machine to everything.'],
   ['← and →', 'The next app on the same machine, or the next machine.'],
-  ['Drag', 'Turns the chosen planet, or moves the view.'],
+  ['Drag', 'Moves the view, or turns the planet you chose.'],
   ['H', 'During a tour, hides everything but the scene.'],
   ['/', 'Finds anything by name, address or status.'],
   ['A', 'Asks a question, where a language model is connected.'],
@@ -32,13 +32,14 @@ export const moves = matchMedia('(hover: none)').matches ? [
 
 const marks = [['worker', 'Does the work in the background'], ['api', 'Answers other programs'], ['schedule', 'Starts work at set times'], ['webhook', 'Is called when something happens'], ['metrics', 'Measures'], ['alert', 'Warns'], ['setup', 'Prepares the rest'], ['control', 'Steers the rest'], ['agent', 'Runs on every machine'], ['server', 'The server behind it'], ['auth', 'Checks who comes in'], ['search', 'Indexes and finds'], ['sync', 'Passes data on'], ['clean', 'Tidies up'], ['sandbox', 'Closed off, to try things']]
 
+const at = (title: string) => `legend-${title.toLowerCase().replaceAll(' ', '-')}`
+/** What is on the map comes first: that is what one opens it for. */
 export function Legend({ groups }: { groups: LegendGroup[] }) {
   return (
     <Sheet title="Legend" wide>
-      <section className="signs"><h3>Getting around</h3><dl className="keys">{moves.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
-      <section className="signs"><h3>Marks on icons</h3><p className="fine">A part has the icon of its product and a mark for what it does. A database is marked with its own logo.</p><ul className="marks">{marks.map(([m, text]) => <li key={m}><img src={`/icons/parts/${m}.svg`} alt="" />{text}</li>)}</ul></section>
+      <nav className="jump tracks" aria-label="Parts of the legend">{[...groups.map((g) => g.title), 'Marks on icons', 'Getting around'].map((t) => <button key={t} onClick={() => document.getElementById(at(t))?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' })}>{t}</button>)}</nav>
       {groups.map((g) => (
-        <section className="signs" key={g.title}>
+        <section className="signs" id={at(g.title)} key={g.title}>
           <h3>{g.title}</h3>
           <dl>{g.signs.map((s) => (
             <div key={s.name}>
@@ -48,6 +49,8 @@ export function Legend({ groups }: { groups: LegendGroup[] }) {
           ))}</dl>
         </section>
       ))}
+      <section className="signs" id={at('Marks on icons')}><h3>Marks on icons</h3><p className="fine">A part has the icon of its product and a mark for what it does. A database is marked with its own logo.</p><ul className="marks">{marks.map(([m, text]) => <li key={m}><img src={`/icons/parts/${m}.svg`} alt="" />{text}</li>)}</ul></section>
+      <section className="signs" id={at('Getting around')}><h3>Getting around</h3><dl className="keys">{moves.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
     </Sheet>
   )
 }
@@ -86,7 +89,7 @@ export function About() {
 }
 
 export function Themes({ current }: { current: string }) {
-  const { crt, quality, light, music, track, volume, set } = useStore()
+  const { crt, cruise, quality, light, music, track, volume, themeId, set } = useStore()
   return (
     <Sheet title="Appearance" wide>
       <div className="themes" role="group" aria-label="Theme">{themes.map((t) => (
@@ -97,11 +100,12 @@ export function Themes({ current }: { current: string }) {
       ))}</div>
       <div className="options">
         {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
+        {themeById(current).cruise && <Switch label="Moving camera" note="Swims along while you touch nothing" on={cruise} set={(on) => set({ cruise: on })} />}
         <div className="option"><span className="grow">Detail<small>{quality === 'light' ? 'For tablets and older machines' : quality === 'full' ? 'Everything, always' : light ? 'Light here, to keep it smooth' : 'Full here; light where it would not be smooth'}</small></span>
           <span className="tracks" role="group" aria-label="Detail">{([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']] as const).map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => set({ quality: id })}>{name}</button>)}</span>
         </div>
         <Switch label="Music" note="Changes with what you look at" on={music} set={(on) => set({ music: on })} />
-        {music && <div className="option tracks" role="group" aria-label="Piece">{pieces.map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</div>}
+        {music && <div className="option tracks" role="group" aria-label="Piece">{piecesOf(themeId).map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</div>}
         {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}
         <button className="option" onClick={() => { openAbout('themes') }}><span className="grow">About<small>Version {about.version}</small></span><Arrow /></button>
         <button className="option" onClick={() => set({ panel: undefined, phase: 'intro' })}><span className="grow">Replay the intro</span><Arrow /></button>

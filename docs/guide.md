@@ -88,8 +88,16 @@ A few things are not in the legend. They are yours to find.
 
 ## Other themes
 
-Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
+Three more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
+**Aquarium** puts you under water. It starts from the same old computer. The host is a wreck, and every machine is a shoal round
+a leader that could live in no tank: a ring of light shows memory in use, and empty bubbles are free places. The shoals swim through the whole tank: a grotto, a city, the wreck, an arch.
+The camera follows the one that you choose. When you touch nothing for a while it goes from one to the next; *Moving camera* under Appearance turns that off.
+Apps are its fish, larger with more memory. An octopus is a
+database, a pufferfish has scheduled jobs, a jellyfish is a network. Ink means degraded, bones mean down, a hook is a security hole.
+A bottle goes up when a job finishes, a submarine brings a new version, sharks are attacks that were turned away. [What stands for what](aquarium.md) lists it all. There are rare
+sights as well: add `?sky=comet` (or `nova`, `ward`, `cargo`, `shower`, `probe`, `cat`, `moray`, `dolphins`, `squid`, `crab`) to the address to see one now. It has music
+of its own, and more instruments join in when you look at one machine.
 
 ## What you can do
 
