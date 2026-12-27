@@ -91,6 +91,10 @@ A few things are not in the legend. They are yours to find.
 Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
 
+**The light of the hour.** All themes follow the clock of your browser: night until 6, sunrise until 8, sunset from 18 to 20. While you look back, it is the
+light of that hour. It is scenery and says nothing about the homelab; the colours of apps, states and names keep their meaning. *Appearance*, *Light of the
+hour* switches it off.
+
 ## What you can do
 
 - **Select an app** to see its node, the host under it, where its data lives and what it needs, with lines to each.

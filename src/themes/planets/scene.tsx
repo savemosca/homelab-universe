@@ -12,7 +12,7 @@ import { hash, seeded } from '../../../shared/rules/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
 import { sharesOn } from '../../../shared/rules/gpu.ts'
 import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
-import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
+import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useAir, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
 import { Effects } from '../crt/Effects.tsx'
 import { BodyPicture } from '../../ui/Icon.tsx'
@@ -20,6 +20,7 @@ import type { ThemeScene } from '../types.ts'
 import { airMaterial, cloudTexture, glowTexture, planetMaterial, starMaterial } from './materials.ts'
 import { buildPlanet, light, survey, type Country, type Land, type Mover, type Road } from './planet.ts'
 import { Flares, Heavens } from './Heavens.tsx'
+import { hours } from './hours.ts'
 import { Act, Carts, Sails } from './Life.tsx'
 import { Crack, Curtain, Shield, Visitors, Volcano, Waiting, type Whereabouts } from './Visitors.tsx'
 import { recent, type Pulse } from '../../../shared/rules/pulse.ts'
@@ -90,14 +91,14 @@ function Sky() {
 }
 
 /** Key light at the viewer's upper left: a planet in view is never a silhouette. */
-function CameraLight() {
+function CameraLight({ color }: { color?: string }) {
   const light = useRef<THREE.DirectionalLight>(null)
   const target = useMemo(() => new THREE.Object3D(), [])
   useFrame(({ camera }) => {
     light.current?.position.set(-7, 7, 8).applyQuaternion(camera.quaternion).add(camera.position)
     target.position.copy(camera.position)
   })
-  return <><hemisphereLight args={['#cfdcff', '#2a2438', 0.85]} /><primitive object={target} /><directionalLight ref={light} target={target} intensity={2.4} color="#fff4e2" /></>
+  return <><hemisphereLight args={['#cfdcff', '#2a2438', 0.85]} /><primitive object={target} /><directionalLight ref={light} target={target} intensity={2.4} color={color} /></>
 }
 
 const place = (p: { x: number; z: number }) => new THREE.Vector3(p.x, 0, p.z)
@@ -717,6 +718,7 @@ function Warm() {
 }
 
 function World() {
+  const air = useAir(hours)
   const view = useStore((s) => s.view)
   const layout = useStore((s) => s.layout)
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
@@ -731,9 +733,9 @@ function World() {
   const near = !!focus && !wide
   return (
     <>
-      <color attach="background" args={['#020308']} />
+      <color attach="background" args={[air.background]} />
       <Rig space={space} focus={near ? focus : undefined} star={star} />
-      <CameraLight />
+      <CameraLight color={air.sun} />
       <Pointer />
       <Fingers />
       <Warm />

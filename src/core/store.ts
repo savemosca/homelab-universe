@@ -45,6 +45,8 @@ interface State {
   notices: Notice[]
   themeId: string
   crt: boolean
+  /** The light follows the hour. */
+  daylight: boolean
   quality: Quality
   /** During a tour, show the scene and nothing else. */
   clean: boolean
@@ -84,7 +86,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'daylight' | 'quality' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -220,6 +222,7 @@ export const useStore = create<State>((set, get) => ({
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
+  daylight: localStorage.getItem('daylight') !== 'off',
   clean: new URLSearchParams(location.search).has('clean') || localStorage.getItem('clean') === 'on',
   folded: false,
   idle: false,
@@ -346,6 +349,7 @@ export const useStore = create<State>((set, get) => ({
     travel(stops[at], true)
   },
   set(partial) {
+    if (partial.daylight !== undefined) localStorage.setItem('daylight', partial.daylight ? 'on' : 'off')
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
     if (partial.clean !== undefined) localStorage.setItem('clean', partial.clean ? 'on' : 'off')
     if (partial.quality) {
