@@ -136,7 +136,7 @@ it('keeps the eye in the water, wherever one turns, moves or zooms', () => {
       const look = new Vector3(x, bottom(x, z, bay.wreck) + up, z)
       for (let a = 0; a < 6.3; a += 0.35) for (const tilt of [-1.2, -0.2, 0, 0.4, 1.4]) for (const d of [3, 30, 200]) {
         eye.set(Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt)).multiplyScalar(d).add(look); inWater(bay, hull(bay), look, p.copy(eye))
-        expect(p.y).toBeGreaterThan(bottom(p.x, p.z, bay.wreck) + 1); expect(p.y).toBeLessThan(tank.top); expect(Math.abs(p.x)).toBeLessThan(tank.x); expect(p.z).toBeLessThan(tank.front); expect(p.z).toBeGreaterThan(tank.back)
+        expect(p.y).toBeGreaterThan(bottom(p.x, p.z, bay.wreck) + 1); expect(p.y).toBeLessThan(tank.top - 1.9); expect(Math.abs(p.x)).toBeLessThan(tank.x); expect(p.z).toBeLessThan(tank.front); expect(p.z).toBeGreaterThan(tank.back)
       }
     }
   }
