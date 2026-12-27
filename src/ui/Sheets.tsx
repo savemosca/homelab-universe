@@ -1,7 +1,7 @@
 import type { LegendGroup } from '../../shared/theme.ts'
 import { pieces } from '../core/music.ts'
 import { useHeadset } from '../core/headset.ts'
-import { useStore } from '../core/store.ts'
+import { canCastRays, useStore } from '../core/store.ts'
 import { themeById, themes } from '../themes/index.ts'
 import { Leave } from './Door.tsx'
 import { Arrow, Facts, Out, Sheet, StatusDot, Switch } from './bits.tsx'
@@ -99,7 +99,7 @@ export function About() {
 }
 
 export function Themes({ current }: { current: string }) {
-  const { crt, daylight, quality, light, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on)
+  const { crt, daylight, quality, light, rays, raysGaveUp, upscale, fps, themeId, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on)
   return (
     <Sheet title="Appearance" wide>
       {inside && <p className="fine">Another theme or another detail takes you out of the headset. Put it on again to go on.</p>}
@@ -115,6 +115,12 @@ export function Themes({ current }: { current: string }) {
         <div className="option"><span className="grow">Detail<small>{quality === 'light' ? 'For tablets and older machines' : quality === 'full' ? 'Everything, always' : light ? 'Light here, to keep it smooth' : 'Full here; light where it would not be smooth'}</small></span>
           <span className="tracks" role="group" aria-label="Detail">{([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']] as const).map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => set({ quality: id })}>{name}</button>)}</span>
         </div>
+        {canCastRays({ themeId }) && !inside && <Switch label="Ray tracing" note={raysGaveUp ? 'Turned off: it was not smooth here. Detail on Full keeps it on' : rays && light ? 'Waits for full detail' : 'Soft shadows, islands in the water, windows that light the ground. For fast graphics chips'} on={rays} set={(on) => set(on && light ? { rays: true, quality: 'full' } : { rays: on })} />}
+        {!light && !inside && themeById(themeId).Screen && <div className="option"><span className="grow">Upscaling<small>{upscale === 'performance' ? 'Fastest, but small names on roofs blur' : 'Draws a smaller picture and sharpens it with AMD FSR 1, on graphics of any make'}</small></span>
+          <span className="tracks" role="group" aria-label="Upscaling">{([['off', 'Off'], ['quality', 'Quality'], ['performance', 'Performance']] as const).map(([id, name]) => <button key={id} aria-pressed={upscale === id} onClick={() => set({ upscale: id })}>{name}</button>)}</span>
+        </div>}
+        {canCastRays({ themeId }) && !light && !inside && <button className="option" onClick={() => { useStore.getState().endTour(); set({ panel: undefined, photo: 0 }) }}><span className="grow">Take a photo<small>By path tracing: hold the view still and it develops</small></span><Arrow /></button>}
+        <Switch label="Frame rate" note="Pictures a second, in the corner" on={fps} set={(on) => set({ fps: on })} />
         <Switch label="Music" note="Changes with what you look at" on={music} set={(on) => set({ music: on })} />
         {music && <div className="option tracks" role="group" aria-label="Piece">{pieces.map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</div>}
         {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}

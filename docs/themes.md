@@ -35,6 +35,9 @@ And may have:
 **In a headset** the scene is seen by two eyes, through a view with a scale of its own, and without `Effects` and `Screen`. The camera from `useFrame` is the head, as ever. In a shader, take sizes
 from `modelViewMatrix`, not from `modelMatrix`. HTML goes through `Label`, or it is not seen there.
 
+**Rays.** A city with light in it can be ray traced without doing anything: `src/scene/rays/` reads its meshes with a `MeshStandardMaterial`. What moves all the time says so with `userData={{ moves: true }}`, and is
+then only in photos. Water made by a shader gives its waves in `userData.water`, as `src/themes/night-desk/` does. A `World` of its own has no rays yet.
+
 Rules that keep every theme usable:
 
 - **Free memory must stand out**: keep it clearly apart from memory in use.

@@ -1,6 +1,7 @@
 import { useFrame, useThree, type RootState } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import * as THREE from 'three'
+import { drawn } from '../core/drawn.ts'
 import { stage, takeOff, useHeadset } from '../core/headset.ts'
 import { reducedMotion, useStore } from '../core/store.ts'
 import { Mirror } from './mirror.ts'
@@ -105,7 +106,7 @@ const POINTER = 7001
 export function dotScale(gl: THREE.WebGLRenderer) {
   const eye = gl.xr.isPresenting ? gl.xr.getCamera().cameras[0] : undefined
   // Pixels to a radian, here and on a window 900 high with a lens of 26 degrees.
-  return eye?.viewport ? (eye.projectionMatrix.elements[5] * eye.viewport.height) / 2 / 1949 : gl.getPixelRatio()
+  return eye?.viewport ? (eye.projectionMatrix.elements[5] * eye.viewport.height) / 2 / 1949 : gl.getPixelRatio() * drawn.scale
 }
 
 /** How far the scene is along the last ray, in units of the map. The events of the scene say it, see `pointer` in shared.tsx. */

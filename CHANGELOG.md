@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- **Ray tracing** on the night island, off unless you switch it on under *Appearance*: soft shadows, dark corners, windows and alarms that light the walls and the ground around them, and islands that stand in the water. Where it is not smooth, *Automatic* detail switches it off again.
+- **Take a photo**: hold the view still and it develops by path tracing, then save it as PNG.
+- **Upscaling** with AMD FSR 1, for graphics chips of any make: a smaller picture is drawn and sharpened.
+- **Frame rate**: a switch shows how many pictures a second are drawn.
+
 ## 0.26.0
 
 ### New

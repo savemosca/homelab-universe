@@ -18,6 +18,7 @@ Proxmox, and no source knows about planets.
 | `src/core/` | state, layout, flights, sound | `shared` |
 | `src/scene/` | the city, and what every world shares: camera, labels, lines | `shared`, `src/core` |
 | `src/scene/Headset.tsx` | VR and AR over WebXR: the room laid over the map, rays and hands. `mirror.ts` copies the page onto sheets in the scene | `shared`, `src/core` |
+| `src/scene/Picture.ts` | how a frame is made: as ever, with rays (`rays/live.ts`), scaled up (`upscale.ts`), or as a photo (`rays/photo.ts`) | `src/core` |
 | `src/ui/` | panels, search, chat; coloured by the theme | `shared`, `src/core` |
 | `src/themes/` | one folder for each theme | all but `server` |
 
