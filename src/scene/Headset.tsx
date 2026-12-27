@@ -25,14 +25,16 @@ let wish: { frame: Framing; again: boolean } | undefined
 
 /** The part of the camera in a headset: it brings what is in focus to the table, and leaves the head alone. */
 export function TableRig({ frame, id }: { frame: Framing; id: string }) {
-  const recentre = useStore((s) => s.recentre), last = useRef('')
+  const recentre = useStore((s) => s.recentre), recall = useHeadset((s) => s.recall), last = useRef({ id: '', recall })
   useEffect(() => {
-    // The same place asked for again: put it back where I am now.
-    wish = { frame, again: last.current === id }
-    last.current = id
+    const again = last.current.recall !== recall
+    // To choose an app on the same machine leaves the map as the viewer has put it.
+    if (last.current.id === id && !again) { if (!wish && voyage.p >= 1 && useStore.getState().moving) useStore.setState({ moving: false }); return }
+    wish = { frame, again }
+    last.current = { id, recall }
     // `id` stands for the frame, as in CameraRig.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, recentre])
+  }, [id, recentre, recall])
   return null
 }
 
@@ -62,13 +64,16 @@ export function LabelSheet({ html, position }: { html: RefObject<HTMLDivElement 
 
 /** Parts of the page round the viewer: where, in degrees to the left, metres up and away, and which edge stays put. */
 const SHEETS = [
-  { find: '.ui > .panel', left: 50, up: 0.38, far: 1.2, hang: -0.5, size: 0.0013, order: 100 },
-  { find: '.ui > .top > .tools', left: 50, up: 0.42, far: 1.2, hang: 0.5, size: 0.0012, order: 100 },
-  { find: '.ui > .top > .path', left: 50, up: 0.48, far: 1.2, hang: 0.5, size: 0.0012, order: 100 },
-  { find: '.ui > .notices', left: -45, up: 0.3, far: 1.3, hang: -0.5, size: 0.0013, order: 100 },
-  { find: '.ui > .past, .ui > .tour', left: 0, up: -0.62, far: 0.85, hang: 0, size: 0.0009, order: 100 },
-  { find: '.ui > .caption', left: 0, up: 0.42, far: 1.5, hang: 0, size: 0.0014, order: 100 },
+  { find: '.ui > .panel', left: 40, up: 0.36, far: 1.2, hang: -0.5, size: 0.0013, order: 100 },
+  { find: '.ui > .top > .tools', left: 40, up: 0.4, far: 1.2, hang: 0.5, size: 0.0012, order: 100 },
+  { find: '.ui > .top > .path', left: 40, up: 0.46, far: 1.2, hang: 0.5, size: 0.0012, order: 100 },
+  { find: '.ui > .notices', left: -40, up: 0.3, far: 1.3, hang: -0.5, size: 0.0013, order: 100 },
+  // At the height of the eyes, over the map and not before it.
+  { find: '.ui > .worn', left: 0, up: 0.2, far: 1.3, hang: 0, size: 0.0013, order: 100 },
+  { find: '.ui > .past, .ui > .tour', left: 0, up: 0.07, far: 1.3, hang: 0, size: 0.0013, order: 100 },
+  { find: '.ui > .caption', left: 0, up: 0.38, far: 1.5, hang: 0, size: 0.0014, order: 100 },
   { find: 'dialog.sheet[open]', left: 0, up: 0, far: 1, hang: 0, size: 0.0011, order: 120 },
+  { find: '.ui > .keys', left: 0, up: -0.55, far: 0.8, hang: 0, size: 0.0011, order: 130 },
 ]
 const MODAL = 120
 
@@ -103,6 +108,9 @@ export function dotScale(gl: THREE.WebGLRenderer) {
   return eye?.viewport ? (eye.projectionMatrix.elements[5] * eye.viewport.height) / 2 / 1949 : gl.getPixelRatio()
 }
 
+/** How far the scene is along the last ray, in units of the map. The events of the scene say it, see `pointer` in shared.tsx. */
+export const struck: { distance?: number } = {}
+
 /** Everything that only exists while a headset is worn. */
 class Worn {
   private hands = new Map<XRInputSource, Hand>()
@@ -117,9 +125,9 @@ class Worn {
   private size = 1
   /** What the viewer has moved, kept from one place to the next. */
   private moved = { at: new THREE.Vector3(), turn: 0 }
-  private flight?: { way: ReturnType<typeof plan>; seconds: number; at: [THREE.Vector3, THREE.Vector3]; turn: [number, number] }
+  private flight?: { way: ReturnType<typeof plan>; seconds: number; at: [THREE.Vector3, THREE.Vector3]; turn: [number, number]; tip: [THREE.Quaternion, THREE.Quaternion] }
   private held: { hands: Hand[]; at: THREE.Vector3[] } = { hands: [], at: [] }
-  private aimed = { at: 0, dir: new THREE.Vector3(), on: undefined as Mirror | undefined }
+  private aimed = { at: 0, dir: new THREE.Vector3(), on: undefined as Mirror | undefined, far: undefined as number | undefined }
   private searched = 0
   private stop: () => void
   private get: () => RootState
@@ -228,15 +236,17 @@ class Worn {
     } else {
       // Rays through all the land of a planet are dear: some twenty a second are enough.
       const at = performance.now()
-      if (now || at - this.aimed.at > 50) { this.aimed.at = at; this.send('onPointerMove', hand) }
+      if (now || at - this.aimed.at > 50) { this.aimed.at = at; this.send('onPointerMove', hand); this.aimed.far = struck.distance }
+      if (this.aimed.far !== undefined) distance = this.aimed.far / room.scale.x
     }
     this.aimed.on = best?.mirror
     // Whoever moves is there: the page counts on it to show its controls, and planets to wait.
     if (this.aimed.dir.angleTo(hand.ray.direction) > 0.012) { this.aimed.dir.copy(hand.ray.direction); dispatchEvent(mouse('pointermove', POINTER, this.onWindow(hand), hand.press ? 1 : 0)) }
-    this.dot.visible = hand.source.targetRayMode !== 'screen'
-    distance ??= 2.5
+    // On the thing itself: anywhere else the two eyes would see two of them. On nothing, none.
+    this.dot.visible = distance !== undefined && hand.source.targetRayMode !== 'screen'
+    distance ??= 1.5
     this.dot.position.copy(hand.ray.origin).addScaledVector(hand.ray.direction, distance)
-    this.dot.scale.setScalar(this.dot.position.distanceTo(headAt) * (best ? 0.004 : 0.0025))
+    this.dot.scale.setScalar(this.dot.position.distanceTo(headAt) * 0.004)
     for (const h of this.hands.values()) h.body.children[0]?.scale.set(1, 1, h === hand ? distance : 0.15)
     return best
   }
@@ -251,11 +261,17 @@ class Worn {
     events.handlers?.onPointerLeave({} as PointerEvent)
   }
 
+  /** Whoever takes hold of the scene wants to look around: a tour waits. */
+  private take() {
+    const { tour, pauseTour } = useStore.getState()
+    if (tour && !tour.paused) pauseTour(true)
+  }
+
   private press(hand: Hand) {
     const best = this.aim(hand, true)
     const uv = best?.hit.uv?.clone() ?? new THREE.Vector2()
     hand.press = { mirror: best?.mirror, el: best?.mirror.at(uv), uv, grip: hand.grip.clone(), look: headTurn.clone(), moved: false, down: !best && !this.modal() }
-    if (hand.press.down) this.send('onPointerDown', hand, 1)
+    if (hand.press.down) { this.take(); this.send('onPointerDown', hand, 1) }
   }
   private modal() { return this.sheets.some((s) => s.order === MODAL && s.mirror.mesh.visible) }
 
@@ -307,12 +323,13 @@ class Worn {
     x = strong(x); y = strong(y)
     if (!x && !y) return
     if (hand === this.active && this.aimed.on && this.aimed.on.mesh.renderOrder >= 100) { this.aimed.on.scroll(y * dt * 900); return }
+    this.take()
     this.settle()
-    table.size = THREE.MathUtils.clamp(table.size * Math.exp(y * dt * 1.2), ...this.limits())
-    table.turn -= x * dt * 1.4
-    this.moved.turn -= x * dt * 1.4
+    table.size = THREE.MathUtils.clamp(table.size * Math.exp(y * dt * 0.7), ...this.limits())
+    table.turn -= x * dt * 0.8
+    this.moved.turn -= x * dt * 0.8
   }
-  private limits(): [number, number] { return [this.size / 25, this.size * 6] }
+  private limits(): [number, number] { return [this.size / 6, this.size * 3] }
 
   private holding() {
     const { table, held } = this, hands = [...this.hands.values()].filter((h) => h.holds && h.body.visible).slice(0, 2)
@@ -321,7 +338,7 @@ class Worn {
       const at = table.at.clone(), { turn } = table
       carry(table, held.at, hands.map((h) => h.grip), this.limits())
       this.moved.at.add(table.at).sub(at); this.moved.turn += table.turn - turn
-    } else if (hands.length) this.settle()
+    } else if (hands.length) { this.take(); this.settle() }
     this.held = { hands, at: hands.map((h) => h.grip.clone()) }
   }
 
@@ -351,7 +368,7 @@ class Worn {
       return
     }
     voyage.p = 0
-    this.flight = { way, seconds: lasting(way.length, !!useStore.getState().tour), at: [was.at.clone(), goal.at], turn: [was.turn, was.turn + around(goal.turn - was.turn)] }
+    this.flight = { way, seconds: Math.min(lasting(way.length, false), useStore.getState().tour ? 2 : 1.2), tip: [was.tip.clone(), goal.tip], at: [was.at.clone(), goal.at], turn: [was.turn, was.turn + around(goal.turn - was.turn)] }
   }
   private fly(dt: number) {
     const { flight: f, table } = this
@@ -361,6 +378,7 @@ class Worn {
     table.target.copy(target); table.size = d / 1.3
     table.at.lerpVectors(...f.at, k)
     table.turn = THREE.MathUtils.lerp(...f.turn, k)
+    table.tip.slerpQuaternions(...f.tip, k)
     if (voyage.p >= 1) this.settle()
   }
 

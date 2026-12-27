@@ -11,8 +11,11 @@ interface Headset {
   /** What is worn now. */
   on?: Wear
   session?: XRSession
+  /** Counts the requests to have the map in front again. */
+  recall: number
 }
-export const useHeadset = create<Headset>(() => ({ able: { vr: false, ar: false } }))
+export const useHeadset = create<Headset>(() => ({ able: { vr: false, ar: false }, recall: 0 }))
+export const recall = () => useHeadset.setState((s) => ({ recall: s.recall + 1 }))
 
 const modes = { vr: 'immersive-vr', ar: 'immersive-ar' } as const
 /** The renderer of the scene on screen. A session belongs to it, and ends with it. */

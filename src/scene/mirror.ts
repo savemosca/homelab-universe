@@ -40,6 +40,8 @@ export class Mirror {
   private sliding?: { el: HTMLInputElement; own: boolean }
   private stale = true
   private canvas = document.createElement('canvas')
+  /** Lies over what the ray is on. A mark of its own, as to draw a whole panel for each button would cost a picture or two. */
+  private mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.28, depthTest: false, depthWrite: false, toneMapped: false }))
   private watch = new MutationObserver(() => { this.stale = true })
   private touch = () => { this.stale = true }
 
@@ -53,6 +55,9 @@ export class Mirror {
     map.anisotropy = 4
     this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false, depthWrite: false, toneMapped: false }))
     this.mesh.renderOrder = order
+    this.mark.renderOrder = order + 1
+    this.mark.visible = false
+    this.mesh.add(this.mark)
     this.mesh.visible = false
   }
 
@@ -61,7 +66,7 @@ export class Mirror {
     if (el === this.el) return
     this.hover(undefined)
     this.watch.disconnect()
-    for (const name of ['scroll', 'load', 'input']) { this.el?.removeEventListener(name, this.touch, true); el?.addEventListener(name, this.touch, true) }
+    for (const name of ['scroll', 'load', 'input', 'focus', 'blur']) { this.el?.removeEventListener(name, this.touch, true); el?.addEventListener(name, this.touch, true) }
     this.el = el
     this.stale = true
     this.spots = []
@@ -98,6 +103,7 @@ export class Mirror {
     c.translate(-r.left, -r.top)
     this.draw(c, el, { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, 1)
     map.needsUpdate = true
+    this.point()
     return true
   }
 
@@ -119,7 +125,6 @@ export class Mirror {
       }
       if (el.matches(PRESS) && !(el as HTMLButtonElement).disabled) {
         this.spots.push({ el, ...seen })
-        if (el === this.over) { c.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#fff'; c.lineWidth = 2; c.beginPath(); c.roundRect(r.left + 1, r.top + 1, r.width - 2, r.height - 2, px(s.borderTopLeftRadius)); c.stroke() }
       }
     }
     if (s.overflowX !== 'visible' || s.overflowY !== 'visible') {
@@ -210,8 +215,17 @@ export class Mirror {
     }
     this.pen(c, s)
     c.textBaseline = 'middle'
+    const left = r.left + px(s.paddingLeft) + px(s.borderLeftWidth), room = r.right - px(s.paddingRight) - left, many = el instanceof HTMLTextAreaElement
+    const high = px(s.lineHeight) || px(s.fontSize) * 1.4, lines = ['']
+    for (const bit of (el.value || el.placeholder).split(many ? /(?<=\s)/ : /(?<=.)/u)) if (many && lines.at(-1) && c.measureText(lines.at(-1) + bit).width > room) lines.push(bit); else lines[lines.length - 1] += bit
+    // What was typed last is what one looks at.
+    if (!many) while (el.value && c.measureText(lines[0]).width > room) lines[0] = lines[0].slice(1)
+    const shown = many ? lines.slice(-Math.max(1, Math.floor((r.height - px(s.paddingTop)) / high))) : lines, top = many ? r.top + px(s.paddingTop) + px(s.borderTopWidth) + high / 2 : r.top + r.height / 2
     if (!el.value) c.globalAlpha *= 0.6
-    c.fillText(el.value || el.placeholder, r.left + px(s.paddingLeft) + px(s.borderLeftWidth), r.top + (el instanceof HTMLTextAreaElement ? px(s.paddingTop) + px(s.fontSize) * 0.75 : r.height / 2))
+    shown.forEach((l, i) => c.fillText(l, left, top + i * high))
+    if (el !== document.activeElement) return
+    c.globalAlpha = 1
+    c.fillRect(left + (el.value ? c.measureText(shown.at(-1)!).width : 0) + 1, top + (shown.length - 1) * high - high * 0.4, 2, high * 0.8)
   }
 
   private drawing(c: CanvasRenderingContext2D, svg: SVGSVGElement, alpha: number) {
@@ -238,7 +252,15 @@ export class Mirror {
     this.over?.dispatchEvent(new PointerEvent('pointerout', { bubbles: true }))
     this.over = el
     el?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
-    this.stale = true
+    if (el) this.mark.material.color.set(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ffffff')
+    this.point()
+  }
+  private point() {
+    const s = this.over && this.spots.find((p) => p.el === this.over)
+    this.mark.visible = !!s
+    if (!s) return
+    this.mark.position.set(((s.left + s.right) / 2 - this.box.left) / this.width - 0.5, 0.5 - ((s.top + s.bottom) / 2 - this.box.top) / this.height, 0)
+    this.mark.scale.set((s.right - s.left) / this.width, (s.bottom - s.top) / this.height, 1)
   }
   /** Drags the knob of a slider under the ray. One that has its own way with a pointer, as the line of the past, keeps it. */
   slide(el: HTMLInputElement, uv: { x: number }) {
@@ -263,6 +285,7 @@ export class Mirror {
   dispose() {
     this.show(undefined)
     this.mesh.removeFromParent()
+    this.mark.geometry.dispose(); this.mark.material.dispose()
     this.mesh.geometry.dispose(); this.mesh.material.map!.dispose(); this.mesh.material.dispose()
   }
 }

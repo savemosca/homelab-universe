@@ -88,23 +88,26 @@ A few things are not in the legend. They are yours to find.
 
 ## In a headset
 
-Where the browser finds a headset, *VR* and *AR* appear in the bar on top. The map becomes a model in front of you: you can walk round it and lean in. In AR it
+Where the browser finds a headset, *VR* and *AR* appear in the bar on top. The map becomes a model in front of you, leaning a little towards you: you can walk round it and lean in. In AR it
 stands in your own room, without sky or sea. Every theme works, and the panels, the search and the tours are there too, to your left.
 
 | With controllers | With bare hands | Does |
 | --- | --- | --- |
-| trigger | pinch | opens what the ray is on; on empty space, one step out |
+| trigger | pinch | opens what the ray is on |
 | grip, and move | pinch on empty space, and move | takes the model along |
 | both grips | both hands pinched | stretches and turns it |
 | stick, or the pad of a Vive pressed | | up and down for size, left and right to turn; over a panel, up and down roll it |
 
-Click the name of the place you are in to have it put in front of you again. *Leave VR* in the bar, or the button of the headset, ends it. Another theme or another *Detail* also ends it,
-as the picture is made anew: put it on again.
+A bar over the map says which one you see, **Live**, **Past** or **Simulation**, and leads back to live. It also has *Back*, one step out; *Recentre*, which puts the map in front of you again wherever you
+stand; *Find*, with a keyboard in the scene; *Speak*, to ask by voice; and *Leave*. The button of the headset ends it too. Another theme or another *Detail*
+also does, as the picture is made anew: put it on again. A tour waits as soon as you take the map.
 
 - **It needs HTTPS.** Browsers offer headsets to secure pages only, so at `http://192.168.1.10:8420` the buttons do not appear. Put the map behind a
   [proxy](deployment.md#behind-a-proxy) with a certificate that the headset trusts. `localhost` works too.
 - **Quest and other headsets with a browser of their own**: open the page in that browser. *Automatic* detail is light there.
 - **Vive and other headsets on a PC**: start SteamVR, then open the page in Chrome or Edge on Windows, with SteamVR as the OpenXR runtime (SteamVR, Settings, OpenXR).
+- **By voice**: *Speak* is there when `assistant.speech` is set, see [Questions to a model](assistant.md#by-voice). The browser asks for the microphone the first time: better allow it before you put the headset on. A Quest uses its own; on a PC it is the
+  microphone chosen in Windows or in the browser, so choose that of the headset there.
 - **No buttons?** The page is not on HTTPS, SteamVR was not running, or the browser has no WebXR, as Firefox and Safari on a computer.
 - **Phones** with ARCore show *AR* in Chrome as well.
 

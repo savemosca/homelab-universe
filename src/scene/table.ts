@@ -4,10 +4,12 @@ import * as THREE from 'three'
  * In a headset the map is a model on a table in the room. The model never changes: it is the room that is laid over it,
  * larger or smaller. `at` is the spot of the room, in metres, where `target` of the map is seen.
  */
-export interface Table { target: THREE.Vector3; at: THREE.Vector3; /** Of the room, round the vertical. */ turn: number; /** Units of the map in a metre. */ size: number }
+export interface Table { target: THREE.Vector3; at: THREE.Vector3; /** Of the room, round the vertical of the map. */ turn: number; /** How the map leans to the viewer, as on an easel. */ tip: THREE.Quaternion; /** Units of the map in a metre. */ size: number }
 export interface Head { at: THREE.Vector3; yaw: number }
 
-const UP = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3()
+/** Leaning, it is seen as well from above, and the head need not bend. */
+const LEAN = 0.26
+const UP = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), q = new THREE.Quaternion()
 
 /** Which way somebody looks, up and down left out. */
 export function yawOf(q: THREE.Quaternion) {
@@ -23,15 +25,15 @@ export function setTable(head: Head, { target, points, tilt, ground, centre }: {
   const middle = target.clone()
   if (centre) middle.add(box.getCenter(v).setY(0))
   const size = Math.max(0.01, extent.x / (ground ? 1.7 : 1.5), ground ? extent.z / 1.2 : extent.y / 1.1)
-  const far = ground ? 1.25 : 1.35, below = ground ? 0.65 : far * Math.sin(Math.min(tilt, 0.5))
-  return { target: middle, at: from(head, 0, -below, -far), turn: -head.yaw, size }
+  const far = 1.35, below = ground ? 0.45 : far * Math.sin(Math.min(tilt, 0.5))
+  return { target: middle, at: from(head, 0, -below, -far), turn: -head.yaw, tip: new THREE.Quaternion().setFromAxisAngle(from({ at: new THREE.Vector3(), yaw: head.yaw }, 1, 0, 0), ground ? LEAN : 0), size }
 }
 
 /** Lays the room over the map. */
-export function layRoom(room: THREE.Object3D, { target, at, turn, size }: Table) {
-  room.quaternion.setFromAxisAngle(UP, turn)
+export function layRoom(room: THREE.Object3D, { target, at, turn, tip, size }: Table) {
+  room.quaternion.setFromAxisAngle(UP, turn).multiply(q.copy(tip).invert())
   room.scale.setScalar(size)
-  room.position.copy(at).applyAxisAngle(UP, turn).multiplyScalar(-size).add(target)
+  room.position.copy(at).applyQuaternion(room.quaternion).multiplyScalar(-size).add(target)
   room.updateMatrixWorld(true)
 }
 
@@ -48,7 +50,8 @@ export function carry(table: Table, was: THREE.Vector3[], now: THREE.Vector3[], 
   // Hands above each other have no direction.
   const flat = (p: THREE.Vector3[]) => Math.hypot(p[0].x - p[1].x, p[0].z - p[1].z) > 0.05
   const turned = flat(was) && flat(now) ? around(angle(now[0], now[1]) - angle(was[0], was[1])) : 0
-  table.at.sub(a).applyAxisAngle(UP, turned).multiplyScalar(larger).add(b)
+  // Round its own upright, so that it leans to the viewer as before.
+  table.at.sub(a).applyAxisAngle(v.copy(UP).applyQuaternion(table.tip), turned).multiplyScalar(larger).add(b)
   table.turn -= turned
   table.size = size
 }

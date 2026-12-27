@@ -13,7 +13,7 @@ describe('the map on a table', () => {
 
   it('lies in front of whoever puts the headset on, wherever they look', () => {
     const t = setTable(head, { target: V(5, 0, -3), points, tilt: 1, ground: true })
-    near(room(t).localToWorld(from(head, 0, -0.65, -1.25)), V(5, 0, -3))
+    near(room(t).localToWorld(from(head, 0, -0.45, -1.35)), V(5, 0, -3))
     // Its near side is near, and its left is on the left.
     const o = room(t), eye = o.localToWorld(head.at.clone())
     expect(eye.x).toBeCloseTo(5); expect(eye.z).toBeGreaterThan(-3); expect(eye.y).toBeGreaterThan(0)
@@ -29,8 +29,18 @@ describe('the map on a table', () => {
   it('knows where somebody looks', () => {
     expect(yawOf(new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 1.1, 0.2, 'YXZ')))).toBeCloseTo(1.1)
   })
-  it('stays under the hands that hold it', () => {
+  it('leans to the viewer: its far side is higher', () => {
+    const t = setTable(head, { target: V(0, 0, 0), points, tilt: 1, ground: true }), far = room(t).worldToLocal(V(0, 0, -10)), near = room(t).worldToLocal(V(0, 0, 10))
+    expect(far.y).toBeGreaterThan(near.y + 0.1)
+  })
+  it('turns round the middle between two hands also when it leans', () => {
     const t = setTable(head, { target: V(5, 0, -3), points, tilt: 1, ground: true })
+    const held = room(t).localToWorld(V(0.5, 1, 0.4))
+    carry(t, [V(0.2, 1, 0.5), V(0.8, 1, 0.3)], [V(0.1, 1.1, 0), V(0.5, 1.1, 0.8)], wide)
+    near(room(t).localToWorld(V(0.3, 1.1, 0.4)), held)
+  })
+  it('stays under the hands that hold it', () => {
+    const t = setTable(head, { target: V(5, 0, -3), points, tilt: 1 })
     const was = [V(0.2, 1, 0.5), V(0.8, 1, 0.3)], now = [V(0, 1.2, 0.9), V(1.1, 1.2, 0.1)]
     const held = was.map((p) => room(t).localToWorld(p.clone()))
     carry(t, was, now, wide)
