@@ -18,7 +18,7 @@ const legend: LegendGroup[] = [
     { name: 'Water', text: 'Scenery: seas on free ground, lakes in large countries, and rivers between apps of different groups. The sea rises when a disk here is over four fifths full, and covers the coast above nine tenths.', art: [['M3 9q4-4 8.500 0t8.500 0 8.500 0 8.500 0M3 16q4-4 8.500 0t8.500 0 8.500 0 8.500 0', blue, 2.4]] },
     { name: 'Day and night', text: 'Scenery: the side of a planet that faces the star has day. As the planet turns, day and night pass over its countries.', art: [[disc(20, 12, 9), '#1a2238'], ['M20 3a9 9 0 0 0 0 18z', blue], [disc(4, 12, 3), '#ffb347']] },
     { name: 'Grey land with towers', text: 'Memory used by the system and by the agents on every node.', art: [['M3 17h34v4H3z', grey], ['M9 6h5v11H9zM18 9h5v8h-5zM27 4h5v13h-5z', white]] },
-    { name: 'Road', text: 'Joins two apps on this machine that need each other or share files.', art: [['M4 19q8 0 14-7t18-7', '#f5dfa5', 3]] },
+    { name: 'Road', text: 'Joins two apps on this machine that need each other or share files. It goes round the water, and over a bridge where it cannot.', art: [['M4 19q8 0 14-7t18-7', '#f5dfa5', 3]] },
     { name: 'Small lights', text: 'On networks and their devices, one for each client: white on a cable, blue and flickering without one.', art: [[disc(9, 14, 3), '#fff0c2'], [disc(20, 8, 3), '#7cc8ff'], [disc(31, 15, 3), '#fff0c2']] },
     { name: 'Arcs of light', text: 'What the chosen app needs, and what needs it.', art: [['M5 20q15-32 30 0', lime, 1.8], [disc(5, 20, 2.4), lime], [disc(35, 20, 2.4), lime]] },
   ] },

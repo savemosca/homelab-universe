@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
 import * as THREE from 'three'
 import type { Board } from '../../../shared/rules/arrange.ts'
-import { buildPlanet, type Land } from './planet.ts'
-import { grid } from './territory.ts'
+import { buildPlanet, type Land, type Road } from './planet.ts'
+import { grid, route } from './territory.ts'
 import { afloat, airborne, worlds, worldsFor } from './worlds.ts'
 
 it('lays a road that is seen from above', () => {
@@ -14,6 +14,26 @@ it('lays a road that is seen from above', () => {
   expect(count([[0, 1]])).toBeGreaterThan(without)
   const start = middle.length * 3, [a, b, c] = [0, 1, 2].map((k) => new THREE.Vector3().fromBufferAttribute(p, start + k))
   expect(b.clone().sub(a).cross(c.clone().sub(a)).dot(a)).toBeGreaterThan(0)
+})
+
+it('goes round the water, unless that is too far', () => {
+  const { middle } = grid(), from = new THREE.Vector3(1, 0, 0.35).normalize(), to = new THREE.Vector3(1, 0, -0.35).normalize()
+  // A strip of water between the two, open to the north; then one all around the planet.
+  const lake = (f: number) => Math.abs(middle[f].z) < 0.08 && middle[f].y < 0.2 && middle[f].x > 0, river = (f: number) => Math.abs(middle[f].z) < 0.08
+  const over = (wet: (f: number) => boolean) => route(from, to, (f) => (wet(f) ? 5 : 1)).filter(wet).length
+  expect(over(() => false)).toBe(0)
+  expect(over(lake)).toBe(0)
+  expect(over(river)).toBeGreaterThan(0)
+})
+
+it('keeps every road above the ground and the water, on every world', () => {
+  const { middle } = grid(), at = [[1, 0.1, 0], [0.2, 0.3, 1], [-1, -0.2, 0.3], [0.1, -0.8, -0.6]].map(([x, y, z]) => new THREE.Vector3(x, y, z).normalize())
+  const land = { countries: at.map((a, i) => ({ key: String(i), color: '#fff', share: 0.01, at: a })), owner: middle.map(() => -1) } as unknown as Land
+  for (const world of Object.values(worlds)) {
+    const roads = buildPlanet({ id: 'b', name: 'b', kind: 'node', tiles: [] } as unknown as Board, land, world, false, [[0, 1], [1, 2], [2, 3], [0, 3]]).userData.roads as Road[]
+    expect(roads).toHaveLength(4)
+    for (const r of roads) expect(Math.min(...r.points.map((x) => x.length()))).toBeGreaterThan(1.01)
+  }
 })
 
 it('puts nothing on water or gas that needs ground', () => {
