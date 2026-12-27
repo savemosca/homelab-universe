@@ -7,8 +7,10 @@ import { reducedMotion, useStore } from '../../core/store.ts'
 import { slack } from '../../scene/shared.tsx'
 import { glowTexture } from '../planets/materials.ts'
 import { bottom, type Bay } from './bay.ts'
+import { grotto } from './course.ts'
 import { anemone, crab, dolphin, morayHead, squid, urchin } from './creatures.ts'
-import { standing } from './solids.ts'
+import { coil, girth, joint, JOINTS, jaw, reach, roar, skull, SPACE } from './serpent.ts'
+import { CAVE, standing } from './solids.ts'
 import { chest, GASH } from './props.ts'
 import { stroll } from './stroll.ts'
 import { additive, bodies, nothing, rocky, useDispose } from './shared.ts'
@@ -17,7 +19,7 @@ import { skin } from './water.ts'
 
 const smooth = THREE.MathUtils.smoothstep, dummy = new THREE.Object3D(), tint = new THREE.Color(), ball = new THREE.IcosahedronGeometry(1, 1)
 /** How long each stays, in seconds. */
-const STAY: Record<Visitor, number> = { moray: 14, squid: 15, crab: 20, dolphins: 15 }
+const STAY: Record<Visitor, number> = { moray: 14, serpent: 27, squid: 15, crab: 20, dolphins: 15 }
 const say = (text: string) => (e: { stopPropagation(): void; delta: number }) => { if (e.delta < slack()) { e.stopPropagation(); useSky.getState().say(text) } }
 const hand = { onPointerOver: () => { document.body.style.cursor = 'pointer' }, onPointerOut: () => { document.body.style.cursor = '' } }
 
@@ -29,7 +31,7 @@ let dolphins = 0
 const POD = 3
 export function call({ kind, text }: Visit) { out.set(kind, { text, at: performance.now(), nth: dolphins }); if (kind === 'dolphins') dolphins += POD; useSky.getState().say(text) }
 const since = (kind: Visitor) => { const v = out.get(kind), p = v ? (performance.now() - v.at) / 1000 / STAY[kind] : 2; return p < 1 && !reducedMotion() ? p : undefined }
-const texts: Record<Visitor, string> = { moray: 'Something has just broken', squid: 'The images were looked at for holes', crab: 'A backup is done', dolphins: 'All is well again' }
+const texts: Record<Visitor, string> = { moray: 'Something has just broken', serpent: 'A machine has stopped', squid: 'The images were looked at for holes', crab: 'A backup is done', dolphins: 'All is well again' }
 
 /** Lives in the gash of the hull, in whose measures it is drawn. Comes far out when something breaks, and keeps an eye on it as long as anything is down. */
 export function Moray({ long }: { long: number }) {
@@ -110,10 +112,41 @@ function Dolphins({ bay }: { bay: Bay }) {
   return <group ref={all} visible={false}>{skins.map((s, i) => <mesh key={i} geometry={dolphin()} material={s.material} scale={5 - i * 0.5} frustumCulled={false} onClick={say(texts.dolphins)} />)}</group>
 }
 
+/** A machine has stopped, and it comes out of the grotto: first its lamp in the dark, then all of it. It looks at whoever watches, roars, and goes back. */
+export const serpentOut = () => since('serpent') !== undefined
+function Serpent({ bay }: { bay: Bay }) {
+  const all = useRef<THREE.Group>(null), head = useRef<THREE.Group>(null), mouth = useRef<THREE.Mesh>(null), body = useRef<THREE.InstancedMesh>(null), spots = useRef<THREE.InstancedMesh>(null), glow = useRef<THREE.SpriteMaterial>(null)
+  const { x, z, way } = grotto(bay.half.x), y = bottom(x, 0, bay.wreck) + CAVE.up, here = useMemo(() => new THREE.Vector3(), []), eye = useMemo(() => new THREE.Vector3(), []), at = useMemo(() => Array.from({ length: 6 }, () => ({ at: new THREE.Vector3(), r: 3 })), [])
+  useEffect(() => () => at.forEach((_, i) => bodies.delete(`serpent/${i}`)), [at])
+  useFrame(({ clock, camera }) => {
+    const g = all.current, p = since('serpent'); if (!g || !head.current || !mouth.current || !body.current || !spots.current) return
+    g.visible = p !== undefined; if (p === undefined) { at.forEach((_, i) => bodies.delete(`serpent/${i}`)); return }
+    const t = clock.elapsedTime, far = reach(p), loud = roar(p)
+    for (let i = 0; i < JOINTS; i++) {
+      const q = far - 1.4 - i * SPACE, r = q < 0 ? 0.0001 : girth(i), next = coil(q + 0.4, t); here.set(...coil(q, t))
+      dummy.position.copy(here); dummy.up.set(0, 1, 0); dummy.lookAt(...next); dummy.scale.set(r, r, 0.95); dummy.updateMatrix(); body.current.setMatrixAt(i, dummy.matrix)
+      // Black as the grotto itself until it is out of it.
+      const out = smooth(here.z, 7, 14); body.current.setColorAt(i, tint.setScalar(0.04 + 0.96 * out))
+      for (const s of [0, 1]) { dummy.position.set((s ? 1 : -1) * 0.98, 0.12, 0).applyMatrix4(dummy.matrix); dummy.scale.setScalar(r * (0.1 + 0.05 * Math.sin(t * 3 - i * 0.6))); const m = dummy.matrix.clone(); dummy.updateMatrix(); spots.current.setMatrixAt(i * 2 + s, dummy.matrix); dummy.matrix.copy(m) }
+      if (i % 7 === 0 && i / 7 < at.length) { const b = at[i / 7]; if (q > 11) { g.localToWorld(b.at.copy(here)); bodies.set(`serpent/${i / 7}`, b) } else bodies.delete(`serpent/${i / 7}`) }
+    }
+    body.current.instanceMatrix.needsUpdate = spots.current.instanceMatrix.needsUpdate = true; if (body.current.instanceColor) body.current.instanceColor.needsUpdate = true
+    here.set(...coil(far, t)); head.current.position.copy(here); g.worldToLocal(eye.copy(camera.position)).sub(here).normalize(); dummy.position.copy(here).set(...coil(far + 0.5, t)); dummy.position.sub(here).normalize().lerp(eye, 0.75 * smooth(p, 0.4, 0.52) * (1 - smooth(p, 0.7, 0.8))).add(here); eye.copy(dummy.position); dummy.position.copy(here); dummy.lookAt(eye); head.current.quaternion.copy(dummy.quaternion)
+    head.current.rotateZ(Math.sin(t * 9) * 0.05 * loud); mouth.current.rotation.x = 0.14 + Math.sin(t * 1.4) * 0.05 + loud * 0.62; if (glow.current) glow.current.opacity = smooth(p, 0, 0.06) * (0.75 + 0.2 * Math.sin(t * 5.3) * Math.sin(t * 2.1))
+    dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1)
+  })
+  return <group ref={all} visible={false} position={[x, y, z]} rotation={[0, Math.atan2(way.x, way.z), 0]} onClick={say(texts.serpent)}>
+    <instancedMesh ref={body} args={[joint(), rocky, JOINTS]} frustumCulled={false} /><instancedMesh ref={spots} args={[ball, undefined, JOINTS * 2]} frustumCulled={false} raycast={nothing}><meshBasicMaterial color="#5ff0d8" toneMapped={false} /></instancedMesh>
+    <group ref={head} scale={1.55}><mesh geometry={skull()} material={rocky} frustumCulled={false} /><mesh ref={mouth} geometry={jaw()} material={rocky} position={[0, -0.12, -0.2]} frustumCulled={false} />
+      {[-1, 1].map((s) => <mesh key={s} geometry={ball} position={[s * 0.8, 0.72, 0.62]} scale={[0.16, 0.2, 0.26]} raycast={nothing}><meshBasicMaterial color="#ffb52e" fog={false} toneMapped={false} /></mesh>)}
+      <mesh geometry={ball} position={[0, 1.8, 3.05]} scale={0.2} raycast={nothing}><meshBasicMaterial color="#d6fff4" fog={false} toneMapped={false} /></mesh><sprite position={[0, 1.8, 3.05]} scale={5} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#7dffe2" fog={false} {...additive} /></sprite></group>
+  </group>
+}
+
 const asked = new URLSearchParams(location.search).get('sky')
 /** Animals that are no fish. Those that stay show a state; those that come and go follow an event, see `tides`. */
 export function Residents({ bay }: { bay: Bay }) {
   useEffect(() => useStore.subscribe((now, was) => { if (now.universe !== was.universe && now.universe && was.universe && !now.past && !was.past && !now.impact && !was.impact && now.phase !== 'intro') tides(was.universe, now.universe).forEach(call) }), [])
   useEffect(() => { if (!asked || !(asked in STAY)) return; const id = setTimeout(() => call({ kind: asked as Visitor, text: texts[asked as Visitor] }), 5000); return () => clearTimeout(id) }, [])
-  return <>{bay.wreck && <><Eel bay={bay} /><Bottom bay={bay} /></>}<Squid bay={bay} /><Porter bay={bay} /><Dolphins bay={bay} /></>
+  return <>{bay.wreck && <><Eel bay={bay} /><Bottom bay={bay} /></>}<Squid bay={bay} /><Porter bay={bay} /><Dolphins bay={bay} /><Serpent bay={bay} /></>
 }

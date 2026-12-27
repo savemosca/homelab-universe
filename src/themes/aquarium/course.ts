@@ -40,6 +40,21 @@ export function inWater({ tank, wreck }: Pick<Bay, 'tank' | 'wreck'>, posts: Pos
   return eye
 }
 const step = new THREE.Vector3()
+/** Holds whoever swims freely in the water: along glass, sand, surface, rock and towers they slide on. */
+export function afloat({ tank, wreck }: Pick<Bay, 'tank' | 'wreck'>, posts: Post[], p: THREE.Vector3, front = tank.front - 3): THREE.Vector3 {
+  // Not between the towers: only whoever follows a shoal sees more there than walls.
+  p.z = Math.max(p.z, ROWS[0] + 7)
+  // Twice: the way out of one may lead into the next.
+  for (let n = 0; n < 2; n++) for (const q of posts) {
+    const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), over = q.top + 1.2 - p.y, out = q.r + 1.2 - d
+    if (over <= 0 || out <= 0) continue
+    if (over < out) p.y = q.top + 1.2; else { const k = (q.r + 1.2) / Math.max(1e-3, d); p.x = q.x + dx * k; p.z = q.z + dz * k }
+  }
+  p.x = THREE.MathUtils.clamp(p.x, 2 - tank.x, tank.x - 2); p.z = THREE.MathUtils.clamp(p.z, ROWS[0] + 7, front)
+  p.y = Math.min(tank.top - LID, Math.max(bottom(p.x, p.z, wreck) + SAND, p.y)); return p
+}
+/** How far it is from `p` to the glass, the surface or the bottom, along `way`. */
+export const ahead = ({ x, front, back, floor, top }: Bay['tank'], p: THREE.Vector3, way: THREE.Vector3) => Math.min(...([[p.x, way.x, -x, x], [p.y, way.y, floor, top], [p.z, way.z, back, front]] as const).map(([at, by, low, high]) => (Math.abs(by) < 1e-4 ? Infinity : Math.max(0, ((by > 0 ? high : low) - at) / by))))
 /** The eye keeps so far above the sand, and so does what it looks at. */
 export const SAND = 1.4
 /** And so far below the top of the tank, where the surface is. */
@@ -62,8 +77,8 @@ function sights({ half: { x: X }, high: H, wreck }: Tank): Record<'grotto' | 'we
   const over = (x: number, up: number, z: number) => bottom(x, z, wreck) + up, cave = grotto(X), g = cave.x, w = wreck?.x ?? 0, a = archOf(X), arch = (d: number): Stop => [a.x + a.way.x * d, a.y + Math.max(0, d) * 0.12, a.z + a.way.z * d, 1.7]
   const den = (side: number, up: number, along: number, room: number): Stop => { const x = g + cave.way.z * side + cave.way.x * along, z = cave.z - cave.way.x * side + cave.way.z * along; return [x, bottom(g, 0, wreck) + up, z, room] }
   return {
-    // In on one side, round at its end, and out again on the other, then up before its roof.
-    grotto: [den(3.4, 6, 18, 3.2), den(1.9, 4.3, 9.6, 1.2), den(3.1, 4.5, 0.5, 1.3), den(0, 4.8, -4.9, 1.2), den(-3.1, 4.8, 0.5, 1.3), den(-1.9, 4.6, 9.6, 1.2), den(-2.6, 8.4, 17, 2.6)],
+    // Past its mouth, at a distance, and never in: nobody knows what lives there.
+    grotto: [den(17, 11, 17, 3.4), den(6, 8.4, 20, 2.8), den(-6, 8.6, 19, 2.8), den(-13, 14, 9, 3.4)],
     // Down into the city, along a street between two rows of towers, and up again. The towers rise well above whoever swims there.
     west: [[-0.62 * X, 0.52 * H, -25, 3], [-0.6 * X, 0.32 * H, -36, 1.5], [-0.52 * X, 0.26 * H, STREETS[0], 1.3], [-0.36 * X, 0.24 * H, STREETS[0], 1.3], [-0.2 * X, 0.25 * H, STREETS[0], 1.3], [-0.04 * X, 0.32 * H, STREETS[0], 1.3], [0.05 * X, 0.5 * H, -34, 1.6], [0.06 * X, 0.68 * H, -24, 3]],
     east: [[0.12 * X, 0.66 * H, -25, 3], [0.17 * X, 0.4 * H, -37, 1.5], [0.24 * X, 0.28 * H, STREETS[1], 1.3], [0.4 * X, 0.25 * H, STREETS[1], 1.3], [0.58 * X, 0.25 * H, STREETS[1], 1.3], [0.76 * X, 0.28 * H, STREETS[1], 1.3], [0.9 * X, 0.4 * H, -38, 1.5], [0.96 * X, 0.62 * H, -26, 3]],
@@ -75,13 +90,15 @@ function sights({ half: { x: X }, high: H, wreck }: Tank): Record<'grotto' | 'we
 }
 
 /**
- * Every shoal has a round of its own through the tank: the same sights, in an order, a direction and with detours that nobody else has.
+ * Every shoal has a round of its own through the tank: a street of the city and some of the other sights, in an order, a direction and with
+ * detours that nobody else has. Not all of the sights, or all shoals would be at the same few places.
  * What there is to visit lies low and in the middle, so after each sight the way leads through open water on both sides, up to the surface.
  */
 export function routeOf(tank: Tank, seed: number): Course {
-  const all = sights(tank), r = seeded(seed * 7919 + 13), X = tank.half.x, H = tank.high, stops: Stop[] = [], names = Object.keys(all) as (keyof typeof all)[], open = (side: number): Stop => [side * (0.2 + r() * 0.72) * X, (0.7 + r() * 0.4) * H, r() * 28 - 12, OPEN]
+  const all = sights(tank), r = seeded(seed * 7919 + 13), X = tank.half.x, H = tank.high, stops: Stop[] = [], names = Object.keys(all) as (keyof typeof all)[], open = (side: number): Stop => [side * (0.38 + r() * 0.68) * X, (0.56 + r() * 0.54) * H, r() * 42 - 16, OPEN]
   for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [names[i], names[j]] = [names[j], names[i]] }
-  for (const name of names) { const list = all[name]; const side = r() < 0.5 ? -1 : 1; stops.push(...(r() < 0.5 && !ONE_WAY.has(name) ? [...list].reverse() : list), open(side), open(-side)) }
+  const street = names.find((n) => ONE_WAY.has(n))!, others = names.filter((n) => !ONE_WAY.has(n)).slice(0, 2), visits = names.filter((n) => n === street || others.includes(n))
+  for (const name of visits) { const list = all[name]; const side = r() < 0.5 ? -1 : 1; stops.push(...(r() < 0.5 && !ONE_WAY.has(name) ? [...list].reverse() : list), open(side), open(-side), open(side)) }
   const curve = new THREE.CatmullRomCurve3(stops.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal'); curve.arcLengthDivisions = 1400
   const length = curve.getLength(), spots = Array.from({ length: N }, (_, i) => curve.getPointAt(i / N)), ways = spots.map((_, i) => new THREE.Vector3().subVectors(spots[(i + 1) % N], spots[(i + N - 1) % N]).normalize()), marks = stops.map((_, k) => (curve.getLengths()[Math.round((k / stops.length) * 1400)] / length) * N)
   const room = spots.map((_, i) => { let k = marks.length - 1; while (k > 0 && marks[k] > i) k--; const a = marks[k], b = k + 1 < marks.length ? marks[k + 1] : N; return THREE.MathUtils.lerp(stops[k][3], stops[(k + 1) % stops.length][3], (i - a) / Math.max(1e-6, b - a)) })
