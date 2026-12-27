@@ -4,6 +4,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+## 0.33.0
+
 ### New
 
 - **Roads on the planets go round the water**, and over a bridge where they have to cross it: some of them you may know, from San Francisco, New York, Sydney, London, Florence and Venice.
