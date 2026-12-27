@@ -7,6 +7,8 @@ import { ago, aside, bytes, cores, daysLeft, expiring, fullness, headline, needs
 import type { Effect, Impact } from '../core/impact.ts'
 import { lenses } from '../core/lens.ts'
 import { steadyTaps } from './taps.ts'
+import { useAsk } from '../core/ask.ts'
+import { Ask, Beacon } from './Ask.tsx'
 import { Reveal, useGlide } from './Reveal.tsx'
 import { SinceVisit, TodoList } from './Todo.tsx'
 import { faultsOf } from '../core/cause.ts'
@@ -41,6 +43,10 @@ export function Interface({ theme }: { theme: Theme }) {
   const panel = useStore((s) => s.panel), folded = useStore((s) => s.folded)
   const past = useStore((s) => !!s.past)
   const tour = useStore((s) => s.tour), bare = useStore(isBare)
+  const asking = useAsk((s) => s.open) && !!universe?.assistant
+  // A tour and the past need the panel, and answers are about the present.
+  const elsewhere = !!tour || past
+  useEffect(() => { if (elsewhere) useAsk.getState().show(false) }, [elsewhere])
 
   useEffect(() => {
     let typed: string[] = []
@@ -48,11 +54,12 @@ export function Interface({ theme }: { theme: Theme }) {
       const s = useStore.getState()
       typed = [...typed, e.key].slice(-10)
       if (typed.join() === 'ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight,b,a') useSky.getState().add({ kind: 'shower', text: 'Thirty lives. Use them well.' })
-      const typing = e.target instanceof HTMLInputElement, steer = s.tour ? s.tourStep : s.step
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement, steer = s.tour ? s.tourStep : s.step
       if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); s.set({ panel: 'search' }) }
-      else if (e.key === 'Escape') s.up()
+      else if (e.key === 'Escape') { if (useAsk.getState().open && !s.panel) useAsk.getState().show(false); else s.up() }
       else if (typing || s.panel || e.metaKey || e.ctrlKey || e.altKey) return
       else if (e.key === 'l' || e.key === '?') s.set({ panel: 'legend' })
+      else if (e.key === 'a' && s.universe?.assistant) { e.preventDefault(); useAsk.getState().show(true) }
       else if (e.key === 'f') toggleFull()
       else if (e.key === 't') s.set({ panel: 'tour' })
       else if (e.key === ' ' && s.tour && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); s.pauseTour(!s.tour.paused) }
@@ -101,13 +108,15 @@ export function Interface({ theme }: { theme: Theme }) {
     <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'} data-bare={bare} data-folded={folded} data-past={past}>
       {bare && <Caption />}
       {!bare && <TopBar board={board} body={body} />}
-      {!bare && <main className="panel">
+      {!bare && <main className="panel" data-asking={asking}>
+        {asking ? <Ask /> : <>
         <Fold folded={folded} />
         {impact && <Simulation impact={impact} compact={!!board || !!host} />}
         {(board || host) && <Moves up={body && board ? board.name : universe.title} />}
         <div className="panel-body" key={bodyId ?? boardId ?? 'all'}>
           {body ? <BodyPanel body={body} /> : board ? <BoardPanel board={board} /> : host ? <HostPanel host={host} /> : !impact && <Overview />}
         </div>
+        </>}
       </main>}
       {!bare && <Notices />}
       {!bare && <SkyNote />}
@@ -247,7 +256,7 @@ function FullScreen() {
 }
 
 function TopBar({ board, body }: { board?: Board; body?: Body }) {
-  const { title, mode, sources, generatedAt } = useStore((s) => s.universe)!
+  const { title, mode, sources, generatedAt, assistant: asks } = useStore((s) => s.universe)!, asking = useAsk((s) => s.open)
   const host = useStore((s) => s.view.host)
   const connection = useStore((s) => s.connection)
   const music = useStore((s) => s.music)
@@ -270,6 +279,7 @@ function TopBar({ board, body }: { board?: Board; body?: Body }) {
           </span>
         )}
         <button className="chip" onClick={() => set({ music: !music })} aria-label="Music" aria-pressed={music}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={music ? 'M2 6h3l4-3.500v11L5 10H2zM11 5.500a3.500 3.500 0 0 1 0 5M12.800 3.500a6.300 6.300 0 0 1 0 9' : 'M2 6h3l4-3.500v11L5 10H2zM11.500 6l4 4M15.500 6l-4 4'} fill="none" stroke="currentColor" strokeWidth="1.5" /></svg></button>
+        {asks && <button className="chip" onClick={() => useAsk.getState().show(!asking)} aria-label="Ask" aria-pressed={asking} title="Ask (A)"><Beacon /><span className="wide">Ask</span></button>}
         <button className="chip" onClick={() => set({ panel: 'search' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
         <button className="chip roomy" onClick={() => set({ panel: 'tour' })} aria-label="Tour" title="Tour (T)"><Path d="M4 2.500l9 5.500-9 5.500z" /><span className="wide">Tour</span></button>
         <button className="chip" onClick={() => set({ panel: 'legend' })} aria-label="Legend"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.500 3.500h2M1.500 8h2M1.500 12.500h2M6.500 3.500h8M6.500 8h8M6.500 12.500h8" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Legend</span></button>
@@ -286,7 +296,7 @@ function Meter({ label, ratio, note, quiet }: { label: string; ratio: number; no
 }
 
 function Overview() {
-  const { title, power, streakDays } = useStore((s) => s.universe)!
+  const { title, power, streakDays, assistant: asks } = useStore((s) => s.universe)!
   const { boards, host, groups } = useStore((s) => s.view), lens = useStore((s) => s.lens)
   const bodies = useStore((s) => s.bodies)
   const filter = useStore((s) => s.filter)
@@ -313,6 +323,7 @@ function Overview() {
         {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers{promised !== undefined && promised < free && `, ${bytes(promised)} not reserved`}</dt></div>}
       </dl>
       {power?.battery && <p><span data-warn>The mains are out.</span> Running on battery{power.charge !== undefined && `, ${percent(power.charge)} left`}.</p>}
+      {asks && <button className="ask-here" onClick={() => useAsk.getState().show(true)}><Beacon />Ask about the homelab</button>}
       <SinceVisit />
       <TodoList />
       <div className="lenses" role="radiogroup" aria-label="Colour by">{lenses.map((l) => <button key={l.id} role="radio" aria-checked={l.id === lens} title={l.text} onClick={() => colourBy(l.id)}>{l.name}</button>)}</div>
@@ -535,6 +546,7 @@ const moves = matchMedia('(hover: none)').matches ? [
   ['Drag', 'Turns the chosen planet, or moves the view.'],
   ['H', 'During a tour, hides everything but the scene.'],
   ['/', 'Finds anything by name, address or status.'],
+  ['A', 'Asks a question, where a language model is connected.'],
   ['T, then Space', 'Starts a tour; pauses it.'],
   ['F and M', 'Full screen; music.'],
   ['To do', 'In the overview. Opens why and how, and lights up on the map what it is about.'],

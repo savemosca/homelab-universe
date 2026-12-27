@@ -95,6 +95,8 @@ CPU, green land is free memory. **Blueprint** is the same city as an engineering
 - **How to switch it off**: with *What if it stops?*, the steps in order to stop a node, the host or a switch with the least trouble. It only tells; you do.
 - **Look back**: a line to drag, or to play, over the last day, week or month, that brings back the whole map as it was, with a mark at each change. After
   an hour away, the overview says what changed since your last visit.
+- **Ask**: questions in any language about what is on the map, answered by a language model of your choice from facts that the map has worked out. Names in the
+  answer are links, and what it speaks of lights up.
 - **Four ways to colour it**: by purpose, by where the data is, by who can open it, and by what happens to each app if its machine stops.
 - When a pod really moves, its app flies to the new node.
 
@@ -128,6 +130,7 @@ to return to the whole picture.
 | --- | --- |
 | `←` `→` | previous or next node or group, or app inside it |
 | `Esc` | go back one level |
+| `A` | ask about the homelab |
 | `M` | music on or off |
 | `/` or `⌘K` | search by name, node, share, address or status |
 
@@ -147,6 +150,7 @@ take turns, starting from a random one at every visit; pick one under Appearance
 - **Certificates** (optional): the last day of the certificate of each address.
 - **vSphere** (optional), read only: the list of virtual machines with size, power state, address and system. The account comes from
   OpenBao or Vault and is never written in the config.
+- **A language model** (optional), behind an OpenAI-compatible address, for questions. It is sent facts and has no access to anything.
 - **Inventory**: machines, devices and networks written in the config, with an optional TCP check. Without a check a
   machine is shown as "Not monitored", never as healthy.
 

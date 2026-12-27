@@ -1,0 +1,37 @@
+.panel[data-asking='true'] { display: flex; overflow: hidden; mask-image: none; padding-bottom: 0; }
+.ask { flex: 1; display: flex; flex-direction: column; min-height: 0; animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+.ask > header { display: flex; align-items: center; gap: 11px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.ask > header h2 { flex: 1; margin: 0; font-size: 19px; } .ask > header .link { margin: 0; padding: 0 6px; } .ask .close { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin: 0; padding: 0; border: 0; background: none; }
+.beacon { flex: none; width: 30px; height: 30px; color: var(--accent); overflow: visible; } .orbiter { transform-origin: 16px 16px; animation: orbit 9s linear infinite; } .beacon[data-working='true'] .orbiter { animation-duration: 1.5s; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+
+.talk { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 10px 12px 0; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.greeting { font-size: 18px !important; color: var(--ink) !important; margin: 16px 0 !important; }
+.exchange { padding: 14px 0 6px; animation: rise .35s cubic-bezier(.2,.8,.2,1) both; } .exchange + .exchange { border-top: 1px solid var(--line); }
+.panel .exchange h3 { margin: 0; padding-left: 12px; border-left: 3px solid var(--accent); font-size: 15.5px; line-height: 1.4; font-weight: 650; overflow-wrap: anywhere; }
+.panel .looked { margin-top: 8px; font: 12.5px/1.45 var(--mono); color: var(--dim); }
+.answer { overflow-wrap: anywhere; } .panel .answer p { color: var(--ink); margin-top: 10px; font-size: 15.5px; line-height: 1.55; } .answer :is(ul, ol) { margin: 10px 0 0; padding-left: 20px; } .answer li { margin: 5px 0; font-size: 15.5px; line-height: 1.5; } .answer li::marker { color: var(--accent); }
+.answer code { padding: 1px 5px; border-radius: 3px; background: var(--raise); font: .87em var(--mono); } .answer pre { margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raise); overflow-x: auto; } .answer pre code { padding: 0; background: none; }
+.named { display: inline; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 600; text-align: left; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 3px; } .named:hover { text-decoration-color: currentColor; }
+.pen { display: inline-block; width: 9px; height: 17px; margin-top: 8px; background: var(--accent); animation: pen 1s steps(2) infinite; } @keyframes pen { 50% { opacity: 0; } }
+.progress { display: grid; gap: 8px; margin-top: 12px; font: 13px/1.4 var(--mono); color: var(--dim); font-variant-numeric: tabular-nums; } .progress small { font-size: 12.5px; }
+.progress i { position: relative; height: 2px; overflow: hidden; background: var(--line); } .progress i::after { content: ''; position: absolute; inset: 0 70% 0 0; background: var(--accent); animation: sweep 1.6s ease-in-out infinite alternate; } @keyframes sweep { to { transform: translateX(234%); } }
+.panel .trouble { padding: 9px 12px; border-left: 3px solid var(--degraded); background: var(--raise); color: var(--ink); font-size: 14.5px; }
+.after { display: flex; flex-wrap: wrap; min-height: 36px; margin-top: 2px; } .link:disabled { opacity: .45; cursor: default; }
+.ideas { display: grid; gap: 7px; margin-top: 10px; } .ideas button { min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); text-align: left; font-size: 14.5px; line-height: 1.35; transition: border-color .2s, background-color .2s; } @media (hover: hover) { .ideas button:hover { border-color: var(--accent); background: var(--raise); } }
+
+.ask form { position: relative; display: flex; align-items: flex-end; gap: 8px; padding: 6px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); pointer-events: auto; transition: border-color .2s; } .ask form:focus-within { border-color: var(--accent); }
+/* 16px: an iPhone zooms in on anything smaller. */
+.ask textarea { flex: 1; min-height: 40px; max-height: 140px; padding: 8px 6px; border: 0; outline: 0; resize: none; background: none; color: inherit; font: 16px/1.5 var(--display); pointer-events: auto; } .ask textarea::placeholder { color: var(--dim); opacity: 1; }
+.ask form .button { flex: none; width: 40px; min-height: 40px; padding: 0; } .ask form .button:disabled { background: var(--raise); border-color: transparent; color: var(--dim); box-shadow: none; transform: none; cursor: default; }
+.aim { position: absolute; left: 8px; top: -9px; max-width: 80%; padding: 0 6px; overflow: hidden; background: var(--bg); color: var(--accent); font-size: 11.5px; line-height: 17px; white-space: nowrap; text-overflow: ellipsis; }
+.panel .ask > .fine { margin: 7px 0 0; font-size: 12px; }
+/* The way in, on the first page. */
+.ask-here { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 46px; margin-top: 16px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--dim); text-align: left; font-size: 15px; transition: border-color .2s, color .2s; } .ask-here:hover { border-color: var(--accent); color: var(--ink); } .ask-here .beacon { width: 22px; height: 22px; } .chip .beacon { width: 18px; height: 18px; margin: 0 -1px; }
+
+@media (max-width: 759px) and (orientation: portrait) {
+  .ui .panel[data-asking='true'] { height: min(76dvh, calc(var(--seen, 100dvh) - 64px)); bottom: var(--keys, 0px) !important; padding-top: 10px; transition: height .3s cubic-bezier(.3,.7,.2,1); z-index: 4; background: var(--bg); }
+}
+@media (pointer: coarse) { .ask .close { width: 44px; height: 44px; } .ideas button { min-height: 46px; } }
+/* A phone held sideways: every line counts. */
+@media (max-height: 480px) { .panel .ask > .fine { display: none; } .ask > header { padding-bottom: 2px; } .ask > header h2 { font-size: 16px; } .ask > header .beacon { width: 22px; height: 22px; } .panel .exchange { padding-top: 8px; } }

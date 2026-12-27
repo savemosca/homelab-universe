@@ -135,7 +135,7 @@ export function snapshots(config?: Config, collect = config && kubernetesCollect
     const said = new Set(config.links.map(l => `${l.from} ${l.to}`))
     const links = [...[...last?.data.links ?? [], ...extra].filter(l => !(l.found && said.has(`${l.from} ${l.to}`))), ...config.links].filter(l => ids.has(l.from) && ids.has(l.to))
     icons.publish(bodies)
-    return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources, scan: last?.data.scan, ...(stores?.length && { stores }), ...whole }
+    return { title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, links, sources, scan: last?.data.scan, ...(stores?.length && { stores }), ...(config.assistant && { assistant: { deep: !!config.assistant.deepModel } }), ...whole }
   }
 
   function refresh() {

@@ -10,7 +10,10 @@ import type { Config } from './config.ts'
 import { DAY, EVERY, History, KEEP, unpack } from './history.ts'
 import { demo } from './demo.ts'
 import { catalogue, snapshots } from './snapshot.ts'
+import type { Part } from '../shared/ask.ts'
 import type { Universe } from '../shared/universe.ts'
+import { askSchema, assistant, pretend, Trouble } from './assistant.ts'
+import { openbao } from './openbao.ts'
 
 const policy = [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
@@ -79,6 +82,12 @@ export async function buildServer(config?: Config) {
     reply.header('X-Content-Type-Options', 'nosniff')
     reply.header('Referrer-Policy', 'no-referrer')
     if (!knownHost(request.headers.host)) return reply.code(421).send()
+    if (request.method === 'POST' && request.url === '/api/ask') {
+      // Only this page may ask: another site would spend the time of the model, and a plain form cannot send JSON.
+      const { origin } = request.headers
+      if (origin && URL.parse(origin)?.host !== request.headers.host) return reply.code(403).send()
+      return
+    }
     if (request.method !== 'GET') return reply.code(405).header('Allow', 'GET').send()
   })
   app.get('/api/universe', async (_, reply) => reply.header('Cache-Control', 'no-store').send(store.current))
@@ -92,6 +101,26 @@ export async function buildServer(config?: Config) {
     if (!data) return reply.code(404).send()
     reply.header('Cache-Control', 'private, max-age=86400').header('Vary', 'Accept-Encoding').type('application/json')
     return /\bgzip\b/.test(String(request.headers['accept-encoding'] ?? '')) ? reply.header('Content-Encoding', 'gzip').send(data) : reply.send(await unpack(data))
+  })
+  const answering = (c?: Config) => (!c ? pretend : c.assistant && assistant(c.assistant, c.assistant.secret ? openbao(c.openbao!) : undefined))
+  let answer = answering(config)
+  app.post('/api/ask', { bodyLimit: 64 * 1024 }, async (request, reply) => {
+    if (!answer) return reply.code(404).send()
+    const ask = askSchema.safeParse(request.body)
+    if (!ask.success) return reply.code(400).send()
+    reply.hijack()
+    const stream = reply.raw, gone = new AbortController(), say = (part: Part) => { if (!stream.destroyed) stream.write(`${JSON.stringify(part)}\n`) }
+    stream.once('close', () => gone.abort())
+    stream.writeHead(200, { 'Content-Security-Policy': policy, 'X-Content-Type-Options': 'nosniff', 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no' })
+    // Something now and then, or a proxy may take the wait of a long thought for a dead line.
+    const alive = setInterval(() => say({}), 15000)
+    try {
+      for await (const part of answer(() => store.current, ask.data, gone.signal)) say(part)
+      say({ done: true })
+    } catch (error) {
+      if (!(error instanceof Trouble)) console.error('Question not answered:', error instanceof Error ? error.message : error)
+      say({ trouble: error instanceof Trouble ? error.message : 'Something went wrong here. Try again.' })
+    } finally { clearInterval(alive); stream.end() }
   })
   app.get('/api/health', async () => ({ ok: true, mode: store.current.mode }))
   app.get<{ Params: { id: string } }>('/api/icon/:id', async (request, reply) => {
@@ -144,6 +173,7 @@ export async function buildServer(config?: Config) {
     await fresh.start(publish)
     const old = store
     store = fresh
+    answer = answering(next)
     publish(fresh.current)
     await old.stop()
   }

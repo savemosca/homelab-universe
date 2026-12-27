@@ -69,6 +69,16 @@ const schema = z.strictObject({
     /** Or a folder with the file `token`. */
     credentialsDir: text.optional(),
   }).refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
+  /** A language model behind an OpenAI-compatible address, for questions about the homelab. It is sent what the map shows. */
+  assistant: z.strictObject({
+    url: z.url({ protocol: /^https?$/ }), model: text,
+    /** The same or another model that thinks first: slower, asked for with a button. */
+    deepModel: text.optional(),
+    /** Secret with `key`, written as mount/path. */
+    secret: text.regex(/^[\w.-]+(?:\/[\w.-]+)+$/, 'Expected mount/path').optional(),
+    /** Or a folder with the file `key`. Without either, no key is sent. */
+    credentialsDir: text.optional(),
+  }).refine(v => !(v.secret && v.credentialsDir), 'Expected secret or credentialsDir, not both').optional(),
   /** Looks at the certificate of each address, once an hour. */
   certificates: z.boolean().default(false),
   openbao: z.strictObject({
@@ -81,8 +91,9 @@ const schema = z.strictObject({
   links: z.array(z.strictObject({
     from: id, to: id, kind: z.enum(['runs-on', 'shares-storage', 'depends-on']), label: text.optional(),
   })).default([]),
-}).superRefine(({ systems, kubernetes: k, vsphere, unifi, veeam, renovate, openbao }, ctx) => {
+}).superRefine(({ systems, kubernetes: k, vsphere, unifi, veeam, renovate, assistant, openbao }, ctx) => {
   if (renovate?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'renovate takes its token from openbao' })
+  if (assistant?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'assistant takes its key from openbao' })
   if (veeam?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'veeam takes its credentials from openbao' })
   if (vsphere?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'vsphere takes its credentials from openbao' })
   if (unifi?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: 'unifi takes its key from openbao' })

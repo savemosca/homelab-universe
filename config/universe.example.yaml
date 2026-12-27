@@ -61,3 +61,6 @@ systems:
 links:
   - { from: archive, to: router, kind: depends-on, label: Network }
   # - { from: media/player, to: archive, kind: depends-on }
+
+# Questions in any language, for a model behind an OpenAI-compatible address. See docs/configuration.md.
+# assistant: { url: http://localhost:11434/v1, model: small-model }

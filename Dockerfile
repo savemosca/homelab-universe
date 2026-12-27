@@ -17,6 +17,8 @@ COPY --from=build /app/dist dist
 COPY package.json ./
 COPY shared shared
 COPY server server
+# The rules of the map that the server shares.
+COPY src/core src/core
 USER 1000:1000
 EXPOSE 8420
 CMD ["node", "server/index.ts"]

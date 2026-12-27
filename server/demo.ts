@@ -121,7 +121,7 @@ export function demo(now = Date.now()): Universe {
   const host = yard.find(b => b.kind === 'device')
   // Every node and virtual machine shares one physical box.
   if (host) for (const b of yard) if (b.kind === 'node' || b.kind === 'vm') links.push({ from: b.id, to: host.id, kind: 'runs-on' })
-  return { title: 'Firefly Homelab', mode: 'demo', generatedAt: ago(0), systems, links, streakDays: 47, stores: [{ name: 'fast-disk', capacityBytes: 2e12, freeBytes: 0.22e12 }, { name: 'slow-disk', capacityBytes: 4e12, freeBytes: 2.9e12 }], scan: { at: ago(8 * 3600), images: 41, failed: 0 },
+  return { title: 'Firefly Homelab', mode: 'demo', assistant: { deep: true }, generatedAt: ago(0), systems, links, streakDays: 47, stores: [{ name: 'fast-disk', capacityBytes: 2e12, freeBytes: 0.22e12 }, { name: 'slow-disk', capacityBytes: 4e12, freeBytes: 2.9e12 }], scan: { at: ago(8 * 3600), images: 41, failed: 0 },
     power: { battery: minute % 10 === 9, low: false, charge: minute % 10 === 9 ? 0.86 : 1, load: 0.31, minutes: 38 },
     shield: { alerts: Math.floor(minute / 2) * 2, banned: 22, known: 15154, bodyId: guard.id },
     sources: [{ id: 'demo', name: 'Simulated inventory', ok: true }] }

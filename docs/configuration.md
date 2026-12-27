@@ -110,6 +110,25 @@ rewritten only when it changes, and removed when the image is gone. They live in
 `renovate` reads the dashboard issue every 15 minutes with a fine-grained token (`token` in the secret, or a file in `credentialsDir`) that has only **Issues: read** on that repository.
 An update is matched to an app by image, workload name or chart. Updates that were turned down are left out.
 
+## Questions to a language model
+
+```yaml
+assistant:
+  url: http://litellm.example:4000/v1
+  model: small-model
+  deepModel: small-model-reasoning   # optional: the button "Think it over"
+  credentialsDir: /run/assistant     # a folder with the file `key`, or `secret: mount/path` with `key` in OpenBao
+```
+
+Any server with the OpenAI chat API works. Without this block the button **Ask** is not there.
+
+The server looks up what a question is about and sends only that, about 6,000 tokens at most, with the names of everything on the map and the last three
+questions. The map's own rules do the counting: causes, *What if it stops?*, the steps to switch something off and the list of things to do.
+The model explains them. It has no tools, so it can read nothing else and change nothing.
+
+What it is sent describes your homelab, holes and open addresses included: choose a model that runs at home, or a provider you trust with that.
+Questions are answered one at a time, with up to three waiting. The server keeps none; the browser forgets them when the tab closes.
+
 ## Volumes without a copy
 
 Backups of machines do not cover the volumes of a cluster unless something copies them, and the map cannot see that. With `volumeCopies` it lists every
