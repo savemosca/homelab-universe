@@ -21,6 +21,8 @@ import { Look } from './Look.tsx'
 import { buildCity, buildRocks } from './props.ts'
 import { glowTexture } from '../planets/materials.ts'
 import { avoid, hull } from './solids.ts'
+import { coarse } from './pieces.ts'
+import { detail } from '../../core/detail.ts'
 import { Home } from './Home.tsx'
 import { buildRoom, onTable } from './room.ts'
 import { hourHere, Night } from './Night.tsx'
@@ -153,6 +155,8 @@ function Lanternfish({ bay, posts }: { bay: Bay; posts: ReturnType<typeof hull> 
   const { high, half } = bay
   const mesh = useRef<THREE.InstancedMesh>(null)
   const skin = useRef<THREE.MeshBasicMaterial>(null)
+  // They are small and many: with light detail each has fewer faces.
+  const shape = useMemo(() => (detail.light ? coarse(lanternfish(), 7) : lanternfish()), [])
   const schools = 5, count = 12
   useFrame(({ camera }) => {
     const fish = mesh.current
@@ -178,7 +182,7 @@ function Lanternfish({ bay, posts }: { bay: Bay; posts: ReturnType<typeof hull> 
     }
     fish.instanceMatrix.needsUpdate = true
   })
-  return <instancedMesh name="Lanternfish" ref={mesh} visible={false} args={[lanternfish(), undefined, schools * count]} frustumCulled={false} raycast={nothing}>
+  return <instancedMesh name="Lanternfish" ref={mesh} visible={false} args={[shape, undefined, schools * count]} frustumCulled={false} raycast={nothing}>
     <meshBasicMaterial ref={skin} vertexColors side={THREE.DoubleSide} color={[2.25, 2.25, 2.25]} toneMapped={false} transparent opacity={0} />
   </instancedMesh>
 }

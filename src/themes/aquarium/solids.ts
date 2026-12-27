@@ -45,24 +45,32 @@ export function hull(bay: Bay): Post[] {
   return [...temple, ...[[-9, 1.7, 6.4], [-6, 2.6, 5], [-2.5, 3.3, 4.6], [1, 3.3, 4.6], [4.6, 3.2, 5], [8.2, 3.2, 9.2], [-3, 0.4, 12], [3, 0.4, 16.4]].map(([x, r, top]) => ({ x: w.x + x, z: w.z, r, top: w.y + top }))]
 }
 
+const rock = new WeakMap<Bay, { cave: ReturnType<typeof grotto>; foot: number; arch: ReturnType<typeof archOf> }>()
+/** The grotto and the arch stand still, and are asked for by every animal all the time. */
+function rocksOf(bay: Bay) {
+  let known = rock.get(bay)
+  if (!known) { const cave = grotto(bay.half.x); rock.set(bay, (known = { cave, foot: bottom(cave.x, 0, bay.wreck), arch: archOf(bay.half.x) })) }
+  return known
+}
 /** Moves `p`, with `r` round it, out of whatever is solid there. `from` is where its shoal is: on that side of a wall it stays. */
 export function avoid(bay: Bay, posts: Post[], p: THREE.Vector3, r: number, from: THREE.Vector3) {
   // Twice: the way out of one may lead into the next.
   for (let n = 0; n < 2; n++) for (const q of posts) {
     if (p.y > q.top + r) continue
-    const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), min = q.r + r
-    if (d >= min) continue
+    const dx = p.x - q.x, dz = p.z - q.z, min = q.r + r, square = dx * dx + dz * dz
+    if (square >= min * min) continue
+    const d = Math.sqrt(square)
     // Over it, when that is nearer than round it.
     if (q.top + r - p.y < min - d) p.y = q.top + r; else { const k = min / Math.max(1e-3, d); p.x = q.x + dx * k; p.z = q.z + dz * k }
   }
-  const cave = grotto(bay.half.x), foot = bottom(cave.x, 0, bay.wreck), [side0, along0] = within(cave, p), u = along0 / CAVE.long
+  const { cave, foot, arch: a } = rocksOf(bay), [side0, along0] = within(cave, p), u = along0 / CAVE.long
   if (u > -1.35 && u < 1.65) {
     // Nobody swims in: round the rock, and in a bow round what is before its mouth.
     const slim = Math.sqrt(Math.max(0, 1 - (u < 0 ? u / 1.35 : Math.max(0, u - 0.7) / 0.95) ** 2)), W = (CAVE.inner + CAVE.wall + 1.2) * slim + r, T = (CAVE.up + 0.6 + CAVE.inner * CAVE.flat + CAVE.roof) * slim + r, d = Math.hypot(side0 / W, (p.y - foot) / T)
     let q = side0; if (d < 1 && slim > 0.05) { const k = 1 / Math.max(0.05, d); q *= k; p.y = foot + (p.y - foot) * k }
     p.x += cave.way.z * (q - side0); p.z -= cave.way.x * (q - side0)
   }
-  const a = archOf(bay.half.x), along = (q: THREE.Vector3) => (q.x - a.x) * a.way.x + (q.z - a.z) * a.way.z, side = (q: THREE.Vector3) => (q.x - a.x) * a.way.z - (q.z - a.z) * a.way.x, s = side(p), up = p.y - a.y
+  const along = (q: THREE.Vector3) => (q.x - a.x) * a.way.x + (q.z - a.z) * a.way.z, side = (q: THREE.Vector3) => (q.x - a.x) * a.way.z - (q.z - a.z) * a.way.x, s = side(p), up = p.y - a.y
   if (Math.abs(along(p)) < ARCH.long + 1.6) {
     const rad = Math.hypot(s, Math.max(0, up)), most = ARCH.inner * 0.88 - r, least = ARCH.inner + ARCH.wall + 0.9 + r, inside = Math.hypot(side(from), Math.max(0, from.y - a.y)) < ARCH.inner
     const to = inside ? (rad > most ? most : rad) : rad < least ? least : rad

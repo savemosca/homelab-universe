@@ -1,11 +1,10 @@
 .crt-screen { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
 /* The interface is drawn by the same beam as the scene: lines 3px apart, brightest in the middle. */
-.crt-screen, html[data-crt] .sheet::after { background: repeating-linear-gradient(#00000038 0, #0000 1.1px 1.9px, #00000038 3px); }
+.crt-screen, html[data-crt] .sheet::after { --lines: repeating-linear-gradient(#00000038 0, #0000 1.1px 1.9px, #00000038 3px); background: var(--lines); }
+.crt-screen { background: var(--glass) 0 0 / 100% 100% no-repeat, var(--lines); }
 /* Without effects nobody else draws the lines of the picture. */
-html[data-light] .crt-screen { background: repeating-linear-gradient(#00000058 0, #0000 1.1px 1.9px, #00000058 3px); }
+html[data-light] .crt-screen { --lines: repeating-linear-gradient(#00000058 0, #0000 1.1px 1.9px, #00000058 3px); }
 html[data-crt] .sheet::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-/* Curved glass: black outside the picture, with a soft inner edge. */
-.crt-screen svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: #000; filter: drop-shadow(0 0 9px #000); }
 /* At the corners the glass takes BULGE / 2 of the window away: what stands there keeps clear of it at any size. The sides stop at 16:9, as sideOf does. */
 html[data-crt] { --tube-x: calc(min(1.75vw, 3.11vh) + 20px); --tube-y: calc(1.75vh + 17px); }
 html[data-crt] .ui { padding: max(var(--tube-y), env(safe-area-inset-top)) max(var(--tube-x), env(safe-area-inset-right)) var(--tube-y) max(var(--tube-x), env(safe-area-inset-left)); }
@@ -14,7 +13,9 @@ html[data-crt] .sky-note { right: var(--tube-x); bottom: var(--tube-y); }
 @media (max-width: 759px) and (orientation: portrait) { html[data-crt] .ui { padding: max(18px, env(safe-area-inset-top)) 18px 24px; } html[data-crt] .panel { width: auto; left: 0; top: auto; bottom: 0; } html[data-crt] .sky-note { right: 14px; bottom: calc(var(--fold) + 8px); } }
 @media not all and (max-width: 759px) and (orientation: portrait) { html[data-crt] .frames { right: max(var(--tube-x), env(safe-area-inset-right)); bottom: max(var(--tube-y), env(safe-area-inset-bottom)); } html[data-crt]:has(.frames) .sky-note { bottom: calc(var(--tube-y) + 34px); } }
 /* The beam crossing the tube. */
-.crt-screen i { position: absolute; left: 0; right: 0; top: 0; height: 24vh; background: linear-gradient(#0000, #d8f4ff0b 60%, #d8f4ff0f 80%, #0000); animation: beam 7s linear infinite; will-change: transform; }
+.crt-screen i { position: absolute; left: 0; right: 0; top: 0; height: 24vh; background: linear-gradient(#0000, #d8f4ff0b 60%, #d8f4ff0f 80%, #0000); animation: beam 7s linear infinite; will-change: transform; mask-image: linear-gradient(90deg, #0000, #000 4%, #000 96%, #0000); }
+/* One more thing that moves over the whole picture is too much for a small tablet. */
+html[data-light] .crt-screen i { display: none; }
 @keyframes beam { from { transform: translateY(-26vh); } to { transform: translateY(126vh); } }
 html[data-crt] .panel :is(h1, h2), html[data-crt] .board-label { text-shadow: 0 0 .5em #bfe6ff59, -1px 0 #ff2b4a66, 1px 0 #2bb8ff66; }
 html[data-crt] .panel p, html[data-crt] .chip { text-shadow: 0 0 .6em #bfe6ff40; }
