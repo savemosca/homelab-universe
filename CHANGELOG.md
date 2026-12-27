@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Changed
+
+- **Barrier tape** around a planet marks a node closed to new apps. The eclipse that did so looked like a hole in the planet, or like a moon, which is a graphics card.
+
+### Fixed
+
+- *Getting around* covered other signs in the legend.
+
 ## 0.28.0
 
 ### New

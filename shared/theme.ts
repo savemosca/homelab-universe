@@ -28,7 +28,7 @@ export interface ThemeAbout {
   blurb: string
   /** Every sign that the picture uses, in groups. */
   legend: LegendGroup[]
-  /** It shows the events and signs of the sky: comets, craters, eclipses. See server/signs.ts. */
+  /** It shows the events and signs of the sky: comets, craters, barrier tape. See server/signs.ts. */
   sky?: boolean
   desk?: Desk
   /** How the assistant speaks here: who it is, and what the words of this theme stand for. */

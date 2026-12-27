@@ -36,7 +36,7 @@ export function signsOn(u: Universe, b: Body, voice?: string, lens: LensId = 'pu
       b.cpuRatio !== undefined && `Polar lights, spin and speed of the craft: CPU ${percent(b.cpuRatio)}`,
       b.gpuRatio !== undefined && `Volcano: the GPU is ${percent(b.gpuRatio)} busy${b.gpuRatio < 0.02 ? ', so it sleeps' : ''}`,
       b.gpu && `${plural(b.gpu.cards, 'moon')}: ${plural(b.gpu.cards, 'graphics card')} of ${plural(b.gpu.shares, 'share')}, ${Math.min(sharesOn(all, b.id).length, b.gpu.cards * b.gpu.shares)} taken`,
-      b.cordoned && 'Eclipse: closed to new apps by somebody',
+      b.cordoned && 'Barrier tape: closed to new apps by somebody',
       waiting.length > 0 && `Freighter in orbit: updates wait for ${some(waiting.map((x) => x.name))}`,
       full && fullness(full.v) > 0.8 && `High sea, if it has one: the volume ${full.v.name} of ${full.x.name} is ${percent(fullness(full.v))} full`)
   }
@@ -63,7 +63,7 @@ export function signsNow(u: Universe, voice?: string, now = new Date()): string[
   add('Glowing crack, as attackers use the hole', apps.filter((b) => holed(b) && b.risk!.exploited)); add('Glowing crack, as the hole is critical and the app open to the internet; attackers are not known to use it', apps.filter((b) => holed(b) && !b.risk!.exploited))
   add('Meteors (restarted in the last 24 hours)', apps.filter(restartedToday)); add('Turning windmill (a job in the last ten minutes)', apps.filter((b) => working(b)))
   add('Curtain of light (more than 1 MB/s sent)', all.filter((b) => (b.sendingBytes ?? 0) > 1e6)); add('Red dome (no good backup)', all.filter((b) => b.backup && !b.backup.good && b.status !== 'dormant')); add('Red lighthouse (certificate nearly over)', apps.filter((b) => b.url && expiring(b)))
-  add('Eclipse (takes no new apps)', all.filter((b) => b.kind === 'node' && b.cordoned)); add('Amber ring (memory above 85%)', all.filter((b) => b.kind === 'node' && (b.memoryRatio ?? 0) > 0.85))
+  add('Barrier tape (takes no new apps)', all.filter((b) => b.kind === 'node' && b.cordoned)); add('Amber ring (memory above 85%)', all.filter((b) => b.kind === 'node' && (b.memoryRatio ?? 0) > 0.85))
   const stars = Math.min(10, Math.floor((u.streakDays ?? 0) / 10)), shower = showerOn(now), old = birthdays(u, now)
   for (const b of all) if (b.gpuRatio !== undefined) out.push(`Volcano and moon, on ${b.name}: its GPU is ${percent(b.gpuRatio)} busy`)
   if (u.power?.battery) out.push('Red, slow star: the mains are out')

@@ -49,7 +49,7 @@ const legend: LegendGroup[] = [
     { name: 'Meteor on a country', text: 'Restarted in the last 24 hours.', art: [['M36 2L17 17', '#ffc27a', 2], [disc(16, 18, 3), '#ffc27a']] },
     { name: 'Dome', text: 'A machine with a recent backup. Red and full of holes when the copy is old, or the latest run failed.', art: [['M6 20a14 14 0 0 1 28 0z', '#6fe6ff', 1.8], ['M20 6v14M10 11q10 5 20 0', '#6fe6ff', 1.2]] },
     { name: 'Red, slow star', text: 'The mains are out: everything runs on the battery of the UPS.', art: [[disc(20, 12, 9), '#8a1f10'], [disc(20, 12, 5), '#ff5a3c']] },
-    { name: 'Eclipse', text: 'A node that takes no new apps, by order of somebody.', art: [[disc(20, 12, 9.5), '#ffd9a0'], [disc(21, 11.5, 8.5), '#0b0e16']] },
+    { name: 'Barrier tape', text: 'A node that takes no new apps, by order of somebody.', art: [[disc(20, 12, 9), blue], ['M6 17L34 7', amber, 5], ['M10 18l2-6M17 15.500l2-6M24 13l2-6M31 10.500l2-6', '#0b0e16', 2.4]] },
     { name: 'Flight between planets', text: 'The app has moved to another node.', art: [['M5 19Q20-6 34 13', violet, 1.8], ['M37 18l-7-3 5-5z', violet]] },
     { name: 'Glowing disc', text: 'Only in a simulation: apps that would fit nowhere.', art: [['M3 13a17 5 0 1 0 34 0a17 5 0 1 0-34 0z', orange], [disc(20, 12, 5), '#1a0d0a']] },
   ] },

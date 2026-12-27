@@ -48,7 +48,7 @@ export function Legend({ groups }: { groups: LegendGroup[] }) {
   const on = useHeadset((s) => !!s.on)
   return (
     <Sheet title="Legend" wide>
-      <section className="signs"><h3>Getting around</h3><dl className="keys">{(on ? worn : moves).map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
+      <section className="signs"><h3>Getting around</h3><dl className="controls-list">{(on ? worn : moves).map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
       <section className="signs"><h3>Marks on icons</h3><p className="fine">A part has the icon of its product and a mark for what it does. A database is marked with its own logo.</p><ul className="marks">{marks.map(([m, text]) => <li key={m}><img src={`/icons/parts/${m}.svg`} alt="" />{text}</li>)}</ul></section>
       {groups.map((g) => (
         <section className="signs" key={g.title}>
