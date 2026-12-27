@@ -27,7 +27,7 @@ function shade(g: THREE.BufferGeometry, { tank }: Bay, lamps: Lamp[]) {
 
 /**
  * The room at night in which the tank stands, the same one as in the picture that the entrance starts from: a window with pines, a desk lamp,
- * a plant, books, an old computer, a rack. `things` are lit, `lights` shine by themselves. Nobody sees it again once they are in.
+ * a plant, books, an old computer, a rack. `things` are lit, `lights` shine by themselves. On a screen nobody sees it again once they are in.
  */
 export function buildRoom(bay: Bay) {
   const { tank } = bay, s = new Solid(), lights = new Solid(), r = seeded(404), U = tank.top - tank.floor, X = tank.x, F = tank.front, wall = tank.back - U * 0.5, T = tank.floor - U * 0.09, deep = F - tank.back
@@ -47,7 +47,6 @@ export function buildRoom(bay: Bay) {
   const fx = X * 0.88
   put(box(U * 0.1, U * 0.1, U * 0.06), BLACK, fx, tank.top + U * 0.012, F + U * 0.06); shine(box(U * 0.009, U * 0.009, U * 0.008), '#6dff9c', fx - U * 0.032, tank.top + U * 0.045, F + U * 0.091); put(box(U * 0.07, U * 0.008, U * 0.008), '#59606a', fx, tank.top + U * 0.02, F + U * 0.091)
   put(box(U * 0.022, U * 0.2, U * 0.008), '#e8ecec', -X + U * 0.075, tank.floor + U * 0.6, F + U * 0.012); shine(box(U * 0.007, U * 0.11, U * 0.006), '#ff5b48', -X + U * 0.075, tank.floor + U * 0.575, F + U * 0.017)
-
   // A desk of planks, its edge, drawers with knobs, and legs.
   const wide = X * 2 + U * 2.6, front = F + U * 0.42, back = wall + 1
   for (let i = 0; i < 9; i++) for (let k = 0; k < 26; k++) { const z = front - ((i + 0.5) / 9) * (front - back), w = wide / 26; put(box(w, U * 0.05, ((front - back) / 9) * 0.985), WOOD[(i * 7 + Math.floor((k + i * 4) / 9)) % 4], -wide / 2 + (k + 0.5) * w, T - U * 0.025, z) }
@@ -103,4 +102,17 @@ export function buildRoom(bay: Bay) {
     { at: new THREE.Vector3(px, T + U * 0.35, pz + U * 0.5), reach: U * 0.16, color: new THREE.Color('#58e08e').multiplyScalar(0.5) },
   ]
   return { things: shade(s.build(), bay, lamps), lights: lights.build(), lamp: [head[0] + U * 0.045, head[1] - U * 0.06, head[2] + U * 0.1] as P, size: U, table: T }
+}
+
+/** The tank as art/home was built for it, in metres: half its width, how deep and how high it is, and where its bottom is over the floor. */
+const HOME = { x: 0.75, deep: 1.36, high: 0.86, bottom: 0.8 }
+/**
+ * On a screen one looks from inside, far from the shoals. On a table the glass is close to them, so that they are seen from
+ * before it, and the tank always has the shape of the one in the model, however many machines there are: it grows where it is too small.
+ */
+export function onTable(bay: Bay) {
+  const { tank, half } = bay, x = half.x + 12, front = half.z + 12
+  const metre = Math.max(x / HOME.x, (front - tank.back) / HOME.deep, (tank.top - tank.floor) / HOME.high)
+  const home: Bay = { ...bay, tank: { ...tank, x: HOME.x * metre, front: tank.back + HOME.deep * metre, top: tank.floor + HOME.high * metre } }
+  return { ...home, metre, ground: tank.floor - HOME.bottom * metre }
 }

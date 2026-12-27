@@ -7,6 +7,7 @@ import { clear, grotto, starts, within } from './course.ts'
 import { buildCity, ROW } from './props.ts'
 import { avoid, graves, grounds, hull, standing } from './solids.ts'
 import { pieces } from './music.ts'
+import { onTable } from './room.ts'
 
 const view = arrange(demo())
 it('gives everybody a place inside the glass', () => {
@@ -96,6 +97,13 @@ it('keeps who swims out of towers, hull and rock', () => {
     expect(p.y).toBeGreaterThan(bottom(p.x, p.z, bay.wreck) + 0.3)
     // In the grotto its walls are more than six units from the middle: nobody is in them.
     const [side, along] = within(g, p); if (Math.abs(along) < 4 && p.y < 7 && p.y > 3) expect(Math.abs(Math.abs(side) - 7.1)).toBeGreaterThan(0.8)
+  }
+})
+it('fits the tank of the model at home, however many machines there are', () => {
+  for (const n of [1, 7, 30]) {
+    const wild = layoutBay(Array.from({ length: n }, (_, i) => ({ ...view.boards[i % view.boards.length], id: `b${i}` })), true, 1.4), { tank, metre, ground } = onTable(wild)
+    expect([(tank.x * 2) / metre, (tank.front - tank.back) / metre, (tank.top - tank.floor) / metre, (tank.floor - ground) / metre].map((v) => +v.toFixed(3))).toEqual([1.5, 1.36, 0.86, 0.8])
+    expect(tank.x).toBeGreaterThan(wild.half.x); expect(tank.front).toBeGreaterThan(wild.half.z); expect(tank.top).toBeGreaterThanOrEqual(wild.tank.top)
   }
 })
 it('leads every shoal down into the streets, between towers that are taller', () => {

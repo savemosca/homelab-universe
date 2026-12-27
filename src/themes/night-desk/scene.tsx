@@ -23,12 +23,9 @@ function swell(flat: THREE.BufferGeometry, x: number, z: number, t: number) {
 function Backdrop({ bounds, air }: { bounds: Rect; air?: Air }) {
   const reach = Math.max(bounds.w, bounds.d), daylight = useStore((s) => s.daylight), rays = useStore(castsRays)
   const material = useMemo(() => new THREE.ShaderMaterial({
-    clipping: true,
     uniforms: { ...(rays ? lit : {}), uTime: { value: 0 }, uReach: { value: 1 }, uLean: { value: -1 }, uDay: { value: 0 }, uDeep: { value: new THREE.Color('#0d2740') }, uShallow: { value: new THREE.Color('#184057') }, uFar: { value: new THREE.Color('#050b1a') } },
     vertexShader: `${wavesGlsl} varying vec3 vP; varying vec2 vC;
-      #include <clipping_planes_pars_vertex>
       void main(){ vP=waves((modelMatrix*vec4(position,1.)).xyz); vC=position.xz; vec4 mvPosition=viewMatrix*vec4(vP,1.); gl_Position=projectionMatrix*mvPosition;
-        #include <clipping_planes_vertex>
       }`,
     // With rays, islands and lit windows stand in the water, and their shadows lie on it.
     defines: rays ? { RAYS: '' } : {},
@@ -36,9 +33,7 @@ function Backdrop({ bounds, air }: { bounds: Rect; air?: Air }) {
       #ifdef RAYS
       uniform float tOn; uniform vec2 tSize; uniform sampler2D tSea;
       #endif
-      #include <clipping_planes_pars_fragment>
       void main(){
-        #include <clipping_planes_fragment>
         vec3 n=normalize(cross(dFdx(vP),dFdy(vP))); if(n.y<0.) n=-n;
         vec3 v=normalize(cameraPosition-vP);
         vec3 c=water(vP,n,v); float away=farOut(vC);

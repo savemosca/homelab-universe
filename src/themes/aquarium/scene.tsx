@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { spaceRoom } from '../../core/layout.ts'
 import { boardInFocus, reducedMotion, roomLeft, useStore } from '../../core/store.ts'
+import { useIndoors, usePlace } from '../../core/headset.ts'
 import { Cables, CameraRig, onGlass, useTaps, useWide } from '../../scene/shared.tsx'
 import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
@@ -15,7 +16,8 @@ import { Cruise, Swim } from './Cruise.tsx'
 import { buildCity, buildRocks } from './props.ts'
 import { glowTexture } from '../planets/materials.ts'
 import { hull } from './solids.ts'
-import { buildRoom } from './room.ts'
+import { Home } from './Home.tsx'
+import { buildRoom, onTable } from './room.ts'
 import { Names } from './Names.tsx'
 import { Residents } from './Residents.tsx'
 import { closeUp, Shoal } from './Shoal.tsx'
@@ -26,22 +28,26 @@ import './aquarium.css'
 /** Wider than the other themes: one is in the middle of it. */
 const FOV = 38, TILT = { all: 0.13, one: 0.12, wreck: 0.12 }, FOG = 0.0075
 
-function Rig({ bay }: { bay: Bay }) {
+function Rig({ bay, home }: { bay: Bay; home?: ReturnType<typeof onTable> }) {
   const id = useStore((s) => s.focus.boardId), host = useStore((s) => s.view.host?.id), wide = useWide(), { width, height } = useThree((s) => s.size)
   useStore(roomLeft)
   const { side } = closeUp(width, height)
+  // At home the tank stays where it is, whatever one looks at in it.
   const frame = useMemo(() => {
+    const { tank } = bay
+    if (home) return { target: new THREE.Vector3(0, (tank.top + tank.floor) / 2, tank.front), tilt: TILT.all, reach: new THREE.Box3(), points: [new THREE.Vector3(-tank.x, 0, 0), new THREE.Vector3(tank.x, 0, 0)], stand: { metre: home.metre, floor: home.ground, far: 0.95 } }
     const one = !wide && id ? bay.shoals.get(id) : undefined, ship = !wide && id === host ? bay.wreck : undefined, { half, high } = bay, reach = new THREE.Box3(new THREE.Vector3(-half.x - 4, 1, -52), new THREE.Vector3(half.x, high, 24)), at = (list: number[][], r = 1) => list.map(([x, y]) => new THREE.Vector3(x * r, y * r, 0))
     if (one) return { target: new THREE.Vector3(one.x, one.y, one.z), tilt: TILT.one, reach, points: at([[side, 0], [-side, 0], [0, 1.12], [0, -1.28]], Math.max(one.r, 4.2)) }
     if (ship) return { target: new THREE.Vector3(ship.x, ship.y + 5, ship.z), tilt: TILT.wreck, reach, points: at([[12, 0], [-12, 0], [0, 8], [0, -6]]) }
     return { target: new THREE.Vector3(0, high / 2 - 0.6, 0), tilt: TILT.all, reach, points: at([[-half.x, 0], [half.x, 0], [0, high / 2 + 0.4], [0, -high / 2 - 3]]) }
-  }, [bay, id, host, wide, side])
-  return <CameraRig frame={frame} id={`${id}/${wide}/${[frame.target.x, frame.target.z, ...frame.points.map((p) => p.length())].map((n) => n.toFixed(1)).join()}`} />
+  }, [bay, id, host, wide, side, home])
+  return <CameraRig frame={frame} id={`${home ? 'home' : `${id}/${wide}`}/${[frame.target.x, frame.target.z, ...frame.points.map((p) => p.length())].map((n) => n.toFixed(1)).join()}`} />
 }
 
 const eye = new THREE.Vector3(), look = new THREE.Vector3(), inside = new THREE.Quaternion(), outside = new THREE.Quaternion(), out = new THREE.Vector3(), turn = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0)
 /** Keeps the eye under water, sets the haze, and leads it in from the room. Runs after the controls have placed the camera. */
 function Eye({ bay }: { bay: Bay }) {
+  const home = !!usePlace()
   const { tank } = bay, camera = useThree((s) => s.camera) as THREE.PerspectiveCamera, scene = useThree((s) => s.scene), { width, height } = useThree((s) => s.size)
   const controls = useThree((s) => s.controls) as unknown as { maxDistance: number; minPolarAngle: number; maxPolarAngle: number; distance: number; getTarget(v: THREE.Vector3): THREE.Vector3 } | null
   // Before the rig measures how far away it has to be.
@@ -64,6 +70,8 @@ function Eye({ bay }: { bay: Bay }) {
     if (phase !== 'intro') dive.p = 1
     const p = intro ? dive.p : 1, fog = scene.fog as THREE.FogExp2 | null
     if (fog) fog.density = Math.min(FOG, 0.6 / Math.max(1, controls?.distance ?? 1)) * THREE.MathUtils.smoothstep(p, dive.glass - 0.12, 0.95) + 0.0006
+    // Through the glass, from a step away, the water is clearer than in it.
+    if (fog && home) fog.density = FOG * 0.4
     if (!intro) { if (kept.current) { camera.setViewOffset(width, height, kept.current.x, kept.current.y, width, height); kept.current = undefined } return }
     if (!kept.current && camera.view) kept.current = { x: camera.view.offsetX, y: camera.view.offsetY }
     // From the room, straight at the glass, through it, and on to where the controls want to be.
@@ -135,19 +143,23 @@ function World() {
   const view = useStore((s) => s.view), layout = useStore((s) => s.layout), focus = useStore(boardInFocus), room = useStore(roomLeft), { width, height } = useThree((s) => s.size)
   const shape = `${view.boards.map((b) => `${b.id}:${b.capacity ?? ''}:${b.kind === 'node' ? '' : b.tiles.length}:${b.tiles.every((t) => t.body.status === 'dormant')}:${b.inside}`).join()}/${!!view.host}/${spaceRoom(width, height).aspect}`
   // The same bay for every reading that changes no shoal.
-  const bay = useMemo(() => layoutBay(view.boards, !!view.host, spaceRoom(width, height).aspect * 1.25), [shape, room]) // eslint-disable-line react-hooks/exhaustive-deps
+  const place = usePlace(), wild = useMemo(() => layoutBay(view.boards, !!view.host, spaceRoom(width, height).aspect * 1.25), [shape, room]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Whether one is at home changes the tank, and nothing else of it.
+  const home = useMemo(() => (place ? onTable(wild) : undefined), [wild, !!place]), bay = home ?? wild // eslint-disable-line react-hooks/exhaustive-deps
   const shoals = useMemo(() => new Map(view.boards.flatMap((b) => { const spot = bay.shoals.get(b.id); return spot ? [[b.id, shoalOf(b.tiles.map(lengthOf), freePlaces(b), spot.r)] as const] : [] })), [view, bay])
   const city = useMemo(() => buildCity(bay), [bay]), posts = useMemo(() => { const { rocks, lights, posts } = buildRocks(bay); rocks.dispose(); lights.dispose(); return [...city.posts, ...posts] }, [bay, city])
   const solid = useMemo(() => [...city.posts, ...hull(bay)], [city, bay])
   // Each keeps its leader, whatever else comes and goes.
   const nodes = view.boards.filter((b) => b.kind === 'node').map((b) => b.id).sort()
+  // In a real room there is no water and no city, unless they are in the tank: the shoals swim through the room.
+  const indoors = useIndoors() && !place
   if (!layout) return null
   return (
     <>
-      <color attach="background" args={['#030506']} /><fogExp2 attach="fog" args={[HAZE, FOG]} />
-      <Swim bay={bay} posts={solid} /><Rig bay={bay} /><Cruise bay={bay} posts={posts} /><Eye bay={bay} /><Room bay={bay} /><Fry bay={bay} /><Fingers bay={bay} />
+      <color attach="background" args={['#030506']} />{!indoors && <fogExp2 attach="fog" args={[HAZE, FOG]} />}
+      <Swim bay={bay} posts={solid} /><Rig bay={bay} home={home} /><Cruise bay={bay} posts={posts} /><Eye bay={bay} />{home && place ? <Home bay={bay} metre={home.metre} ground={home.ground} place={place} /> : <Room bay={bay} />}<Fry bay={bay} /><Fingers bay={bay} />
       <hemisphereLight args={['#a9f0f5', '#16434f', 1.5]} /><directionalLight intensity={2.2} color="#f2fff4" position={[-18, 40, 24]} />
-      <Water bay={bay} /><City bay={bay} city={city} />
+      {!indoors && <><Water bay={bay} /><City bay={bay} city={city} /></>}
       {view.host && bay.wreck && <Wreck spot={bay.wreck} />}
       {view.boards.map((b) => { const spot = bay.shoals.get(b.id); return spot && <Shoal key={b.id} ground={(p) => bottom(p.x, p.z, bay.wreck)} board={b} spot={spot} free={shoals.get(b.id)!.free} leader={b.kind === 'node' ? leaderOf(nodes.indexOf(b.id), !!b.machine && isControlPlane(b.machine)) : undefined} away={!!focus && focus !== b.id && focus !== view.host?.id} /> })}
       {/* In one list, so that an animal that moves to another shoal stays the same one. */}

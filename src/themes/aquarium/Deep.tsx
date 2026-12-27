@@ -3,11 +3,11 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { percent } from '../../../shared/rules/format.ts'
 import { seeded } from '../../../shared/rules/random.ts'
-import { drawn } from '../../core/drawn.ts'
 import { detail } from '../../core/detail.ts'
 import { birthdays, lasts, showerOn, useSky, type SkyKind } from '../../core/sky.ts'
 import { boardInFocus, reducedMotion, useStore } from '../../core/store.ts'
 import { anchors, Label, slack } from '../../scene/shared.tsx'
+import { dotScale } from '../../scene/Headset.tsx'
 import { glowTexture } from '../planets/materials.ts'
 import { shapeOf, shark } from './animals.ts'
 import { bottom, type Bay, type Spot } from './bay.ts'
@@ -33,8 +33,8 @@ export function Water({ bay }: { bay: Bay }) {
     vertexShader: 'uniform float uTime,uScale,uTop;varying float vA;void main(){vec3 p=position;p.y=mod(p.y-uTime*(.12+fract(p.x*7.)*.2),uTop);p.x+=sin(uTime*.3+p.z)*.8;vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;vA=smoothstep(2.,12.,-m.z)*(1.-smoothstep(50.,110.,-m.z));gl_PointSize=uScale*min(5.,70./-m.z)*(.6+fract(p.z*13.));}',
     fragmentShader: 'varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.5,.85,.85)*vA*.4*(1.-smoothstep(.3,1.,r)),1.);\n#include <colorspace_fragment>\n}' }), []))
   flakes.uniforms.uTop.value = tank.top
-  useFrame(({ gl }) => { flakes.uniforms.uScale.value = gl.getPixelRatio() * drawn.scale })
-  const shafts = useMemo(() => { const r = seeded(11); return Array.from({ length: detail.light ? 4 : 9 }, (_, i) => ({ x: (i / 8 - 0.5) * bay.half.x * 2.6 + r() * 6, z: -bay.half.z - 8 + r() * (bay.half.z * 2 + 14), w: 14 + r() * 16, lean: 0.25 + r() * 0.12 })) }, [bay])
+  useFrame(({ gl }) => { flakes.uniforms.uScale.value = dotScale(gl) })
+  const shafts = useMemo(() => { const r = seeded(11); const span = tank.x > bay.half.x + 20 ? bay.half.x * 2.6 : tank.x * 2 - 46; return Array.from({ length: detail.light ? 4 : 9 }, (_, i) => ({ x: (i / 8 - 0.5) * span + r() * 6, z: -bay.half.z - 8 + r() * (bay.half.z * 2 + 14), w: 14 + r() * 16, lean: 0.25 + r() * 0.12 })) }, [bay])
   return (
     <>
       <mesh material={glass} position={[0, (tank.top + tank.floor) / 2, mid]} scale={[tank.x * 2, high, deep]} raycast={nothing}><boxGeometry /></mesh>

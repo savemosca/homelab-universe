@@ -2,6 +2,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.31.0
+
+### New
+
+- **A theme can have a place of its own in a headset**, with a switch under *Appearance*. The aquarium is **at home**: the tank stands on a table in a living room at night, with a fire, books and a clock that is right, and in AR on a table of yours. Off, you are in the water.
+- Themes to come can bring a place too: [docs/headsets.md](docs/headsets.md) says how headsets work, and a test checks every theme.
+
+### Changed
+
+- The control room belongs to the planets, and is no longer round the other themes. It has to be switched on again once.
+
+### Fixed
+
+- In AR the foot of the table no longer goes on below the floor.
+
 ## 0.30.0
 
 ### New

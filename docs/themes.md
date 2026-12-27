@@ -35,8 +35,9 @@ And may have:
 - `desk`, `voice`, `Badge` and `Wait`: who answers questions, and what is seen while one waits. Without them there is a plain assistant.
 - A `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the scene, `Crt` does the same for the interface. Use both or neither.
 
-**In a headset** the scene is seen by two eyes, through a view with a scale of its own, and without `Effects` and `Screen`. The camera from `useFrame` is the head, as ever. In a shader, take sizes
-from `modelViewMatrix`, not from `modelMatrix`. HTML goes through `Label`, or it is not seen there.
+**In a headset** every theme works as it is. With `place` in `index.ts` it may have a place of its own from which the map is seen, such as the control room of the planets or the table at home of the aquarium.
+What is drawn has a few rules there, such as `Label` for names and `useIndoors()` for a sky. [Headsets](headsets.md#what-a-theme-has-to-do) has them, and how to make a place.
+`src/themes/headset.test.ts` checks every theme.
 
 **Rays.** A city with light in it can be ray traced without doing anything: `src/scene/rays/` reads its meshes with a `MeshStandardMaterial`. What moves all the time says so with `userData={{ moves: true }}`, and is
 then only in photos. Water made by a shader gives its waves in `userData.water`, as `src/themes/night-desk/` does. A `World` of its own has no rays yet.

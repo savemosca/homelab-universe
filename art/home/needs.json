@@ -1,0 +1,4 @@
+{
+ "models": ["antique_ceramic_vase_01", "ArmChair_01", "book_encyclopedia_set_01", "brass_candleholders", "brass_vase_01", "brass_vase_03", "ceramic_vase_02", "ceramic_vase_04", "chess_set", "CoffeeTable_01", "concrete_cat_statue", "fancy_picture_frame_01", "fancy_picture_frame_02", "hanging_picture_frame_03", "industrial_pipe_lamp", "lambis_shell", "marble_bust_01", "Ottoman_01", "potted_plant_01", "potted_plant_04", "side_table_tall_01", "sofa_03", "tea_set_01", "Ukulele_01", "vintage_cabinet_01", "vintage_grandfather_clock_01", "wicker_basket_01"],
+ "materials": ["beige_wall_001", "brown_leather", "dark_wood", "dirty_carpet", "european_walnut_veneer_04", "herringbone_parquet", "red_brick_03", "velour_velvet", "walnut_veneer"]
+}

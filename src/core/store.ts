@@ -50,8 +50,8 @@ interface State {
   cruise: boolean
   /** The light follows the hour. */
   daylight: boolean
-  /** In a headset the map stands over a console. */
-  console: boolean
+  /** In a headset one is at the place of the theme, such as a control room, and not in the middle of the map. */
+  placed: boolean
   quality: Quality
   /** Shadows, reflections and the glow of windows by rays. Only some themes have them: see `castsRays`. */
   rays: boolean
@@ -101,7 +101,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'console' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -239,7 +239,7 @@ export const useStore = create<State>((set, get) => ({
   crt: localStorage.getItem('crt') !== 'off',
   cruise: localStorage.getItem('cruise') !== 'off',
   daylight: localStorage.getItem('daylight') !== 'off',
-  console: localStorage.getItem('console') === 'on',
+  placed: localStorage.getItem('placed') === 'on',
   clean: new URLSearchParams(location.search).has('clean') || localStorage.getItem('clean') === 'on',
   folded: false,
   idle: false,
@@ -377,7 +377,7 @@ export const useStore = create<State>((set, get) => ({
   set(partial) {
     if (partial.cruise !== undefined) localStorage.setItem('cruise', partial.cruise ? 'on' : 'off')
     if (partial.daylight !== undefined) localStorage.setItem('daylight', partial.daylight ? 'on' : 'off')
-    if (partial.console !== undefined) localStorage.setItem('console', partial.console ? 'on' : 'off')
+    if (partial.placed !== undefined) localStorage.setItem('placed', partial.placed ? 'on' : 'off')
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
     if (partial.clean !== undefined) localStorage.setItem('clean', partial.clean ? 'on' : 'off')
     if (partial.rays !== undefined) {

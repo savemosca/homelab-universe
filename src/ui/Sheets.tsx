@@ -102,7 +102,7 @@ export function About() {
 }
 
 export function Themes({ current }: { current: string }) {
-  const { crt, cruise, themeId, daylight, console, quality, light, rays, raysGaveUp, upscale, fps, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on), headset = useHeadset((s) => !!s.on || s.able.vr || s.able.ar)
+  const { crt, cruise, themeId, daylight, placed, quality, light, rays, raysGaveUp, upscale, fps, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on), headset = useHeadset((s) => !!s.on || s.able.vr || s.able.ar), { place } = themeById(current)
   return (
     <Sheet title="Appearance" wide>
       {inside && <p className="fine">Another theme or another detail takes you out of the headset. Put it on again to go on.</p>}
@@ -116,7 +116,7 @@ export function Themes({ current }: { current: string }) {
         <Switch label="Day and night" note="Planets turn in the light of their star. The other themes follow the clock" on={daylight} set={(on) => set({ daylight: on })} />
         {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
         {themeById(current).cruise && <Switch label="Moving camera" note="Swims along while you touch nothing" on={cruise} set={(on) => set({ cruise: on })} />}
-        {headset && <Switch label="Control room" note="In the headset: a room round a table that projects the map, with real keys and screens" on={console} set={(on) => set({ console: on })} />}
+        {headset && place && <Switch label={place.name} note={place.note} on={placed} set={(on) => set({ placed: on })} />}
         <div className="option"><span className="grow">Detail<small>{quality === 'light' ? 'For tablets and older machines' : quality === 'full' ? 'Everything, always' : light ? 'Light here, to keep it smooth' : 'Full here; light where it would not be smooth'}</small></span>
           <span className="tracks" role="group" aria-label="Detail">{([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']] as const).map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => set({ quality: id })}>{name}</button>)}</span>
         </div>

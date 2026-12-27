@@ -17,6 +17,7 @@ export default {
     '--radius': '12px', '--glow': '0 0 34px #ff8f6b38', '--shade': '#041824',
     '--display': "'Figtree Variable', system-ui, sans-serif", '--mono': "'IBM Plex Mono', ui-monospace, monospace",
   },
+  place: { name: 'At home', note: 'In the headset: the tank stands on a table in a room at night. Off, you are in the water' },
   Intro: lazy(() => import('./Intro.tsx')),
   scene: () => import('./scene.tsx'),
   Screen: Crt,
