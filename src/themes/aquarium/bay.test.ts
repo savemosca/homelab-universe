@@ -3,7 +3,7 @@ import { demo } from '../../../server/demo.ts'
 import { arrange } from '../../../shared/rules/arrange.ts'
 import { bottom, freePlaces, layoutBay, leaderOf, lengthOf, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
 import { Box3, Vector3 } from 'three'
-import { clear, grotto, starts } from './course.ts'
+import { clear, grotto, starts, within } from './course.ts'
 import { buildCity, ROW } from './props.ts'
 import { avoid, graves, grounds, hull, standing } from './solids.ts'
 import { pieces } from './music.ts'
@@ -69,7 +69,7 @@ it('gives every shoal a route of its own through the whole tank, clear of what s
         let gap = Infinity; for (const p of posts) if (at.y < p.top) gap = Math.min(gap, Math.hypot(p.x - at.x, p.z - at.z) - p.r)
         expect(gap, where).toBeGreaterThan(0.8)
         // Under the roof of the grotto only in its room, and never through its walls.
-        const dx = Math.abs(at.x - cave); if (at.z < 7 && at.z > -10 && at.y < 12 && dx < 9) { inside++; expect(dx, where).toBeLessThan(5) }
+        const [side, along] = within(cave, at), dx = Math.abs(side); if (along < 7.5 && along > -9.5 && at.y < 12 && dx < 9) { inside++; expect(dx, where).toBeLessThan(5) }
       }
       expect(inside).toBeGreaterThan(20)
       expect(box.max.x - box.min.x).toBeGreaterThan(half.x * 1.4); expect(box.max.z - box.min.z).toBeGreaterThan(48); expect(box.max.y - box.min.y).toBeGreaterThan(high * 0.5)
@@ -91,9 +91,14 @@ it('keeps who swims out of towers, hull and rock', () => {
   const bay = layoutBay(view.boards, true, 1.2), posts = [...buildCity(bay).posts, ...hull(bay)], g = grotto(bay.half.x), at = new Vector3(), p = new Vector3()
   for (const route of bay.routes.values()) for (let s = 0; s < route.length; s += 2) for (let a = 0; a < 6; a++) {
     route.at(s, at); p.copy(at).add({ x: Math.cos(a) * 5, y: Math.sin(a) * 4, z: Math.sin(a * 2) * 4 }); avoid(bay, posts, p, 0.6, at)
-    for (const q of posts) if (p.y < q.top - 0.1) expect(Math.hypot(p.x - q.x, p.z - q.z)).toBeGreaterThan(q.r - 0.7)
+    let gap = Infinity; for (const q of posts) if (p.y < q.top - 0.1) gap = Math.min(gap, Math.hypot(p.x - q.x, p.z - q.z) - q.r)
+    expect(gap).toBeGreaterThan(-0.7)
     expect(p.y).toBeGreaterThan(bottom(p.x, p.z, bay.wreck) + 0.3)
     // In the grotto its walls are more than six units from the middle: nobody is in them.
-    if (Math.abs(p.z) < 4 && p.y < 7 && p.y > 3) expect(Math.abs(Math.abs(p.x - g) - 7.1)).toBeGreaterThan(0.8)
+    const [side, along] = within(g, p); if (Math.abs(along) < 4 && p.y < 7 && p.y > 3) expect(Math.abs(Math.abs(side) - 7.1)).toBeGreaterThan(0.8)
   }
+})
+it('leads every shoal down into the streets, between towers that are taller', () => {
+  const bay = layoutBay(view.boards, true, 1.2), { posts } = buildCity(bay), at = new Vector3(), half = bay.half.x
+  for (const [id, route] of bay.routes) { let among = 0; for (let s = 0; s < route.length; s += 0.5) { route.at(s, at); if (posts.filter((p) => p.top > at.y + 1 && Math.hypot(p.x - at.x, p.z - at.z) < 6).length > 1) among++ } expect(among * 0.5, id).toBeGreaterThan(half * 1.6) }
 })

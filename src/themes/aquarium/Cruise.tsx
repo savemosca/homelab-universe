@@ -48,9 +48,9 @@ export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
         if (d > NEAR) continue
         // They pass at different heights, and the one behind waits.
         const k = 1 - d / NEAR; step.x += (dx / d) * k * 6; step.y += (Math.abs(dy) > 0.4 ? Math.sign(dy) : i < j ? 1 : -1) * k * 5; step.z += (dz / d) * k * 2
-        if (Math.sin(s.yaw ?? 0) * dx + Math.cos(s.yaw ?? 0) * dz < 0) want = Math.min(want, 0.35 + (i < j ? 0.25 : 0))
+        if (Math.sin(s.yaw ?? 0) * dx + Math.cos(s.yaw ?? 0) * dz < 0) want = Math.min(want, d < 6 ? 0.05 : 0.35 + (i < j ? 0.25 : 0))
       }
-      if (!calm && !s.held) { o.pace += (Math.max(0.3, want) - o.pace) * ease(0.7, dt); o.aside.lerp(step, ease(0.6, dt)); heads.set(id, (heads.get(id)! + Math.min(dt, 0.1) * PACE * o.pace * pace.current) % route.length) }
+      if (!calm && !s.held) { o.pace += (Math.max(0.05, want) - o.pace) * ease(want < 0.3 ? 2 : 0.7, dt); o.aside.lerp(step, ease(0.6, dt)); heads.set(id, (heads.get(id)! + Math.min(dt, 0.1) * PACE * o.pace * pace.current) % route.length) }
       put(id)
     })
   })

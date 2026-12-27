@@ -165,7 +165,7 @@ export function reader(id: number) {
   const say = (text: string) => {
     line = line.then(async () => {
       if (mine.signal.aborted) return
-      const reply = await fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }), signal: mine.signal })
+      const reply = await fetch('/api/speak', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, theme: useStore.getState().themeId }), signal: mine.signal })
       if (!reply.ok) throw new Told(await troubleOf(reply))
       const buffer = await ctx.decodeAudioData(await reply.arrayBuffer())
       if (mine.signal.aborted) return

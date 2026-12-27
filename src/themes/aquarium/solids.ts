@@ -1,9 +1,11 @@
 import * as THREE from 'three'
 import { bottom, type Bay } from './bay.ts'
-import { archOf, grotto, type Post } from './course.ts'
+import { archOf, grotto, within, type Post } from './course.ts'
 
 /** The room in the grotto and the rock round it, for who builds it and for who must not swim through its walls. */
-export const CAVE = { long: 9.5, inner: 6.2, flat: 0.86, wall: 1.9, roof: 2.4, z: -0.5, up: 4.4 }
+export const CAVE = { long: 9.5, inner: 6.2, flat: 0.86, wall: 1.9, roof: 2.4, up: 4.4 }
+/** How wide the room in the grotto is along its length, as a share: from its closed end at -1 to a mouth at 1 that is much narrower than what lies behind it. */
+export const caveWide = (u: number) => (u < 0 ? Math.sqrt(Math.max(0, 1 - u * u)) : 1 - 0.38 * Math.min(1, u) ** 2)
 export const ARCH = { long: 2, inner: 5, wall: 1.7, roof: 1.9 }
 
 /** Everything that has a place of its own on the bottom. Two of them never share one: see the test. */
@@ -13,8 +15,8 @@ export function standing(bay: Bay) {
     eel: { x: w - 4.5, z: 3.6, long: 9 }, disk: (i: number) => ({ x: w + 6.6 + i * 2.2, z: 3.4 }), urchin: (i: number) => ({ x: w - 9.9 + (i % 4) * 1.15, z: 0.2 + Math.floor(i / 4) * 1.3 + (i % 2) * 0.3 }), source: (i: number, disks: number) => ({ x: w + 6.9 + disks * 2.2 + i * 1.5, z: 3 + (i % 2) * 0.8 }),
     box: { x: w - 8.6, z: 5.8, r: 1.6 }, radio: { x: X * 0.8, z: 8.6, r: 0.8 }, cap: { x: X * 0.7, z: 15.5, r: 0.6 }, mac: { x: -X - 9.5, z: 13, r: 1.6 }, pot: { x: -X - 12, z: 4, r: 1.4 }, probe: { x: X + 9, z: -7, r: 3 },
     /** The round of the diver. */
-    walk: { x: w + 2, z: Math.max(14.4, ...[...bay.shoals.values()].map((q) => (q.still ? q.z + q.r + 3.2 : 0))), rx: X * 0.4, rz: 1.7 }, /** Where a backup is carried across. */ carry: { z: 9.6, from: X * 1.02, to: w - 5 },
-    grotto: { x: g, z: CAVE.z, r: CAVE.inner + CAVE.wall + 1.7 }, legs: [-1, 1].map((q) => ({ x: gate.x + gate.way.z * q * (ARCH.inner + 1.1), z: gate.z - gate.way.x * q * (ARCH.inner + 1.1), r: 1.9 })),
+    walk: { x: w + 2, z: Math.max(14.4, ...[...bay.shoals.values()].map((q) => (q.still ? q.z + q.r + 3.8 : 0))), rx: X * 0.4, rz: 1.7 }, /** Where a backup is carried across. */ carry: { z: 9.6, from: X * 1.02, to: w - 5 },
+    grotto: { x: g.x, z: g.z, r: CAVE.inner + CAVE.wall + 1.7 }, legs: [-1, 1].map((q) => ({ x: gate.x + gate.way.z * q * (ARCH.inner + 1.1), z: gate.z - gate.way.x * q * (ARCH.inner + 1.1), r: 1.9 })),
   }
 }
 /** The same as circles, for whatever still looks for a place. */
@@ -42,18 +44,22 @@ export function hull({ wreck: w }: Bay): Post[] {
 
 /** Moves `p`, with `r` round it, out of whatever is solid there. `from` is where its shoal is: on that side of a wall it stays. */
 export function avoid(bay: Bay, posts: Post[], p: THREE.Vector3, r: number, from: THREE.Vector3) {
-  for (const q of posts) {
+  // Twice: the way out of one may lead into the next.
+  for (let n = 0; n < 2; n++) for (const q of posts) {
     if (p.y > q.top + r) continue
     const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz), min = q.r + r
     if (d >= min) continue
     // Over it, when that is nearer than round it.
     if (q.top + r - p.y < min - d) p.y = q.top + r; else { const k = min / Math.max(1e-3, d); p.x = q.x + dx * k; p.z = q.z + dz * k }
   }
-  const g = grotto(bay.half.x), foot = bottom(g, 0, bay.wreck), cy = foot + CAVE.up, u = (p.z - CAVE.z) / CAVE.long
+  const cave = grotto(bay.half.x), foot = bottom(cave.x, 0, bay.wreck), cy = foot + CAVE.up, [side0, along0] = within(cave, p), u = along0 / CAVE.long
   if (u > -1.35 && u < 1.25) {
-    const wide = u < 0 ? Math.sqrt(Math.max(0.02, 1 - u * u)) : 1 - 0.13 * Math.min(1, u) ** 2, R = CAVE.inner * wide * 0.88, H = R * CAVE.flat, uf = (from.z - CAVE.z) / CAVE.long
-    if (Math.abs(uf) < 1.3 && Math.hypot((from.x - g) / CAVE.inner, (from.y - cy) / (CAVE.inner * CAVE.flat)) < 1) { const d = Math.hypot((p.x - g) / Math.max(0.4, R - r), (p.y - cy) / Math.max(0.4, H - r)); if (d > 1) { p.x = g + (p.x - g) / d; p.y = cy + (p.y - cy) / d } }
-    else { const v = u / 1.2, slim = v < 0 ? Math.sqrt(Math.max(0, 1 - v * v)) : 1, W = (CAVE.inner + CAVE.wall + 1.2) * slim + r, T = (CAVE.up + 0.6 + CAVE.inner * CAVE.flat + CAVE.roof) * slim + r, d = Math.hypot((p.x - g) / W, (p.y - foot) / T); if (d < 1 && slim > 0.05) { const k = 1 / Math.max(0.05, d); p.x = g + (p.x - g) * k; p.y = foot + (p.y - foot) * k } }
+    // Seen from its middle: to the side, and up. Along it nobody is moved.
+    let q = side0
+    const wide = Math.max(0.14, caveWide(u)), R = CAVE.inner * wide * 0.88, H = R * CAVE.flat, [sf, af] = within(cave, from)
+    if (Math.abs(af / CAVE.long) < 1.3 && Math.hypot(sf / CAVE.inner, (from.y - cy) / (CAVE.inner * CAVE.flat)) < 1) { const d = Math.hypot(q / Math.max(0.4, R - r), (p.y - cy) / Math.max(0.4, H - r)); if (d > 1) { q /= d; p.y = cy + (p.y - cy) / d } }
+    else { const v = u / 1.2, slim = v < 0 ? Math.sqrt(Math.max(0, 1 - v * v)) : 1, W = (CAVE.inner + CAVE.wall + 1.2) * slim + r, T = (CAVE.up + 0.6 + CAVE.inner * CAVE.flat + CAVE.roof) * slim + r, d = Math.hypot(q / W, (p.y - foot) / T); if (d < 1 && slim > 0.05) { const k = 1 / Math.max(0.05, d); q *= k; p.y = foot + (p.y - foot) * k } }
+    p.x += cave.way.z * (q - side0); p.z -= cave.way.x * (q - side0)
   }
   const a = archOf(bay.half.x), along = (q: THREE.Vector3) => (q.x - a.x) * a.way.x + (q.z - a.z) * a.way.z, side = (q: THREE.Vector3) => (q.x - a.x) * a.way.z - (q.z - a.z) * a.way.x, s = side(p), up = p.y - a.y
   if (Math.abs(along(p)) < ARCH.long + 1.6) {

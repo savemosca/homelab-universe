@@ -27,9 +27,9 @@ export function bottom(x: number, z: number, wreck?: Spot) {
 export function layoutBay(boards: Board[], host: boolean, aspect: number): Bay {
   const rides = (b: Board) => b.inside || b.kind === 'node', still = (b: Board) => b.tiles.length > 0 && b.tiles.every((t) => t.body.status === 'dormant')
   const riders = boards.filter((b) => rides(b) && !still(b)), rest = boards.filter((b) => !riders.includes(b)).map((b) => ({ id: b.id, r: still(b) ? Math.min(radiusOf(b), 1.6 + Math.sqrt(b.tiles.length) * 0.7) : radiusOf(b), still: still(b), w: Math.max(radiusOf(b) * 2.3, NAME) + 1.2 }))
-  const high = 27 * Math.min(1.8, Math.max(1, Math.sqrt(riders.length / 7)))
+  const high = 31 * Math.min(1.8, Math.max(1, Math.sqrt(riders.length / 7)))
   let half = { x: 0, z: 10 }, wreck: Spot | undefined, shoals: Bay['shoals'] = new Map()
-  half = { x: Math.max(host ? 26 : 17, (high * aspect) / 2), z: 10 }; shoals = new Map()
+  half = { x: Math.max(host ? 37 : 17, (high * aspect) / 2), z: 10 }; shoals = new Map()
   wreck = host ? { x: 0, y: level(-8), z: -8, r: WRECK } : undefined
   // Rows on the bottom: to the right of the wreck as long as there is room, then before it. To the left lies the grotto.
   const rows: { list: typeof rest; w: number }[] = [{ list: [], w: host ? half.x + 11.5 : 0 }], free = half.x * 2 - (host ? 15 : 0)
@@ -41,8 +41,9 @@ export function layoutBay(boards: Board[], host: boolean, aspect: number): Bay {
   })
   for (const s of shoals.values()) { half.x = Math.max(half.x, Math.abs(s.x) + 4); s.y = bottom(s.x, s.z, wreck) + (s.still ? 1 : 3.4 + s.r * 0.5) }
   for (const b of riders) shoals.set(b.id, { x: 0, y: high / 2, z: 0, r: Math.min(6, radiusOf(b)), roams: true })
-  const need = Math.max(high, (half.x * 2) / aspect) + 1
-  return { shoals, wreck, half, high, eye: need * 1.5, routes: new Map(riders.map((b) => [b.id, routeOf({ half, high, wreck }, hash(b.id) % 9973)])), tank: { x: half.x + 22, front: need * 1.6 + 16, back: -62, floor: -10, top: high + need * 0.2 + 7 } }
+  // Wider than one sees at once, so that there is room to swim: the ends of the tank are for whoever goes there.
+  const need = Math.max(high * 0.9, (half.x * 2 * (host ? 0.74 : 1)) / aspect) + 1
+  return { shoals, wreck, half, high, eye: need * 1.5, routes: new Map(riders.map((b) => [b.id, routeOf({ half, high, wreck }, hash(b.id) % 9973)])), tank: { x: half.x + 22, front: need * 1.6 + 16, back: -76, floor: -10, top: high + need * 0.2 + 7 } }
 }
 
 /** The place of one in its shoal: on a ring, at an angle and a height. In radii of the shoal, the length too. */

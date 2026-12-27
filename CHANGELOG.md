@@ -2,6 +2,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- Each theme can have a voice of its own when answers are read out: `assistant.speech.speak.voices`. In the aquarium it is Brigid who answers, from the radio of a support ship.
+
+### Changed
+
+- The aquarium is wider and deeper, with streets in the city through which the shoals swim, and a grotto with one mouth.
+
+### Fixed
+
+- In the aquarium the names of shoals no longer cover one another, and a touch on a name opens that one.
+
 ## 0.29.1
 
 ### Fixed

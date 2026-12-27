@@ -43,6 +43,11 @@ it('sends each key only to its own server', async () => {
     expect(JSON.parse(seen[0].body)).toEqual({ model: 'mouth', voice: 'v', input: 'Hello.', response_format: 'mp3' })
   } finally { await rm(dir, { recursive: true }) }
 })
+it('gives a theme the voice that is meant for it', async () => {
+  const { url, seen } = await fake('sound', 'audio/mpeg'), { speak } = speech({ ...chat, speech: { speak: { url, model: 'mouth', voice: 'v', voices: { aquarium: 'her' } } } })
+  for (const theme of ['aquarium', 'planets', 'constructor', undefined]) await speak!('Hello.', here, theme)
+  expect(seen.map((s) => JSON.parse(s.body).voice)).toEqual(['her', 'v', 'v', 'v'])
+})
 it('does not pass on what the other side says when it fails', async () => {
   const { url } = await fake('secret address', 'text/plain', 500)
   const { listen, speak } = speech({ ...chat, speech: { listen: { url, model: 'ears' }, speak: { url, model: 'mouth', voice: 'v' } } })
