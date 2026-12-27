@@ -6,13 +6,14 @@ import { coresOf, flowing, working, type Pulse } from '../../../shared/rules/pul
 import { reducedMotion } from '../../core/store.ts'
 import { cloudTexture, glowTexture } from './materials.ts'
 import type { Country, Mover, Road } from './planet.ts'
+import { traffic } from './traffic.ts'
 
 /** What moves on a planet, and why. Nothing here is by chance: each motion is work that an app does. */
 
 let sails: THREE.BufferGeometry | undefined
 const sailShape = () => (sails ??= mergeGeometries([0, 1, 2, 3].map((i) => new THREE.BoxGeometry(0.1, 0.56, 0.02).translate(0, 0.32, 0).rotateZ((i * Math.PI) / 2)))!)
 const cartShape = new THREE.BoxGeometry(0.02, 0.014, 0.03)
-const dummy = new THREE.Object3D(), spin = new THREE.Matrix4(), hub = new THREE.Matrix4().makeTranslation(0, 0.8, 0.27), a = new THREE.Vector3(), b = new THREE.Vector3(), tint = new THREE.Color()
+const dummy = new THREE.Object3D(), spin = new THREE.Matrix4(), hub = new THREE.Matrix4().makeTranslation(0, 0.8, 0.27), a = new THREE.Vector3(), tint = new THREE.Color()
 
 /** Colours change with what is lit, not with every frame. */
 function usePaint(mesh: RefObject<THREE.InstancedMesh | null>, count: number, color: (i: number) => THREE.Color) {
@@ -43,28 +44,26 @@ export function Sails({ movers, list, lit }: { movers: Mover[]; list: Country[];
 
 /** Carts on the roads between apps that need each other: the harder both work, the faster they go. */
 export function Carts({ roads, list, lit }: { roads: Road[]; list: Country[]; lit: (country: number) => boolean }) {
-  const mesh = useRef<THREE.InstancedMesh>(null), way = useRef<number[]>([])
-  const long = useMemo(() => roads.map((r) => r.points.slice(1).reduce((n, p, i) => n + p.distanceTo(r.points[i]), 0)), [roads])
+  const mesh = useRef<THREE.InstancedMesh>(null), gone = useRef<number[]>([])
+  const all = useMemo(() => traffic(roads), [roads]), { carts } = all
   const speed = useMemo(() => roads.map((r) => 0.035 + (list[r.from]?.tile?.body.traffic ? 0.22 * flowing(list[r.from].tile!.body) : 0) + Math.min(0.2, 0.4 * [r.from, r.to].reduce((n, c) => n + (list[c]?.tile ? coresOf(list[c].tile!.body) : 0), 0))), [roads, list])
-  usePaint(mesh, roads.length * 2, (i) => tint.set(i % 2 ? '#ff7a4a' : '#ffffff').multiplyScalar(lit(roads[i >> 1].from) || lit(roads[i >> 1].to) ? 1 : 0.2))
+  usePaint(mesh, carts.length, (i) => tint.set(i % 2 ? '#ff7a4a' : '#ffffff').multiplyScalar(lit(roads[carts[i].road].from) || lit(roads[carts[i].road].to) ? 1 : 0.2))
   useFrame((_, dt) => {
     if (!mesh.current) return
-    roads.forEach((r, i) => {
-      way.current[i] = (way.current[i] ?? i * 0.37) + (reducedMotion() ? 0 : (Math.min(dt, 0.1) * speed[i]) / Math.max(0.1, long[i]))
-      for (let k = 0; k < 2; k++) {
-        // One each way, there and back.
-        const p = (way.current[i] + k) % 2, q = (p < 1 ? p : 2 - p) * (r.points.length - 1), n = Math.min(r.points.length - 2, Math.floor(q))
-        a.copy(r.points[n]); b.copy(r.points[n + 1])
-        dummy.position.lerpVectors(a, b, q - n).multiplyScalar(1.008)
-        dummy.up.copy(dummy.position).normalize()
-        dummy.lookAt(b.sub(a).add(dummy.position))
-        dummy.updateMatrix()
-        mesh.current!.setMatrixAt(i * 2 + k, dummy.matrix)
-      }
+    if (!reducedMotion()) speed.forEach((v, i) => { gone.current[i] = (gone.current[i] ?? 0) + Math.min(dt, 0.1) * v })
+    all.drive(gone.current)
+    carts.forEach((c, i) => {
+      dummy.position.copy(c.place).multiplyScalar(1.008)
+      dummy.up.copy(dummy.position).normalize()
+      dummy.lookAt(a.copy(c.ahead).add(dummy.position))
+      dummy.scale.setScalar(Math.max(1e-4, c.size))
+      dummy.updateMatrix()
+      mesh.current!.setMatrixAt(i, dummy.matrix)
     })
     mesh.current.instanceMatrix.needsUpdate = true
   })
-  return <instancedMesh key={roads.length} ref={mesh} args={[cartShape, undefined, roads.length * 2]} raycast={() => null} frustumCulled={false}><meshStandardMaterial roughness={0.6} /></instancedMesh>
+  if (!carts.length) return null
+  return <instancedMesh key={carts.length} ref={mesh} args={[cartShape, undefined, carts.length]} raycast={() => null} frustumCulled={false}><meshStandardMaterial roughness={0.6} /></instancedMesh>
 }
 
 const rocket = mergeGeometries([new THREE.CylinderGeometry(0.016, 0.02, 0.07, 7).translate(0, 0.05, 0), new THREE.ConeGeometry(0.016, 0.035, 7).translate(0, 0.102, 0), ...[0, 1, 2].map((i) => new THREE.BoxGeometry(0.022, 0.026, 0.004).translate(0.024, 0.022, 0).rotateY((i / 3) * Math.PI * 2))])!

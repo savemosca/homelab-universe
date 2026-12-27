@@ -260,8 +260,9 @@ function useTurn(newest: Land, order: number): Land {
   const [land, setLand] = useState(newest)
   useEffect(() => {
     if (land.id === newest.id) return
-    const id = setTimeout(() => setLand(newest), 120 * (order + 1))
-    return () => clearTimeout(id)
+    // Nor on the way from one planet to another, where it would be seen most.
+    const id = setInterval(() => { if (!useStore.getState().moving) setLand(newest) }, 120 * (order + 1))
+    return () => clearInterval(id)
   }, [newest, land.id, order])
   return land.id === newest.id ? newest : land
 }
@@ -500,6 +501,8 @@ const Tip = ({ tile: { body, pods, bytes: used } }: { tile: Tile }) => (
 const streak = new THREE.CylinderGeometry(0.022, 0.002, 0.5, 5).translate(0, 0.25, 0)
 const from = new THREE.Vector3(), to = new THREE.Vector3(), normal = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0)
 
+const PlateLine = () => <lineBasicMaterial vertexColors transparent depthTest={false} depthWrite={false} toneMapped={false} />
+const PlateDot = () => <meshBasicMaterial color="#ffffff" transparent depthTest={false} toneMapped={false} />
 const PLATE = { at: 1.52, height: 46 }
 
 /** The largest apps get a plate; so does the chosen one, and whatever needs a look. */
@@ -563,8 +566,8 @@ function Plates({ away, board, list, ground, chosen, hot, setHot }: { away: bool
   })
   return (
     <group ref={face}>
-      <lineSegments geometry={lines} frustumCulled={false} raycast={() => null} renderOrder={5}><lineBasicMaterial vertexColors transparent depthTest={false} depthWrite={false} toneMapped={false} /></lineSegments>
-      <instancedMesh ref={dots} args={[ball, undefined, 16]} frustumCulled={false} raycast={() => null} renderOrder={6}><meshBasicMaterial color="#ffffff" transparent depthTest={false} toneMapped={false} /></instancedMesh>
+      <lineSegments geometry={lines} frustumCulled={false} raycast={() => null} renderOrder={5}><PlateLine /></lineSegments>
+      <instancedMesh ref={dots} args={[ball, undefined, 16]} frustumCulled={false} raycast={() => null} renderOrder={6}><PlateDot /></instancedMesh>
       {plates.map(({ tile, x, y }, i) => {
         const { body } = tile, related = !chosen || body.id === chosen || relatedTo(universe, chosen).has(body.id)
         return (
@@ -736,13 +739,46 @@ function Orbits({ paused }: { paused: boolean }) {
   return null
 }
 
-/** Prepares every kind of surface at the start: otherwise each stops the picture for a moment when it first comes into view. */
+/** One of each thing that only comes with a visit. Nobody sees them: they are there to be prepared. */
+const roadAhead: Road[] = [{ from: 0, to: 0, points: [new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)] }]
+const lineAhead = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3)).setAttribute('color', new THREE.BufferAttribute(new Float32Array(8), 4))
+const Samples = () => (
+  <group visible={false}>
+    <Carts roads={roadAhead} list={[]} lit={() => true} />
+    <lineSegments geometry={lineAhead}><PlateLine /></lineSegments>
+    <instancedMesh args={[ball, undefined, 1]}><PlateDot /></instancedMesh>
+    <Shield good size={1} />
+    <Curtain bytes={0} size={1} />
+    <Crack size={1} seed={1} />
+    <Tape />
+    {/* The teapot, the freighter, the probe, and what burns up in the air. */}
+    <mesh geometry={ball}><meshStandardMaterial /></mesh>
+    <mesh geometry={ball}><meshStandardMaterial vertexColors flatShading /></mesh>
+    {[THREE.FrontSide, THREE.DoubleSide].map((side) => <mesh key={side} geometry={ball}><meshBasicMaterial side={side} toneMapped={false} transparent depthWrite={false} blending={THREE.AdditiveBlending} /></mesh>)}
+    {(['job', 'burst'] as Pulse[]).map((kind) => <Act key={kind} kind={kind} start={Infinity} onEnd={() => {}} />)}
+  </group>
+)
+
+/**
+ * Prepares every kind of surface at the start: otherwise each stops the picture when it first comes into view, which is in
+ * the middle of a flight. The samples stay: three.js forgets a surface as soon as nothing uses it, and the next visit would
+ * have to wait for it again.
+ */
 function Warm() {
   const { gl, scene, camera } = useThree()
   // Asking for errors makes the browser wait for the graphics card.
   gl.debug.checkShaderErrors = import.meta.env.DEV
-  useEffect(() => { const id = setTimeout(() => void gl.compileAsync(scene, camera).catch(() => {}), 300); return () => clearTimeout(id) }, [gl, scene, camera])
-  return null
+  useEffect(() => {
+    const id = setTimeout(() => {
+      // The effects take the picture in linear light, the window does not: a surface prepared for one is of no use to the other.
+      const linear = useStore.getState().light ? undefined : new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }), before = gl.getRenderTarget()
+      if (linear) gl.setRenderTarget(linear)
+      void gl.compileAsync(scene, camera).catch(() => {})
+      if (linear) { gl.setRenderTarget(before); linear.dispose() }
+    }, 300)
+    return () => clearTimeout(id)
+  }, [gl, scene, camera])
+  return <Samples />
 }
 
 function World() {

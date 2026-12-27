@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import desks from './desk.json'
+import { about } from '../../core/about.ts'
 import { Boot } from '../../core/boot.ts'
 import { attention, plural } from '../../../shared/rules/format.ts'
 import { reducedMotion, useStore } from '../../core/store.ts'
@@ -94,6 +95,7 @@ export function DeskIntro({ onDone, Way, call = Way ? 'Enter the universe' : 'En
         {/* The picture has these lights dark. Each goes at a pace of its own, so that they never blink together. */}
         {desk.lights.map((l, i) => <i key={`${desk.src}${i}`} className="led" data-kind={l.kind} data-color={l.color} data-shape={l.w * desk.width > 1.3 * l.h * desk.height ? 'flat' : 'round'} aria-hidden="true" style={{ left: `${l.x * 100}%`, top: `${l.y * 100}%`, width: `${l.w * 100}%`, height: `${l.h * 100}%`, '--pace': 1 + ((i * 7) % 5) * 0.17, '--from': `${-i * 1.37}s` } as React.CSSProperties} />)}
         <div className="crt" style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`, '--glass': GLASS } as React.CSSProperties} role="status">
+          <small className="crt-version">v{about.version}</small>
           {stage === 'off' ? <span className="crt-hint">Press to start<i className="caret" /></span> : stage === 'desk' ? (<>
             <svg className="crt-logo" viewBox="0 0 32 32" aria-hidden="true">{logo ?? <><circle cx="16" cy="16" r="6" /><ellipse cx="16" cy="16" rx="13" ry="5" transform="rotate(-24 16 16)" /></>}</svg>
             <span className="crt-load" aria-hidden="true"><i /></span>

@@ -2,6 +2,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- The computer of the intro shows the version in a corner of its screen, before you press anything.
+
+### Changed
+
+- Carts on a road between two apps all go one way, one behind the other: they leave one town and are gone in the next, and no longer turn back or drive through each other. A very short road has none.
+
+### Fixed
+
+- The flight from one planet to another no longer stops for a moment on the way. What only shows on a visit is now prepared at the start and kept, and a changed map is drawn after landing.
+
 ## 0.35.0
 
 ### New
