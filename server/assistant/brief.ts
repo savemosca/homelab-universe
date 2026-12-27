@@ -61,6 +61,7 @@ export function detail(universe: Universe, b: Body, by: Map<string, Body>): stri
   out.push(b.version && `version ${b.version}`, b.update && `update waiting: ${b.update}`, b.url && `address ${b.url}`, b.reach && 'open to the internet')
   if (b.restarts) out.push(`${plural(b.restarts, 'restart')}, the last ${ago(b.moons.map((m) => m.lastRestart).filter((x) => !!x).sort().at(-1))}`)
   if (b.risk?.holes.length) out.push(`known holes: ${b.risk.holes.slice(0, 5).map((h) => `${h.id} in ${h.pkg} ${h.installed}${h.exploited ? ', used by attackers' : ''}${h.fixed ? `, fixed in ${clip(h.fixed, 40)}` : ', no fix yet'}`).join('; ')}`)
+  if (b.unscanned) out.push(b.unscanned === 'new' ? 'runs an image that is newer than the last scan for holes, so its holes are not known yet' : 'the scan for holes could not read an image of it, so its holes are not all known')
   for (const v of b.volumes.slice(0, 6)) out.push(`volume ${v.name}: ${v.usedBytes !== undefined ? `${bytes(v.usedBytes)} of ${bytes(v.capacityBytes)}, ${percent(fullness(v))} full` : bytes(v.capacityBytes)}${v.fullInDays !== undefined ? `, full in about ${plural(v.fullInDays, 'day')}` : ''}${v.unsaved ? ', no copy elsewhere' : ''}`)
   if (b.backup) out.push(`backup: ${b.backup.good ? 'good' : 'NOT good'}, last ${ago(b.backup.at)}${b.backup.failed ? ', the last run failed' : ''}`)
   for (const s of b.schedules.slice(0, 5)) out.push(`scheduled ${s.name}: ${s.cron}${s.suspended ? ', suspended' : ''}, last run ${ago(s.lastRun)}, last success ${ago(s.lastSuccess)}`)
