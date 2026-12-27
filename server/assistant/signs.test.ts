@@ -28,6 +28,11 @@ it('says what lights a sign up, with the reading', () => {
   for (const k of ['down', 'degraded', 'ring', 'cpu', 'gpu', 'closed', 'waiting', 'database', 'page', 'hole', 'restarted', 'backup', 'sending', 'battery', 'streak', 'ward', 'cargo', 'nova', 'comet', 'job', 'burst', 'moved'] as const) expect(known.some((n) => n.startsWith(words![k])), words![k]).toBe(true)
   expect(brief(u, { question: "cosa significa l'aurora?", turns: [], bodyId: node.id }).user).toMatch(new RegExp(`On ${node.name}: .*Polar lights`))
 })
+it('speaks of monuments only where the theme has them', () => {
+  const said = (voice: string) => all.filter((b) => b.kind === 'app').flatMap((b) => signsOn(u, b, voice)).filter((x) => /one of the oldest apps/.test(x))
+  expect(said('planets')[0]).toMatch(/^Monument: /)
+  expect(said('aquarium')).toEqual([])
+})
 it('remembers what was seen, and why', () => {
   const log = chronicle(), at = Date.parse('2026-01-01T10:00:00Z'), next = structuredClone(u) as Universe
   const app = next.systems.flatMap((s) => s.bodies).find((b) => b.kind === 'app' && b.moons.length === 1 && b.status === 'healthy')!, to = all.find((b) => b.kind === 'node' && b.id !== app.moons[0].nodeId)!

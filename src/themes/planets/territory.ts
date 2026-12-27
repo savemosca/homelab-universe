@@ -58,6 +58,27 @@ class Heap {
   }
 }
 
+/** The cheapest way over the ground, face by face. `cost` of a face is 1 or more: how many times its length a step on it counts. */
+export function route(from: THREE.Vector3, to: THREE.Vector3, cost: (face: number) => number): number[] {
+  const { middle, near } = grid(), at = (d: THREE.Vector3) => middle.reduce((best, m, i) => (m.dot(d) > middle[best].dot(d) ? i : best), 0)
+  const start = at(from), end = at(to), spent = new Float64Array(middle.length).fill(Infinity), back = new Int32Array(middle.length).fill(-1), done = new Uint8Array(middle.length), open = new Heap()
+  spent[start] = 0
+  open.push([0, start, 0])
+  while (open.size) {
+    const f = open.pop()[1]
+    if (f === end) break
+    if (done[f]) continue
+    done[f] = 1
+    for (const n of near[f]) {
+      const sum = spent[f] + middle[f].angleTo(middle[n]) * cost(n)
+      if (sum < spent[n]) { spent[n] = sum; back[n] = f; open.push([sum + middle[n].angleTo(middle[end]), n, 0]) }
+    }
+  }
+  const line = [end]
+  while (line[0] !== start && back[line[0]] >= 0) line.unshift(back[line[0]])
+  return line
+}
+
 /** Neighbours in one group form a continent; a very large group forms several. */
 function continents(claims: Claim[]): Claim[][] {
   const groups = new Map<string, Claim[]>()
