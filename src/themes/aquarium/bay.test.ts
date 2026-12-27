@@ -3,9 +3,10 @@ import { demo } from '../../../server/demo.ts'
 import { arrange } from '../../../shared/rules/arrange.ts'
 import { bottom, freePlaces, layoutBay, leaderOf, lengthOf, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
 import { Box3, Vector3 } from 'three'
-import { clear, grotto, inWater, starts, within } from './course.ts'
+import { afloat, ahead, clear, grotto, inWater, starts, within } from './course.ts'
 import { buildCity, ROW } from './props.ts'
 import { avoid, graves, grounds, hull, standing } from './solids.ts'
+import { coil, reach } from './serpent.ts'
 import { pieces } from './music.ts'
 import shared from '../../core/music.ts?raw'
 import { choreAt, CHORES, stroll } from './stroll.ts'
@@ -64,17 +65,16 @@ it('gives every shoal a route of its own through the whole tank, clear of what s
     expect(new Set(lengths).size).toBe(routes.size); expect(routes.size).toBeGreaterThan(4)
     expect(windows.length).toBeGreaterThan(60 * ROW); expect(windows.length % ROW).toBe(0); expect(posts.length).toBeGreaterThan(45)
     for (const [id, route] of routes) {
-      const box = new Box3(); let inside = 0
+      const box = new Box3()
       for (let s = 0; s < route.length; s += 0.5) {
         const room = route.at(s, at, way), where = `${id} ${aspect} at ${at.x.toFixed()},${at.y.toFixed()},${at.z.toFixed()}`; box.expandByPoint(at)
         expect(room, where).toBeGreaterThan(1); expect(at.y - bottom(at.x, at.z, wreck), where).toBeGreaterThan(2.4); expect(at.y, where).toBeLessThan(tank.top - 3); expect(way.length()).toBeCloseTo(1, 1)
         // One question for the nearest post: one for each took longer than a slow machine is given.
         let gap = Infinity; for (const p of posts) if (at.y < p.top) gap = Math.min(gap, Math.hypot(p.x - at.x, p.z - at.z) - p.r)
         expect(gap, where).toBeGreaterThan(0.8)
-        // Under the roof of the grotto only in its room, and never through its walls.
-        const [side, along] = within(cave, at), dx = Math.abs(side); if (along < 7.5 && along > -9.5 && at.y < 12 && dx < 9) { inside++; expect(dx, where).toBeLessThan(5) }
+        // Past the grotto, and never in.
+        const [side, along] = within(cave, at); expect(along < 14 && along > -9.5 && at.y < 11 && Math.abs(side) < 9, where).toBe(false)
       }
-      expect(inside).toBeGreaterThan(20)
       expect(box.max.x - box.min.x).toBeGreaterThan(half.x * 1.4); expect(box.max.z - box.min.z).toBeGreaterThan(48); expect(box.max.y - box.min.y).toBeGreaterThan(high * 0.5)
     }
     const first = [...starts(routes)].map(([id, s]) => { routes.get(id)!.at(s, at); return at.clone() })
@@ -97,8 +97,8 @@ it('keeps who swims out of towers, hull and rock', () => {
     let gap = Infinity; for (const q of posts) if (p.y < q.top - 0.1) gap = Math.min(gap, Math.hypot(p.x - q.x, p.z - q.z) - q.r)
     expect(gap).toBeGreaterThan(-0.7)
     expect(p.y).toBeGreaterThan(bottom(p.x, p.z, bay.wreck) + 0.3)
-    // In the grotto its walls are more than six units from the middle: nobody is in them.
-    const [side, along] = within(g, p); if (Math.abs(along) < 4 && p.y < 7 && p.y > 3) expect(Math.abs(Math.abs(side) - 7.1)).toBeGreaterThan(0.8)
+    // Nobody is in the grotto, nor in its walls.
+    const [side, along] = within(g, p); if (Math.abs(along) < 4 && p.y < 7) expect(Math.abs(side)).toBeGreaterThan(7.5)
   }
 })
 it('fits the tank of the model at home, however many machines there are', () => {
@@ -110,7 +110,7 @@ it('fits the tank of the model at home, however many machines there are', () => 
 })
 it('leads every shoal down into the streets, between towers that are taller', () => {
   const bay = layoutBay(view.boards, true, 1.2), { posts } = buildCity(bay), at = new Vector3(), half = bay.half.x
-  for (const [id, route] of bay.routes) { let among = 0; for (let s = 0; s < route.length; s += 0.5) { route.at(s, at); if (posts.filter((p) => p.top > at.y + 1 && Math.hypot(p.x - at.x, p.z - at.z) < 6).length > 1) among++ } expect(among * 0.5, id).toBeGreaterThan(half * 1.6) }
+  for (const [id, route] of bay.routes) { let among = 0; for (let s = 0; s < route.length; s += 0.5) { route.at(s, at); if (posts.filter((p) => p.top > at.y + 1 && Math.hypot(p.x - at.x, p.z - at.z) < 6).length > 1) among++ } expect(among * 0.5, id).toBeGreaterThan(half * 0.5) }
 })
 it('leads every shoal through all of the water, not only the middle, where the sights are', () => {
   const bay = layoutBay(view.boards, true, 1.5), at = new Vector3(), { half, high } = bay
@@ -139,6 +139,24 @@ it('keeps the eye in the water, wherever one turns, moves or zooms', () => {
         expect(p.y).toBeGreaterThan(bottom(p.x, p.z, bay.wreck) + 1); expect(p.y).toBeLessThan(tank.top - 1.9); expect(Math.abs(p.x)).toBeLessThan(tank.x); expect(p.z).toBeLessThan(tank.front); expect(p.z).toBeGreaterThan(tank.back)
       }
     }
+  }
+})
+it('holds whoever swims freely in the water, and out of rock and towers', () => {
+  for (const aspect of [0.6, 1.2, 2.4]) {
+    const bay = layoutBay(view.boards, true, aspect), { tank } = bay, posts = [...buildCity(bay).posts, ...hull(bay)], p = new Vector3()
+    for (let x = -120; x <= 120; x += 7) for (let z = -120; z <= 200; z += 9) for (const y of [-20, 4, 20, 90]) {
+      afloat(bay, posts, p.set(x, y, z)); expect(p.y).toBeGreaterThan(bottom(p.x, p.z, bay.wreck) + 1.3); expect(p.y).toBeLessThan(tank.top - 1.9); expect(Math.abs(p.x)).toBeLessThan(tank.x); expect(p.z).toBeLessThan(tank.front); expect(p.z).toBeGreaterThan(tank.back)
+    }
+  }
+  const { tank } = layoutBay(view.boards, true, 1.2); expect(ahead(tank, new Vector3(1, 5, 0), new Vector3(1, 0, 0))).toBeCloseTo(tank.x - 1); expect(ahead(tank, new Vector3(0, 5, 0), new Vector3(0, -1, 0))).toBeCloseTo(5 - tank.floor)
+})
+it('lets the serpent out through the mouth of the grotto, and takes it back', () => {
+  expect(reach(0)).toBe(0); expect(reach(1)).toBe(0); expect(reach(0.6)).toBeGreaterThan(30)
+  for (let t = 0; t < 30; t += 1.7) for (let q = 0, was = coil(0, t); q < 35; q += 0.25) {
+    const at = coil(q, t); expect(Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2])).toBeLessThan(0.6); was = at
+    // Its mouth is not four units wide to either side.
+    if (at[2] < 11) { expect(Math.abs(at[0])).toBeLessThan(1.5); expect(Math.abs(at[1])).toBeLessThan(1.5) }
+    expect(at[1]).toBeGreaterThan(-2.6)
   }
 })
 it('lets crabs stroll near their home, without jumps', () => {

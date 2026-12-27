@@ -12,8 +12,9 @@ import { isControlPlane } from '../../../shared/rules/impact.ts'
 import { bottom, crowded, freePlaces, layoutBay, leaderOf, lengthOf, shoalOf, type Bay } from './bay.ts'
 import { City, Water, Wonders, Wreck } from './Deep.tsx'
 import { dive } from './dive.ts'
-import { LID } from './course.ts'
+import { LID, SAND } from './course.ts'
 import { Cruise, Swim, Walls } from './Cruise.tsx'
+import { Look } from './Look.tsx'
 import { buildCity, buildRocks } from './props.ts'
 import { glowTexture } from '../planets/materials.ts'
 import { hull } from './solids.ts'
@@ -38,9 +39,9 @@ function Rig({ bay, home }: { bay: Bay; home?: ReturnType<typeof onTable> }) {
     const { tank } = bay
     if (home) return { target: new THREE.Vector3(0, (tank.top + tank.floor) / 2, tank.front), tilt: TILT.all, reach: new THREE.Box3(), points: [new THREE.Vector3(-tank.x, 0, 0), new THREE.Vector3(tank.x, 0, 0)], stand: { metre: home.metre, floor: home.ground, far: 0.95 } }
     const one = !wide && id ? bay.shoals.get(id) : undefined, ship = !wide && id === host ? bay.wreck : undefined, { half, high } = bay, reach = new THREE.Box3(new THREE.Vector3(-half.x - 4, 1, -52), new THREE.Vector3(half.x, high, 24)), at = (list: number[][], r = 1) => list.map(([x, y]) => new THREE.Vector3(x * r, y * r, 0))
-    if (one) return { target: new THREE.Vector3(one.x, one.y, one.z), round: true, lid: tank.top - LID, tilt: TILT.one, reach, points: at([[side, 0], [-side, 0], [0, 1.12], [0, -1.28]], Math.max(one.r, 4.2)) }
-    if (ship) return { target: new THREE.Vector3(ship.x, ship.y + 5, ship.z), round: true, lid: tank.top - LID, tilt: TILT.wreck, reach, points: at([[12, 0], [-12, 0], [0, 8], [0, -6]]) }
-    return { target: new THREE.Vector3(0, high / 2 - 0.6, 0), round: true, lid: tank.top - LID, tilt: TILT.all, reach, points: at([[-half.x, 0], [half.x, 0], [0, high / 2 + 0.4], [0, -high / 2 - 3]]) }
+    if (one) return { target: new THREE.Vector3(one.x, one.y, one.z), round: true, lid: tank.top - LID, bed: (x: number, z: number) => bottom(x, z, bay.wreck) + SAND, tilt: TILT.one, reach, points: at([[side, 0], [-side, 0], [0, 1.12], [0, -1.28]], Math.max(one.r, 4.2)) }
+    if (ship) return { target: new THREE.Vector3(ship.x, ship.y + 5, ship.z), round: true, lid: tank.top - LID, bed: (x: number, z: number) => bottom(x, z, bay.wreck) + SAND, tilt: TILT.wreck, reach, points: at([[12, 0], [-12, 0], [0, 8], [0, -6]]) }
+    return { target: new THREE.Vector3(0, high / 2 - 0.6, 0), round: true, free: true, lid: tank.top - LID, bed: (x: number, z: number) => bottom(x, z, bay.wreck) + SAND, tilt: TILT.all, reach, points: at([[-half.x, 0], [half.x, 0], [0, high / 2 + 0.4], [0, -high / 2 - 3]]) }
   }, [bay, id, host, wide, side, home])
   return <CameraRig frame={frame} id={`${home ? 'home' : `${id}/${wide}`}/${[frame.target.x, frame.target.z, ...frame.points.map((p) => p.length())].map((n) => n.toFixed(1)).join()}`} />
 }
@@ -54,7 +55,7 @@ function Eye({ bay }: { bay: Bay }) {
   // Before the rig measures how far away it has to be.
   useLayoutEffect(() => { camera.fov = FOV; camera.near = 0.4; camera.updateProjectionMatrix() }, [camera])
   useEffect(() => { const s = useStore.getState(); if (s.phase !== 'intro') dive.p = 1; else { dive.p = 0; dive.begun = false } }, [])
-  const kept = useRef<{ x: number; y: number }>(undefined)
+  const kept = useRef<{ x: number; y: number }>(undefined), clearness = useRef(FOG)
   useFrame((_, dt) => {
     const { phase, impact, view, universe } = useStore.getState(), intro = phase === 'intro' && !reducedMotion()
     // The day goes with the machine that carries everything; on battery it is dusk.
@@ -63,13 +64,16 @@ function Eye({ bay }: { bay: Bay }) {
     if (!reducedMotion()) sea.time.value += Math.min(dt, 0.1)
     if (controls && !intro) {
       controls.getTarget(look)
-      // Never above the surface.
-      controls.minPolarAngle = Math.acos(THREE.MathUtils.clamp((tank.top - 2.5 - look.y) / Math.max(1, controls.distance), 0, 0.995)); controls.maxPolarAngle = 1.6
+      // Who swims freely may look up and down. Who turns about a shoal never comes above the surface.
+      if (!useStore.getState().focus.boardId) { controls.minPolarAngle = 0.3; controls.maxPolarAngle = 2.8 }
+      else { controls.minPolarAngle = Math.acos(THREE.MathUtils.clamp((tank.top - 2.5 - look.y) / Math.max(1, controls.distance), 0, 0.995)); controls.maxPolarAngle = 1.6 }
     }
     if (dive.begun && dive.p < 1) dive.p = Math.min(1, dive.p + Math.min(dt, 1 / 24) / dive.SECONDS)
     if (phase !== 'intro') dive.p = 1
     const p = intro ? dive.p : 1, fog = scene.fog as THREE.FogExp2 | null
-    if (fog) fog.density = Math.min(FOG, 0.6 / Math.max(1, controls?.distance ?? 1)) * THREE.MathUtils.smoothstep(p, dive.glass - 0.12, 0.95) + 0.0006
+    // What one turns about may jump, as from a wall to open water. The haze follows by and by.
+    clearness.current += (Math.min(FOG, 0.6 / Math.max(1, controls?.distance ?? 1)) - clearness.current) * ease(1.5, dt)
+    if (fog) fog.density = clearness.current * THREE.MathUtils.smoothstep(p, dive.glass - 0.12, 0.95) + 0.0006
     // Through the glass, from a step away, the water is clearer than in it.
     if (fog && home) fog.density = FOG * 0.4
     if (!intro) { if (kept.current) { camera.setViewOffset(width, height, kept.current.x, kept.current.y, width, height); kept.current = undefined } return }
@@ -147,8 +151,9 @@ function World() {
   // Whether one is at home changes the tank, and nothing else of it.
   const home = useMemo(() => (place ? onTable(wild) : undefined), [wild, !!place]), bay = home ?? wild // eslint-disable-line react-hooks/exhaustive-deps
   const shoals = useMemo(() => new Map(view.boards.flatMap((b) => { const spot = bay.shoals.get(b.id); return spot ? [[b.id, shoalOf(b.tiles.map(lengthOf), freePlaces(b), spot.r)] as const] : [] })), [view, bay])
-  const city = useMemo(() => buildCity(bay), [bay]), posts = useMemo(() => { const { rocks, lights, den, shade, posts } = buildRocks(bay); for (const g of [rocks, lights, den, shade]) g.dispose(); return [...city.posts, ...posts] }, [bay, city])
+  const city = useMemo(() => buildCity(bay), [bay]), posts = useMemo(() => { const { rocks, hill, weeds, den, shade, posts } = buildRocks(bay); for (const g of [rocks, hill, weeds, den, shade]) g.dispose(); return [...city.posts, ...posts] }, [bay, city])
   const solid = useMemo(() => [...city.posts, ...hull(bay)], [city, bay])
+  const around = useMemo(() => [...posts, ...hull(bay)], [posts, bay])
   // Each keeps its leader, whatever else comes and goes.
   const nodes = view.boards.filter((b) => b.kind === 'node').map((b) => b.id).sort()
   // In a real room there is no water and no city, unless they are in the tank: the shoals swim through the room.
@@ -158,7 +163,7 @@ function World() {
   return (
     <>
       <color attach="background" args={['#030506']} />{!indoors && <fogExp2 attach="fog" args={[HAZE, FOG]} />}
-      <Swim bay={bay} posts={solid} /><Rig bay={bay} home={home} /><Cruise bay={bay} posts={posts} />{!home && <Walls bay={bay} />}<Eye bay={bay} />{home && place ? <Home bay={bay} metre={home.metre} ground={home.ground} place={place} /> : <Room bay={bay} />}<Fry bay={bay} /><Fingers bay={bay} />
+      <Swim bay={bay} posts={solid} /><Rig bay={bay} home={home} /><Cruise bay={bay} posts={posts} />{!home && <><Walls bay={bay} /><Look bay={bay} posts={around} /></>}<Eye bay={bay} />{home && place ? <Home bay={bay} metre={home.metre} ground={home.ground} place={place} /> : <Room bay={bay} />}<Fry bay={bay} /><Fingers bay={bay} />
       <hemisphereLight args={['#a9f0f5', '#16434f', 1.5]} /><directionalLight intensity={2.2} color="#f2fff4" position={[-18, 40, 24]} />
       {!indoors && <><Water bay={bay} /><City bay={bay} city={city} /></>}
       {view.host && bay.wreck && <Wreck spot={bay.wreck} />}

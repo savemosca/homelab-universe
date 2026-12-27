@@ -19,7 +19,7 @@ import { chest, hook } from './props.ts'
 import { skin } from './water.ts'
 import { additive, air, AMBER, bodies, bubble, CORAL, ease, gathered, heads, nothing, RED, rocky, turned, useDispose } from './shared.ts'
 
-const touch = new THREE.IcosahedronGeometry(0.6, 1), goal = new THREE.Vector3(), ahead = new THREE.Vector3(), fallen = new THREE.Vector3(), from = new THREE.Vector3(), wish = new THREE.Vector3(), shove = new THREE.Vector3(), dummy = new THREE.Object3D(), tint = new THREE.Color(), sideways = new THREE.Vector2(), CROSSING = 3.4, /** What animals keep between them in open water. */ APART = 6
+const touch = new THREE.IcosahedronGeometry(0.6, 1), goal = new THREE.Vector3(), ahead = new THREE.Vector3(), fallen = new THREE.Vector3(), from = new THREE.Vector3(), wish = new THREE.Vector3(), shove = new THREE.Vector3(), dummy = new THREE.Object3D(), tint = new THREE.Color(), sideways = new THREE.Vector2(), CROSSING = 3.4, /** What animals keep between them in open water. */ APART = 8
 /** The one under the pointer, for its plate and its ground. */
 export const hot = { key: undefined as string | undefined, tell: new Set<() => void>() }
 export const point = (key?: string) => { if (hot.key === key) return; hot.key = key; document.body.style.cursor = key ? 'pointer' : ''; for (const f of hot.tell) f() }
@@ -126,9 +126,9 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
       const many = Math.sqrt(many0), tight = THREE.MathUtils.clamp((3.4 - s.room) / 2, 0, 1)
       // In open water everyone has room of its own, however many they are: the more, the larger the cloud. Those that one looks at gather.
       const loose = THREE.MathUtils.smoothstep(s.room, 2.6, 7) * (1 - close)
-      const back = 1.4 + (u * 2 - 0.55) * many * (1.35 + loose * 1.3) * (1 + tight * 2) + Math.sin(s.dart + u * 6) * 1.1 + Math.sin(t * 0.09 + v * 6) * 1.4 + tight * 2.5
+      const back = 1.4 + (u * 2 - 0.55) * many * (1.35 + loose * 2.1) * (1 + tight * 2) + Math.sin(s.dart + u * 6) * 1.1 + Math.sin(t * 0.09 + v * 6) * 1.4 + tight * 2.5
       const wide = bay.routes.get(board)?.at((heads.get(board) ?? 0) - back, goal, ahead) ?? 1; fallen.copy(goal); s.room += (wide - s.room) * ease(1.4, dt)
-      const roomy = THREE.MathUtils.lerp(Math.min(s.room, 5, 1.2 + many * 1.15) * (1 - close * 0.18), 2 + many * 2.3, loose), stray = s.room > 3 ? 1 + 1.3 * Math.max(0, Math.sin(t * (0.07 + w * 0.05) + seed)) ** 4 * (1 - close) : 1
+      const roomy = THREE.MathUtils.lerp(Math.min(s.room, 5, 1.2 + many * 1.15) * (1 - close * 0.18), 2.4 + many * 3.1, loose), stray = s.room > 3 ? 1 + 1.3 * Math.max(0, Math.sin(t * (0.07 + w * 0.05) + seed)) ** 4 * (1 - close) : 1
       // Not in the ring itself, where the leader is.
       const angle = nth * 2.4 + Math.sin(t * 0.11 + w * 6) * 1.1 + t * 0.02 * (seed % 2 ? 1 : -1), off = Math.max(Math.abs(back) < 3.4 ? Math.min(2.5, s.room) : 0, roomy * (0.25 + 0.75 * Math.sqrt(v)) * stray), flat = Math.max(1e-3, Math.hypot(ahead.x, ahead.z))
       // Which way is sideways follows by and by: in a bend those far out would have to race round it.
@@ -153,7 +153,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
       const p = placeAt({ ...slot, a: s.a, ring: s.ring, y: s.y }, turned.get(board) ?? 0, TIP)
       // Each drifts about its place by itself: on the ring alone they would hang in rows.
       const t = calm ? 0 : now, m = spot.r * 0.2, n = seed % 97
-      goal.set(spot.x + p.x * spot.r + Math.sin(t * 0.23 + n) * m, spot.y + (p.y + bob) * spot.r + (Math.sin(t * 0.17 + n * 2) + Math.sin(n * 5)) * m * 0.7, spot.z + p.z * spot.r + Math.cos(t * 0.19 + n * 3) * m); s.yaw = p.yaw + Math.sin(t * 0.3 + n) * 0.35; s.pitch = p.pitch
+      goal.set(spot.x + p.x * spot.r * 1.15 + Math.sin(t * 0.23 + n) * m, spot.y + (p.y * 1.7 + 0.3 + bob) * spot.r + (Math.sin(t * 0.17 + n * 2) + Math.sin(n * 5)) * m * 0.7, spot.z + p.z * spot.r * 1.4 + Math.cos(t * 0.19 + n * 3) * m); s.yaw = p.yaw + Math.sin(t * 0.3 + n) * 0.35; s.pitch = p.pitch
       }
     }
     if (s.sunk > 0.001) {

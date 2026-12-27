@@ -36,8 +36,8 @@ export function graves(bay: Bay) {
   lost.set(bay, out); return out
 }
 
-/** What stands in the temple, from its middle: the two bronzes and the column. */
-export const TEMPLE = [[-2.5, 0.9, 0.9, 5.4], [1.1, 1.5, 0.9, 5.4], [3.1, -1.7, 1.1, 8]] as const
+/** What lies in the temple, from its middle: the two bronzes, and the stump of the column. */
+export const TEMPLE = [[-2.4, 0.1, 1.8, 1.4], [1.6, 1.9, 1.8, 1.4], [3, -1.8, 1.4, 4]] as const
 /** The hull, its castle and its masts, and the temple, as upright posts. */
 export function hull(bay: Bay): Post[] {
   const { wreck: w } = bay, { x: tx, z: tz } = standing(bay).temple, foot = bottom(tx, tz, w), temple = TEMPLE.map(([x, z, r, top]) => ({ x: tx + x, z: tz + z, r, top: foot + top }))
@@ -55,13 +55,11 @@ export function avoid(bay: Bay, posts: Post[], p: THREE.Vector3, r: number, from
     // Over it, when that is nearer than round it.
     if (q.top + r - p.y < min - d) p.y = q.top + r; else { const k = min / Math.max(1e-3, d); p.x = q.x + dx * k; p.z = q.z + dz * k }
   }
-  const cave = grotto(bay.half.x), foot = bottom(cave.x, 0, bay.wreck), cy = foot + CAVE.up, [side0, along0] = within(cave, p), u = along0 / CAVE.long
-  if (u > -1.35 && u < 1.25) {
-    // Seen from its middle: to the side, and up. Along it nobody is moved.
-    let q = side0
-    const wide = Math.max(0.14, caveWide(u)), R = CAVE.inner * wide * 0.88, H = R * CAVE.flat, [sf, af] = within(cave, from)
-    if (Math.abs(af / CAVE.long) < 1.3 && Math.hypot(sf / CAVE.inner, (from.y - cy) / (CAVE.inner * CAVE.flat)) < 1) { const d = Math.hypot(q / Math.max(0.4, R - r), (p.y - cy) / Math.max(0.4, H - r)); if (d > 1) { q /= d; p.y = cy + (p.y - cy) / d } }
-    else { const v = u / 1.2, slim = v < 0 ? Math.sqrt(Math.max(0, 1 - v * v)) : 1, W = (CAVE.inner + CAVE.wall + 1.2) * slim + r, T = (CAVE.up + 0.6 + CAVE.inner * CAVE.flat + CAVE.roof) * slim + r, d = Math.hypot(q / W, (p.y - foot) / T); if (d < 1 && slim > 0.05) { const k = 1 / Math.max(0.05, d); q *= k; p.y = foot + (p.y - foot) * k } }
+  const cave = grotto(bay.half.x), foot = bottom(cave.x, 0, bay.wreck), [side0, along0] = within(cave, p), u = along0 / CAVE.long
+  if (u > -1.35 && u < 1.65) {
+    // Nobody swims in: round the rock, and in a bow round what is before its mouth.
+    const slim = Math.sqrt(Math.max(0, 1 - (u < 0 ? u / 1.35 : Math.max(0, u - 0.7) / 0.95) ** 2)), W = (CAVE.inner + CAVE.wall + 1.2) * slim + r, T = (CAVE.up + 0.6 + CAVE.inner * CAVE.flat + CAVE.roof) * slim + r, d = Math.hypot(side0 / W, (p.y - foot) / T)
+    let q = side0; if (d < 1 && slim > 0.05) { const k = 1 / Math.max(0.05, d); q *= k; p.y = foot + (p.y - foot) * k }
     p.x += cave.way.z * (q - side0); p.z -= cave.way.x * (q - side0)
   }
   const a = archOf(bay.half.x), along = (q: THREE.Vector3) => (q.x - a.x) * a.way.x + (q.z - a.z) * a.way.z, side = (q: THREE.Vector3) => (q.x - a.x) * a.way.z - (q.z - a.z) * a.way.x, s = side(p), up = p.y - a.y

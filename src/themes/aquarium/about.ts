@@ -10,7 +10,7 @@ export default {
   legend: [
     { title: 'Shoals', signs: [
       { name: 'Wreck', text: 'The physical host. Every shoal above it stops with it. Its lamps go out when it does.', art: [['M3 12h30l4-4-4 13H9z', wood], ['M17 12V1M17 2l8 6h-8', white, 1.5], [disc(14, 16, 1.8), gold], [disc(22, 16, 1.8), gold]] },
-      { name: 'Shoal', text: 'A machine and what runs on it: a leader, and its apps around it. Each roams through the whole tank on a round of its own: the grotto, the city, the wreck and the arch. Without a leader it is a group, such as the virtual machines.', art: [[fish(12, 7, 0.55), coral], [fish(28, 6, 0.55), gold], [fish(34, 14, 0.55), violet], [fish(20, 19, 0.55), green], [fish(8, 16, 0.55), blue]] },
+      { name: 'Shoal', text: 'A machine and what runs on it: a leader, and its apps around it. Each roams through the whole tank on a round of its own: past the grotto, through the city, over the wreck and under the arch. Without a leader it is a group, such as the virtual machines.', art: [[fish(12, 7, 0.55), coral], [fish(28, 6, 0.55), gold], [fish(34, 14, 0.55), violet], [fish(20, 19, 0.55), green], [fish(8, 16, 0.55), blue]] },
       { name: 'Leader', text: 'The large grey animal ahead of the others: the machine itself. A narwhal is a control plane. The others, such as a sunfish, a whale, a lungfish or a manta, only set one machine apart from another. It sinks to the bottom when the machine is off.', art: [['M4 13q9-10 22-5q6 2 8-4 3 5 0 8-5 9-17 8-10 0-13-7z', '#a9bfc4']] },
       { name: 'Ring of light', text: 'Memory in use; the dark gap is free. Amber above 85%.', art: [['M20 4a16 8 0 1 1-16 8', lime, 3], ['M4 12a16 8 0 0 1 16-8', grey, 1.2]] },
       { name: 'Empty bubbles round the leader', text: 'Places that nobody has taken: about a ninth of the memory of the machine is free for each, up to seven.', art: [['M7 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0zM22 12a6 6 0 1 0 12 0a6 6 0 1 0-12 0z', white, 1.4]] },
@@ -45,6 +45,7 @@ export default {
       { name: 'Lines of light', text: 'What the chosen app needs, and what needs it.', art: [['M5 20q15-32 30 0', coral, 1.8], [disc(5, 20, 2.4), coral], [disc(35, 20, 2.4), coral]] },
     ] },
     { title: 'Not fish, and not apps', signs: [
+      { name: 'Sea serpent', text: 'Rare. It comes out of the grotto, its lamp first, when a machine has stopped.', art: [['M3 20q5-16 12-8t12-3', '#23525a', 5], [disc(29, 9, 3.6), '#23525a'], [disc(30, 8, 1.2), amber], ['M31 5q3-4 5-2', '#23525a', 1.2], [disc(36, 4, 1.8), '#7dffe2']] },
       { name: 'Moray', text: 'It shoots out of the broken hull of the wreck when something has just broken. As long as anything is down it keeps its head out.', art: [['M3 20q8-14 16-6t15-6', '#b8902f', 5], [disc(33, 7, 1.4), white]] },
       { name: 'Dolphins', text: 'A machine is back, or the last thing that was broken works again.', art: [['M4 17q8-13 21-9l8-1-6 5q-10-1-15 5l-6 5zM18 8l1-6 5 6z', '#8fb6d0']] },
       { name: 'Eel', text: 'The battery of the UPS: as much of it shines as there is charge. When the mains are out it rises from the sand and sparks.', art: [['M3 15q6-8 12 0t12 0', '#35c9f2', 4], ['M27 15q5-7 10-2', '#24424c', 4]] },
