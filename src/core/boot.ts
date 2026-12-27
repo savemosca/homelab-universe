@@ -1,12 +1,31 @@
 import { useStore } from './store.ts'
 
-let shared: AudioContext | undefined
+let shared: AudioContext | undefined, door: GainNode | undefined
 /** One for the whole page: a browser lets it sound once somebody has pressed something, and only the one started then. */
 export const audio = () => {
   // An iPhone takes the sounds of a page for effects, and mutes them with its ring switch. This is music.
   const session = (navigator as { audioSession?: { type: string } }).audioSession
   if (session && !shared) session.type = 'playback'
   return (shared ??= new AudioContext())
+}
+/** Everything that sounds goes out through here. */
+export function speaker(): GainNode {
+  if (door) return door
+  const ctx = audio(), out = (door = new GainNode(ctx))
+  out.connect(ctx.destination)
+  // A page that goes away cuts the sound in the middle of a wave, which is heard as a pop. It fades first: the sound is
+  // made on a thread of its own, so the page only has to stay for as long as the fade takes to reach the speakers.
+  addEventListener('pagehide', () => {
+    if (ctx.state !== 'running') return
+    const now = ctx.currentTime, wait = 40 + Math.min(80, 1000 * ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)))
+    out.gain.cancelScheduledValues(now)
+    out.gain.setValueAtTime(out.gain.value, now)
+    out.gain.linearRampToValueAtTime(0, now + 0.025)
+    for (const end = performance.now() + wait; performance.now() < end;);
+  })
+  // Kept by the browser, and shown again with the back button.
+  addEventListener('pageshow', (e) => { if (e.persisted) { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(1, ctx.currentTime, 0.1) } })
+  return out
 }
 
 /**
@@ -22,7 +41,7 @@ export class Boot {
 
   constructor() {
     void this.ctx.resume()
-    this.out.connect(this.ctx.destination)
+    this.out.connect(speaker())
     const level = () => { const { music, volume } = useStore.getState(); this.out.gain.setTargetAtTime(music ? volume ** 2 * 2.4 : 0, this.ctx.currentTime, 0.05) }
     level()
     this.off = useStore.subscribe((now, was) => { if (now.music !== was.music || now.volume !== was.volume) level() })

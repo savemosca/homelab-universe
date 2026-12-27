@@ -1,4 +1,4 @@
-import { audio } from './boot.ts'
+import { audio, speaker } from './boot.ts'
 import { useSky } from './sky.ts'
 import { useStore } from './store.ts'
 
@@ -369,7 +369,7 @@ export function playMusic(): () => void {
     if (!ctx) {
       ctx = audio()
       master = new GainNode(ctx, { gain: 0 })
-      master.connect(ctx.destination)
+      master.connect(speaker())
       change(0)
       tick()
       apply()
