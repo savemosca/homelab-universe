@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.29.1
+
+### Fixed
+
+- The needle and the lamps of the mains on the intro's rack stood still in the published image.
+
 ## 0.29.0
 
 ### New
