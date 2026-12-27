@@ -17,7 +17,7 @@ import { Model, Piece, useSwap } from '../../scene/swap.tsx'
 import { bronzes, temple } from './bronzes.ts'
 import { choreAt } from './stroll.ts'
 import { girl } from './girl.ts'
-import { bathysphere, buildCity, buildRocks, buildFloor, buildWreck, crate, onHull, radio, ROW, starfish, submarine } from './props.ts'
+import { BRIM, bathysphere, buildCity, buildRocks, buildFloor, buildWreck, crate, onHull, radio, ROW, starfish, submarine } from './props.ts'
 import { standing } from './solids.ts'
 import { Moray, serpentOut } from './Residents.tsx'
 import { glassMaterial, glowMaterial, sea, shaftMaterial, surfaceMaterial } from './water.ts'
@@ -45,7 +45,7 @@ export function Water({ bay }: { bay: Bay }) {
   return (
     <>
       <mesh material={glass} position={[0, (tank.top + tank.floor) / 2, mid + on / 2]} scale={[tank.x * 2, high, deep + on]} raycast={nothing}><boxGeometry /></mesh>
-      <mesh material={top} position={[0, tank.top - 0.4, mid + on / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[tank.x * 2, deep + on, 1]} geometry={plane} raycast={nothing} />
+      <mesh material={top} position={[0, tank.top - BRIM, mid + on / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[tank.x * 2, deep + on, 1]} geometry={plane} raycast={nothing} />
       <Stone geometry={parts.floor} material={rocky} raycast={nothing} /><mesh geometry={parts.cut} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} fog={false} color="#8fa3a0" /></mesh><mesh geometry={parts.stones} material={rocky} raycast={nothing} /><Stone geometry={parts.garden} material={reef} halves={reefs} raycast={nothing} /><mesh geometry={parts.weeds} material={leafy} raycast={nothing} frustumCulled={false} />
       {shafts.map((s, i) => <mesh key={i} geometry={plane} material={shaft} position={[s.x, tank.top * 0.44, s.z]} rotation={[0, 0.15, s.lean]} scale={[s.w, tank.top * 1.2, 1]} raycast={nothing} renderOrder={3} />)}
       <points geometry={snow} material={flakes} raycast={nothing} frustumCulled={false} />

@@ -16,7 +16,7 @@ import { bones, shapeOf } from './animals.ts'
 import { bottom, lengthOf, load, placeAt, speciesOf, TIP, type Bay, type Slot, type Spot } from './bay.ts'
 import type { Post } from './course.ts'
 import { avoid, graves } from './solids.ts'
-import { chest, hook } from './props.ts'
+import { BRIM, chest, EYE, HOOK, hook, line, lineTo, thread } from './props.ts'
 import { herd, swimmer } from './Herd.tsx'
 import { Near } from './near.ts'
 import { skin } from './water.ts'
@@ -87,7 +87,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
   const { material, uniforms } = useMemo(skin, [])
   useDispose(material)
   const batched = useBatched()
-  const group = useRef<THREE.Group>(null), turn = useRef<THREE.Group>(null), figure = useRef<THREE.Mesh>(null), ink = useRef<THREE.Group>(null), lamp = useRef<THREE.Sprite>(null), young = useRef<THREE.Group>(null), wave = useRef<THREE.Mesh>(null), ground = useRef<THREE.Group>(null)
+  const group = useRef<THREE.Group>(null), turn = useRef<THREE.Group>(null), figure = useRef<THREE.Mesh>(null), ink = useRef<THREE.Group>(null), lamp = useRef<THREE.Sprite>(null), young = useRef<THREE.Group>(null), wave = useRef<THREE.Mesh>(null), ground = useRef<THREE.Group>(null), cord = useRef<THREE.Group>(null)
   const pointed = useHot() === tile.key, chosen = useStore((s) => s.focus.bodyId === body.id), here = useStore((s) => s.focus.boardId === board), calmly = useStore((s) => !s.impact), clear = useStore((s) => s.phase !== 'intro')
   const muted = useStore((s) => {
     if (s.filter) return matches(body, s.filter) ? 0 : 0.85
@@ -193,6 +193,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
       wave.current.visible = q < 1 && !calm; wave.current.scale.setScalar(0.3 + (1 - (1 - Math.min(1, q)) ** 3) * 3); (wave.current.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 1 - q)
     }
     g.scale.setScalar(Math.max(0.001, s.size))
+    if (cord.current) cord.current.scale.y = lineTo(bay.tank.top - BRIM, g.position.y, g.scale.y)
     figure.current?.scale.setScalar(s.puff)
     ground.current?.position.set(g.position.x, g.position.y - s.size * 0.72, g.position.z)
     material.color.lerp(tint.set(color), ease(5, dt))
@@ -224,7 +225,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
         {down && <sprite scale={2.4} raycast={nothing}><spriteMaterial map={glowTexture()} color={RED} opacity={muted ? 0.15 : 0.75} {...additive} /></sprite>}
         {body.status === 'degraded' && calmly && <group ref={ink}>{[0, 1, 2, 3, 4, 5, 6].map((i) => <sprite key={i} raycast={nothing}><spriteMaterial map={cloudTexture()} color={i % 3 ? '#070a1c' : '#7a4210'} transparent depthWrite={false} fog={false} /></sprite>)}</group>}
         {chosen && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.34, 0]} raycast={nothing}><ringGeometry args={[0.62, 0.66, 40]} /><meshBasicMaterial color={CORAL} toneMapped={false} side={THREE.DoubleSide} /></mesh>}
-        {seen && calmly && holed(body) && !dead && <mesh geometry={hook()} position={[0, 0.5, 0]} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} transparent opacity={muted ? 0.2 : 1} /></mesh>}
+        {seen && calmly && holed(body) && !dead && <><mesh geometry={hook()} position={[0, HOOK, 0]} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} transparent opacity={muted ? 0.2 : 1} /></mesh><group ref={cord} position={[0, EYE, 0]}><mesh geometry={line()} raycast={nothing}><meshBasicMaterial vertexColors toneMapped={false} transparent opacity={muted ? 0.2 : 1} /></mesh><lineSegments geometry={thread()} raycast={nothing}><lineBasicMaterial color="#ffd9cc" toneMapped={false} transparent opacity={muted ? 0.2 : 1} /></lineSegments></group></>}
         {body.traffic && !resting && here && <Plankton clients={body.traffic.clients} wireless={body.traffic.wireless} busy={busy} seed={seed % 999} />}
         {(here || !body.backup?.good) && calmly && body.backup && !asleep && <Band good={body.backup.good} />}
         <mesh ref={wave} visible={false} raycast={nothing}><sphereGeometry args={[0.5, 24, 12]} /><meshBasicMaterial color={body.status === 'healthy' ? '#7fe8b4' : color} {...additive} opacity={0} side={THREE.BackSide} /></mesh>
