@@ -1,7 +1,7 @@
 import type { Act } from '../../shared/ask.ts'
-import type { LensId } from './lens.ts'
+import type { LensId } from '../../shared/rules/lens.ts'
 import { useStore } from './store.ts'
-import type { TourMode } from './tour.ts'
+import type { TourMode } from '../../shared/rules/tour.ts'
 
 /** Does on the map what an answer asks for: the same as the reader's own hand, and no more. */
 export function perform(act: Act) {

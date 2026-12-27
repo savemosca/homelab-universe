@@ -1,0 +1,12 @@
+title: My homelab
+
+docker:
+  hosts:
+    - { name: home, url: "http://socket-proxy:2375" }
+
+# proxmox: { url: "https://pve.example.lan:8006", credentialsDir: /run/secrets/proxmox }
+
+# Groups of your own, with Compose projects by name:
+# systems:
+#   - { id: home, name: Home, tagline: "", color: "#7db8ff" }
+#   - { id: media, name: Media, tagline: Films and music, color: "#e9ab67", namespaces: [jellyfin, music] }

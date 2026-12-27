@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { fbm, hash, seeded } from '../../core/random.ts'
+import { fbm, hash, seeded } from '../../../shared/rules/random.ts'
 
 export type Wild = 'palm' | 'boat' | 'pyramid' | 'cactus' | 'iceberg' | 'observatory' | 'airship' | 'shard' | 'toadstool'
   | 'ship' | 'buoy' | 'whale' | 'coral' | 'hut' | 'lily' | 'reed' | 'igloo' | 'penguin' | 'tent' | 'rover' | 'flag' | 'balloon' | 'jelly' | 'arch'

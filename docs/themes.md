@@ -1,29 +1,34 @@
 # Writing a theme
 
-A theme is an entry in `src/themes/index.ts` and a folder. `src/themes/types.ts` is the whole interface. There are two ways to
-make one.
+A theme is one folder in `src/themes/` with an `about.ts` and an `index.ts`. Nothing has to be registered.
 
-**Recolour the city.** `src/scene/` draws islands, buildings and motion, and the theme only decides how they look.
-`src/themes/blueprint/` is the shortest complete example. `scene.tsx` exports `Backdrop`, what surrounds the islands, and
-`Effects`, the post-processing. The entry holds a `look`: the colours of land, buildings and states. Set `look.flat` for ink and
-outlines instead of light.
+- **`about.ts`** is plain data: `id` (the name of the folder), name, blurb, the legend, and the voice of the assistant. The server reads it too, so it imports only from `shared/theme.ts`.
+- **`index.ts`** says what is drawn. `ThemeParts` in [`src/themes/types.ts`](../src/themes/types.ts) is the whole interface.
 
-**Bring a world of your own.** `scene.tsx` exports `World`, which draws everything inside the canvas. `src/themes/planets/` does
-this. It reads the same store: `view.boards` says what runs where, `layout` how much room each app takes, `impact` what a
-simulation changes. `src/scene/shared.tsx` has the camera, the labels, the lines between apps and the arrival animation.
+There are two ways to make one.
+
+**Recolour the city.** `src/scene/` draws islands, buildings and motion, and the theme only decides how they look. `src/themes/blueprint/` is the shortest complete example. `scene.tsx` exports `Backdrop`,
+what surrounds the islands, and `Effects`, the post-processing. `index.ts` holds a `look`: the colours of land, buildings and states. Set `look.flat` for ink and outlines instead of light. `cityLegend` in
+`shared/theme.ts` gives you the legend.
+
+**Bring a world of your own.** `scene.tsx` exports `World`, which draws everything inside the canvas. `src/themes/planets/` does this. It reads the same store: `view.boards` says what runs where, `layout` how much
+room each app takes, `impact` what a simulation changes. `src/scene/shared.tsx` has the camera, the labels, the lines between apps and the arrival animation.
 
 Both also need:
 
 1. `Intro.tsx`. It must call `onDone`, offer a way to skip, and cope with data that has not arrived yet.
-2. In the entry: name, swatch, CSS variables for the interface, and the `legend` (see `src/themes/legends.ts`), every sign that the picture uses, in groups.
-3. A picture for the theme picker, `public/art/theme-<id>.webp`, 640 by 400, taken from the demo.
-4. Optionally a `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the
-   scene, `Crt` does the same for the interface. Use both or neither.
+2. A legend with every sign that the picture uses.
+3. `preview.webp` for the theme picker, 640 by 400, taken from the demo.
+
+And may have:
+
+- `desk`, `voice`, `Badge` and `Wait`: who answers questions, and what is seen while one waits. Without them there is a plain assistant.
+- A `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the scene, `Crt` does the same for the interface. Use both or neither.
 
 Rules that keep every theme usable:
 
 - **Free memory must stand out**: keep it clearly apart from memory in use.
 - **Motion carries meaning.** Decoration that moves competes with an app that moved.
-- **Things stay where they are.** Planets sway but do not turn away, so that an app is found where it was left.
+- **Things stay where they are**, so that an app is found where it was left.
 - **Respect reduced motion** with `reducedMotion()`.
 - **Clamp shader inputs.** One NaN pixel turns the frame black once bloom is on.

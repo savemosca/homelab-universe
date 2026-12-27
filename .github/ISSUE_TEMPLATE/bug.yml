@@ -1,0 +1,11 @@
+name: Something is wrong
+description: The map shows something false, or does not work
+labels: [bug]
+body:
+  - type: markdown
+    attributes: { value: "Please leave out names, addresses and tokens of your homelab, also in pictures." }
+  - { type: textarea, id: what, attributes: { label: What happens, and what you expected }, validations: { required: true } }
+  - { type: textarea, id: demo, attributes: { label: Does it also happen in the demo (`DEMO=1`)? } }
+  - { type: input, id: version, attributes: { label: Version, description: At the bottom of the overview }, validations: { required: true } }
+  - { type: input, id: sources, attributes: { label: Sources in use, placeholder: "Docker, Proxmox" } }
+  - { type: textarea, id: check, attributes: { label: Output of `node server/check.ts`, render: text } }

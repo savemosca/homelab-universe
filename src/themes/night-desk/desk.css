@@ -1,0 +1,6 @@
+.lamp { transform-origin: 16px 9px; animation: lamp 5s ease-in-out infinite; } .beacon[data-working='true'] .lamp { animation-duration: 1.1s; } @keyframes lamp { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.12); } }
+[data-desk='night-desk'] .answer { padding-left: 12px; border-left: 1px solid var(--line); }
+.island .land { fill: color-mix(in srgb, var(--dim) 34%, var(--bg)); } .island .house { fill: color-mix(in srgb, var(--dim) 60%, var(--bg)); } .island .tower { fill: var(--ink); } .island .lens { fill: #fff3cf; }
+.island .sweep { fill: #ffe9a8; opacity: .24; transform-origin: 40px 23px; animation: beam-round 3.400s ease-in-out infinite alternate; } @keyframes beam-round { from { transform: rotate(-9deg); } to { transform: rotate(15deg); } }
+.island .window { fill: #ffd27a; animation: window 3.400s ease-in-out infinite; } @keyframes window { 0%, 12% { opacity: .08; } 30%, 72% { opacity: 1; } 100% { opacity: .08; } }
+.island[data-way='round'] .sweep { animation-duration: 1.4s; }

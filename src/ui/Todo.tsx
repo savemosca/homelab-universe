@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Mark } from '../../shared/changes.ts'
-import { ago, plural } from '../core/format.ts'
+import { ago, plural } from '../../shared/rules/format.ts'
 import { useStore } from '../core/store.ts'
-import { todosOf } from '../core/todo.ts'
+import { todosOf } from '../../shared/rules/todo.ts'
 import { AskHere } from './Ask.tsx'
 import { Reveal } from './Reveal.tsx'
 

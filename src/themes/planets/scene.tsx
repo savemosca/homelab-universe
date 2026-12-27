@@ -4,13 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Status } from '../../../shared/universe.ts'
-import type { Board, Tile } from '../../core/arrange.ts'
-import { aside, bytes, cores, expiring, fullness, holed, headline, needsAttention, percent } from '../../core/format.ts'
+import type { Board, Tile } from '../../../shared/rules/arrange.ts'
+import { aside, bytes, cores, expiring, fullness, holed, headline, needsAttention, percent } from '../../../shared/rules/format.ts'
 import { spaceRoom, panelSize } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
-import { hash, seeded } from '../../core/random.ts'
+import { hash, seeded } from '../../../shared/rules/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
-import { sharesOn } from '../../core/gpu.ts'
+import { sharesOn } from '../../../shared/rules/gpu.ts'
 import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
@@ -22,8 +22,8 @@ import { buildPlanet, light, survey, type Country, type Land, type Mover, type R
 import { Flares, Heavens } from './Heavens.tsx'
 import { Act, Carts, Sails } from './Life.tsx'
 import { Crack, Curtain, Shield, Visitors, Volcano, Waiting, type Whereabouts } from './Visitors.tsx'
-import { recent, type Pulse } from '../../core/pulse.ts'
-import { landmarkKey } from './landmarks.ts'
+import { recent, type Pulse } from '../../../shared/rules/pulse.ts'
+import { landmarkKey } from '../../../shared/rules/landmarks.ts'
 import { Accretion, Aurora, Clients, Clouds, Lamps, Sea, Moons, Rings } from './sights.tsx'
 import { worlds, worldsFor, type World as Kind } from './worlds.ts'
 
@@ -651,7 +651,7 @@ function Site({ tile, country, board }: { tile: Tile; country: Country; board: s
       {body.status === 'down' && (calmly || here) && <group ref={trouble}>{[0, 1, 2, 3, 4].map((i) => <sprite key={i} raycast={() => null}><spriteMaterial map={cloudTexture()} color={i % 2 ? '#7a625a' : '#ff6a2a'} transparent depthWrite={false} /></sprite>)}</group>}
       {act && calmly && <Act key={act.at} kind={act.kind} start={act.at} onEnd={() => { if (recent.get(body.id)?.at === act.at) recent.delete(body.id); setAct(undefined) }} />}
       {here && calmly && holed(body) && <Crack size={Math.max(0.19, reach)} seed={seed % 1000} />}
-      {here && calmly && body.backup && <Shield good={body.backup.good} size={reach} />}
+      {here && calmly && body.backup && (body.backup.good || body.status !== 'dormant') && <Shield good={body.backup.good} size={reach} />}
       {calmly && (here || !anywhere) && (body.sendingBytes ?? 0) > 1e6 && <Curtain bytes={body.sendingBytes!} size={reach * 0.8} />}
       {restarted && <mesh ref={meteor} geometry={streak} scale={0.55} visible={false} raycast={() => null}><meshBasicMaterial color="#ffc27a" toneMapped={false} /></mesh>}
     </group>

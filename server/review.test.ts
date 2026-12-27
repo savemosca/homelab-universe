@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { mapKubernetes, type Lists } from './collectors/kubernetes-map.ts'
+import { mapKubernetes, type Lists } from './sources/kubernetes/map.ts'
+import type { KubernetesSettings } from './sources/kubernetes/index.ts'
 import { parseConfig } from './config.ts'
 import { allowedIcon, Icons } from './icons.ts'
 import { knownHost } from './index.ts'
-import { vsphereCollector } from './collectors/vsphere.ts'
+import { vsphereCollector } from './sources/vsphere/index.ts'
 
 const config = parseConfig(`
 title: t
@@ -12,7 +13,7 @@ systems: [{ id: s, name: s, tagline: "", color: "#ffffff" }]`)
 const workload = (name: string, app = name) => ({
   metadata: { name, namespace: 'n' }, spec: { replicas: 1, selector: { matchLabels: { app } }, template: { metadata: { labels: { app } } } }, status: { readyReplicas: 1 },
 })
-const map = (lists: unknown) => mapKubernetes(lists as Lists, config).bodies
+const map = (lists: unknown) => mapKubernetes(lists as Lists, config, config.kubernetes as KubernetesSettings).bodies
 const pod = (name: string, app: string, kind: string, owner: string) => ({
   metadata: { name, namespace: 'n', labels: { app, 'pod-template-hash': 'h1' }, ownerReferences: [{ kind, name: owner, controller: true }] }, status: { phase: 'Running' },
 })
@@ -74,7 +75,7 @@ describe('vCenter', () => {
       return Response.json({ ip_address: '10.0.0.1' })
     }) as typeof fetch
     try {
-      const list = await vsphereCollector({ url: 'https://vc.example', system: 's', credentialsDir: '/x' }, { async renew() {}, async read() { return { data: { username: 'u', password: 'p' }, version: '1' } } })()
+      const list = await vsphereCollector({ url: 'https://vc.example', system: 's', credentialsDir: '/x' }, { renew() {}, secrets: async () => ({ data: { username: 'u', password: 'p' }, version: '1' }) })()
       expect(list.every((m) => m.ip === '10.0.0.1')).toBe(true)
       expect(logins).toBe(2)
     } finally { globalThis.fetch = real }

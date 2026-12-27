@@ -1,0 +1,7 @@
+name: An idea
+description: A source, a theme, or something the map should show
+labels: [idea]
+body:
+  - { type: textarea, id: question, attributes: { label: What would you like to know about your homelab that the map does not tell? }, validations: { required: true } }
+  - { type: textarea, id: how, attributes: { label: Where the answer comes from, description: "For a source: does its API have a role that can only read?" } }
+  - { type: checkboxes, id: help, attributes: { label: Would you make it?, options: [{ label: "Yes, with some advice" }] } }

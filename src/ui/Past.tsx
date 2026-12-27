@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { plural } from '../core/format.ts'
+import { plural } from '../../shared/rules/format.ts'
 import { useStore } from '../core/store.ts'
 
 const hour = (at: number) => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })

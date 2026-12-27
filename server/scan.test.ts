@@ -1,10 +1,12 @@
 import type { V1Pod } from '@kubernetes/client-node'
 import { expect, it } from 'vitest'
-import { mapKubernetes } from './collectors/kubernetes-map.ts'
-import { plainImage, waiting } from './collectors/renovate.ts'
+import { mapKubernetes } from './sources/kubernetes/map.ts'
+import { plainImage, updateFor, waiting } from './sources/renovate/index.ts'
+import type { KubernetesSettings } from './sources/kubernetes/index.ts'
 import { parseConfig } from './config.ts'
-import { placesOf, publish, reportOf } from './reports.ts'
-import { counts, imagesOf, worst } from './scan.ts'
+import { placesOf, publish, reportOf } from './scan/reports.ts'
+import { both, imagesOf, worst } from './scan/images.ts'
+import { counts } from './scan.ts'
 
 const D = (c: string) => 'sha256:' + c.repeat(64)
 it('lists each image once, by content, and skips what has not started', () => {
@@ -18,6 +20,11 @@ it('keeps holes that attackers use, and critical ones with a fix', () => {
   expect([r.exploited, r.critical, r.holes.map(h => h.id)]).toEqual([1, 1, ['CVE-4', 'CVE-1']])
   expect(worst({ Results: [{ Vulnerabilities: [{ ...v('CVE-4', 'CRITICAL', '2'), PkgName: 'linux-libc-dev' }] }] }, new Set(['CVE-4'])).holes).toEqual([])
   expect(counts({ at: '', images: { a: r }, failed: ['b'] })).toContain('homelab_images_vulnerable{kind="exploited"} 1\n')
+})
+it('keeps the holes of both images while an app is updated', () => {
+  const hole = { id: 'CVE-1', pkg: 'p', installed: '1', severity: 'critical', fixed: '2' }, clean = { exploited: 0, critical: 0, holes: [] }
+  expect(both({ exploited: 0, critical: 1, holes: [hole] }, clean)).toEqual({ exploited: 0, critical: 1, holes: [hole] })
+  expect(both(undefined, clean)).toBe(clean)
 })
 it('reads the dashboard of Renovate', () => {
   const list = waiting(`## Pending
@@ -35,12 +42,14 @@ it('puts holes and updates on the apps they are about', () => {
   const config = parseConfig('title: T\nsystems: [{id: s, name: S, tagline: t, color: "#ffffff"}]\nkubernetes: {nodesSystem: s, defaultSystem: s, kubeconfig: /x}')
   const deployment = (name: string, image: string, chart = '') => ({ metadata: { name, namespace: 'n', labels: { 'helm.sh/chart': chart } }, spec: { selector: { matchLabels: { a: name } }, template: { metadata: { labels: { a: name } }, spec: { containers: [{ name: 'c', image }] } } } })
   const hole = { id: 'CVE-1', pkg: 'p', installed: '1', severity: 'critical', fixed: '2' }
-  const { bodies } = mapKubernetes({ deployments: [deployment('one', 'docker.io/x/one:1'), deployment('two', 'two:1', 'grafana-15.0.1'), deployment('three', 'three:1')],
-    findings: { at: '', failed: [], images: { 'docker.io/x/one:1': { exploited: 0, critical: 1, holes: [hole] }, 'two:1': { exploited: 0, critical: 0, holes: [] } } }, updates: [{ title: '', names: ['x/one'], to: 'v2' }, { title: '', names: ['grafana'] }] }, config)
+  const k = config.kubernetes as KubernetesSettings
+  const { bodies, runs } = mapKubernetes({ deployments: [deployment('one', 'docker.io/x/one:1'), deployment('two', 'two:1', 'grafana-15.0.1'), deployment('three', 'three:1')],
+    findings: { at: '', failed: [], images: { 'docker.io/x/one:1': { exploited: 0, critical: 1, holes: [hole] }, 'two:1': { exploited: 0, critical: 0, holes: [] } } } }, config, k)
+  const updates = [{ title: '', names: ['x/one'], to: 'v2' }, { title: '', names: ['grafana'] }]
   const waits = deployment('four', 'four:1')
   Object.assign(waits.spec.template.spec, { initContainers: [{ name: 'wait', image: 'x/one:1' }] })
-  expect(mapKubernetes({ deployments: [waits], updates: [{ title: '', names: ['x/one'] }] }, config).bodies[0].update).toBeUndefined()
-  expect(bodies.map(b => [b.risk?.holes[0].id, b.update])).toEqual([['CVE-1', 'v2'], [undefined, 'a newer version'], [undefined, undefined]])
+  expect(updateFor(updates, mapKubernetes({ deployments: [waits] }, config, k).runs.get('n/four')!)).toBeUndefined()
+  expect(bodies.map(b => [b.risk?.holes[0].id, updateFor(updates, runs.get(b.id)!)])).toEqual([['CVE-1', 'v2'], [undefined, 'a newer version'], [undefined, undefined]])
 })
 it('writes one report for each image in a namespace, small, and only when it changes', async () => {
   const pod = (kind: string, owner: string, image: string, d: string, labels = {}, helper = false): V1Pod => {

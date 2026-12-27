@@ -1,11 +1,11 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { Board, Tile } from '../../core/arrange.ts'
+import type { Board, Tile } from '../../../shared/rules/arrange.ts'
 import type { Layout, Rect } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
-import { fbm, hash, seeded } from '../../core/random.ts'
+import { fbm, hash, seeded } from '../../../shared/rules/random.ts'
 import { grid, settle, type Claim } from './territory.ts'
-import { landmarksOf, type Landmark } from './landmarks.ts'
+import { landmarksOf, type Landmark } from '../../../shared/rules/landmarks.ts'
 import { afloat, airborne, type Egg, type Plant, type Wild, type World } from './worlds.ts'
 
 export interface Country {

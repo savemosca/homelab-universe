@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest'
 import type { Body } from '../shared/universe.ts'
-import { certificates } from './collectors/certificates.ts'
-import { mergeMetrics, streak } from './collectors/metrics.ts'
-import { gather, mergeBackups } from './collectors/veeam.ts'
+import { certificates } from './sources/certificates/index.ts'
+import { mergeMetrics, streak } from './sources/metrics/index.ts'
+import { gather, mergeBackups } from './sources/veeam/index.ts'
 
 const body = (id: string, extra: Partial<Body>): Body => ({ id, systemId: 's', kind: 'app', name: id, status: 'healthy', restarts: 0, moons: [], volumes: [], schedules: [], facts: [], ...extra })
 const moon = (name: string) => ({ id: name, name, status: 'healthy' as const, restarts: 0 })

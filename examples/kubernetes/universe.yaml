@@ -1,0 +1,3 @@
+title: My homelab
+kubernetes:
+  ignoreNamespaces: [kube-public, kube-node-lease]

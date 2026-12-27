@@ -1,5 +1,5 @@
-import type { Arrangement, Board } from './arrange.ts'
-import { isControlPlane } from './impact.ts'
+import type { Arrangement, Board } from '../../shared/rules/arrange.ts'
+import { isControlPlane } from '../../shared/rules/impact.ts'
 
 /** An ellipse measured as it looks on screen, so that planets moving along it keep their distance. */
 interface Track { a: number; b: number; from: number; at: number[] }

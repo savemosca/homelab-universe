@@ -1,0 +1,41 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: homelab-universe
+  labels: { app.kubernetes.io/name: homelab-universe }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app.kubernetes.io/name: homelab-universe } }
+  template:
+    metadata: { labels: { app.kubernetes.io/name: homelab-universe } }
+    spec:
+      serviceAccountName: homelab-universe
+      securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: homelab-universe
+          image: ghcr.io/savemosca/homelab-universe:0.20
+          env:
+            - { name: HISTORY_DIR, value: /history }
+            # The names people open it by, separated by commas.
+            # - { name: ALLOWED_HOSTS, value: universe.example.com }
+          ports: [{ name: http, containerPort: 8420 }]
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          startupProbe: { httpGet: { path: /api/health, port: http }, periodSeconds: 5, failureThreshold: 24 }
+          livenessProbe: { httpGet: { path: /api/health, port: http }, periodSeconds: 30 }
+          readinessProbe: { httpGet: { path: /api/health, port: http }, periodSeconds: 10 }
+          resources: { requests: { cpu: 25m, memory: 160Mi }, limits: { memory: 384Mi } }
+          volumeMounts:
+            - { name: config, mountPath: /config, readOnly: true }
+            - { name: history, mountPath: /history }
+      volumes:
+        - { name: config, configMap: { name: homelab-universe } }
+        # A PersistentVolumeClaim of 1 GB keeps the last 30 days when the pod moves.
+        - { name: history, emptyDir: { sizeLimit: 1Gi } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: homelab-universe }
+spec:
+  selector: { app.kubernetes.io/name: homelab-universe }
+  ports: [{ name: http, port: 80, targetPort: http }]

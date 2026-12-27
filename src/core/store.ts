@@ -1,16 +1,18 @@
 import { create } from 'zustand'
 import type { Body, Status, Universe } from '../../shared/universe.ts'
+import type { AccessState } from '../../shared/access.ts'
 import type { Mark } from '../../shared/changes.ts'
-import { clock } from './clock.ts'
-import { arrange, type Arrangement, type Board } from './arrange.ts'
-import { restartedToday, statusLabel } from './format.ts'
+import { clock } from '../../shared/rules/clock.ts'
+import { arrange, type Arrangement, type Board } from '../../shared/rules/arrange.ts'
+import { restartedToday, statusLabel } from '../../shared/rules/format.ts'
 import { detail } from './detail.ts'
 import { firstChoice, wantsLight, type Quality } from './quality.ts'
-import { beats, note } from './pulse.ts'
-import { sameStop, stopsOf, toursOf, type TourMode } from './tour.ts'
+import { beats, note } from '../../shared/rules/pulse.ts'
+import { sameStop, stopsOf, toursOf, type TourMode } from '../../shared/rules/tour.ts'
+import { themeById } from '../themes/index.ts'
 import { news, useSky } from './sky.ts'
-import { impactOf, type Impact } from './impact.ts'
-import type { LensId } from './lens.ts'
+import { impactOf, type Impact } from '../../shared/rules/impact.ts'
+import type { LensId } from '../../shared/rules/lens.ts'
 import { groundAspect, layoutBoards, Settled, type Layout } from './layout.ts'
 
 export interface Focus { boardId?: string; bodyId?: string }
@@ -211,7 +213,7 @@ export const useStore = create<State>((set, get) => ({
   through: false,
   focus: {},
   notices: [],
-  themeId: localStorage.getItem('look') ?? 'planets',
+  themeId: themeById(localStorage.getItem('look') ?? '').id,
   recentre: 0,
   moving: false,
   music: localStorage.getItem('music') !== 'off',
@@ -239,7 +241,7 @@ export const useStore = create<State>((set, get) => ({
       if (text) changes.push({ id: ++noticeId, bodyId: b.id, status: b.status, text: `${b.name}: ${text}` })
     }
     if (previous) note(beats(previous, universe))
-    if (previous && !impact && get().themeId === 'planets') for (const e of news(previous, universe)) useSky.getState().add(e)
+    if (previous && !impact && themeById(get().themeId).sky) for (const e of news(previous, universe)) useSky.getState().add(e)
     const next = derive(universe, impact?.source.id, get().lens)
     set({ universe, ...next, connection: 'open', focus: valid(focus, next.view), notices: [...notices, ...changes].slice(-4) })
   },
@@ -387,6 +389,9 @@ async function renew() {
   if (page.includes('/assets/') && !page.includes(mine)) reloadMyself()
 }
 
+/** Whether the server lets this page in, as far as it can be told. */
+const comeIn = () => fetch('/api/access', { cache: 'no-store' }).then((r) => r.json() as Promise<AccessState>).then((a) => !a.needed || a.name !== undefined, () => true)
+
 export function connect(): () => void {
   // It always opens on the whole, whatever the address says.
   if (parseHash().boardId) history.replaceState(null, '', location.pathname + location.search)
@@ -402,7 +407,7 @@ export function connect(): () => void {
       lost = true
       useStore.getState().set({ connection: 'lost' })
       // The browser tries again by itself, but not after an error page, such as a gateway shows while the server restarts.
-      if (events.readyState === EventSource.CLOSED) again = setTimeout(open, 5000)
+      if (events.readyState === EventSource.CLOSED) again = setTimeout(() => void comeIn().then((may) => { if (may) open(); else location.reload() }), 5000)
     }
     events.onopen = () => {
       useStore.getState().set({ connection: useStore.getState().universe ? 'open' : 'connecting' })

@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { detail } from '../../core/detail.ts'
-import { fbm, hash, seeded } from '../../core/random.ts'
+import { fbm, hash, seeded } from '../../../shared/rules/random.ts'
 
 const DETAIL = { full: 26, light: 16 }
 

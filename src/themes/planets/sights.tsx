@@ -6,10 +6,10 @@ import { waterMaterial } from './materials.ts'
 import type { Body } from '../../../shared/universe.ts'
 import type { World } from './worlds.ts'
 import { detail } from '../../core/detail.ts'
-import { flowing } from '../../core/pulse.ts'
+import { flowing } from '../../../shared/rules/pulse.ts'
 import type { Country } from './planet.ts'
 import { grid } from './territory.ts'
-import { fbm, hash, seeded } from '../../core/random.ts'
+import { fbm, hash, seeded } from '../../../shared/rules/random.ts'
 import { reducedMotion } from '../../core/store.ts'
 
 /** More networks than this share the last bands. */

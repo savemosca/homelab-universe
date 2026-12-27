@@ -1,7 +1,9 @@
-# Copy to config/universe.local.yaml and replace the example addresses.
+# Copy to config/universe.local.yaml and replace the example addresses. docs/configuration.md and docs/sources.md explain every line.
+# The smallest useful file is a title and one source.
 title: My homelab
 refreshSeconds: 15
-# Icons load from cdn.jsdelivr.net only. Name any other host you trust.
+# Icons come from public catalogues, through the server. Name any other host you trust, or switch the catalogues off.
+# remoteIcons: false
 # iconHosts: [assets.example.com]
 # Where icons written as a path, such as /icons/app.png, are served. Usually your Homepage.
 # iconBase: https://homepage.example.com
@@ -22,10 +24,13 @@ kubernetes:
   # Lists the volumes that nobody copies to another machine.
   # volumeCopies: { elsewhere: [media/player-config], disposable: [ai/models] }
 
-# Lists every virtual machine, with an account kept in OpenBao or Vault.
+# docker: { hosts: [{ name: attic, url: "http://socket-proxy:2375", runsOn: archive }] }
+# proxmox: { url: "https://pve.example.lan:8006", system: infrastructure, credentialsDir: /run/proxmox }
+
+# With accounts kept in OpenBao or Vault. A folder of files works too.
 # openbao: { url: https://openbao.example.lan, keychain: openbao-token }
-# unifi: { url: https://unifi.example.lan, system: compute, secret: secret/unifi/reader }
-# vsphere: { url: https://vcenter.example.lan, system: compute, runsOn: hypervisor, secret: secret/vsphere/reader }
+# unifi: { url: https://unifi.example.lan, system: infrastructure, secret: secret/unifi/reader }
+# vsphere: { url: https://vcenter.example.lan, system: infrastructure, runsOn: hypervisor, secret: secret/vsphere/reader }
 
 systems:
   - id: infrastructure
@@ -62,5 +67,10 @@ links:
   - { from: archive, to: router, kind: depends-on, label: Network }
   # - { from: media/player, to: archive, kind: depends-on }
 
-# Questions in any language, for a model behind an OpenAI-compatible address. See docs/configuration.md.
+# Questions in any language, for a model behind an OpenAI-compatible address. See docs/assistant.md.
 # assistant: { url: http://localhost:11434/v1, model: small-model }
+
+# Who may look. Set this before you open the map to a network. See docs/access.md.
+# access:
+#   publicUrl: https://universe.example.com
+#   password: { credentialsDir: /run/access }

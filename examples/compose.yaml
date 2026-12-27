@@ -1,0 +1,36 @@
+# The map, and a proxy that lets it read the containers of this computer and nothing more.
+# Put universe.yaml beside this file, then: docker compose up -d, and open http://localhost:8420
+name: homelab-universe
+services:
+  universe:
+    image: ghcr.io/savemosca/homelab-universe:0.20
+    restart: unless-stopped
+    # Only this computer. Before you open it to a network, set a login: docs/access.md
+    ports: ["127.0.0.1:8420:8420"]
+    environment:
+      HISTORY_DIR: /history
+      # ALLOWED_HOSTS: universe.example.com
+    volumes:
+      - ./universe.yaml:/config/universe.yaml:ro
+      - history:/history
+      # Folders with one file for each secret, such as ./secrets/proxmox/token
+      # - ./secrets:/run/secrets:ro
+    networks: [default, docker]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  socket-proxy:
+    image: lscr.io/linuxserver/socket-proxy:latest
+    restart: unless-stopped
+    environment: { CONTAINERS: 1, INFO: 1, POST: 0 }
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    # No port is published, and only the map is on this network.
+    networks: [docker]
+    read_only: true
+    tmpfs: [/run]
+
+networks:
+  docker: { internal: true }
+volumes:
+  history: {}

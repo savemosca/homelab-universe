@@ -153,6 +153,8 @@ export interface SourceState {
 }
 
 export interface Universe {
+  /** Of this shape. It grows only when a field changes its meaning or goes; readings kept from before 0.20 have none. */
+  schemaVersion?: 1
   title: string
   mode: 'live' | 'demo'
   generatedAt: string
