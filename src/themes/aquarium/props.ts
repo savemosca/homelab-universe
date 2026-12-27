@@ -111,7 +111,17 @@ export function buildWreck() {
 
 const one = <T,>(make: () => T) => { let kept: T | undefined; return () => (kept ??= make()) }
 export const chest = one(() => new Solid().add(box(0.62, 0.28, 0.4).translate(0, 0.14, 0), c('#8f5a34')).add(new THREE.CylinderGeometry(0.2, 0.2, 0.62, 8, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI).rotateX(-0.35).translate(0, 0.3, -0.05), c('#a96f40')).add(box(0.52, 0.06, 0.3).translate(0, 0.29, 0.03), c('#ffd35a')).add(box(0.07, 0.3, 0.42).translate(-0.2, 0.145, 0), c('#d9a63f')).add(box(0.07, 0.3, 0.42).translate(0.2, 0.145, 0), c('#d9a63f')).add(box(0.1, 0.12, 0.05).translate(0, 0.2, 0.21), c('#ffe7a0')).build())
-export const hook = one(() => new Solid().add(new THREE.TorusGeometry(0.16, 0.026, 5, 10, Math.PI * 1.15).rotateZ(Math.PI * 0.95), c('#ff4a2a')).add(tube(0.001, 0.045, 0.13, 4).rotateZ(-0.45).translate(-0.13, 0.075, 0), c('#ff4a2a')).add(tube(0.024, 0.024, 0.5, 5).translate(0.16, 0.25, 0), c('#ff4a2a')).add(tube(0.006, 0.006, 9.02, 3).translate(0.16, 5, 0), c('#ffd9cc')).build())
+export const hook = one(() => new Solid().add(new THREE.TorusGeometry(0.16, 0.026, 5, 10, Math.PI * 1.15).rotateZ(Math.PI * 0.95), c('#ff4a2a')).add(tube(0.001, 0.045, 0.13, 4).rotateZ(-0.45).translate(-0.13, 0.075, 0), c('#ff4a2a')).add(tube(0.024, 0.024, 0.5, 5).translate(0.16, 0.25, 0), c('#ff4a2a')).build())
+/** The line it hangs on, one long: whoever draws it stretches it to the surface. */
+export const line = one(() => new Solid().add(tube(0.006, 0.006, 1, 3).translate(0.16, 0.5, 0), c('#ffd9cc')).build())
+/** The same as a bare line, which is a pixel wide from any distance: from afar the other is thinner than that, and falls to pieces. */
+export const thread = one(() => new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0.16, 0, 0), new THREE.Vector3(0.16, 1, 0)]))
+/** So far below the top of the tank the surface is drawn. */
+export const BRIM = 0.4
+/** Where on an animal its hook hangs, and where on it the line begins. */
+export const HOOK = 0.5, EYE = HOOK + 0.49
+/** How long that line is, measured in its animal: from the hook up to the surface, however deep the animal swims and however large it is. */
+export const lineTo = (surface: number, y: number, size: number) => Math.max(0.01, (surface - y) / Math.max(0.001, size) - EYE)
 export const submarine = one(() => { const s = new Solid().loft([[0.62, 0.03, 0.03], [0.55, 0.14, 0.14], [0.38, 0.21, 0.21], [0, 0.23, 0.23], [-0.36, 0.17, 0.17], [-0.6, 0.05, 0.05]], (r, a) => c(r === 2 ? '#f4b63c' : a > 0.5 ? '#d98f22' : '#ffc94d'), undefined, 12); s.add(tube(0.09, 0.12, 0.2, 8).translate(0, 0.28, 0.05), c('#ffd772')).add(tube(0.014, 0.014, 0.2, 5).translate(0, 0.46, 0.05), c('#cf8b2a')).add(box(0.03, 0.03, 0.1).translate(0, 0.55, 0.08), c('#cf8b2a'))
   for (const x of [-1, 1]) for (const [z, width] of [[0.26, 0.208], [0.04, 0.216], [-0.18, 0.19]]) {
     s.add(tube(0.068, 0.068, 0.055, 9).rotateZ(Math.PI / 2).translate(x * width, 0.03, z), c('#754725'))

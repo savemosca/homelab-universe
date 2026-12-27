@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Fixed
+
+- In the aquarium the line of every hook comes down from the surface. It was of one length, and for whoever swam deep it began in the water.
+
 ## 0.39.0
 
 ### Changed

@@ -4,7 +4,7 @@ import { arrange } from '../../../shared/rules/arrange.ts'
 import { bottom, freePlaces, layoutBay, leaderOf, lengthOf, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
 import { Box3, Vector3 } from 'three'
 import { afloat, ahead, clear, grotto, inWater, starts, within } from './course.ts'
-import { buildCity, ROW } from './props.ts'
+import { buildCity, EYE, lineTo, ROW } from './props.ts'
 import { avoid, graves, grounds, hull, standing } from './solids.ts'
 import { coil, reach } from './serpent.ts'
 import { pieces } from './music.ts'
@@ -169,4 +169,10 @@ it('gives the diver more to do than to walk', () => {
   expect(at('walk')).toBeLessThan(day * 0.6); expect(at('drill')).toBeGreaterThan(day * 0.15)
   expect(choreAt(0)).toEqual({ kind: 'walk', since: 0 }); expect(choreAt(14)).toEqual({ kind: 'drill', since: 1 }); expect(choreAt(day + 14).kind).toBe('drill')
   CHORES.forEach(([k], i) => expect(k).not.toBe(CHORES[(i + 1) % CHORES.length][0]))
+})
+
+it('lets the line of a hook down from the surface, however deep and however large who hangs on it', () => {
+  for (const y of [-2, 5, 20]) for (const size of [0.4, 1, 2.6]) expect(y + (EYE + lineTo(30, y, size)) * size).toBeCloseTo(30)
+  // Before an animal has grown, and with its hook out of the water, a line is still there.
+  for (const [y, size] of [[5, 0], [29.5, 2.6]]) expect(lineTo(30, y, size)).toBeGreaterThan(0)
 })
