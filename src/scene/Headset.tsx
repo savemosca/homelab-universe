@@ -136,6 +136,9 @@ class Worn {
   /** What the map was last framed by. */
   private frame?: Framing
   private console?: Console
+  /** How high the floor is, for headsets that know. */
+  private floor?: number
+  private ground?: XRReferenceSpace
   private cases: Case[] = []
   private stop: () => void
   private get: () => RootState
@@ -168,6 +171,7 @@ class Worn {
       on('squeezeend', (h) => { h.holds = false }),
     ]
     this.stop = () => off.forEach((f) => f())
+    void session.requestReferenceSpace('local-floor').then((s) => { this.ground = s }, () => {})
   }
 
   private handOf(source: XRInputSource) {
@@ -419,7 +423,7 @@ class Worn {
 
   /** Hangs the sheets round the seat. */
   private sit() {
-    this.console?.lay(this.seat!)
+    this.console?.lay(this.seat!, this.floor, useHeadset.getState().on === 'vr')
     for (const { mirror: { mesh }, left, up, far } of this.sheets) {
       const a = (left * Math.PI) / 180, seat = this.seat!
       mesh.position.copy(from({ at: seat.at, yaw: seat.yaw + a }, 0, up, -far))
@@ -448,6 +452,8 @@ class Worn {
     const sources = new Set(this.session.inputSources)
     for (const hand of [...this.hands.values()]) if (!sources.has(hand.source)) this.drop(hand)
     for (const source of sources) this.place(this.handOf(source), frame)
+    const under = this.ground && this.floor === undefined && frame.getPose(this.ground, space)
+    if (under) { this.floor = under.transform.position.y; if (this.seat) this.sit() }
     this.furnish(useStore.getState().console)
     this.bring({ at: headAt, yaw: yawOf(headTurn) })
     this.fly(dt)
@@ -462,7 +468,8 @@ class Worn {
     this.eye.matrixWorld.decompose(camera.position, camera.quaternion, aside)
     camera.projectionMatrix.copy(this.eye.projectionMatrix); camera.projectionMatrixInverse.copy(this.eye.projectionMatrixInverse)
     camera.updateMatrixWorld(true)
-    this.console?.update(dt, this.active?.press?.mirror, !!this.sheets.find((s) => s.find === KEYS)?.mirror.mesh.visible)
+    const { bodies, connection, past, impact } = useStore.getState()
+    this.console?.update(dt, this.active?.press?.mirror, !!this.sheets.find((s) => s.find === KEYS)?.mirror.mesh.visible, bodies, connection === 'open' && !past && !impact)
     this.look()
     if (!this.active?.body.visible || !this.hands.has(this.active.source)) this.active = [...this.hands.values()].find((h) => h.body.visible)
     if (this.active && !this.active.press?.mirror) this.aim(this.active)

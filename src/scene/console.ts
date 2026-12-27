@@ -1,4 +1,6 @@
 import * as THREE from 'three'
+import type { Body } from '../../shared/universe.ts'
+import { ControlRoom, css, MIDDLE, paint, Shape } from './controlroom.ts'
 import { Mirror } from './mirror.ts'
 import type { Head } from './table.ts'
 
@@ -12,7 +14,6 @@ const box = (() => {
   g.setAttribute('color', new THREE.Float32BufferAttribute(shade.flatMap((s) => Array<number>(12).fill(s)), 3))
   return g
 })()
-const css = (name: string, or: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || or
 /** Metres for a pixel of a key, whose sizes on the page are in ui.css. */
 const KEY = 0.00105
 const WIDE = 108, HIGH = 56, STEP = 116, SLOTS = 7
@@ -44,7 +45,7 @@ export class Console {
 
   constructor() {
     const { group, deck } = this, ground = new THREE.Color(css('--bg', '#05070d')), accent = new THREE.Color(css('--accent', '#ffffff'))
-    this.body = new THREE.MeshBasicMaterial({ color: ground.clone().lerp(new THREE.Color('#8d97a8'), 0.3), vertexColors: true, toneMapped: false, fog: false })
+    this.body = new THREE.MeshBasicMaterial({ color: paint().wall, vertexColors: true, toneMapped: false, fog: false })
     this.glow = new THREE.MeshBasicMaterial({ color: accent, toneMapped: false, fog: false })
     const part = (into: THREE.Object3D, material: THREE.MeshBasicMaterial, size: [number, number, number], at: [number, number, number]) => {
       const m = new THREE.Mesh(box, material)
@@ -52,11 +53,8 @@ export class Console {
       return m
     }
     const wide = SLOTS * STEP * KEY + 0.05
-    // The plate the map stands over, and its foot. Where the floor is, nobody knows: it ends in the air.
-    part(group, this.body, [1.2, 0.05, 0.8], [0, -0.805, -1.35])
-    part(group, this.body, [0.5, 0.4, 0.4], [0, -1.03, -1.35])
     this.ring = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.005, 6, 48).rotateX(Math.PI / 2), this.glow)
-    this.ring.position.set(0, -0.777, -1.35)
+    this.ring.position.set(0, -0.774, -1.35)
     const cone = new THREE.CylinderGeometry(0.52, 0.3, 0.34, 40, 1, true)
     cone.setAttribute('color', new THREE.Float32BufferAttribute(Array.from(cone.attributes.position.array).flatMap((_, i, all) => (i % 3 === 1 ? Array<number>(3).fill(all[i] < 0 ? 1 : 0) : [])), 3))
     this.beam = new THREE.Mesh(cone, new THREE.MeshBasicMaterial({ color: accent, vertexColors: true, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false, toneMapped: false, fog: false }))
@@ -66,7 +64,7 @@ export class Console {
     part(deck, this.body, [wide, 0.13, 0.05], [0, 0, -0.025])
     part(deck, this.glow, [wide, 0.002, 0.003], [0, 0.062, 0.001])
     for (let i = 0; i < SLOTS; i++) {
-      const cap = part(deck, new THREE.MeshBasicMaterial({ color: ground.clone().lerp(new THREE.Color('#8d97a8'), 0.14), vertexColors: true, toneMapped: false, fog: false }), [WIDE * KEY, HIGH * KEY, 1], [(i - (SLOTS - 1) / 2) * STEP * KEY, -0.008, 0]) as Key['cap']
+      const cap = part(deck, new THREE.MeshBasicMaterial({ color: ground.clone().lerp(new THREE.Color('#8f8370'), 0.2), vertexColors: true, toneMapped: false, fog: false }), [WIDE * KEY, HIGH * KEY, 1], [(i - (SLOTS - 1) / 2) * STEP * KEY, -0.008, 0]) as Key['cap']
       const label = new Mirror(100)
       deck.add(label.mesh)
       this.keys.push({ cap, label, out: OUT })
@@ -75,11 +73,50 @@ export class Console {
     group.add(deck, this.ring, this.beam)
   }
 
-  /** Puts it before whoever sits there. */
-  lay(seat: Head) { this.group.position.copy(seat.at); this.group.rotation.y = seat.yaw }
+  /** Puts it before whoever sits there, on the floor. A room of one's own needs no other: `walls` says whether to build one. */
+  lay(seat: Head, floor: number | undefined, walls: boolean) {
+    this.group.position.copy(seat.at); this.group.rotation.y = seat.yaw
+    // Not every headset knows its floor, and some have it wrong.
+    const down = THREE.MathUtils.clamp(floor === undefined ? 1.4 : seat.at.y - floor, 1.05, 2.1)
+    if (this.table && Math.abs(down - this.down) < 0.02) return
+    this.down = down
+    this.clear()
+    const { wall, dark, stripe, accent, white } = paint(), s = new Shape(), tall = down - 0.85
+    // The table: a round top with a rim, on a foot like the stem of a glass.
+    s.add(new THREE.CylinderGeometry(0.76, 0.76, 0.03, 48, 1), white, [0, -0.795, MIDDLE])
+    // Glass in the colour of the theme, as names are written to be read on that.
+    s.add(new THREE.CircleGeometry(0.6, 48).rotateX(-Math.PI / 2), new THREE.Color(css('--bg', '#05070d')), [0, -0.778, MIDDLE])
+    s.add(new THREE.CylinderGeometry(0.76, 0.6, 0.11, 48, 1, true), dark, [0, -0.865, MIDDLE])
+    s.add(new THREE.TorusGeometry(0.76, 0.012, 6, 64).rotateX(Math.PI / 2), stripe, [0, -0.8, MIDDLE])
+    s.add(new THREE.LatheGeometry([[0.62, 1], [0.3, 0.86], [0.2, 0.6], [0.2, 0.3], [0.32, 0.08], [0.55, 0.02], [0.55, 0]].map(([r, y]) => new THREE.Vector2(r, y * tall)).reverse(), 40), dark, [0, -down, MIDDLE])
+    // Dials and switches along its rim, either side of the keys.
+    for (const hand of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const a = hand * (0.72 + i * 0.19), at: [number, number, number] = [Math.sin(a) * 0.67, -0.765, MIDDLE + Math.cos(a) * 0.67]
+      if (i % 2) s.box([0.035, 0.03, 0.06], stripe, at, a, 0.25)
+      else { s.add(new THREE.CylinderGeometry(0.03, 0.036, 0.035, 16), dark, at); s.box([0.006, 0.006, 0.03], wall, [at[0], at[1] + 0.02, at[2]], a + i) }
+    }
+    if (walls) {
+      // The screen at the left stands on a pole.
+      const a = (40 * Math.PI) / 180
+      s.add(new THREE.CylinderGeometry(0.022, 0.022, down - 0.1, 10), dark, [-Math.sin(a) * 1.3, (-down - 0.1) / 2, -Math.cos(a) * 1.3])
+      s.add(new THREE.CylinderGeometry(0.16, 0.2, 0.03, 20), dark, [-Math.sin(a) * 1.3, -down + 0.015, -Math.cos(a) * 1.3])
+      this.group.add((this.room = new ControlRoom(down)).group)
+    }
+    this.table = new THREE.Mesh(s.build(accent), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }))
+    this.group.add(this.table)
+  }
+  private table?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+  private room?: ControlRoom
+  private down = 0
+  private clear() {
+    this.table?.removeFromParent(); this.table?.geometry.dispose(); this.table?.material.dispose()
+    this.room?.dispose()
+    this.table = this.room = undefined
+  }
 
   /** `held` is what a finger is on. While somebody writes, the keyboard lies where the keys are. */
-  update(dt: number, held: Mirror | undefined, writing: boolean) {
+  update(dt: number, held: Mirror | undefined, writing: boolean, bodies: ReadonlyMap<string, Body>, live: boolean) {
+    this.room?.update(dt, bodies, live)
     const at = performance.now()
     if (at - this.searched > 150) {
       this.searched = at
@@ -123,6 +160,7 @@ export class Console {
 
   dispose() {
     this.mend()
+    this.clear()
     for (const { cap, label } of this.keys) { cap.material.dispose(); label.dispose() }
     this.lamp.material.dispose(); this.body.dispose(); this.glow.dispose()
     this.ring.geometry.dispose(); this.beam.geometry.dispose(); this.beam.material.dispose()
@@ -134,7 +172,7 @@ export class Console {
 export class Case {
   readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   constructor(order: number) {
-    this.mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(css('--bg', '#05070d')).lerp(new THREE.Color('#8d97a8'), 0.34), vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }))
+    this.mesh = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ color: new THREE.Color(css('--bg', '#05070d')).lerp(new THREE.Color('#c9b592'), 0.4), vertexColors: true, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }))
     this.mesh.renderOrder = order - 1
   }
   round(sheet: THREE.Object3D) {

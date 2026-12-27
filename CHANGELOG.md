@@ -6,7 +6,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ### New
 
-- **Console**, a switch under *Appearance* where there is a headset: the same map and theme, over a desk with keys that go down when pressed, a lamp for *Live*, *Past* or *Simulation*, and the panels as screens in frames. Off, all is as before. It can be switched while the headset is worn.
+- **Control room**, a switch under *Appearance* where there is a headset: the same map and theme, projected by a table in a room as the sixties saw the future. The table has keys that go down when pressed and a lamp for *Live*, *Past* or *Simulation*, the panels are screens in frames, there is a lamp on the wall for every app, and the reels turn while readings come in. In AR the table stands in your own room. Off, all is as before. It can be switched while the headset is worn.
 
 ## 0.25.0
 
