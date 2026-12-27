@@ -24,7 +24,7 @@ The smallest file names one source. [The example](../config/universe.example.yam
 | each source | none | see [Sources](sources.md) |
 
 Environment: `HOST` (`127.0.0.1`, in the container `0.0.0.0`), `PORT` (`8420`), `ALLOWED_HOSTS` (names it answers to, separated by commas; IP addresses and
-`access.publicUrl` always work), `HISTORY_DIR` (see below), `DEMO`, `UNIVERSE_CONFIG`.
+`access.publicUrl` always work), `HISTORY_DIR` (see below), `MODELS_DIR` ([models of your own](models.md)), `DEMO`, `UNIVERSE_CONFIG`.
 
 ## Systems
 

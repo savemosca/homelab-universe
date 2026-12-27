@@ -18,11 +18,12 @@ import { Cruise, Swim, Walls } from './Cruise.tsx'
 import { Look } from './Look.tsx'
 import { buildCity, buildRocks } from './props.ts'
 import { glowTexture } from '../planets/materials.ts'
-import { hull } from './solids.ts'
+import { avoid, hull } from './solids.ts'
 import { Home } from './Home.tsx'
 import { buildRoom, onTable } from './room.ts'
 import { hourHere, Night } from './Night.tsx'
 import { Names } from './Names.tsx'
+import { lanternfish } from './creatures.ts'
 import { Residents } from './Residents.tsx'
 import { closeUp, Shoal } from './Shoal.tsx'
 import { additive, CORAL, ease, nothing, places, useDispose } from './shared.ts'
@@ -145,6 +146,41 @@ function Fry({ bay: { tank, high, half } }: { bay: Bay }) {
   return intro ? <instancedMesh ref={mesh} args={[undefined, undefined, N]} frustumCulled={false} raycast={nothing}><octahedronGeometry args={[1, 0]} /><meshStandardMaterial color="#d5eef0" emissive="#5f9aa3" emissiveIntensity={0.35} flatShading /></instancedMesh> : null
 }
 const fry = new THREE.Object3D()
+/** Decorative schools come with the night outside, see `Night.tsx`, independently of battery and host status. */
+function Lanternfish({ bay, posts }: { bay: Bay; posts: ReturnType<typeof hull> }) {
+  const { high, half } = bay
+  const mesh = useRef<THREE.InstancedMesh>(null)
+  const skin = useRef<THREE.MeshBasicMaterial>(null)
+  const schools = 5, count = 12
+  useFrame(({ camera }) => {
+    const fish = mesh.current
+    if (!fish || !skin.current) return
+    const night = sea.night.value
+    fish.visible = night > 0.01
+    skin.current.opacity = night
+    if (!fish.visible) return
+    const t = sea.time.value
+    for (let i = 0; i < schools * count; i++) {
+      const row = Math.floor(i / count), k = i % count, dir = row % 2 ? -1 : 1
+      const a = row * 2.4 + dir * (t * 0.115 - k * 0.054)
+      const width = half.x * 0.69, depth = 7
+      fry.position.set(width * Math.cos(a) + 1.2 * Math.sin(i * 3.8),
+        high * (0.28 + row * 0.145) + Math.sin(i * 4.2 + t * 0.65) * 1.35,
+        10 + depth * Math.sin(a) + Math.cos(i * 2.6) * 2)
+      avoid(bay, posts, fry.position, 0.72, fry.position)
+      const yaw = Math.atan2(-dir * width * Math.sin(a), dir * depth * Math.cos(a))
+      fry.rotation.set(0, yaw + Math.sin(t * 5 + i) * 0.12, 0)
+      fry.scale.setScalar((0.86 + (i % 4) * 0.12) * THREE.MathUtils.smoothstep(camera.position.distanceTo(fry.position), 3, 10))
+      fry.updateMatrix()
+      fish.setMatrixAt(i, fry.matrix)
+    }
+    fish.instanceMatrix.needsUpdate = true
+  })
+  return <instancedMesh name="Lanternfish" ref={mesh} visible={false} args={[lanternfish(), undefined, schools * count]} frustumCulled={false} raycast={nothing}>
+    <meshBasicMaterial ref={skin} vertexColors side={THREE.DoubleSide} color={[2.25, 2.25, 2.25]} toneMapped={false} transparent opacity={0} />
+  </instancedMesh>
+}
+
 function World() {
   const view = useStore((s) => s.view), layout = useStore((s) => s.layout), focus = useStore(boardInFocus), room = useStore(roomLeft), { width, height } = useThree((s) => s.size)
   const shape = `${view.boards.map((b) => `${b.id}:${b.capacity ?? ''}:${b.kind === 'node' ? '' : b.tiles.length}:${b.tiles.every((t) => t.body.status === 'dormant')}:${b.inside}`).join()}/${!!view.host}/${spaceRoom(width, height).aspect}`
@@ -167,7 +203,7 @@ function World() {
       <color attach="background" args={['#030506']} />{!indoors && <fogExp2 attach="fog" args={[HAZE, FOG]} />}
       <Swim bay={bay} posts={solid} /><Rig bay={bay} home={home} /><Cruise bay={bay} posts={posts} />{!home && <><Walls bay={bay} /><Look bay={bay} posts={around} /></>}<Eye bay={bay} />{home && place ? <Home bay={bay} metre={home.metre} ground={home.ground} place={place} /> : <Room bay={bay} />}<Fry bay={bay} /><Fingers bay={bay} />
       <Night bay={bay} indoors={indoors} /><group userData={{ rays }} />
-      {!indoors && <><Water bay={bay} /><City bay={bay} city={city} /></>}
+      {!indoors && <><Water bay={bay} /><Lanternfish bay={bay} posts={solid} /><City bay={bay} city={city} /></>}
       {view.host && bay.wreck && <Wreck spot={bay.wreck} />}
       {view.boards.map((b) => { const spot = bay.shoals.get(b.id); return spot && <Shoal key={b.id} ground={(p) => bottom(p.x, p.z, bay.wreck)} board={b} spot={spot} free={shoals.get(b.id)!.free} leader={b.kind === 'node' ? leaderOf(nodes.indexOf(b.id), !!b.machine && isControlPlane(b.machine)) : undefined} away={!!focus && focus !== b.id && focus !== view.host?.id} /> })}
       {/* In one list, so that an animal that moves to another shoal stays the same one. */}

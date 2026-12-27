@@ -10,7 +10,7 @@ RUN COMMIT=$COMMIT npm run build && npm prune --omit=dev --no-audit --no-fund \
 FROM node:26-alpine
 LABEL org.opencontainers.image.source=https://github.com/savemosca/homelab-universe
 WORKDIR /app
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=8420 UNIVERSE_CONFIG=/config/universe.yaml
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8420 UNIVERSE_CONFIG=/config/universe.yaml MODELS_DIR=/models
 # npm is not needed to run, and brings packages of its own.
 RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=build /app/node_modules node_modules

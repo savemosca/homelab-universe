@@ -37,13 +37,26 @@ const manta = () => { const flap: Sway = ([x]) => [0, 0.3 * x * x, 0], s = new S
     s.tri([x(i), -0.02, front(i)], [x(i + 1), -0.004, front(i + 1)], [x(i), -0.02, back(i)], PALE, flap).tri([x(i + 1), -0.004, front(i + 1)], [x(i + 1), -0.004, back(i + 1)], [x(i), -0.02, back(i)], PALE, flap)
   }
   return s.pair([[0.07, 0, 0.28], [0.1, 0.01, 0.42], [0.13, 0, 0.27]], FIN, flap).fan([[0.012, 0, -0.32], [0, 0, -0.9], [-0.012, 0, -0.32]], FIN, ([, , z]) => [0.12 * Math.max(0, -z - 0.3), 0, 0]).pair([[0.05, 0.062, 0.02], [0.1, 0.06, -0.03], [0.05, 0.06, -0.08]], PALE, flap).eyes(0.115, 0.03, 0.25, 0.022, flap).build() }
-const seahorse = () => { const s = new Solid(), w: Sway = ([, y]) => [0.06 * Math.max(0, 0.1 - y), 0, 0], bone: P[] = [[0, 0.3, 0.02], [0, 0.18, -0.03], [0, 0.04, -0.01], [0, -0.1, 0.05], [0, -0.24, 0.03], [0, -0.36, -0.03], [0, -0.44, 0.03], [0, -0.42, 0.11], [0, -0.35, 0.11]], wide = [0.05, 0.085, 0.115, 0.105, 0.065, 0.045, 0.034, 0.026, 0.012]
-  for (let i = 0; i + 1 < bone.length; i++) for (let k = 0; k < 7; k++) {
-    const p = (n: number, q: number): P => { const a = (q / 7) * Math.PI * 2; return [Math.cos(a) * wide[n], bone[n][1], bone[n][2] + Math.sin(a) * wide[n] * 1.15] }, c: Coat = i % 2 ? ['#ffffff', 1] : ['#b9b9b9', 1]
-    s.tri(p(i, k), p(i + 1, k), p(i + 1, k + 1), c, w).tri(p(i, k), p(i + 1, k + 1), p(i, k + 1), c, w)
+const seahorse = () => { const s = new Solid(), w: Sway = ([, y]) => [0.06 * Math.max(0, 0.1 - y), 0, 0], bone: P[] = [[0, 0.3, 0.02], [0, 0.18, -0.03], [0, 0.04, -0.01], [0, -0.1, 0.05], [0, -0.24, 0.03], [0, -0.36, -0.03], [0, -0.45, 0.055], [0, -0.42, 0.15], [0, -0.34, 0.15], [0, -0.33, 0.095]], wide = [0.05, 0.085, 0.115, 0.105, 0.065, 0.045, 0.034, 0.026, 0.018, 0.009]
+  // Keep the cross sections perpendicular to the spine through the curl.
+  const rings = bone.map(([, y, z], i) => {
+    const prev = bone[Math.max(0, i-1)], next = bone[Math.min(bone.length-1, i+1)]
+    const dy = next[1]-prev[1], dz = next[2]-prev[2], length = Math.hypot(dy, dz)
+    return Array.from({ length: 7 }, (_, j): P => {
+      const angle = j * 2 * Math.PI / 7, depth = Math.sin(angle) * wide[i] * 1.15 / length
+      return [Math.cos(angle)*wide[i], y - dz*depth, z + dy*depth]
+    })
+  })
+  for (let i = 0; i + 1 < rings.length; i++) {
+    const c: Coat = i % 2 ? ['#ffffff', 1] : ['#b9b9b9', 1]
+    for (let k = 0; k < 7; k++) {
+      const n = (k+1)%7
+      s.fan([rings[i][k], rings[i+1][k], rings[i+1][n], rings[i][n]], c, w)
+    }
   }
+  s.fan(rings[rings.length-1], ['#ffffff', 1], w)
   return s.add(new THREE.IcosahedronGeometry(0.095, 1).scale(0.8, 0.95, 1.15).translate(0, 0.37, 0.05), ['#eeeeee', 1], w).add(new THREE.CylinderGeometry(0.022, 0.04, 0.17, 6).rotateX(Math.PI / 2 + 0.25).translate(0, 0.34, 0.2), ['#dddddd', 1], w)
-    .fan([[0, 0.45, 0.02], [0.03, 0.54, 0.0], [0, 0.5, -0.02], [-0.03, 0.54, -0.04], [0, 0.42, -0.05]], PALE, w).fan([[0, 0.12, -0.13], [0, 0.1, -0.27], [0, -0.02, -0.25], [0, -0.05, -0.1]], ['#fff0c0', 0.4], ([, , z]) => [0.1 * Math.max(0, -z - 0.1), 0, 0]).eyes(0.07, 0.39, 0.09, 0.025, w).build() }
+    .fan([[0, 0.45, 0.02], [0.03, 0.54, 0.0], [0, 0.5, -0.02], [-0.03, 0.54, -0.04], [0, 0.42, -0.05]], PALE, w).fan([[0, 0.12, -0.085], [0, 0.1, -0.27], [0, -0.02, -0.25], [0, -0.05, -0.058]], ['#fff0c0', 0.4], ([, y, z]) => [w([0,y,z])[0] + 0.1 * Math.max(0, -z - 0.1), 0, 0]).eyes(0.07, 0.39, 0.09, 0.025, w).build() }
 /** A coelacanth, which was dead for sixty million years until somebody caught one. */
 const lungfish = () => { const w = wag(0.1), s = new Solid().loft([[0.45, 0.03, 0.04, -0.02], [0.37, 0.09, 0.1], [0.24, 0.12, 0.15], [0.06, 0.125, 0.165], [-0.12, 0.1, 0.14], [-0.28, 0.06, 0.1], [-0.4, 0.03, 0.09]], coat((r, a) => ((r * 5 + Math.floor(a * 10) * 3) % 7 === 0 ? ['#f2f2e6', 0.35] : undefined)), w)
   for (const [y, z, k] of [[0.15, 0.1, 1], [0.12, -0.14, 0.9], [-0.13, -0.12, -0.9]]) s.fan([[0, y, z], [0, y + 0.1 * k, z - 0.02], [0, y + 0.19 * k, z - 0.12], [0, y + 0.08 * k, z - 0.16]], FIN, w)
@@ -77,10 +90,18 @@ const puffer = () => { const w = wag(0.07), s = new Solid().add(new THREE.Icosah
 const turtle = () => { const GREEN: Coat = ['#8cc07e', 0], b: Sway = ([x]) => [0, Math.max(0, Math.abs(x) - 0.24) * 0.6, 0], s = new Solid()
   s.add(new THREE.SphereGeometry(0.34, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(0.92, 0.58, 1.08), ['#f0f0f0', 1]).add(new THREE.CylinderGeometry(0.355, 0.26, 0.09, 9).scale(0.92, 1, 1.08).translate(0, -0.035, 0), ['#f0dfa8', 0.1])
   for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; s.add(new THREE.CylinderGeometry(0.075, 0.09, 0.03, 6).rotateX(Math.cos(a) * 0.55).rotateZ(-Math.sin(a) * 0.55).translate(Math.sin(a) * 0.18, 0.152, Math.cos(a) * 0.2), ['#9a9a9a', 1]) }
-  return s.add(new THREE.CylinderGeometry(0.09, 0.1, 0.03, 6).translate(0, 0.198, 0), ['#9a9a9a', 1]).add(new THREE.IcosahedronGeometry(0.105, 1).scale(0.85, 0.8, 1.2).translate(0, 0.03, 0.46), GREEN).pair([[0.24, 0, 0.26], [0.46, 0, 0.24], [0.68, 0, 0.02], [0.46, 0, 0.08], [0.27, 0, 0.1]], GREEN, b).pair([[0.18, 0, -0.26], [0.38, 0, -0.38], [0.36, 0, -0.47], [0.11, 0, -0.34]], GREEN, b).eyes(0.075, 0.06, 0.52, 0.02).build() }
+  s.add(new THREE.CylinderGeometry(0.066, 0.08, 0.18, 8).rotateX(Math.PI/2).translate(0, 0.01, 0.35), GREEN)
+  return s.add(new THREE.CylinderGeometry(0.09, 0.1, 0.03, 6).translate(0, 0.198, 0), ['#9a9a9a', 1]).add(new THREE.IcosahedronGeometry(0.105, 1).scale(0.85, 0.8, 1.2).translate(0, 0.03, 0.46), GREEN).pair([[0.17, 0, 0.24], [0.46, 0, 0.24], [0.68, 0, 0.02], [0.46, 0, 0.08], [0.21, 0, 0.1]], GREEN, b).pair([[0.18, 0, -0.26], [0.38, 0, -0.38], [0.36, 0, -0.47], [0.11, 0, -0.34]], GREEN, b).eyes(0.075, 0.06, 0.52, 0.02).build() }
 const jelly = () => { const s = new Solid(), pulse: Sway = ([x, , z]) => [x * 0.16, 0, z * 0.16]
   s.add(new THREE.SphereGeometry(0.33, 12, 5, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(0, 0.1, 0), ['#ffffff', 0.85], pulse).add(new THREE.SphereGeometry(0.17, 7, 4).scale(1, 0.7, 1).translate(0, 0.2, 0), ['#fff0ff', 0.4])
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r = i % 2 ? 0.27 : 0.1, wide = i % 2 ? 0.012 : 0.035, long = i % 2 ? 0.95 : 0.6, X = Math.cos(a), Z = Math.sin(a), drift: Sway = ([, y]) => [0.12 * Math.max(0, -y), 0, 0.08 * Math.max(0, -y)]
+  // The underside carries the roots of the ribbons as the bell contracts.
+  s.add(new THREE.CircleGeometry(0.33 * Math.sin(Math.PI * 0.55), 12).rotateX(Math.PI/2)
+    .translate(0, 0.1 + 0.33 * Math.cos(Math.PI * 0.55), 0), ['#ffeaff', 0.65], pulse)
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, r = i % 2 ? 0.27 : 0.1, wide = i % 2 ? 0.012 : 0.035, long = i % 2 ? 0.95 : 0.6, X = Math.cos(a), Z = Math.sin(a), drift: Sway = (p) => {
+      const depth = Math.max(0, -p[1]), follow = Math.max(0, 1 - depth * 4)
+      const [x, , z] = pulse(p)
+      return [x * follow + 0.12 * depth, 0, z * follow + 0.08 * depth]
+    }
     for (let k = 0; k < 6; k++) { const at = (n: number, q: number): P => [X * r + Math.sin(n * 1.3 + i) * 0.035 - Z * q * wide * (1 - n / 7), 0.07 - (n / 6) * long, Z * r + Math.cos(n * 1.1 + i) * 0.035 + X * q * wide * (1 - n / 7)]; s.tri(at(k, -1), at(k + 1, -1), at(k + 1, 1), ['#f2ecff', 0.55], drift).tri(at(k, -1), at(k + 1, 1), at(k, 1), ['#f2ecff', 0.55], drift) } }
   return s.build() }
 

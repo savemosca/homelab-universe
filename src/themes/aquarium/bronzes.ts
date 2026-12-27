@@ -26,7 +26,7 @@ function patina(clay: Clay, g: THREE.BufferGeometry, up: THREE.Vector3, spots: [
 
 /** One of them, two metres tall, standing, with his right at -x. The weight is on the right leg, the left is let go. */
 export function warrior(second: boolean, up: THREE.Vector3) {
-  const body = new Clay(), r = seeded(second ? 5 : 9), out: THREE.BufferGeometry[] = [], cell = 0.044, fine = 0.0195
+  const body = new Clay(), r = seeded(second ? 5 : 9), out: THREE.BufferGeometry[] = [], cell = 0.05, fine = 0.025
   const skin = (clay: Clay, low: P, high: P, size: number, spots?: [P, number, string][]) => { out.push(patina(clay, clay.skin(low, high, size), up, spots)) }
   // Trunk: chest over a narrow waist, and what lies on it.
   body.egg([0, 1.33, -0.005], [0.172, 0.2, 0.115]).egg([0, 1.12, 0], [0.138, 0.17, 0.095], 0.06).egg([0, 0.97, -0.005], [0.165, 0.115, 0.112], 0.05).bone([-0.17, 1.475, -0.02], [0.17, 1.495, -0.02], 0.055, 0.055, 0.05).bone([0, 1.5, -0.03], [0, 1.6, -0.012], 0.075, 0.056, 0.05)
@@ -38,7 +38,7 @@ export function warrior(second: boolean, up: THREE.Vector3) {
   // Legs.
   for (const [hip, knee, foot, x] of [[[-0.09, 0.95, 0], [-0.115, 0.53, 0.025], [-0.12, 0.1, -0.025], -1], [[0.092, 0.94, 0.005], [0.18, 0.525, 0.14], [0.225, 0.11, 0.045], 1]] as [P, P, P, number][]) {
     body.bone(hip, knee, 0.088, 0.053, 0.04).egg(plus(lerp(hip, knee, 0.42), x * 0.032, 0, 0.035), [0.052, 0.17, 0.05], 0.03).egg(plus(lerp(hip, knee, 0.74), -x * 0.03, 0, 0.028), [0.036, 0.075, 0.036], 0.02).egg(plus(lerp(hip, knee, 0.5), 0, 0, -0.045), [0.055, 0.17, 0.045], 0.03)
-    body.egg(plus(knee, 0, 0.004, 0.036), [0.034, 0.042, 0.026], 0.018).bone(knee, foot, 0.048, 0.031, 0.03).egg(plus(lerp(knee, foot, 0.3), x * 0.013, 0, -0.034), [0.036, 0.1, 0.036], 0.025).egg(plus(lerp(knee, foot, 0.33), -x * 0.02, 0, -0.03), [0.034, 0.105, 0.036], 0.025).bone(plus(lerp(knee, foot, 0.12), 0, 0, 0.03), plus(foot, 0, 0.03, 0.018), 0.016, 0.012, 0.03)
+    body.egg(plus(knee, 0, 0.004, 0.036), [0.034, 0.042, 0.026], 0.018).bone(knee, foot, 0.048, 0.035, 0.03).egg(plus(lerp(knee, foot, 0.3), x * 0.013, 0, -0.034), [0.036, 0.1, 0.036], 0.025).egg(plus(lerp(knee, foot, 0.33), -x * 0.02, 0, -0.03), [0.034, 0.105, 0.036], 0.025).bone(plus(lerp(knee, foot, 0.12), 0, 0, 0.03), plus(foot, 0, 0.03, 0.018), 0.016, 0.012, 0.03)
     const turn = x < 0 ? -0.18 : 0.42, to = (side: number, y: number, far: number): P => [foot[0] + Math.cos(turn) * side + Math.sin(turn) * far, y, foot[2] - Math.sin(turn) * side + Math.cos(turn) * far]
     body.bone(to(0, 0.09, 0), to(0, 0.04, -0.045), 0.034, 0.034, 0.03).bone(to(0, 0.085, 0.02), to(-x * 0.006, 0.036, 0.15), 0.036, 0.03, 0.03).bone(to(x * 0.024, 0.03, 0.03), to(x * 0.03, 0.026, 0.13), 0.026, 0.024, 0.03).egg(to(-0.036, 0.095, -0.002), [0.013, 0.015, 0.015], 0.012).egg(to(0.036, 0.09, -0.002), [0.013, 0.015, 0.015], 0.012)
     for (let i = 0; i < 5; i++) body.bone(to(-x * (0.034 - i * 0.018), 0.03, 0.155 - i * 0.007), to(-x * (0.036 - i * 0.02), 0.018, 0.205 - i * 0.012 - (i === 0 ? 0.005 : 0)), i ? 0.0125 : 0.018, i ? 0.011 : 0.016, 0.008)
@@ -46,7 +46,7 @@ export function warrior(second: boolean, up: THREE.Vector3) {
   // Arms: the left one held a shield, the right one a spear.
   const arms: [P, P, P, number][] = [[[0.222, 1.462, -0.01], [0.305, 1.17, -0.06], [0.325, 1.235, 0.19], 1], [[-0.215, 1.44, -0.01], [-0.29, 1.125, -0.055], second ? [-0.325, 0.935, 0.12] : [-0.3, 0.87, 0.02], -1]]
   for (const [a, b, h, x] of arms) {
-    body.egg(plus(a, x * 0.008, -0.02, 0), [0.064, 0.088, 0.066], 0.022, [0, 0, x * 0.2]).bone(a, b, 0.05, 0.038, 0.03).egg(plus(lerp(a, b, 0.55), 0, 0, 0.022), [0.036, 0.085, 0.032], 0.015).egg(plus(lerp(a, b, 0.5), x * 0.01, 0, -0.026), [0.036, 0.1, 0.03], 0.018).bone(b, h, 0.041, 0.024, 0.025)
+    body.egg(plus(a, x * 0.008, -0.02, 0), [0.064, 0.088, 0.066], 0.022, [0, 0, x * 0.2]).bone(a, b, 0.05, 0.038, 0.03).egg(plus(lerp(a, b, 0.55), 0, 0, 0.022), [0.036, 0.085, 0.032], 0.015).egg(plus(lerp(a, b, 0.5), x * 0.01, 0, -0.026), [0.036, 0.1, 0.03], 0.018).bone(b, h, 0.041, 0.028, 0.025)
     const d = V(h).sub(V(b)).normalize(), q = lerp(b, h, 0.28); body.egg(plus(q, x * 0.012, 0.008, 0), [0.036, 0.036, 0.036], 0.04).bone(plus(b, x * 0.012, 0, 0), plus(q, x * 0.015, 0.012, 0), 0.03, 0.03, 0.03)
     // Hands, half closed round what is no longer there.
     const f = new Clay(), side = new THREE.Vector3(x, 0, 0).cross(d).normalize(), palm = new THREE.Vector3().crossVectors(d, side).normalize(), on = (far: number, along: number, bent: number): P => V(h).addScaledVector(d, far).addScaledVector(side, along).addScaledVector(palm, -bent).toArray() as P
@@ -55,11 +55,12 @@ export function warrior(second: boolean, up: THREE.Vector3) {
     f.bone(on(0.02, x * 0.03, 0.006), on(0.062, x * 0.052, 0.03), 0.015, 0.0125, 0.012).bone(on(0.062, x * 0.052, 0.03), on(0.088, x * 0.036, 0.05), 0.012, 0.01, 0.006)
     skin(f, plus(h, -0.17, -0.17, -0.17), plus(h, 0.17, 0.17, 0.17), fine)
   }
-  // A cloth round the hips, in folds.
-  const cloth = new Clay(); cloth.egg([0, 0.965, -0.005], [0.186, 0.075, 0.134], 0.03).egg([0.005, 0.87, 0.008], [0.2, 0.12, 0.145], 0.05)
-  for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + r() * 0.12, w = 0.186 + r() * 0.012, deep = 0.133 + r() * 0.012; cloth.bone([Math.sin(a) * w * 0.94, 0.985 + r() * 0.02, Math.cos(a) * deep * 0.92], [Math.sin(a + 0.1) * (w + 0.016), 0.775 - r() * 0.035, Math.cos(a + 0.1) * (deep + 0.016)], 0.009, 0.015, 0.016) }
-  cloth.bone([-0.15, 1.02, 0.07], [0.05, 0.99, 0.135], 0.016, 0.02, 0.012).bone([0.05, 0.99, 0.135], [0.17, 1.015, 0.05], 0.02, 0.016, 0.012).bone([0.05, 0.98, 0.145], [0.075, 0.8, 0.165], 0.018, 0.026, 0.015)
-  skin(cloth, [-0.27, 0.7, -0.22], [0.27, 1.07, 0.24], cell); skin(body, [-0.42, -0.02, -0.2], [0.42, 1.62, 0.36], cell)
+  // The standing leg carries the higher hip. Preserve the cast silhouette under the patina.
+  body.egg([-0.076, 0.961, -0.065], [0.092, 0.109, 0.072], 0.036)
+    .egg([0.076, 0.944, -0.056], [0.092, 0.105, 0.072], 0.036)
+    .bone([-0.13, 1.034, 0.045], [0, 0.92, 0.086], 0.026, 0.022, 0.028)
+    .bone([0.13, 1.014, 0.05], [0, 0.92, 0.086], 0.026, 0.022, 0.028)
+  skin(body, [-0.42, -0.02, -0.2], [0.42, 1.62, 0.36], cell)
   // Head.
   const h = new Clay(); h.bone([0, 1.5, -0.03], [0, 1.64, -0.004], 0.066, 0.054, 0.03).bone([0.055, 1.66, -0.02], [0.012, 1.52, 0.04], 0.013, 0.012, 0.018).bone([-0.055, 1.66, -0.02], [-0.012, 1.52, 0.04], 0.013, 0.012, 0.018)
   h.egg([0, 1.768, -0.012], [0.076, 0.088, 0.094]).egg([0, 1.712, 0.034], [0.056, 0.084, 0.056], 0.03).egg([0, 1.655, 0.046], [0.036, 0.026, 0.034], 0.025).eggs([0.041, 1.712, 0.062], [0.021, 0.013, 0.02], 0.015)
@@ -71,14 +72,14 @@ export function warrior(second: boolean, up: THREE.Vector3) {
   lock([-0.004, 1.692, 0.1], [-0.036, 1.675, 0.084], 0.0068); lock([0.004, 1.692, 0.1], [0.036, 1.675, 0.084], 0.0068)
   for (let row = 0; row < (second ? 2 : 6); row++) for (let i = 0; i < 15 - row; i++) { const span = row < 2 ? 3.9 : 5.6, a = Math.PI + (i / (14 - row) - 0.5) * span, t = row * 0.27 - 0.28, w = Math.cos(t), p = (k: number, dy: number): P => [Math.sin(a) * 0.079 * w * k, 1.772 + Math.sin(t) * 0.09 * k + dy, Math.cos(a) * 0.096 * w * k - 0.012]; lock(p(1, 0.012), row < 2 ? p(1.14, -0.05) : p(1.08, -0.026), 0.0125) }
   if (second) {
-    // The helmet is pushed back on his head.
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, 0, 0)), from = h.lumps.length; h.egg([0, 1.805, -0.022], [0.1, 0.122, 0.128], 0.004).bone([0, 1.79, 0.112], [0, 1.87, 0.09], 0.0075, 0.006, 0.01).egg([0, 1.72, -0.115], [0.075, 0.035, 0.05], 0.03)
-    h.spin(from, q, [0, 1.79, -0.02])
+    // B retains the shaped crown for the missing helmet and the exposed ears.
+    h.egg([0, 1.806, -0.023], [0.073, 0.056, 0.087], 0.013)
+    h.eggs([0.078, 1.73, -0.005], [0.013, 0.025, 0.017], 0.006)
   } else for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2, at = (b: number): P => [Math.sin(b) * 0.085, 1.79 + Math.cos(b) * 0.012, Math.cos(b) * 0.102 - 0.012]; h.bone(at(a), at(a + 0.25), 0.0068, 0.0068, 0.004) }
-  const nod = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), second ? -0.22 : -0.5), about: P = [0, 1.6, -0.01], face = (p: P) => V(p).sub(V(about)).applyQuaternion(nod).add(V(about)).toArray() as P
+  const nod = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), second ? -0.17 : -0.38), about: P = [0, 1.6, -0.01], face = (p: P) => V(p).sub(V(about)).applyQuaternion(nod).add(V(about)).toArray() as P
   h.spin(3, nod, about)
   // Theirs had eyes of white stone and lips of copper, and still have.
-  skin(h, [-0.17, 1.55, -0.2], [0.17, 2, 0.2], fine, [...[-1, 1].flatMap((x): [P, number, string][] => [[face([x * 0.0315, 1.735, 0.092]), 0.017, '#77704f']]), [face([0, 1.676, 0.099]), 0.013, '#b0623c']])
+  skin(h, [-0.17, 1.55, -0.2], [0.17, 2, 0.2], fine, [...[-1, 1].flatMap((x): [P, number, string][] => [[face([x * 0.0315, 1.735, 0.092]), 0.02, '#cabf98']]), [face([0, 1.676, 0.099]), 0.02, '#b0623c']])
   const all = mergeGeometries(out)!; for (const g of out) g.dispose(); return all
 }
 
@@ -108,7 +109,7 @@ function weathered(s: Solid, g: THREE.BufferGeometry, base: string) {
 export const temple = one(() => {
   const s = new Solid(), r = seeded(1972), stone = (g: THREE.BufferGeometry, hex = '#8f9a8c') => weathered(s, g, hex)
   // Doric: no foot, sharp flutes, a cushion under a slab. A stump leans where it stood, and the rest lies in the line in which it fell.
-  const N = 40, TAU = Math.PI * 2, drum = (low: number, high: number, r0: number, r1: number, broken = 0) => {
+  const N = 20, TAU = Math.PI * 2, drum = (low: number, high: number, r0: number, r1: number, broken = 0) => {
     const pos: number[] = [], at = (i: number, k: number): P => { const a = (i / N) * TAU, q = (r0 + (r1 - r0) * k) * (i % 2 ? 0.9 : 1), y = low + (high - low) * k + (k === 1 ? broken * (Math.sin(a + 1) * 0.5 + (fbm(Math.cos(a) * 2 + 7, 1, Math.sin(a) * 2, 5) - 0.5) * 1.6) : 0); return [Math.cos(a) * q, y, Math.sin(a) * q] }
     for (let i = 0; i < N; i++) { const [a, b, c, d] = [at(i, 0), at(i, 1), at(i + 1, 1), at(i + 1, 0)]; pos.push(...a, ...b, ...c, ...a, ...c, ...d, ...b, 0, high - broken * 0.25, 0, ...c, ...a, ...d, 0, low, 0) }
     return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))

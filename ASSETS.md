@@ -12,6 +12,8 @@
 | Upscaling, `src/scene/upscale.ts` | written again after AMD FidelityFX Super Resolution 1.0 | MIT, see below |
 | three.js, React and other libraries | `package.json` | their own licences, mostly MIT |
 
+Models of your own in `config/models/` are not part of the project and are never published with it, see [docs/models.md](docs/models.md).
+
 These are under the licence of the project, unless the table says otherwise.
 
 AMD FidelityFX Super Resolution 1.0:
