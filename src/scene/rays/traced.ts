@@ -26,8 +26,8 @@ export class Traced {
   /** Shared by every shader that casts rays. */
   readonly uniforms = {
     uBvh: { value: new MeshBVHUniformStruct() }, uPaint: { value: new FloatVertexAttributeTexture() }, uStuff: { value: new THREE.DataTexture() },
-    uReady: { value: 0 }, uLamps: { value: new THREE.DataTexture() }, uLampCount: { value: 0 },
-    uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSun: { value: new THREE.Color(0) }, uAbove: { value: new THREE.Color(0) }, uBelow: { value: new THREE.Color(0) },
+    uReady: { value: 0 }, uOpen: { value: 7 }, uLift: { value: 0.012 }, uLamps: { value: new THREE.DataTexture() }, uLampCount: { value: 0 },
+    /** Without a lamp, as draughtsmen have it: from the upper left. */ uSunDir: { value: new THREE.Vector3(-1, 1.6, -0.9).normalize() }, uSun: { value: new THREE.Color(0) }, uAbove: { value: new THREE.Color(0) }, uBelow: { value: new THREE.Color(0) },
   }
   /** Counts the changes of shape. */
   version = 0
@@ -35,7 +35,9 @@ export class Traced {
   private bvh?: MeshBVH
   private refits = 0
 
-  constructor(photo = false) { this.photo = photo }
+  /** Ink on paper has no light in it, but throws shadows all the same. */
+  readonly flat: boolean
+  constructor(photo = false, flat = false) { this.photo = photo; this.flat = flat }
 
   /** It has a shader of its own, and may be absent. */
   sea?: THREE.Mesh
@@ -59,7 +61,7 @@ export class Traced {
       if (o.userData.lamp) lamps.push(o as THREE.InstancedMesh)
       // On screen the water is drawn as ever, and only casts rays. A photo needs it as a shape.
       if (o.userData.water) { this.sea = o; if (this.photo) found.push({ mesh: o as Solid, kind: WATER }); return }
-      if (!isSolid(o.material) || (!this.photo && (o.userData.moves || o.material instanceof THREE.MeshBasicMaterial))) return
+      if (!isSolid(o.material) || (!this.photo && (o.userData.moves || (!this.flat && o.material instanceof THREE.MeshBasicMaterial)))) return
       found.push({ mesh: o as Solid, kind: o.material.userData.facade ? WALLS : o.material instanceof THREE.MeshBasicMaterial ? BARE : PLAIN })
     })
     const same = found.length === this.items.length && found.every(({ mesh }, i) => { const it = this.items[i]; return it.mesh === mesh && it.geometry === mesh.geometry && it.copies === copiesOf(mesh) })

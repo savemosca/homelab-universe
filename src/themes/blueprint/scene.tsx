@@ -1,7 +1,13 @@
+import { useThree } from '@react-three/fiber'
+import { EffectComposer } from '@react-three/postprocessing'
+import { Effect } from 'postprocessing'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { Air } from '../../../shared/rules/daylight.ts'
 import type { Rect } from '../../core/layout.ts'
+import { useHeadset } from '../../core/headset.ts'
+import { useStore } from '../../core/store.ts'
+import { picture } from '../../scene/Picture.ts'
 import type { ThemeScene } from '../types.ts'
 
 /** Drafting paper. */
@@ -23,4 +29,11 @@ function Backdrop({ bounds, air }: { bounds: Rect; air?: Air }) {
   )
 }
 
-export default { Backdrop, Effects: () => null } satisfies ThemeScene
+/** Only for rays: shadows are washed in with thin ink. Otherwise the drawing goes straight to the window. */
+function Effects() {
+  const on = useStore((s) => !s.light && (s.rays || s.photo !== undefined)), worn = useHeadset((s) => !!s.on), dpr = useThree((s) => s.viewport.dpr)
+  const plain = useMemo(() => new Effect('Plain', 'void mainImage(const in vec4 inputColor,const in vec2 uv,out vec4 outputColor){outputColor=inputColor;}'), [])
+  return on && !worn ? <EffectComposer key={dpr} multisampling={4} renderPass={picture}><primitive object={plain} /></EffectComposer> : null
+}
+
+export default { Backdrop, Effects } satisfies ThemeScene

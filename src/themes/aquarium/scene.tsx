@@ -5,6 +5,7 @@ import { spaceRoom } from '../../core/layout.ts'
 import { boardInFocus, reducedMotion, roomLeft, useStore } from '../../core/store.ts'
 import { useIndoors, usePlace } from '../../core/headset.ts'
 import { Cables, CameraRig, onGlass, useTaps, useWide } from '../../scene/shared.tsx'
+import type { RayWorld } from '../../scene/rays/afloat.ts'
 import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
 import { Animal } from './Animals.tsx'
@@ -158,7 +159,7 @@ function World() {
     <>
       <color attach="background" args={['#030506']} />{!indoors && <fogExp2 attach="fog" args={[HAZE, FOG]} />}
       <Swim bay={bay} posts={solid} /><Rig bay={bay} home={home} /><Cruise bay={bay} posts={posts} />{!home && <Walls bay={bay} />}<Eye bay={bay} />{home && place ? <Home bay={bay} metre={home.metre} ground={home.ground} place={place} /> : <Room bay={bay} />}<Fry bay={bay} /><Fingers bay={bay} />
-      <hemisphereLight args={['#a9f0f5', '#16434f', 1.5]} /><directionalLight intensity={2.2} color="#f2fff4" position={[-18, 40, 24]} />
+      <hemisphereLight args={['#a9f0f5', '#16434f', 1.5]} /><directionalLight intensity={2.2} color="#f2fff4" position={[-18, 40, 24]} /><group userData={{ rays }} />
       {!indoors && <><Water bay={bay} /><City bay={bay} city={city} /></>}
       {view.host && bay.wreck && <Wreck spot={bay.wreck} />}
       {view.boards.map((b) => { const spot = bay.shoals.get(b.id); return spot && <Shoal key={b.id} ground={(p) => bottom(p.x, p.z, bay.wreck)} board={b} spot={spot} free={shoals.get(b.id)!.free} leader={b.kind === 'node' ? leaderOf(nodes.indexOf(b.id), !!b.machine && isControlPlane(b.machine)) : undefined} away={!!focus && focus !== b.id && focus !== view.host?.id} /> })}
@@ -172,5 +173,7 @@ function World() {
     </>
   )
 }
+
+const rays: RayWorld = { open: 6, lift: 0.02, far: 400, still: 10, least: 0.3 }
 
 export default { World } satisfies ThemeScene

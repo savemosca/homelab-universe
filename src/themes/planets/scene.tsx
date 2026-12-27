@@ -15,6 +15,7 @@ import { sharesOn } from '../../../shared/rules/gpu.ts'
 import { useIndoors } from '../../core/headset.ts'
 import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
+import type { RayWorld } from '../../scene/rays/afloat.ts'
 import { settle, voyage } from '../../scene/voyage.ts'
 import { Effects } from '../crt/Effects.tsx'
 import { BodyPicture } from '../../ui/Icon.tsx'
@@ -91,6 +92,9 @@ function Sky() {
     </group>
   )
 }
+
+/** Mountains and moons throw shadows, but no planet on another: a dark one has stopped. */
+const rays: RayWorld = { open: 0.7, lift: 0.006, far: 3, star: true, least: 0.15 }
 
 /** Key light at the viewer's upper left: a planet in view is never a silhouette. */
 function CameraLight() {
@@ -293,6 +297,8 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
   const shape = `${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${dead}/${land.id}/${list.map((c) => c.color).join()}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const geometry = useDispose(useMemo(() => buildPlanet(board, land, dead ? worlds.dead : world, dead, roads), [board.id, shape, world]))
+  // In a photo there are no plates, and so no lines to them.
+  const posing = useStore((s) => s.photo !== undefined)
   const day = useMemo(daylight, []), cycle = useStore((s) => s.daylight)
   const material = useDispose(useMemo(() => planetMaterial(day), [day]))
   const filter = useStore((s) => s.filter), chosen = useStore((s) => s.focus.bodyId), universe = useStore((s) => s.universe)
@@ -450,7 +456,7 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
       {stranded && <Accretion />}
       {ratio !== undefined && <MemoryRing ratio={ratio} dead={dead} />}
       {board.machine?.cpuRatio !== undefined && !dead && <Satellites board={board} />}
-      {whole && !wide && <Plates away={moving || !focused} board={board} list={list} ground={ground} chosen={chosen} hot={hot} setHot={setHot} />}
+      {whole && !wide && <Plates away={moving || !focused || posing} board={board} list={list} ground={ground} chosen={chosen} hot={hot} setHot={setHot} />}
       {(
         <Billboard>
           <Label center position={[0, -1.3, 0]} zIndexRange={[9, 0]}>
@@ -758,6 +764,7 @@ function World() {
       <color attach="background" args={['#020308']} />
       <Rig space={space} focus={near ? focus : undefined} star={star} />
       <CameraLight />
+      <group userData={{ rays }} />
       <Pointer />
       <Fingers />
       <Warm />

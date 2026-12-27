@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { expect, test } from 'vitest'
 import { facade } from '../world.ts'
+import { Afloat } from './afloat.ts'
 import { Traced } from './traced.ts'
 
 const box = () => new THREE.BoxGeometry(1, 1, 1), down = new THREE.Vector3(0, -1, 0), above = (x: number) => new THREE.Vector3(x, 10, 0)
@@ -55,4 +56,38 @@ test('a change of light changes no shape', () => {
   expect(traced.version).toBe(version)
   const row = traced.uniforms.uStuff.value.image.data as unknown as Float32Array
   expect([row[3], row[12]]).toEqual([1, 0.75])
+})
+
+test('in a world where all moves, rays meet things where they are now, and nothing is built again for it', () => {
+  const scene = new THREE.Scene(), afloat = new Afloat(), a = solid(), b = new THREE.Mesh(a.geometry, new THREE.MeshStandardMaterial())
+  b.position.x = 5
+  b.scale.setScalar(2)
+  const glass = new THREE.Mesh(box(), new THREE.MeshStandardMaterial({ transparent: true })), sea = solid(9)
+  sea.userData.film = true
+  glass.position.x = -4
+  scene.add(a, b, glass, sea)
+  afloat.update(scene)
+  expect([-4, 0, 5, 9].map((x) => afloat.cast(above(x), down)?.distance)).toEqual([undefined, 9.5, 9, undefined])
+  expect(afloat.films).toEqual([sea])
+  const { version } = afloat, tree = (afloat.uniforms.uBvh.value as unknown as { bvhBounds: THREE.DataTexture }).bvhBounds.image.data
+  afloat.remember()
+  b.position.x = 7
+  afloat.update(scene)
+  expect(afloat.version).toBe(version)
+  expect((afloat.uniforms.uBvh.value as unknown as { bvhBounds: THREE.DataTexture }).bvhBounds.image.data).toBe(tree)
+  expect([5, 7].map((x) => afloat.cast(above(x), down)?.mesh)).toEqual([undefined, b])
+  // Its light is looked for where it was.
+  expect(afloat.before(b).elements[12]).toBe(5)
+})
+
+test('what never moves shares one tree, and stands where it is drawn', () => {
+  const scene = new THREE.Scene(), afloat = new Afloat(), cliff = solid(20), reef = solid(-20), fish = solid()
+  cliff.scale.setScalar(20)
+  reef.scale.setScalar(20)
+  scene.add(cliff, reef, fish)
+  scene.userData.rays = { open: 1, lift: 0.01, far: 100, still: 10 }
+  afloat.update(scene)
+  expect(afloat.uniforms.uCount.value).toBe(2)
+  expect(afloat.meshes).toHaveLength(3)
+  expect([-20, 0, 20].map((x) => afloat.cast(new THREE.Vector3(x, 30, 0), down)?.distance)).toEqual([20, 29.5, 20])
 })

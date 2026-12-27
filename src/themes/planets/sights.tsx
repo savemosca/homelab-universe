@@ -273,7 +273,7 @@ export function Sea({ day, sea, deep, live, busy, full, dark }: { day: Daylight;
   })
   return (
     <>
-      <mesh ref={water} geometry={level[steps]} material={material} raycast={() => null} />
+      <mesh ref={water} geometry={level[steps]} material={material} userData={{ film: true }} raycast={() => null} />
       {sea.leaps && <group ref={leap} visible={false}><mesh geometry={jumper.body} material={jumper.material} raycast={() => null} /><mesh geometry={jumper.tail} material={jumper.material} raycast={() => null} /></group>}
     </>
   )

@@ -40,7 +40,9 @@ What is drawn has a few rules there, such as `Label` for names and `useIndoors()
 `src/themes/headset.test.ts` checks every theme.
 
 **Rays.** A city with light in it can be ray traced without doing anything: `src/scene/rays/` reads its meshes with a `MeshStandardMaterial`. What moves all the time says so with `userData={{ moves: true }}`, and is
-then only in photos. Water made by a shader gives its waves in `userData.water`, as `src/themes/night-desk/` does. A `World` of its own has no rays yet.
+then only in photos. Water made by a shader gives its waves in `userData.water`, as `src/themes/night-desk/` does. In a `World`
+of its own everything may move: each solid with a `MeshStandardMaterial` is seen by the rays where it is, and `userData={{ rays }}` on anything says how large that world is, see `RayWorld` in `afloat.ts`. Transparent water that shadows
+lie on has `userData={{ film: true }}`. A shader of its own finds `RAYS` defined, and in `tSeen` how much sun a place has and how open it is. The theme needs `picture` as the `renderPass` of its effects, as `crt/Effects.tsx` has it.
 
 Rules that keep every theme usable:
 

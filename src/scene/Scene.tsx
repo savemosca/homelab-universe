@@ -428,7 +428,7 @@ function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
 function Pace({ light, step, next }: { light: boolean; step: number; next: (step: number) => void }) {
   const invalidate = useThree((s) => s.invalidate)
   useEffect(() => {
-    let id = 0, last = 0, slow = 0, odd = false, times: number[] = []
+    let id = 0, last = 0, slow = 0, odd = false, times: number[] = [], all = 0
     const from = performance.now() + 5000
     const tick = (now: number) => {
       id = requestAnimationFrame(tick)
@@ -436,11 +436,14 @@ function Pace({ light, step, next }: { light: boolean; step: number; next: (step
       const took = now - last
       last = now
       // Loading, another tab and the intro say nothing. A headset has a pace of its own, and another canvas would end it.
-      if (useHeadset.getState().on || now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro' || useStore.getState().photo !== undefined) { times = []; return }
+      if (useHeadset.getState().on || now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro' || useStore.getState().photo !== undefined) { times = []; all = 0; return }
       times.push(took)
-      if (times.length < 90) return
-      const middle = times.sort((a, b) => a - b)[45]
+      all += took
+      // So many, or three seconds: the slower it is, the sooner something has to be done.
+      if (times.length < 90 && all < 3000) return
+      const middle = times.sort((a, b) => a - b)[times.length >> 1]
       times = []
+      all = 0
       slow = middle > 25 ? slow + 1 : 0
       if (slow < 2) return
       slow = 0
@@ -460,11 +463,36 @@ function Count() {
   return null
 }
 
+/**
+ * A photo of a world in which everything moves needs it to hold still. Its clock stands, and goes on only while somebody
+ * chooses the view.
+ */
+function Hold() {
+  const clock = useThree((s) => s.clock), photo = useStore((s) => s.photo !== undefined)
+  useEffect(() => {
+    if (!photo) return
+    let until = performance.now() + 300, down = false
+    const go = () => { until = performance.now() + 900 }, press = () => { down = true; go() }, drop = () => { down = false; go() }, move = () => { if (down) go() }
+    const own = clock.getDelta.bind(clock), on = { capture: true, passive: true }
+    clock.getDelta = () => {
+      const at = clock.elapsedTime, took = own()
+      if (down || performance.now() < until) return took
+      clock.elapsedTime = at
+      // Not nought: whoever divides by it would get no number.
+      return 1e-6
+    }
+    const heard = { pointerdown: press, pointerup: drop, pointercancel: drop, pointermove: move, wheel: go, keydown: go }
+    for (const [name, f] of Object.entries(heard)) addEventListener(name, f, on)
+    return () => { clock.getDelta = own; for (const [name, f] of Object.entries(heard)) removeEventListener(name, f, on) }
+  }, [clock, photo])
+  return null
+}
+
 export function Scene({ theme, look, place }: { theme: ThemeScene; look?: Look; place?: Place }) {
   const loaded = useStore((s) => !!s.layout)
   const [ready, setReady] = useState(false)
   const home = useCallback((el: HTMLDivElement | null) => { if (el) { labels.current = el; passThrough(el); setReady(true) } }, [])
-  const light = useStore((s) => s.light), [step, setStep] = useState(0)
+  const light = useStore((s) => s.light), [step, setStep] = useState(0), sharp = useStore((s) => (castsRays(s) ? [2, 2, 1.35, 1][s.spared] : 2))
   // Without the glow, which smooths edges by itself, a headset would show every one of them.
   const headset = useHeadset((s) => s.able.vr || s.able.ar)
   if (!loaded) return null
@@ -472,10 +500,11 @@ export function Scene({ theme, look, place }: { theme: ThemeScene; look?: Look; 
     <>
       {ready && (
         // Antialiasing is chosen when a canvas is made, so each quality has its own.
-        <Canvas key={`${light}/${headset}`} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || headset || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={(e) => { /* The right button turns or moves the view, and a Mac reports it at once, before the drag. */ if (e.type === 'contextmenu') return; /* In the air one misses easily: there, a button leads out. */ if (useHeadset.getState().on) return; const s = useStore.getState(); if (s.photo !== undefined) return; if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
+        <Canvas key={`${light}/${headset}`} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, sharp]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || headset || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={(e) => { /* The right button turns or moves the view, and a Mac reports it at once, before the drag. */ if (e.type === 'contextmenu') return; /* In the air one misses easily: there, a button leads out. */ if (useHeadset.getState().on) return; const s = useStore.getState(); if (s.photo !== undefined) return; if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
           <Power />
           <Headset place={place} />
           <Count />
+          {'World' in theme && <Hold />}
           <Pace light={light} step={step} next={setStep} />
           {'World' in theme ? <theme.World /> : look && <City theme={theme} look={look} />}
         </Canvas>

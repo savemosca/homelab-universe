@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- **Ray tracing and photos in every theme.** On the planets mountains, towers and moons throw shadows away from the star; in the aquarium light falls through the city, the wreck and the shoals; on the blueprint shadows are washed in with thin ink. There a photo develops the light by path tracing, and the world holds still meanwhile.
+
+### Changed
+
+- With *Detail* on *Automatic*, ray tracing that is not smooth first casts fewer rays, then draws a less sharp picture, and is switched off only if neither helps. So it stays on more often on large screens and with the CRT screen.
+
 ## 0.32.0
 
 ### New
