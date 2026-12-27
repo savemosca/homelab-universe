@@ -9,14 +9,14 @@ import { keyOf } from './key.ts'
 
 /** A minute of speech is well under this, whatever the browser records. */
 export const MOST_AUDIO = 4 * 1024 * 1024
-export const speakSchema = z.strictObject({ text: z.string().trim().min(1).max(700) })
+export const speakSchema = z.strictObject({ text: z.string().trim().min(1).max(700), /** Whose voice: each theme may have its own. */ theme: z.string().max(40).optional() })
 /** What browsers record. The other side goes by the name of the file. */
 const kinds: Record<string, string> = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/wav': 'wav' }
 export const kindOf = (type = '') => { const mime = type.split(';')[0].trim().toLowerCase(); return Object.hasOwn(kinds, mime) ? { mime, file: `question.${kinds[mime]}` } : undefined }
 
 export interface Speech {
   listen?(audio: Buffer, type: string, universe: Universe, gone: AbortSignal): Promise<string>
-  speak?(text: string, gone: AbortSignal): Promise<{ type: string; audio: Buffer }>
+  speak?(text: string, gone: AbortSignal, theme?: string): Promise<{ type: string; audio: Buffer }>
 }
 
 /** More at once than a few open pages need would only wait. */
@@ -69,8 +69,8 @@ export function speech(config: NonNullable<Config['assistant']>, secrets?: Pick<
       if (typeof text !== 'string') throw new Trouble('The speech model gave an answer that this map does not understand.')
       return isPhantom(text) ? '' : text.trim().slice(0, 600)
     } },
-    ...speak && { async speak(text, gone) {
-      const { type, data } = await call(speak, 'speech', JSON.stringify({ model: speak.model, voice: speak.voice, input: text, response_format: 'mp3' }), SPEAK, gone)
+    ...speak && { async speak(text, gone, theme) {
+      const { type, data } = await call(speak, 'speech', JSON.stringify({ model: speak.model, voice: theme && speak.voices && Object.hasOwn(speak.voices, theme) ? speak.voices[theme] : speak.voice, input: text, response_format: 'mp3' }), SPEAK, gone)
       if (!type.startsWith('audio/') || !data.length) throw new Trouble('The speech model gave an answer that this map does not understand.')
       return { type: 'audio/mpeg', audio: data }
     } },

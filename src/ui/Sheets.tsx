@@ -1,6 +1,6 @@
 import type { LegendGroup } from '../../shared/theme.ts'
 import { piecesOf } from '../core/music.ts'
-import { reducedMotion, useStore } from '../core/store.ts'
+import { canCastRays, reducedMotion, useStore } from '../core/store.ts'
 import { useHeadset } from '../core/headset.ts'
 import { themeById, themes } from '../themes/index.ts'
 import { Leave } from './Door.tsx'
@@ -63,7 +63,7 @@ export function Legend({ groups }: { groups: LegendGroup[] }) {
         </section>
       ))}
       <section className="signs" id={at('Marks on icons')}><h3>Marks on icons</h3><p className="fine">A part has the icon of its product and a mark for what it does. A database is marked with its own logo.</p><ul className="marks">{marks.map(([m, text]) => <li key={m}><img src={`/icons/parts/${m}.svg`} alt="" />{text}</li>)}</ul></section>
-      <section className="signs" id={at('Getting around')}><h3>Getting around</h3><dl className="keys">{(on ? worn : moves).map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
+      <section className="signs" id={at('Getting around')}><h3>Getting around</h3><dl className="controls-list">{(on ? worn : moves).map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
     </Sheet>
   )
 }
@@ -102,7 +102,7 @@ export function About() {
 }
 
 export function Themes({ current }: { current: string }) {
-  const { crt, cruise, themeId, daylight, placed, quality, light, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on), headset = useHeadset((s) => !!s.on || s.able.vr || s.able.ar), { place } = themeById(current)
+  const { crt, cruise, themeId, daylight, placed, quality, light, rays, raysGaveUp, upscale, fps, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on), headset = useHeadset((s) => !!s.on || s.able.vr || s.able.ar), { place } = themeById(current)
   return (
     <Sheet title="Appearance" wide>
       {inside && <p className="fine">Another theme or another detail takes you out of the headset. Put it on again to go on.</p>}
@@ -120,6 +120,12 @@ export function Themes({ current }: { current: string }) {
         <div className="option"><span className="grow">Detail<small>{quality === 'light' ? 'For tablets and older machines' : quality === 'full' ? 'Everything, always' : light ? 'Light here, to keep it smooth' : 'Full here; light where it would not be smooth'}</small></span>
           <span className="tracks" role="group" aria-label="Detail">{([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']] as const).map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => set({ quality: id })}>{name}</button>)}</span>
         </div>
+        {canCastRays({ themeId }) && !inside && <Switch label="Ray tracing" note={raysGaveUp ? 'Turned off: it was not smooth here. Detail on Full keeps it on' : rays && light ? 'Waits for full detail' : 'Soft shadows, islands in the water, windows that light the ground. For fast graphics chips'} on={rays} set={(on) => set(on && light ? { rays: true, quality: 'full' } : { rays: on })} />}
+        {!light && !inside && themeById(themeId).Screen && <div className="option"><span className="grow">Upscaling<small>{upscale === 'performance' ? 'Fastest, but small names on roofs blur' : 'Draws a smaller picture and sharpens it with AMD FSR 1, on graphics of any make'}</small></span>
+          <span className="tracks" role="group" aria-label="Upscaling">{([['off', 'Off'], ['quality', 'Quality'], ['performance', 'Performance']] as const).map(([id, name]) => <button key={id} aria-pressed={upscale === id} onClick={() => set({ upscale: id })}>{name}</button>)}</span>
+        </div>}
+        {canCastRays({ themeId }) && !light && !inside && <button className="option" onClick={() => { useStore.getState().endTour(); set({ panel: undefined, photo: 0 }) }}><span className="grow">Take a photo<small>By path tracing: hold the view still and it develops</small></span><Arrow /></button>}
+        <Switch label="Frame rate" note="Pictures a second, in the corner" on={fps} set={(on) => set({ fps: on })} />
         <Switch label="Music" note="Changes with what you look at" on={music} set={(on) => set({ music: on })} />
         {music && <div className="option tracks" role="group" aria-label="Piece">{piecesOf(themeId).map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</div>}
         {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}

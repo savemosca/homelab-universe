@@ -6,6 +6,7 @@ import { Scene } from './scene/Scene.tsx'
 import { themeById } from './themes/index.ts'
 import type { ThemeScene } from './themes/types.ts'
 import { Interface } from './ui/Interface.tsx'
+import { Frames } from './ui/Photo.tsx'
 
 /** Without WebGL the homelab is still there: search, captions and details are plain HTML. */
 class SceneBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -30,6 +31,8 @@ export function App() {
   useEffect(() => { document.documentElement.toggleAttribute('data-crt', screen) }, [screen])
   const light = useStore((s) => s.light)
   useEffect(() => { document.documentElement.toggleAttribute('data-light', light) }, [light])
+  const photo = useStore((s) => s.photo !== undefined), fps = useStore((s) => s.fps)
+  useEffect(() => { document.documentElement.toggleAttribute('data-photo', photo) }, [photo])
   const [failed, setFailed] = useState(false)
   const [scene, setScene] = useState<{ id: string; parts: ThemeScene }>()
 
@@ -60,6 +63,7 @@ export function App() {
       {failed && <p className="no-scene">The 3D view of this theme did not load. <button className="button" onClick={() => location.reload()}>Reload</button></p>}
       {!failed && scene && <SceneBoundary key={scene.id}><Scene theme={scene.parts} look={theme.look} place={theme.place} /></SceneBoundary>}
       {intro ? <Suspense fallback={<div className="curtain" />}><theme.Intro onDone={done} /></Suspense> : <Interface theme={theme} />}
+      {fps && !photo && <Frames />}
       {screen && theme.Screen && <theme.Screen />}
     </>
   )

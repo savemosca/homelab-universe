@@ -37,6 +37,7 @@ KEY=mat('jack',(.62,.57,.48),.5); CREAM=mat('dial',(.98,.82,.52),.5,emit=.35); I
 GREEN=mat('green',(.55,1,.0),emit=1.7); AMBER=mat('amber',(1,.52,.0),emit=1.0); RED=mat('red',(1,.02,.0),emit=.75); OFF=mat('off',(.20,.23,.10),.25,bump=0)
 
 UNLIT=mat('unlit',(.26,.17,.08),.25,bump=0)
+RUBY=mat('ruby',(.30,.07,.05),.25,bump=0)
 lights=[]
 def light(kind,color,x,z,w,h):
     """Drawn dark: the page lights it."""
@@ -174,10 +175,10 @@ cx,cz=58,z+14
 for i in range(11):
     a=math.radians(145-i*11); l=3.4 if i%5==0 else 2
     c,s=math.cos(a),math.sin(a); r=18; w=.3; prism([[(cx+c*r-s*w,cz+s*r+c*w),(cx+c*r+s*w,cz+s*r-c*w),(cx+c*(r+l)+s*w,cz+s*(r+l)-c*w),(cx+c*(r+l)-s*w,cz+s*(r+l)+c*w)]],PF-3.05,PF-2.8,INK)
-a=math.radians(80); c,s=math.cos(a),math.sin(a); prism([[(cx-s*.35,cz+c*.35),(cx+s*.35,cz-c*.35),(cx+c*20+s*.2,cz+s*20-c*.2),(cx+c*20-s*.2,cz+s*20+c*.2)]],PF-3.5,PF-3.2,INK)
+light('needle','ink',cx,cz+10,.7,20) # it moves, so the page draws it, upright; its lower end is the pivot
 text('VOLTS',cx,z+18.5,3.8,PF-3.05,INK,'CENTER'); disc(cx,z+8.8,2.2,PF-3.4,PF-2,NICKEL,.3)
-for i,(t,m) in enumerate((('LINE',RED),('LOAD',AMBER),('BATT',OFF))):
-    x=98+i*17; disc(x,z+25,4.8,PF-1.4,PF,NICKEL,.4); disc(x,z+25,3.5,PF-4,PF-1,m,1.4); text(t,x,z+11.5,3.8,PF-.1,WHITE,'CENTER')
+for i,(t,m) in enumerate((('LINE','red'),('LOAD','amber'),('BATT','amber'))):
+    x=98+i*17; disc(x,z+25,4.8,PF-1.4,PF,NICKEL,.4); disc(x,z+25,3.5,PF-4,PF-1,RUBY if m=='red' else UNLIT,1.4); light(t.lower(),m,x,z+25,6.4,6.4); text(t,x,z+11.5,3.8,PF-.1,WHITE,'CENTER')
 box(150,z+9,17,27,PF-1,PF,BLACK,.7); box(152.5,z+11.5,12,11,PF-2,PF,BLACK,.6); box(152.5,z+22.5,12,11,PF-4,PF,RED,.8)
 disc(184,z+22,8,PF-2,PF,BLACK,.5); disc(184,z+22,6.2,PF-9,PF,BLACK,.8); box(180,z+21.4,8,1.2,PF-9.2,PF-8.8,DARK,0); text('FUSE 5A',184,z+6.5,3.8,PF-.1,WHITE,'CENTER')
 g=[R(203+i*5,z+9,2.4,27) for i in range(6)]

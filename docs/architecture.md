@@ -18,8 +18,10 @@ Proxmox, and no source knows about planets.
 | `src/core/` | state, layout, flights, sound | `shared` |
 | `src/scene/` | the city, and what every world shares: camera, labels, lines | `shared`, `src/core` |
 | `src/scene/Headset.tsx` | VR and AR over WebXR, with what belongs to it beside it: see [Headsets](headsets.md) | `shared`, `src/core` |
+| `src/scene/Picture.ts` | how a frame is made: as ever, with rays (`rays/live.ts`), scaled up (`upscale.ts`), or as a photo (`rays/photo.ts`) | `src/core` |
 | `src/ui/` | panels, search, chat; coloured by the theme | `shared`, `src/core` |
 | `src/themes/` | one folder for each theme | all but `server` |
+| `art/` | scripts that make pictures and models, run by hand: the app needs only what comes out | nothing |
 
 ## Words
 

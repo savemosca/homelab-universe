@@ -38,6 +38,8 @@ assistant:
       url: http://speech.example:8000/v1
       model: voice-model
       voice: name-of-voice
+      voices:                            # optional: another voice for a theme
+        aquarium: name-of-a-female-voice
 ```
 
 Any server with the OpenAI audio API works, at home or not: `/audio/transcriptions` for `listen`, and `/audio/speech`, which has to give MP3, for `speak`. The two may be on different servers. It is tried with
@@ -48,6 +50,7 @@ Speaches. For services with an API of their own, put a gateway such as LiteLLM i
 
 Press the microphone and speak. When you stop, the question is asked, and the answer is read out sentence by sentence, while the rest is still being written. A second press ends the question sooner, for a noisy room. The model is told that it will be heard, and keeps it short. Each theme has a sound of its own. Code is left out. A question may last a minute.
 
+- **A voice for each theme.** `voices` takes the id of a theme. In the aquarium a woman answers, Brigid on the support ship, so give that theme a female voice. A theme that is not listed has `voice`.
 - **HTTPS.** Browsers give the microphone only to pages that came over HTTPS, or from `localhost`. Elsewhere the button is not there.
 - **What is sent.** `listen` gets the recording and the names on the map, up to 600 characters: without them the names of apps are misheard. `speak` gets the text of the answer. The map keeps no sound.
 - **Language.** Without `language` the model guesses it, and a short question may be taken for another language. Many voices speak only one: choose one that speaks yours.

@@ -69,6 +69,14 @@ by itself: one tour ends, the others repeat, by machine, by largest app, along t
 with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
 `?quality=light` or `?quality=full` decides for one page, also together with `?tour=wall`. On an iPad, *Add to Home Screen* opens it without the bars of Safari.
 
+**Ray tracing.** On the night island, *Appearance* has a switch for it: soft shadows, windows that light the ground, and islands in the water. It wants a fast graphics chip. With *Detail* on *Automatic* it
+goes off by itself where the picture is not smooth; on *Full* it stays. Not in a headset.
+
+**A photo.** *Take a photo*, in the same place, hides the interface. Choose the view, then hold still: the picture develops by path tracing, and *Save* keeps it as you see it, the CRT screen included. `Esc` leads back.
+
+**Upscaling** draws fewer pixels and sharpens them with AMD FSR 1, which runs on NVIDIA, Intel, Apple and AMD alike. *Quality* draws two thirds of each side, *Performance* half, where small names on roofs blur.
+DLSS, XeSS and MetalFX are not offered, because browsers give no page access to them. *Frame rate* shows what it brings.
+
 **On an ultrawide screen**, 21:9 or 32:9, the orbits get wider with the window. Nothing has to be set.
 
 **On a phone.** A tap takes the nearest planet or name, so it need not be exact. The bar on top of the panel folds it, by a tap or a pull, and leaves the
@@ -165,7 +173,7 @@ night: CPU and state are there at every hour, and colours keep their meaning. *A
 ## Keys
 
 Click a node, then an app. Click a purpose in the list to highlight its apps. Every visit, and every reload,
-starts at the desk and then shows the whole homelab; `?intro=off` skips the desk.
+starts at the desk and then shows the whole homelab; `?intro=off` skips the desk. The rack on the desk, with its lights, is there for the look: it says nothing of your homelab.
 
 Drag to move, drag with the right button (or two fingers) to turn, scroll to zoom where you point. Click the name at the top left
 to return to the whole picture.

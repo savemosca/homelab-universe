@@ -13,21 +13,30 @@ export interface Course {
 type Stop = [x: number, y: number, z: number, room: number]
 type Tank = Pick<Bay, 'half' | 'high' | 'wreck'>
 const N = 1000
-/** Where across the tank the grotto lies: beside the wreck, with its mouth to the reader. */
-export const grotto = (x: number) => 5 - x
+/** Where the grotto lies: beside the wreck, with its mouth turned to the middle of the tank, so that one looks into it. */
+export const grotto = (x: number) => ({ x: -0.7 * x, z: -0.5, way: new THREE.Vector3(Math.sin(0.5), 0, Math.cos(0.5)) })
+/** From the middle of a passage: how far to its side, and how far along it. */
+export const within = ({ x, z, way }: { x: number; z: number; way: THREE.Vector3 }, p: { x: number; z: number }): [side: number, along: number] => [(p.x - x) * way.z - (p.z - z) * way.x, (p.x - x) * way.x + (p.z - z) * way.z]
 /** The middle of the arch, and the way through it. */
-export const archOf = (x: number) => ({ x: 0.7 * x, y: 8.4, z: -14, way: new THREE.Vector3(0.12, 0, 1).normalize() })
+export const archOf = (x: number) => ({ x: 0.68 * x, y: 8.4, z: -18, way: new THREE.Vector3(0.12, 0, 1).normalize() })
+
+/** The rows of towers in the city, and the streets between the first of them that shoals swim along. */
+export const ROWS = [-38, -44.5, -51, -57.5, -64, -70], STREETS = [-41.25, -47.75, -54.25]
+/** Too narrow to pass each other, so everybody swims them in the same direction. */
+const ONE_WAY = new Set(['west', 'east', 'avenue'])
 
 /** What there is to visit, each as a way that leads through it and ends in open water. Some can be swum from either end. */
-function sights({ half: { x: X }, high: H, wreck }: Tank): Record<'grotto' | 'west' | 'east' | 'arch' | 'wreck' | 'garden', Stop[]> {
-  const over = (x: number, up: number, z: number) => bottom(x, z, wreck) + up, g = grotto(X), w = wreck?.x ?? 0, a = archOf(X), arch = (d: number): Stop => [a.x + a.way.x * d, a.y + Math.max(0, d) * 0.12, a.z + a.way.z * d, 1.7]
+function sights({ half: { x: X }, high: H, wreck }: Tank): Record<'grotto' | 'west' | 'east' | 'avenue' | 'arch' | 'wreck' | 'garden', Stop[]> {
+  const over = (x: number, up: number, z: number) => bottom(x, z, wreck) + up, cave = grotto(X), g = cave.x, w = wreck?.x ?? 0, a = archOf(X), arch = (d: number): Stop => [a.x + a.way.x * d, a.y + Math.max(0, d) * 0.12, a.z + a.way.z * d, 1.7]
+  const den = (side: number, up: number, along: number, room: number): Stop => { const x = g + cave.way.z * side + cave.way.x * along, z = cave.z - cave.way.x * side + cave.way.z * along; return [x, bottom(g, 0, wreck) + up, z, room] }
   return {
     // In on one side, round at its end, and out again on the other, then up before its roof.
-    grotto: [[g + 6, over(g + 6, 6, 17), 17, 3.4], [g + 2.8, over(g, 4.3, 8), 8, 1.3], [g + 3.1, over(g, 4.5, 0), 0, 1.3], [g, over(g, 4.8, -5.4), -5.4, 1.2], [g - 3.1, over(g, 4.8, 0), 0, 1.3], [g - 2.8, over(g, 4.8, 8), 8, 1.3], [g - 1.4, 9, 15, 2.6]],
-    // The streets of the city, which leaves them free.
-    west: [[-0.6 * X, 0.62 * H, -13, 3], [-0.56 * X, 0.42 * H, -24, 1.6], [-0.4 * X, 0.36 * H, -34, 1.6], [-0.12 * X, 0.46 * H, -38, 1.6], [0.1 * X, 0.5 * H, -29, 1.6], [0.13 * X, 0.72 * H, -17, 3]],
-    east: [[0.1 * X, 0.74 * H, -15, 3], [0.13 * X, 0.5 * H, -27, 1.6], [0.36 * X, 0.42 * H, -37, 1.6], [0.62 * X, 0.5 * H, -30, 1.6], [0.84 * X, 0.64 * H, -17, 3]],
-    arch: [[0.4 * X, 0.4 * H, -20.5, 1.8], arch(-3), arch(0), arch(3), [0.8 * X, 11, -2, 2.8], [0.76 * X, 12, 8, 4]],
+    grotto: [den(3.4, 6, 18, 3.2), den(1.9, 4.3, 9.6, 1.2), den(3.1, 4.5, 0.5, 1.3), den(0, 4.8, -4.9, 1.2), den(-3.1, 4.8, 0.5, 1.3), den(-1.9, 4.6, 9.6, 1.2), den(-2.6, 8.4, 17, 2.6)],
+    // Down into the city, along a street between two rows of towers, and up again. The towers rise well above whoever swims there.
+    west: [[-0.62 * X, 0.52 * H, -25, 3], [-0.6 * X, 0.32 * H, -36, 1.5], [-0.52 * X, 0.26 * H, STREETS[0], 1.3], [-0.36 * X, 0.24 * H, STREETS[0], 1.3], [-0.2 * X, 0.25 * H, STREETS[0], 1.3], [-0.04 * X, 0.32 * H, STREETS[0], 1.3], [0.05 * X, 0.5 * H, -34, 1.6], [0.06 * X, 0.68 * H, -24, 3]],
+    east: [[0.12 * X, 0.66 * H, -25, 3], [0.17 * X, 0.4 * H, -37, 1.5], [0.24 * X, 0.28 * H, STREETS[1], 1.3], [0.4 * X, 0.25 * H, STREETS[1], 1.3], [0.58 * X, 0.25 * H, STREETS[1], 1.3], [0.76 * X, 0.28 * H, STREETS[1], 1.3], [0.9 * X, 0.4 * H, -38, 1.5], [0.96 * X, 0.62 * H, -26, 3]],
+    avenue: [[-0.3 * X, 0.7 * H, -27, 3], [-0.34 * X, 0.46 * H, -43, 1.5], [-0.28 * X, 0.32 * H, STREETS[2], 1.3], [-0.1 * X, 0.28 * H, STREETS[2], 1.3], [0.1 * X, 0.28 * H, STREETS[2], 1.3], [0.28 * X, 0.32 * H, STREETS[2], 1.3], [0.36 * X, 0.5 * H, -43, 1.5], [0.32 * X, 0.72 * H, -27, 3]],
+    arch: [[0.4 * X, 0.4 * H, -27, 1.8], arch(-3), arch(0), arch(3), [0.8 * X, 11, -2, 2.8], [0.76 * X, 12, 8, 4]],
     wreck: [[w - 0.16 * X, 0.5 * H, 5, 4], [w, 9.8, -8, 1.3], [w + 0.14 * X, 0.44 * H, -17, 2]],
     garden: [[0.52 * X, over(0.52 * X, 6.6, 14), 14, 4.4], [0, over(0, 6.4, 16), 16, 4.6], [-0.3 * X, over(-0.3 * X, 7.4, 14), 14, 4]],
   }
@@ -35,9 +44,9 @@ function sights({ half: { x: X }, high: H, wreck }: Tank): Record<'grotto' | 'we
 
 /** Every shoal has a round of its own through the tank: the same sights, in an order, a direction and with detours that nobody else has. */
 export function routeOf(tank: Tank, seed: number): Course {
-  const all = sights(tank), r = seeded(seed * 7919 + 13), X = tank.half.x, H = tank.high, stops: Stop[] = [], names = Object.keys(all) as (keyof typeof all)[], open = (): Stop => [(r() * 1.3 - 0.65) * X, (0.68 + r() * 0.2) * H, r() * 13 - 1, 5]
+  const all = sights(tank), r = seeded(seed * 7919 + 13), X = tank.half.x, H = tank.high, stops: Stop[] = [], names = Object.keys(all) as (keyof typeof all)[], open = (): Stop => [(r() * 1.3 - 0.65) * X, (0.68 + r() * 0.2) * H, r() * 26 - 11, 5]
   for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [names[i], names[j]] = [names[j], names[i]] }
-  for (const name of names) { const list = all[name]; stops.push(...(r() < 0.5 ? [...list].reverse() : list), open()); if (r() < 0.45) stops.push(open()) }
+  for (const name of names) { const list = all[name]; stops.push(...(r() < 0.5 && !ONE_WAY.has(name) ? [...list].reverse() : list), open()); if (r() < 0.45) stops.push(open()) }
   const curve = new THREE.CatmullRomCurve3(stops.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal'); curve.arcLengthDivisions = 1400
   const length = curve.getLength(), spots = Array.from({ length: N }, (_, i) => curve.getPointAt(i / N)), marks = stops.map((_, k) => (curve.getLengths()[Math.round((k / stops.length) * 1400)] / length) * N)
   const room = spots.map((_, i) => { let k = marks.length - 1; while (k > 0 && marks[k] > i) k--; const a = marks[k], b = k + 1 < marks.length ? marks[k + 1] : N; return THREE.MathUtils.lerp(stops[k][3], stops[(k + 1) % stops.length][3], (i - a) / Math.max(1e-6, b - a)) })

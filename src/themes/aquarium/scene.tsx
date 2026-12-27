@@ -18,6 +18,7 @@ import { glowTexture } from '../planets/materials.ts'
 import { hull } from './solids.ts'
 import { Home } from './Home.tsx'
 import { buildRoom, onTable } from './room.ts'
+import { Names } from './Names.tsx'
 import { Residents } from './Residents.tsx'
 import { closeUp, Shoal } from './Shoal.tsx'
 import { additive, CORAL, ease, nothing, places, useDispose } from './shared.ts'
@@ -110,7 +111,9 @@ function Fingers({ bay }: { bay: Bay }) {
     const offer = (id: string, p: THREE.Vector3, r: number) => {
       at.matrixWorld.setPosition(p)
       const [cx, cy] = onGlass(at, camera, size), px = (r * size.height) / (2 * Math.tan((FOV * Math.PI) / 360) * camera.position.distanceTo(p)), name = document.querySelector(`[data-board="${CSS.escape(id)}"]`)?.getBoundingClientRect(), off = Math.hypot(x - cx, (y - cy) * 1.6)
-      const d = Math.min(Math.max(0, off - px), name ? 3 + Math.hypot(Math.max(name.left - x, 0, x - name.right), Math.max(name.top - y, 0, y - name.bottom)) : Infinity) + off * 0.02
+      const beside = name?.width ? Math.hypot(Math.max(name.left - x, 0, x - name.right), Math.max(name.top - y, 0, y - name.bottom)) : Infinity
+      // A name that has made way for another may lie over somebody else's shoal: whoever touches a name means that one.
+      const d = beside === 0 ? -1 : Math.min(Math.max(0, off - px), 3 + beside) + off * 0.02
       if (d < best) { best = d; found = id }
     }
     for (const [id, r] of places) offer(id, r.position, r.scale)
@@ -164,6 +167,7 @@ function World() {
       <Residents bay={bay} />
       <Wonders bay={bay} />
       <Cables color={CORAL} />
+      <Names />
       <Effects bloom={0.55} threshold={0.82} />
     </>
   )
