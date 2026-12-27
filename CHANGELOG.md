@@ -8,6 +8,12 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - **Control room**, a switch under *Appearance* where there is a headset: the same map and theme, projected by a table in a hall as the sixties saw the future, with leather chairs, walnut, walls of instruments and light worked out beforehand, so that it stays easy on a headset. It is fetched only when switched on (6 MB, 4 MB on a standalone headset). The table has keys that go down when pressed and a lamp for *Live*, *Past* or *Simulation*, the panels are screens in frames, there is a lamp on the wall for every app, a screen on the desks for each of the first eight machines, and the reels turn while readings come in. In AR the table stands in your own room. Off, all is as before. It can be switched while the headset is worn.
 
+## Unreleased
+
+### Changed
+
+- The needle and the lamps of the mains on the intro's rack move too: now and then the volts drop, and the battery steps in.
+
 ## 0.27.0
 
 ### New

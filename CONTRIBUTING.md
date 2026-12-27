@@ -37,4 +37,13 @@ What you contribute is under the licence of the project, AGPL-3.0-or-later, and 
 
 ## Releases
 
-A maintainer moves *Unreleased* to a version, runs `npm version`, and pushes the tag. GitHub builds the image for both platforms.
+For maintainers. A version goes out through a pull request like any change, and the tag comes after it.
+
+1. On a branch from `main`, rename *Unreleased* in the changelog to the version, and run `npm version 1.2.3 --no-git-tag-version`.
+2. Open the pull request, and merge it when the checks pass.
+3. Look at what is in `main` now: something else may have been merged meanwhile, and goes out too. Its line in the changelog must stand under this version.
+4. Tag the merge commit and push the tag: `git tag -a v1.2.3 <commit> -m v1.2.3 && git push origin v1.2.3`.
+
+The tag starts the release: GitHub checks that it equals the version in `package.json`, builds the image for both platforms, and writes the release. Merging alone publishes nothing.
+
+A branch that was open during a release needs a look at the changelog after it takes in `main`: git may leave its lines under the version that is already out. Move them to *Unreleased*.

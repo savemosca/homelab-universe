@@ -20,6 +20,7 @@ Proxmox, and no source knows about planets.
 | `src/scene/Headset.tsx` | VR and AR over WebXR: the room laid over the map, rays and hands. `mirror.ts` copies the page onto sheets in the scene, `console.ts` and `controlroom.ts` are the table and the room that *Control room* puts round the map; its model in `room/` is made by `art/room/` | `shared`, `src/core` |
 | `src/ui/` | panels, search, chat; coloured by the theme | `shared`, `src/core` |
 | `src/themes/` | one folder for each theme | all but `server` |
+| `art/` | scripts that make pictures and models, run by hand: the app needs only what comes out | nothing |
 
 ## Words
 

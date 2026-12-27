@@ -42,3 +42,27 @@ Rules that keep every theme usable:
 - **Things stay where they are**, so that an app is found where it was left.
 - **Respect reduced motion** with `reducedMotion()`.
 - **Clamp shader inputs.** One NaN pixel turns the frame black once bloom is on.
+
+## The desk of the intro
+
+`DeskIntro` in `src/themes/night-desk/Intro.tsx` is the desk with the old computer. The night desk and the planets use it; the planets give it a `Way`, the tunnel between the glass and the map. A theme of yours may do the same.
+
+It goes through stages: `off`, until somebody switches the computer on, as browsers allow no sound before that; `desk`; `type`; `scan`, which counts what is in the real homelab; `ready`, and `enter`. Who asks for less motion does not see it.
+
+`desk.json` describes its two pictures, `wide` and `tall`, the second for windows that are higher than wide. All places are parts of the picture, from 0 to 1, so they hold at any size:
+
+- `screen`: the glass of the computer, from its top left corner. The terminal is laid over it, and the view flies into it.
+- `lights`: what moves on the rack, each from its middle. Lights are dark in the picture and lit by the page; the needle is not in the picture at all.
+
+| `kind` | How it blinks |
+| --- | --- |
+| `net` | mostly on, with short gaps, as a link with traffic |
+| `disk` | mostly off, in bursts |
+| `floppy` | off, and read once in 13 seconds |
+| `line`, `load`, `batt` | lamps of the mains, together with the needle: when the volts drop, the first two go dim and the battery blinks |
+| `needle` | the needle of the volts. It turns round its lower end; upright is the middle of the dial |
+
+`color` is `green`, `amber` or `red`. Links and disks have a pace of their own, so that they do not blink together; the mains share one of 11 seconds. A new kind is a rule for `.led[data-kind='…']` and its `@keyframes` in `intro.css`; animate only `opacity` and `transform`, which cost next to nothing.
+The lights are there for the look: they know nothing of the homelab. On the map itself, motion carries meaning.
+
+The rack is made in [`art/rack/`](../art/rack/README.md), which also says how to change it.
