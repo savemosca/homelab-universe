@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { useSky } from '../../core/sky.ts'
 import { reducedMotion } from '../../core/store.ts'
+import type { Mend } from '../../../shared/rules/mend.ts'
 import { cloudTexture, glowTexture } from './materials.ts'
 
 /** Where a planet, and a country on it, are at this moment; undefined while they cannot be seen. */
@@ -156,9 +157,15 @@ export function Volcano({ load }: { load: number }) {
   )
 }
 
-/** A fissure in the land of an app with a hole that matters. It lies still: only its glow breathes. */
-export function Crack({ size, seed }: { size: number; seed: number }) {
-  const material = useRef<THREE.MeshBasicMaterial>(null), mesh = useRef<THREE.Mesh>(null)
+const HOT = new THREE.Color('#ff4a1c'), COLD = new THREE.Color('#2b1a18'), MENDED = new THREE.Color('#7fe8a4')
+/** How long a crack takes to close, in seconds. */
+const CLOSING = 2.4
+/**
+ * A fissure in the land of an app with a hole that matters. It lies still: only its glow breathes.
+ * It goes dark while a new image waits for the scan, and draws together, with a green flash, once that finds nothing.
+ */
+export function Crack({ size, seed, mend }: { size: number; seed: number; mend?: Mend }) {
+  const material = useRef<THREE.MeshBasicMaterial>(null), mesh = useRef<THREE.Mesh>(null), flash = useRef<THREE.Sprite>(null), heat = useRef(mend ? 0 : 1)
   const geometry = useMemo(() => {
     // Three arms from the middle, each a strip that bends at every step and ends in a point.
     const at: number[] = [], noise = (n: number) => Math.sin(seed * 0.37 + n * 12.9) * 0.5
@@ -174,12 +181,28 @@ export function Crack({ size, seed }: { size: number; seed: number }) {
     return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
   }, [seed])
   useEffect(() => () => geometry.dispose(), [geometry])
-  useFrame(({ clock, camera }) => {
+  useFrame(({ clock, camera }, dt) => {
     // Drawn over the hills it runs through, so it has to know by itself when it is behind the planet.
     if (mesh.current) { mesh.current.getWorldPosition(a); b.setFromMatrixColumn(mesh.current.matrixWorld, 1).normalize(); mesh.current.visible = b.dot(c.subVectors(camera.position, a).normalize()) > 0.2 }
-    if (material.current && !reducedMotion()) material.current.opacity = 0.8 + 0.2 * Math.sin(clock.elapsedTime * 1.3 + seed)
+    if (!mesh.current || !material.current || !flash.current) return
+    const still = reducedMotion(), closing = mend?.phase !== 'closed' ? 0 : still ? 1 : Math.min(1, (performance.now() - mend.at) / 1000 / CLOSING)
+    heat.current = still ? Number(!mend) : THREE.MathUtils.damp(heat.current, Number(!mend), 1.6, dt)
+    material.current.color.copy(COLD).lerp(HOT, heat.current).lerp(MENDED, Math.min(1, closing * 4))
+    material.current.opacity = 0.8 + (still ? 0.2 : 0.2 * Math.sin(clock.elapsedTime * 1.3 + seed) * heat.current)
+    const left = size * (1 - THREE.MathUtils.smootherstep(closing, 0.1, 0.8))
+    mesh.current.scale.set(left, 1, left)
+    // It flares up as the last of the crack goes.
+    const flare = Math.sin(THREE.MathUtils.clamp((closing - 0.45) / 0.55, 0, 1) * Math.PI)
+    flash.current.visible = flare > 0.001 && mesh.current.visible
+    flash.current.scale.setScalar(size * (0.6 + flare * 1.8)); flash.current.material.opacity = flare
+    if (closing === 1) mesh.current.visible = false
   })
-  return <mesh ref={mesh} geometry={geometry} position-y={0.03} scale={[size, 1, size]} raycast={() => null}><meshBasicMaterial ref={material} color="#ff4a1c" transparent side={THREE.DoubleSide} toneMapped={false} depthWrite={false} depthTest={false} /></mesh>
+  return (
+    <>
+      <mesh ref={mesh} geometry={geometry} position-y={0.03} raycast={() => null}><meshBasicMaterial ref={material} transparent side={THREE.DoubleSide} toneMapped={false} depthWrite={false} depthTest={false} /></mesh>
+      <sprite ref={flash} visible={false} position-y={0.06} raycast={() => null}><spriteMaterial map={glowTexture()} color={MENDED} toneMapped={false} {...additive} /></sprite>
+    </>
+  )
 }
 
 /** An update waits for an app here: one freighter holds in orbit, however many there are. */

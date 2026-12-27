@@ -7,6 +7,7 @@ import { arrange, type Arrangement, type Board } from '../../shared/rules/arrang
 import { restartedToday, statusLabel } from '../../shared/rules/format.ts'
 import { detail } from './detail.ts'
 import { firstChoice, wantsLight, type Quality } from './quality.ts'
+import { mend } from '../../shared/rules/mend.ts'
 import { beats, note } from '../../shared/rules/pulse.ts'
 import { sameStop, stopsOf, toursOf, type TourMode } from '../../shared/rules/tour.ts'
 import { themeById } from '../themes/index.ts'
@@ -247,7 +248,10 @@ export const useStore = create<State>((set, get) => ({
       if (text) changes.push({ id: ++noticeId, bodyId: b.id, status: b.status, text: `${b.name}: ${text}` })
     }
     if (previous) note(beats(previous, universe))
-    if (previous && !impact && themeById(get().themeId).sky) for (const e of news(previous, universe)) useSky.getState().add(e)
+    const mended = previous ? mend(previous, universe) : [], sky = previous && !impact && themeById(get().themeId).sky
+    if (sky) for (const e of news(previous, universe)) useSky.getState().add(e)
+    // One scan may close many at once: one line tells them all.
+    if (sky && mended.length) useSky.getState().add({ kind: 'note', bodyId: mended.length === 1 ? mended[0].id : undefined, text: `${mended.length === 1 ? mended[0].name : `${mended.length} apps`}: security holes closed` })
     const next = derive(universe, impact?.source.id, get().lens)
     set({ universe, ...next, connection: 'open', focus: valid(focus, next.view), notices: [...notices, ...changes].slice(-4) })
   },

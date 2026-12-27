@@ -51,6 +51,14 @@ it('puts holes and updates on the apps they are about', () => {
   expect(updateFor(updates, mapKubernetes({ deployments: [waits] }, config, k).runs.get('n/four')!)).toBeUndefined()
   expect(bodies.map(b => [b.risk?.holes[0].id, updateFor(updates, runs.get(b.id)!)])).toEqual([['CVE-1', 'v2'], [undefined, 'a newer version'], [undefined, undefined]])
 })
+it('tells an image that was not scanned from a clean one', () => {
+  const config = parseConfig('title: T\nsystems: [{id: s, name: S, tagline: t, color: "#ffffff"}]\nkubernetes: {nodesSystem: s, defaultSystem: s, kubeconfig: /x}')
+  const deployment = (name: string, replicas = 1) => ({ metadata: { name, namespace: 'n' }, spec: { replicas, selector: { matchLabels: { a: name } }, template: { metadata: { labels: { a: name } }, spec: { containers: [{ name: 'c', image: `${name}:1` }] } } } })
+  const lists = { deployments: [deployment('clean'), deployment('new'), deployment('unread'), deployment('off', 0)] }, k = config.kubernetes as KubernetesSettings
+  const seen = (l: Parameters<typeof mapKubernetes>[0]) => mapKubernetes(l, config, k).bodies.map(b => b.unscanned)
+  expect(seen({ ...lists, findings: { at: '', failed: ['unread:1'], images: { 'clean:1': { exploited: 0, critical: 0, holes: [] } } } })).toEqual([undefined, 'new', 'failed', undefined])
+  expect(seen(lists)).toEqual([undefined, undefined, undefined, undefined])
+})
 it('writes one report for each image in a namespace, small, and only when it changes', async () => {
   const pod = (kind: string, owner: string, image: string, d: string, labels = {}, helper = false): V1Pod => {
     const c = { name: 'c', image }, state = { name: 'c', imageID: `docker.io/x@${D(d)}`, image, ready: true, restartCount: 0 }

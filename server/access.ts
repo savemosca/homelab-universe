@@ -47,7 +47,7 @@ export function allowed(claims: Record<string, unknown>, { allow, groupsClaim }:
 
 export const markOf = (token: string) => `sha256:${createHash('sha256').update(token).digest('hex')}`
 /** What a screen that anybody may walk past does not get to see. */
-export const forScreens = (u: Universe): Universe => ({ ...u, assistant: undefined, systems: u.systems.map((s) => ({ ...s, bodies: s.bodies.map(({ risk: _, ...b }) => b) })) })
+export const forScreens = (u: Universe): Universe => ({ ...u, assistant: undefined, systems: u.systems.map((s) => ({ ...s, bodies: s.bodies.map(({ risk: _, unscanned: __, ...b }) => b) })) })
 
 async function secretOf({ credentialsDir, secret }: { credentialsDir?: string; secret?: string }, field: string, store?: SecretStore) {
   if (credentialsDir) return (await readFile(join(credentialsDir, field), 'utf8')).trim()
