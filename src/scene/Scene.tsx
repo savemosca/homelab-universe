@@ -1,10 +1,9 @@
-import { Canvas, useFrame, useThree, type RootState } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Body } from '../../shared/universe.ts'
 import type { Board, Tile } from '../../shared/rules/arrange.ts'
 import { drawn } from '../core/drawn.ts'
-import { due, tooSlow, USUAL } from '../core/pace.ts'
 import { useHeadset, useIndoors } from '../core/headset.ts'
 import { bytes, cores, cpuLevel as load, headline, percent } from '../../shared/rules/format.ts'
 import { ROAD, type Layout, type Rect } from '../core/layout.ts'
@@ -422,75 +421,38 @@ function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
   )
 }
 
-/** Stops the pictures that come by themselves, or lets them go on. The hour of the scene stays, though changing the loop sets it to nought. */
-function runs(get: () => RootState, on: boolean) {
-  const { clock, internal, setFrameloop } = get(), at = clock.elapsedTime
-  setFrameloop(on ? 'always' : 'never')
-  clock.elapsedTime = at
-  if (!on) internal.frames = 0
-}
-
 /**
  * Watches how long frames take. Where the full picture does not reach 40 a second for six seconds, the light one takes
- * over. That one gives up some sharpness first; then it draws 30 a second, since an even 30 looks calmer than an uneven 45.
- * Before anything is given up, the drawing rests for a moment: a browser that is no faster then keeps that pace by itself, and less detail would not help.
+ * over. That one gives up some sharpness first; then it draws every other frame, since an even 30 looks calmer than an uneven 45.
  */
 function Pace({ light, step, next }: { light: boolean; step: number; next: (step: number) => void }) {
-  const get = useThree((s) => s.get), worn = useHeadset((s) => !!s.on), photo = useStore((s) => s.photo !== undefined)
-  // A headset has a pace of its own, and a photo develops as fast as it can.
-  const even = light && step === 2 && !worn && !photo
+  const invalidate = useThree((s) => s.invalidate)
   useEffect(() => {
-    if (!even) return
-    // Nobody else may ask for a picture meanwhile: a camera that moves does so all the time.
-    runs(get, false)
-    let last = performance.now(), id = requestAnimationFrame(function tick(now) {
-      id = requestAnimationFrame(tick)
-      if (!due(now - last)) return
-      const took = now - last
-      last = now
-      get().advance(get().clock.elapsedTime + took / 1000)
-    })
-    return () => { cancelAnimationFrame(id); runs(get, true) }
-  }, [even, get])
-  useEffect(() => {
-    if (light && step === 2) return
-    let id = 0, last = 0, slow = 0, times: number[] = [], all = 0, turn = USUAL, middle = 0, rest: number[] | undefined
+    let id = 0, last = 0, slow = 0, odd = false, times: number[] = [], all = 0
     const from = performance.now() + 5000
     const tick = (now: number) => {
       id = requestAnimationFrame(tick)
+      if (light && step === 2) { odd = !odd; if (odd) invalidate(); return }
       const took = now - last
       last = now
-      if (rest) {
-        rest.push(took)
-        if (rest.length < 14) return
-        // The first turns still wait for pictures that were on their way.
-        turn = Math.max(USUAL, rest.slice(4).sort((a, b) => a - b)[5])
-        rest = undefined
-        runs(get, true)
-        if (!tooSlow(middle, turn)) return
-        if (light) next(step + 1)
-        else useStore.getState().tooMuch()
-        return
-      }
       // Loading, another tab and the intro say nothing. A headset has a pace of its own, and another canvas would end it.
       if (useHeadset.getState().on || now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro' || useStore.getState().photo !== undefined) { times = []; all = 0; return }
       times.push(took)
       all += took
       // So many, or three seconds: the slower it is, the sooner something has to be done.
       if (times.length < 90 && all < 3000) return
-      middle = times.sort((a, b) => a - b)[times.length >> 1]
+      const middle = times.sort((a, b) => a - b)[times.length >> 1]
       times = []
       all = 0
-      if (!tooSlow(middle, USUAL)) turn = USUAL
-      slow = tooSlow(middle, turn) ? slow + 1 : 0
+      slow = middle > 25 ? slow + 1 : 0
       if (slow < 2) return
       slow = 0
-      rest = []
-      runs(get, false)
+      if (light) next(step + 1)
+      else useStore.getState().tooMuch()
     }
     id = requestAnimationFrame(tick)
-    return () => { cancelAnimationFrame(id); if (rest) runs(get, true) }
-  }, [light, step, next, get])
+    return () => cancelAnimationFrame(id)
+  }, [light, step, next, invalidate])
   return null
 }
 
@@ -538,7 +500,7 @@ export function Scene({ theme, look, place }: { theme: ThemeScene; look?: Look; 
     <>
       {ready && (
         // Antialiasing is chosen when a canvas is made, so each quality has its own.
-        <Canvas key={`${light}/${headset}`} flat={light} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, sharp]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || headset || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={(e) => { /* The right button turns or moves the view, and a Mac reports it at once, before the drag. */ if (e.type === 'contextmenu') return; /* In the air one misses easily: there, a button leads out. */ if (useHeadset.getState().on) return; const s = useStore.getState(); if (s.photo !== undefined) return; if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
+        <Canvas key={`${light}/${headset}`} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, sharp]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || headset || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={(e) => { /* The right button turns or moves the view, and a Mac reports it at once, before the drag. */ if (e.type === 'contextmenu') return; /* In the air one misses easily: there, a button leads out. */ if (useHeadset.getState().on) return; const s = useStore.getState(); if (s.photo !== undefined) return; if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
           <Power />
           <Headset place={place} />
           <Count />
