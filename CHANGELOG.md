@@ -2,23 +2,34 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
-## 0.30.0
+## 0.31.0
 
 ### New
 
 - **A theme can have a place of its own in a headset**, with a switch under *Appearance*. The aquarium is **at home**: the tank stands on a table in a living room at night, with a fire, books and a clock that is right, and in AR on a table of yours. Off, you are in the water.
 - Themes to come can bring a place too: [docs/headsets.md](docs/headsets.md) says how headsets work, and a test checks every theme.
-- Each theme can have a voice of its own when answers are read out: `assistant.speech.speak.voices`. In the aquarium it is Brigid who answers, from the radio of a support ship.
 
 ### Changed
 
 - The control room belongs to the planets, and is no longer round the other themes. It has to be switched on again once.
+
+### Fixed
+
+- In AR the foot of the table no longer goes on below the floor.
+
+## 0.30.0
+
+### New
+
+- Each theme can have a voice of its own when answers are read out: `assistant.speech.speak.voices`. In the aquarium it is Brigid who answers, from the radio of a support ship.
+
+### Changed
+
 - The aquarium is wider and deeper, with streets in the city through which the shoals swim, and a grotto with one mouth.
 - With many apps the aquarium is no longer crowded in the middle: shoals use all of the water, up to the surface, and their animals spread in it. The shoal that you choose gathers.
 
 ### Fixed
 
-- In AR the foot of the table no longer goes on below the floor.
 - In the aquarium the names of shoals no longer cover one another, and a touch on a name opens that one.
 
 ## 0.29.1
