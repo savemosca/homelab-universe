@@ -11,6 +11,7 @@ import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../../shared/rules/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
 import { sharesOn } from '../../../shared/rules/gpu.ts'
+import { useHeadset } from '../../core/headset.ts'
 import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
@@ -728,6 +729,8 @@ function World() {
   const layout = useStore((s) => s.layout)
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
   const wide = useWide(), room = useStore(roomLeft)
+  // With the real room in view there is no sky.
+  const indoors = useHeadset((s) => s.on === 'ar')
   const { width, height } = useThree((s) => s.size)
   const space = useMemo(() => { const r = spaceRoom(width, height); return layoutSpace(view, r.aspect, r) }, [view, width, height, room]) // eslint-disable-line react-hooks/exhaustive-deps
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
@@ -745,9 +748,9 @@ function World() {
       <Fingers />
       <Warm />
       <Orbits paused={near || view.host?.status === 'down'} />
-      <Sky />
+      {!indoors && <Sky />}
       <Visitors where={where} />
-      <Heavens space={space} overview={!near && !star} />
+      {!indoors && <Heavens space={space} overview={!near && !star} />}
       {space.orbits.map((o, i) => <Ellipse key={i} {...o} color="#9fb4ff" opacity={0.16} away={near} />)}
       {space.border && <Ellipse away={near} {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
       {view.host && space.sun > 0 && <Sun space={space} />}

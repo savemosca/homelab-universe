@@ -3,12 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Body } from '../../shared/universe.ts'
 import type { Board, Tile } from '../../shared/rules/arrange.ts'
+import { useHeadset } from '../core/headset.ts'
 import { bytes, cores, cpuLevel as load, headline, percent } from '../../shared/rules/format.ts'
 import { ROAD, type Layout, type Rect } from '../core/layout.ts'
 import { hash } from '../../shared/rules/random.ts'
 import { boardInFocus, matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import type { CityParts, Look, ThemeScene } from '../themes/types.ts'
 import { useAir, anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
+import { Headset } from './Headset.tsx'
 import { pool, StreetLamps } from './lamps.tsx'
 import { printTop } from './labels.ts'
 import { car, clockUniform, facade, GROUND, island, parapet, plant, ringRoad, scatter, SEA, tree } from './world.ts'
@@ -371,7 +373,7 @@ function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
   // On paper, roads and water are the sheet itself.
   const look = useMemo(() => { const bare = (c: string) => (c === drawn.background ? air!.background : c); return drawn.flat && air ? { ...drawn, background: air.background, road: bare(drawn.road), water: bare(drawn.water) } : drawn }, [drawn, air])
   const layout = useStore((s) => s.layout)
-  const view = useStore((s) => s.view)
+  const view = useStore((s) => s.view), room = useHeadset((s) => s.on === 'ar')
   if (!layout) return null
   const { bounds } = layout
   const shade = Math.max(bounds.w, bounds.d) * 0.62, lean = air?.lean ?? -1
@@ -392,7 +394,8 @@ function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
           </directionalLight>
         </>
       )}
-      <theme.Backdrop bounds={bounds} air={air} />
+      {/* With the real room in view, that is the backdrop. */}
+      {!room && <theme.Backdrop bounds={bounds} air={air} />}
       {layout.chassis && view.host && <HostIsland rect={layout.chassis} host={view.host} look={look} />}
       {layout.roads.map((r) => (
         <mesh key={`${r.x}/${r.z}`} position={[r.x, GROUND + 0.015, r.z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -427,8 +430,8 @@ function Pace({ light, step, next }: { light: boolean; step: number; next: (step
       if (light && step === 2) { odd = !odd; if (odd) invalidate(); return }
       const took = now - last
       last = now
-      // Loading, another tab and the intro say nothing.
-      if (now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro') { times = []; return }
+      // Loading, another tab and the intro say nothing. A headset has a pace of its own, and another canvas would end it.
+      if (useHeadset.getState().on || now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro') { times = []; return }
       times.push(took)
       if (times.length < 90) return
       const middle = times.sort((a, b) => a - b)[45]
@@ -450,13 +453,16 @@ export function Scene({ theme, look }: { theme: ThemeScene; look?: Look }) {
   const [ready, setReady] = useState(false)
   const home = useCallback((el: HTMLDivElement | null) => { if (el) { labels.current = el; passThrough(el); setReady(true) } }, [])
   const light = useStore((s) => s.light), [step, setStep] = useState(0)
+  // Without the glow, which smooths edges by itself, a headset would show every one of them.
+  const headset = useHeadset((s) => s.able.vr || s.able.ar)
   if (!loaded) return null
   return (
     <>
       {ready && (
         // Antialiasing is chosen when a canvas is made, so each quality has its own.
-        <Canvas key={String(light)} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { const s = useStore.getState(); if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
+        <Canvas key={`${light}/${headset}`} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || headset || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { const s = useStore.getState(); if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
           <Power />
+          <Headset />
           <Pace light={light} step={step} next={setStep} />
           {'World' in theme ? <theme.World /> : look && <City theme={theme} look={look} />}
         </Canvas>

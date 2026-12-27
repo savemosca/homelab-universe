@@ -173,7 +173,7 @@ export function Clients({ list, owner, geometry }: { list: Country[]; owner: Int
   const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float air;uniform float uTime,uScale;varying vec3 vC;void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
-      vC=mix(vec3(1.,.9,.68),vec3(.45,.8,1.)*(.55+.45*sin(uTime*(2.+a*3.)+a*40.)),air);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(26.*uScale,uScale*length(modelMatrix[0].xyz)*150./-m.z);}`,
+      vC=mix(vec3(1.,.9,.68),vec3(.45,.8,1.)*(.55+.45*sin(uTime*(2.+a*3.)+a*40.)),air);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(26.*uScale,uScale*length(modelViewMatrix[0].xyz)*150./-m.z);}`,
     fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vC*(exp(-r*4.)*(1.-smoothstep(.6,1.,r))*.8+exp(-r*r*30.))*1.4,1.);\n#include <colorspace_fragment>\n}',
   }), []))
   useFrame(({ clock, gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); if (!reducedMotion()) material.uniforms.uTime.value = clock.elapsedTime })
@@ -209,7 +209,7 @@ export function Lamps({ places, late }: { places: THREE.Vector3[]; /** Which of 
   const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float late;uniform float uTime,uScale;varying float vL;varying vec3 vC;void main(){vC=mix(vec3(1.,.93,.6),vec3(1.,.3,.05)*1.6,late);float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
-      vL=.35+.65*pow(.5+.5*sin(uTime*(1.1+a*.7)+a*40.),6.);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(46.*uScale,uScale*length(modelMatrix[0].xyz)*300./-m.z);}`,
+      vL=.35+.65*pow(.5+.5*sin(uTime*(1.1+a*.7)+a*40.),6.);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(46.*uScale,uScale*length(modelViewMatrix[0].xyz)*300./-m.z);}`,
     fragmentShader: 'varying float vL;varying vec3 vC;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*5.5)*(1.-smoothstep(.6,1.,r))+exp(-r*24.);gl_FragColor=vec4(vC*g*vL*1.5,1.);\n#include <colorspace_fragment>\n}',
   }), []))
   const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places).setAttribute('late', new THREE.Float32BufferAttribute(places.map((_, i) => Number(!!late[i])), 1)), [places, late.join()])) // eslint-disable-line react-hooks/exhaustive-deps

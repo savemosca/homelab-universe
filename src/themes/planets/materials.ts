@@ -73,7 +73,7 @@ export const townMaterial = (day: Daylight) =>
   new THREE.ShaderMaterial({
     uniforms: { ...day, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute float dim;uniform float uScale;varying float vL;${NIGHT}void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
-      vL=dim*smoothstep(a*.7,a*.7+.3,nightAt(position));vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(24.*uScale,uScale*max(3.,length(modelMatrix[0].xyz)*210./-m.z));}`,
+      vL=dim*smoothstep(a*.7,a*.7+.3,nightAt(position));vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(24.*uScale,uScale*max(3.,length(modelViewMatrix[0].xyz)*210./-m.z));}`,
     fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*3.6)*(1.-smoothstep(.6,1.,r))*.8+exp(-r*r*22.)*1.3;gl_FragColor=vec4(vec3(1.,.76,.42)*g*vL,1.);\n#include <colorspace_fragment>\n}',
   })
 

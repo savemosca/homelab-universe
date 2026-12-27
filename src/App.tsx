@@ -1,4 +1,5 @@
 import { Component, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useHeadset, watchHeadsets } from './core/headset.ts'
 import { playMusic } from './core/music.ts'
 import { connect, reloadMyself, useStore } from './core/store.ts'
 import { Scene } from './scene/Scene.tsx'
@@ -24,7 +25,8 @@ export function App() {
   const set = useStore((s) => s.set)
   const theme = themeById(themeId)
   const through = useStore((s) => s.through)
-  const screen = crt && !!theme.Screen && (!intro || through)
+  const worn = useHeadset((s) => !!s.on)
+  const screen = crt && !worn && !!theme.Screen && (!intro || through)
   useEffect(() => { document.documentElement.toggleAttribute('data-crt', screen) }, [screen])
   const light = useStore((s) => s.light)
   useEffect(() => { document.documentElement.toggleAttribute('data-light', light) }, [light])
@@ -33,6 +35,7 @@ export function App() {
 
   useEffect(connect, [])
   useEffect(playMusic, [])
+  useEffect(watchHeadsets, [])
   useEffect(() => {
     const root = document.documentElement
     root.style.colorScheme = theme.scheme

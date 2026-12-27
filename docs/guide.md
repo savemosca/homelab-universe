@@ -86,6 +86,28 @@ and one for every purpose in your configuration, `purpose:<id>`. Each stop says 
 
 A few things are not in the legend. They are yours to find.
 
+## In a headset
+
+Where the browser finds a headset, *VR* and *AR* appear in the bar on top. The map becomes a model in front of you: you can walk round it and lean in. In AR it
+stands in your own room, without sky or sea. Every theme works, and the panels, the search and the tours are there too, to your left.
+
+| With controllers | With bare hands | Does |
+| --- | --- | --- |
+| trigger | pinch | opens what the ray is on; on empty space, one step out |
+| grip, and move | pinch on empty space, and move | takes the model along |
+| both grips | both hands pinched | stretches and turns it |
+| stick, or the pad of a Vive pressed | | up and down for size, left and right to turn; over a panel, up and down roll it |
+
+Click the name of the place you are in to have it put in front of you again. *Leave VR* in the bar, or the button of the headset, ends it. Another theme or another *Detail* also ends it,
+as the picture is made anew: put it on again.
+
+- **It needs HTTPS.** Browsers offer headsets to secure pages only, so at `http://192.168.1.10:8420` the buttons do not appear. Put the map behind a
+  [proxy](deployment.md#behind-a-proxy) with a certificate that the headset trusts. `localhost` works too.
+- **Quest and other headsets with a browser of their own**: open the page in that browser. *Automatic* detail is light there.
+- **Vive and other headsets on a PC**: start SteamVR, then open the page in Chrome or Edge on Windows, with SteamVR as the OpenXR runtime (SteamVR, Settings, OpenXR).
+- **No buttons?** The page is not on HTTPS, SteamVR was not running, or the browser has no WebXR, as Firefox and Safari on a computer.
+- **Phones** with ARCore show *AR* in Chrome as well.
+
 ## Other themes
 
 Two more themes tell the same story. **Night island** is a city at sea: buildings are apps, their height and lit windows are

@@ -4,6 +4,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+### New
+
+- **Headsets**: *VR* and *AR* in the bar on top, where a browser with WebXR finds one: Meta Quest, HTC Vive and others through SteamVR, without settings for each make. The map becomes a model in front of you, to walk round, take in your hands, turn and stretch, with the panels beside it. In AR it stands in your own room. It needs HTTPS: see [docs/guide.md](docs/guide.md#in-a-headset).
+
 ## 0.24.0
 
 ### Changed

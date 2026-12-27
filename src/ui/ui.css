@@ -239,3 +239,7 @@ html[data-crt] .past { right: var(--tube-x); bottom: var(--tube-y); }
 .door input { height: 44px; padding: 0 12px; border: 1px solid #ffffff40; border-radius: 4px; background: #090b16; color: #f4f6f2; }
 .door :is(button, a) { display: grid; place-content: center; height: 44px; border: 1px solid #c8ff1f; border-radius: 4px; background: none; color: #f4f6f2; font-weight: 600; text-decoration: none; }
 .door :is(a, form:only-of-type button) { background: #c8ff1f; color: #0b1000; } .door a ~ form button { background: none; color: #f4f6f2; } .door :focus-visible { outline: 2px solid #c8ff1f; outline-offset: 2px; }
+
+/* In a headset the page is copied onto sheets in the scene (scene/mirror.ts). It has to be laid out, still, and complete. */
+html[data-headset] :is(.ui, .labels, .sheet), html[data-headset] :is(.ui, .labels, .sheet) * { animation: none !important; transition: none !important; }
+html[data-headset] .labels { opacity: 0; } html[data-headset] .labels > div { display: block !important; }
