@@ -111,7 +111,7 @@ Two themes have a place of their own, with a switch under *Appearance*. Off, you
 On the round boards there is a lamp for every app and machine, in the colour of its state; the desks show how full your machines are, of the two clocks over the window the left one has the hour of the map and the right one that of the world, and the reels turn while readings come in. All other keys and dials are there for the look. In AR only the table is there: the room is yours. You can
 switch while you wear the headset.
 
-**Aquarium, *At home*.** The tank stands on a table in a room at night, as large as a real one: step up to the glass. In AR there is only the tank, which you can take and put on a table of yours.
+**Aquarium, *At home*.** The tank stands on a table in a living room at night, as large as a real one: step up to the glass. In AR there is only the tank, which you can take and put on a table of yours.
 
 - **It needs HTTPS.** Browsers offer headsets to secure pages only, so at `http://192.168.1.10:8420` the buttons do not appear. Put the map behind a
   [proxy](deployment.md#behind-a-proxy) with a certificate that the headset trusts. `localhost` works too.

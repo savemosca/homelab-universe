@@ -36,8 +36,9 @@ It is plain WebXR through the renderer of three.js, without a library for it and
 | `src/scene/console.ts` | a table that projects a map: keys on the rim, light, frames of the screens |
 | `src/scene/controlroom.ts` | the hall round it, and what shows something in it |
 | `src/scene/edges.ts` | ends a world without an end at the edges of the table |
-| `src/themes/planets/room/` | the hall of the sixties as the app loads it, made by [`art/room/`](../art/room/README.md) |
-| `src/themes/aquarium/room.ts` | the room at home, built in code |
+| `src/scene/model.ts` | loads a place, full or light |
+| `src/themes/planets/room/` | the hall of the sixties as the app loads it, made by [`art/room/`](../art/README.md) |
+| `src/themes/aquarium/Home.tsx`, `home/` | the room at home, made by [`art/home/`](../art/README.md), with its fire and its clock |
 | `src/ui/Worn.tsx` | the bar over the map, which becomes the keys, and the keyboard |
 
 Sizes are in metres from the eyes at the moment the map was put there: x to the right, y up, z behind. Angles go to the left.
@@ -79,7 +80,7 @@ Nothing, if it recolours the city. A world of its own keeps these rules:
 2. In VR it draws what is round it, also behind the viewer and over them: they can turn round.
 3. In AR it draws only the thing itself, without walls or table.
 
-The bar over the map stays, and panels are where they always are.
+The bar over the map stays, and panels are where they always are. The room itself is a model from `art/home/`, loaded with `fetchModel`. It holds the frame of the tank, so `onTable` gives the water the shape of that frame, however many machines there are.
 
 **A hall with a table that projects the map.** The planets do this. `hall` brings the models, and the app adds keys, screens and lamps:
 
@@ -94,7 +95,7 @@ place: {
 
 To make one:
 
-1. Copy `art/room/` to `art/<theme>/` and change `build.py`. Its [README](../art/room/README.md) has the steps from there to the files. Take only models that may be given on, best CC0, and name them in [ASSETS.md](../ASSETS.md).
+1. Copy `art/room/` to `art/<place>/` and change `build.py` and `needs.json`. The [README](../art/README.md) there has the steps from there to the files. Take only models that may be given on, best CC0, and name them in [ASSETS.md](../ASSETS.md).
 2. Pack it into `src/themes/<theme>/room/`, and copy the `index.ts` of the planets there.
 
 What the app expects:
@@ -110,13 +111,13 @@ What the app expects:
 
 A headset draws everything twice, 72 to 120 times a second, and the map comes first.
 
-| The hall of the planets | On a PC | On a headset of its own |
+| The hall of the planets | On a PC | On a headset with a computer in it |
 | --- | --- | --- |
 | to fetch | about 6 MB | about 4 MB |
 | triangles, for each eye | 430,000 | 250,000 |
 | draws, for each eye | 4, about 10 for what shows something, 2 for each key | the same |
 
-`light()` in `controlroom.ts` chooses by the name of the browser. For a hall of your own, stay below these. The room of the aquarium has no files, and some 20,000 triangles.
+`light()` in `model.ts` chooses by the name of the browser. For a hall of your own, stay below these. The room of the aquarium takes 3 MB and 180,000 triangles, or 1.5 MB and 90,000.
 
 ## Trying it
 

@@ -15,7 +15,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
   the battery, crabs for disks and backups. `docs/aquarium.md` lists what stands for what.
 - A theme can name the signs and events in its own words: `words` in its `about.ts`. The assistant uses them too.
 - A theme can bring music of its own: `music` in its `index.ts`. The aquarium has three pieces for under water.
-- **Each theme has its own place in a headset**, with a switch under *Appearance*. The aquarium is **at home**: the tank stands on a table in a room at night, and in AR on a table of yours. Off, you are in the water.
+- **A theme can have a place of its own in a headset**, with a switch under *Appearance*. The aquarium is **at home**: the tank stands on a table in a living room at night, with a fire, books and a clock that is right, and in AR on a table of yours. Off, you are in the water.
 - Themes to come can bring a place too: [docs/headsets.md](docs/headsets.md) says how headsets work, and a test checks every theme.
 
 ### Changed

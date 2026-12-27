@@ -4,6 +4,7 @@ import { percent, statusLabel } from '../../shared/rules/format.ts'
 import type { Body } from '../../shared/universe.ts'
 import { reducedMotion } from '../core/store.ts'
 import type { Hall, Place, Places } from '../themes/types.ts'
+import { fetchModel, plain } from './model.ts'
 
 /**
  * A control room as the sixties and seventies saw the future, round the table that projects the map. It is put together
@@ -20,36 +21,7 @@ const FOOT = 0.4
 /** How far lamps go from the middle of a board. */
 const BOARD = 0.84
 
-/** A headset that is its own computer gets fewer triangles and smaller pictures. */
-const light = () => /Quest|OculusBrowser|Android|Mobile|Pico/i.test(navigator.userAgent)
-
 export const css = (name: string, or: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || or
-
-const plain = (more: THREE.MeshBasicMaterialParameters) => new THREE.MeshBasicMaterial({ toneMapped: false, fog: false, ...more })
-
-/** Fetches one model and its pictures. Each mesh is called as its picture. */
-async function fetchModel(files: Hall['files'], name: 'table' | 'room', color = '#ffffff') {
-  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')])
-  const size = light() ? '-light' : '', url = (file: string) => files[`./${file}`]
-  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url(`${name}${size}.glb`))
-  scene.updateMatrixWorld(true)
-  const found: THREE.Mesh[] = []
-  scene.traverse((o) => { if (o instanceof THREE.Mesh) found.push(o) })
-  return Promise.all(found.map(async (o) => {
-    const picture = await new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'none', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }).loadAsync(url(`${o.userData.name ?? o.name}${size}.webp`))
-    const map = new THREE.Texture(picture)
-    map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true
-    // Packed numbers become metres here, as the foot of the table is made to measure.
-    const packed = o.geometry.attributes.position, at = new Float32Array(packed.count * 3), p = new THREE.Vector3()
-    for (let i = 0; i < packed.count; i++) p.fromBufferAttribute(packed, i).applyMatrix4(o.matrixWorld).toArray(at, i * 3)
-    o.geometry.setAttribute('position', new THREE.BufferAttribute(at, 3))
-    ;(o.material as THREE.Material).dispose()
-    const mesh = new THREE.Mesh(o.geometry, plain({ map, color, side: THREE.DoubleSide }))
-    // It is all round whoever wears the headset, and what it was packed in says nothing of its size.
-    mesh.frustumCulled = false
-    return mesh
-  }))
-}
 
 /** So many places in a disc of this size, in rows, and how far apart. */
 function disc(count: number, size: number) {
