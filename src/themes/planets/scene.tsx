@@ -12,15 +12,14 @@ import { hash, seeded } from '../../../shared/rules/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
 import { sharesOn } from '../../../shared/rules/gpu.ts'
 import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
-import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useAir, useTaps, useWide } from '../../scene/shared.tsx'
+import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
 import { Effects } from '../crt/Effects.tsx'
 import { BodyPicture } from '../../ui/Icon.tsx'
 import type { ThemeScene } from '../types.ts'
-import { airMaterial, cloudTexture, glowTexture, planetMaterial, starMaterial } from './materials.ts'
+import { airMaterial, cloudTexture, daylight, glowTexture, planetMaterial, starMaterial } from './materials.ts'
 import { buildPlanet, light, survey, type Country, type Land, type Mover, type Road } from './planet.ts'
 import { Flares, Heavens } from './Heavens.tsx'
-import { hours } from './hours.ts'
 import { Act, Carts, Sails } from './Life.tsx'
 import { Crack, Curtain, Shield, Visitors, Volcano, Waiting, type Whereabouts } from './Visitors.tsx'
 import { recent, type Pulse } from '../../../shared/rules/pulse.ts'
@@ -51,7 +50,7 @@ function points(count: number, at: (r: () => number) => [number, number, number,
   return new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(position, 3)).setAttribute('color', new THREE.BufferAttribute(color, 3))
 }
 
-function Sky({ night }: { night: number }) {
+function Sky() {
   const sky = useRef<THREE.Group>(null)
   const stars = useDispose(useMemo(() => points(detail.light ? 2500 : 6000, (r) => {
     const a = r() * TAU, u = r() * 2 - 1, d = 1500, k = Math.sqrt(1 - u * u)
@@ -59,12 +58,12 @@ function Sky({ night }: { night: number }) {
   }, 4), []))
   // Real stars twinkle, each in its own time, and are not all the same size.
   const twinkle = useDispose(useMemo(() => new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uScale: { value: 1 }, uLight: { value: 1.35 } }, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { uTime: { value: 0 }, uScale: { value: 1 } }, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `uniform float uTime,uScale;varying vec3 vC;float h(vec3 p){return fract(sin(dot(p,vec3(12.98,78.23,37.71)))*43758.54);}
       void main(){float a=h(position),b=h(position.zxy);float l=max(color.r,max(color.g,color.b));
         vC=color*(1.-.45*step(.7,b)*(.5+.5*sin(uTime*(.8+a*2.6)+a*40.)));
         gl_PointSize=uScale*(1.5+1.4*smoothstep(.5,1.6,l));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: 'uniform float uLight;varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*(1.-smoothstep(.25,.5,r))*uLight,1.);\n#include <colorspace_fragment>\n}',
+    fragmentShader: 'varying vec3 vC;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vC*(1.-smoothstep(.25,.5,r))*1.35,1.);\n#include <colorspace_fragment>\n}',
   }), []))
   const clouds = useMemo(() => {
     // Each covers much of the window: they are the dearest thing in the sky.
@@ -78,7 +77,6 @@ function Sky({ night }: { night: number }) {
   useFrame(({ camera, clock, gl }, dt) => {
     if (!sky.current) return
     if (!reducedMotion()) twinkle.uniforms.uTime.value = clock.elapsedTime
-    twinkle.uniforms.uLight.value = 1.35 + night * 0.4
     twinkle.uniforms.uScale.value = gl.getPixelRatio()
     sky.current.position.copy(camera.position)
     if (!reducedMotion()) sky.current.rotation.y += dt * 0.0015
@@ -92,14 +90,14 @@ function Sky({ night }: { night: number }) {
 }
 
 /** Key light at the viewer's upper left: a planet in view is never a silhouette. */
-function CameraLight({ color, power }: { color?: string; power?: number }) {
+function CameraLight() {
   const light = useRef<THREE.DirectionalLight>(null)
   const target = useMemo(() => new THREE.Object3D(), [])
   useFrame(({ camera }) => {
     light.current?.position.set(-7, 7, 8).applyQuaternion(camera.quaternion).add(camera.position)
     target.position.copy(camera.position)
   })
-  return <><hemisphereLight args={['#cfdcff', '#2a2438', 0.85]} /><primitive object={target} /><directionalLight ref={light} target={target} intensity={power} color={color} /></>
+  return <><hemisphereLight args={['#cfdcff', '#2a2438', 0.85]} /><primitive object={target} /><directionalLight ref={light} target={target} intensity={2.4} color="#fff4e2" /></>
 }
 
 const place = (p: { x: number; z: number }) => new THREE.Vector3(p.x, 0, p.z)
@@ -261,7 +259,7 @@ function useTurn(newest: Land, order: number): Land {
   return land.id === newest.id ? newest : land
 }
 
-function Planet({ night, board, at, land: newest, world, order }: { night: number; board: Board; at: Place; land: Land; world: Kind; order: number }) {
+function Planet({ sunny, board, at, land: newest, world, order }: { /** A star shines on it. */ sunny: boolean; board: Board; at: Place; land: Land; world: Kind; order: number }) {
   const land = useTurn(newest, order), list = land.countries
   const { travel } = useStore.getState()
   const focused = useStore((s) => s.focus.boardId === board.id)
@@ -292,7 +290,8 @@ function Planet({ night, board, at, land: newest, world, order }: { night: numbe
   const shape = `${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${dead}/${land.id}/${list.map((c) => c.color).join()}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const geometry = useDispose(useMemo(() => buildPlanet(board, land, dead ? worlds.dead : world, dead, roads), [board.id, shape, world]))
-  const material = useDispose(useMemo(() => planetMaterial.clone(), []))
+  const day = useMemo(daylight, []), cycle = useStore((s) => s.daylight)
+  const material = useDispose(useMemo(() => planetMaterial(day), [day]))
   const filter = useStore((s) => s.filter), chosen = useStore((s) => s.focus.bodyId), universe = useStore((s) => s.universe)
   // Only names count: the list itself is new at every reading.
   const lit = list.map((c) => {
@@ -361,6 +360,11 @@ function Planet({ night, board, at, land: newest, world, order }: { night: numbe
     group.current.visible = shown.current[0] > 0.01
     globe.current.quaternion.copy(ground.turn)
     material.color.setScalar(1 - dim.current)
+    // The star stands at the origin. Day and night pass over the ground as the planet turns. Close by, where one reads the land, the night is lighter.
+    day.uSun.value.copy(ground.position).negate().normalize().applyQuaternion(inverse.copy(ground.turn).invert())
+    air.uniforms.uAway.value.copy(ground.position).normalize().multiplyScalar(day.uShine.value)
+    day.uShine.value += (Number(cycle && sunny && !dead && !stranded) - day.uShine.value) * ease(3, dt)
+    day.uFloor.value += ((focused && !wide ? 0.32 : 0.2) - day.uFloor.value) * ease(3, dt)
     const bad = dead || stranded
     air.uniforms.uColor.value.set(bad ? '#ff3a1a' : world.air)
     air.uniforms.uPower.value = (bad ? 0.85 + Math.sin(t * 3) * 0.3 : 0.55) * (1 - dim.current)
@@ -425,11 +429,11 @@ function Planet({ night, board, at, land: newest, world, order }: { night: numbe
           onPointerMove={(e) => { e.stopPropagation(); if (!spin.current.held) { setHot(under(e)); flow.held = true } }} onPointerOut={() => { setHot(undefined); flow.held = false }}
         />
         {!dead && board.machine?.cpuRatio !== undefined && <Aurora load={board.machine.cpuRatio} />}
-        {!dead && world.sea && <Sea key={world.sea.color} sea={world.sea} deep={geometry.userData.deep as THREE.Vector3[]} live={focused} busy={busy} full={full} dark={!all || !!gone} />}
+        {!dead && world.sea && <Sea key={world.sea.color} day={day} sea={world.sea} deep={geometry.userData.deep as THREE.Vector3[]} live={focused} busy={busy} full={full} dark={!all || !!gone} />}
         {!dead && (geometry.userData.sails as Mover[]).length > 0 && <Sails movers={geometry.userData.sails as Mover[]} list={list} lit={(n) => all || !!lit[n]} />}
         {!dead && whole && (geometry.userData.roads as Road[]).length > 0 && <Carts roads={geometry.userData.roads as Road[]} list={list} lit={(n) => all || !!lit[n]} />}
         {!dead && <Lamps places={geometry.userData.beacons as THREE.Vector3[]} late={(geometry.userData.keepers as number[]).map((n) => { const b = list[n]?.tile?.body; return !!b && expiring(b) })} />}
-        {!dead && night > 0 && <Towns places={geometry.userData.towns as THREE.Vector3[][]} night={night} share={list.map(({ tile }, n) => (tile?.body.kind !== 'app' || tile.body.status === 'down' || tile.body.status === 'dormant' ? 0 : Math.max(0.01, cpuLevel(tile.pods)) * (all || lit[n] ? 1 : -1)))} />}
+        {!dead && <Towns places={geometry.userData.towns as THREE.Vector3[][]} day={day} share={list.map(({ tile }, n) => (tile?.body.kind !== 'app' || tile.body.status === 'down' || tile.body.status === 'dormant' ? 0 : Math.max(0.01, cpuLevel(tile.pods)) * (all || lit[n] ? 1 : -1)))} />}
         {!dead && board.machine?.gpuRatio !== undefined && <Volcano load={board.machine.gpuRatio} />}
         {!dead && board.tiles.some((t) => t.body.traffic) && <Clients list={list} owner={land.owner} geometry={geometry} />}
         {!dead && world.clouds && <Clouds id={board.id} color={world.clouds} />}
@@ -720,7 +724,6 @@ function Warm() {
 }
 
 function World() {
-  const air = useAir(hours)
   const view = useStore((s) => s.view)
   const layout = useStore((s) => s.layout)
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
@@ -735,20 +738,20 @@ function World() {
   const near = !!focus && !wide
   return (
     <>
-      <color attach="background" args={[air.background]} />
+      <color attach="background" args={['#020308']} />
       <Rig space={space} focus={near ? focus : undefined} star={star} />
-      <CameraLight color={air.sun} power={air.power} />
+      <CameraLight />
       <Pointer />
       <Fingers />
       <Warm />
       <Orbits paused={near || view.host?.status === 'down'} />
-      <Sky night={air.night ?? 0} />
+      <Sky />
       <Visitors where={where} />
-      <Heavens night={air.night ?? 0} space={space} overview={!near && !star} />
+      <Heavens space={space} overview={!near && !star} />
       {space.orbits.map((o, i) => <Ellipse key={i} {...o} color="#9fb4ff" opacity={0.16} away={near} />)}
       {space.border && <Ellipse away={near} {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
       {view.host && space.sun > 0 && <Sun space={space} />}
-      {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} land={maps.get(b.id)!} world={kinds.get(b.id)!} night={air.night ?? 0} order={i} />)}
+      {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} land={maps.get(b.id)!} world={kinds.get(b.id)!} sunny={!!view.host && space.sun > 0} order={i} />)}
       {view.boards.flatMap((b) => maps.get(b.id)!.countries.flatMap((c) => (c.tile ? [<Site key={c.key} tile={c.tile} country={c} board={b.id} />] : [])))}
       <Cables color={LIME} />
       <Effects bloom={0.7} threshold={0.85} />

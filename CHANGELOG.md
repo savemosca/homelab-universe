@@ -4,6 +4,12 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+## 0.24.0
+
+### Changed
+
+- **Day and night on the planets come from their star**, not from the clock: the side that faces it has day, and as a planet turns, night passes over its countries and their lights come on. The other themes still follow the hour. The switch is now called *Day and night*.
+
 ## 0.23.0
 
 ### New
