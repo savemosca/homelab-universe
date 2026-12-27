@@ -23,7 +23,9 @@ export async function inventory(config: Config) {
     systemId, id: item.id, name: item.name, kind: item.kind, description: item.description,
     url: item.url, icon: item.icon && iconUrl(item.icon), cpuCores: item.cpuCores,
     memoryBytes: item.memoryGb === undefined ? undefined : item.memoryGb * 1024 ** 3,
-    status: 'unknown', restarts: 0, moons: [], schedules: [], volumes: [],
+    // One copy, so that an app has a place on the map even if nobody says which.
+    moons: item.kind === 'app' ? [{ id: item.id, name: item.name, status: 'unknown', nodeId: item.runsOn, restarts: 0 }] : [],
+    status: 'unknown', restarts: 0, schedules: [], volumes: [],
     facts: Object.entries(item.facts ?? {}).map(([label, value]) => ({ label, value: String(value) })),
   }))
   const queue = entries.entries()
@@ -34,6 +36,7 @@ export async function inventory(config: Config) {
       // One lost packet is not an outage: a failure needs a second opinion.
       const ok = await probe(host, port) || await probe(host, port)
       bodies[i].status = ok ? 'healthy' : 'down'
+      for (const m of bodies[i].moons) m.status = bodies[i].status
       if (!ok) bodies[i].statusReason = `TCP connection to ${host} on port ${port} failed or timed out.`
     }
   }

@@ -2,6 +2,7 @@ import type { Body, Moon, Universe } from '../universe.ts'
 import { plural } from './format.ts'
 import { isControlPlane, type Impact } from './impact.ts'
 import { group as sort, type LensId } from './lens.ts'
+import { carriers } from './machines.ts'
 
 /** One app on one machine: an app with copies on two nodes is two tiles. */
 export interface Tile {
@@ -66,8 +67,9 @@ export function arrange(u: Universe, impact?: Impact, lens: LensId = 'purpose'):
   const host = hosts.length === 1 ? hosts[0] : undefined
   const whole = (b: Body): Tile => ({ key: `${b.id}#0`, body: b, bytes: b.memoryBytes ?? 0, weight: b.traffic && Math.min(6, 1 + b.traffic.clients / 4), ...look(b), pods: b.moons })
 
-  const nodes = all.filter((b) => b.kind === 'node')
+  const nodes = carriers(all)
     .sort((a, b) => Number(isControlPlane(a)) - Number(isControlPlane(b)) || a.id.localeCompare(b.id))
+  const isBoard = new Set(nodes.map((n) => n.id))
   const boards: Board[] = nodes.map((n) => {
     const here = all.filter((b) => b.kind === 'app' && b.moons.some((m) => m.nodeId === n.id))
     const tiles = here.filter((b) => !b.perNode).map((b): Tile => {
@@ -75,19 +77,21 @@ export function arrange(u: Universe, impact?: Impact, lens: LensId = 'purpose'):
       const places = [...new Set(b.moons.map((m) => m.nodeId))].sort()
       return { key: `${b.id}#${places.indexOf(n.id)}`, body: b, bytes: bytesOf(pods), ...look(b), pods }
     })
-    const agents = here.filter((b) => b.perNode)
+    const agents = here.filter((b) => b.perNode), sum = tiles.reduce((s, t) => s + t.bytes, 0)
+    // Of a virtual machine it is known what it was given, not what it uses: then its apps tell.
+    const lent = n.memoryCapacityBytes === undefined || (n.kind !== 'node' && n.memoryRatio === undefined)
+    const capacity = n.memoryCapacityBytes ?? n.memoryBytes, used = lent ? Math.min(sum, capacity ?? sum) : n.memoryBytes
     return {
       id: n.id, name: n.name, kind: 'node', machine: n, inside: !!host && parent.get(n.id) === host.id,
-      capacity: n.memoryCapacityBytes, used: n.memoryBytes,
-      overhead: Math.max(0, (n.memoryBytes ?? 0) - tiles.reduce((s, t) => s + t.bytes, 0)),
-      agents, tiles, tagline: `${plural(tiles.length, 'app')} and ${plural(agents.length, 'node agent')}.`,
+      capacity, used, overhead: Math.max(0, (used ?? 0) - sum),
+      agents, tiles, tagline: `${plural(tiles.length, 'app')}${agents.length ? ` and ${plural(agents.length, 'node agent')}` : ''}.`,
     }
   })
   for (const h of hosts) {
-    const guests = all.filter((b) => parent.get(b.id) === h.id && b.kind !== 'node')
+    const guests = all.filter((b) => parent.get(b.id) === h.id && !isBoard.has(b.id))
     // The host is the star, or the island: its virtual machines are a place on it, not the host itself.
-    if (h === host && !guests.length) continue
-    boards.push({ id: h === host ? 'vms' : h.id, name: host ? 'Virtual machines' : h.name, kind: 'host', machine: h, inside: h === host, agents: [], tiles: guests.map(whole), tagline: `${plural(guests.length, 'virtual machine')} beside the Kubernetes nodes.` })
+    if ((h === host || isBoard.has(h.id)) && !guests.length) continue
+    boards.push({ id: h === host ? 'vms' : isBoard.has(h.id) ? `${h.id}#vms` : h.id, name: host ? 'Virtual machines' : h.name, kind: 'host', machine: h, inside: h === host, agents: [], tiles: guests.map(whole), tagline: `${plural(guests.length, 'virtual machine')} that carr${guests.length === 1 ? 'ies' : 'y'} no apps of the map.` })
   }
   const placed = new Set([...hosts, ...nodes, ...boards.flatMap((b) => [...b.agents, ...b.tiles.map((t) => t.body)])].map((b) => b.id))
   const rest = all.filter((b) => !placed.has(b.id))
@@ -96,7 +100,8 @@ export function arrange(u: Universe, impact?: Impact, lens: LensId = 'purpose'):
   }
   group('separate', 'Hardware', host ? `Stays up when ${host.name} stops.` : 'Machines of their own.', rest.filter((b) => b.kind !== 'app' && b.kind !== 'network'))
   group('networks', 'Networks', 'The VLANs everything is plugged into.', rest.filter((b) => b.kind === 'network'))
-  group('idle', 'Not running', 'Scaled to zero, or jobs waiting for their schedule.', rest.filter((b) => b.kind === 'app'))
+  group('elsewhere', 'Somewhere', 'They run, or wait for a place, and nobody said where.', rest.filter((b) => b.kind === 'app' && b.moons.length > 0))
+  group('idle', 'Not running', 'Scaled to zero, or jobs waiting for their schedule.', rest.filter((b) => b.kind === 'app' && !b.moons.length))
 
   if (impact?.moves.length) {
     const from = boards.find((b) => b.id === impact.source.id)!

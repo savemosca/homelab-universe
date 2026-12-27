@@ -10,6 +10,7 @@ import { guide, signsNow, signsOn } from './signs.ts'
 import { nodesBySafety, verdictsOf, weakApps } from './verdicts.ts'
 import { faultsOf } from '../../shared/rules/cause.ts'
 import { ago, bytes, cores, daysLeft, fullness, needsAttention, percent, plural, statusLabel } from '../../shared/rules/format.ts'
+import { carriers } from '../../shared/rules/machines.ts'
 import { sharesOn } from '../../shared/rules/gpu.ts'
 import { impactOf } from '../../shared/rules/impact.ts'
 import { planFor } from '../../shared/rules/plan.ts'
@@ -109,7 +110,7 @@ const sections: Record<Exclude<Subject, 'stop'>, { name: string; text: (u: Unive
   restarts: { name: 'restarts', text: (_, all) => [`Most restarts: ${all.filter((b) => b.restarts).sort((x, y) => y.restarts - x.restarts).slice(0, 12).map((b) => `${b.name} ${b.restarts}, last ${ago(b.moons.map((m) => m.lastRestart).filter((x) => !!x).sort().at(-1))}`).join('; ') || 'none'}`] },
   networks: { name: 'networks', text: (_, all) => all.filter((b) => b.traffic).sort((x, y) => y.traffic!.clients - x.traffic!.clients).slice(0, 25).map((b) => `${b.name} (${b.kind}, ${statusLabel[b.status]}): ${plural(b.traffic!.clients, 'client')}, ${bytes(b.traffic!.bytesPerSecond)}/s${b.facts[0] ? `, ${b.facts[0].label} ${clip(b.facts[0].value, 40)}` : ''}`) },
   certificates: { name: 'certificates', text: (_, all) => [`Certificates that end first: ${all.filter((b) => b.certificateUntil).sort((x, y) => x.certificateUntil!.localeCompare(y.certificateUntil!)).slice(0, 8).map((b) => `${b.name} in ${plural(daysLeft(b)!, 'day')}`).join('; ') || 'none known'}`] },
-  places: { name: 'what runs where', text: (_, all) => [...all.filter((b) => b.kind === 'node').map((n) => `On ${n.name}: ${list(all.filter((b) => running(b) && !b.perNode && b.moons.some((m) => m.nodeId === n.id)), 45) || 'only system parts'}`), `Copies all on one node: ${list(all.filter(huddled), 15) || 'none'}`] },
+  places: { name: 'what runs where', text: (_, all) => [...carriers(all).map((n) => `On ${n.name}: ${list(all.filter((b) => running(b) && !b.perNode && b.moons.some((m) => m.nodeId === n.id)), 45) || 'only system parts'}`), `Copies all on one node: ${list(all.filter(huddled), 15) || 'none'}`] },
   jobs: { name: 'scheduled jobs', text: (_, all) => all.flatMap((b) => b.schedules.map((s) => `${b.name}, ${s.name}: ${s.cron}${s.suspended ? ', suspended' : ''}, last run ${ago(s.lastRun)}, last success ${ago(s.lastSuccess)}`)).slice(0, 25) },
 }
 

@@ -1,6 +1,6 @@
 import type {
   V1Deployment, V1StatefulSet, V1DaemonSet, V1Pod, V1Node, V1Service, V1CronJob,
-  V1PersistentVolume, V1Container, V1PodSpec, V1Taint, V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta, V1PodTemplateSpec } from '@kubernetes/client-node'
+  V1PersistentVolume, V1Ingress, V1Container, V1PodSpec, V1Taint, V1PersistentVolumeClaim, V1LabelSelector, V1ObjectMeta, V1PodTemplateSpec } from '@kubernetes/client-node'
 import { discover } from './discover.ts'
 import type { Body, Link, Moon, Schedule, Volume } from '../../../shared/universe.ts'
 import type { Findings, Hole } from '../../../shared/findings.ts'
@@ -12,7 +12,7 @@ import { iconUrl } from '../../icons.ts'
 type Resource = { metadata?: V1ObjectMeta }
 type Usage = { cpu?: string; memory?: string }
 type Backend = { name: string; namespace?: string; kind?: string; group?: string }
-type Route = Resource & { status?: { parents?: { conditions?: { type: string; status: string }[] }[] }; spec?: { parentRefs?: { name: string; namespace?: string }[]; hostnames?: string[]; rules?: { backendRefs?: Backend[] }[] } }
+type Route = Resource & { plain?: boolean; status?: { parents?: { conditions?: { type: string; status: string }[] }[] }; spec?: { parentRefs?: { name: string; namespace?: string }[]; hostnames?: string[]; rules?: { backendRefs?: Backend[] }[] } }
 export interface Lists {
   deployments?: V1Deployment[]
   statefulSets?: V1StatefulSet[]
@@ -24,6 +24,7 @@ export interface Lists {
   claims?: V1PersistentVolumeClaim[]
   cronJobs?: V1CronJob[]
   routes?: Route[]
+  ingresses?: V1Ingress[]
   podMetrics?: (Resource & { containers: { usage: Usage }[] })[]
   nodeMetrics?: (Resource & { usage: Usage })[]
   snapshots?: (Resource & { spec?: { source?: { persistentVolumeClaimName?: string } }; status?: { readyToUse?: boolean; creationTime?: string } })[]
@@ -213,6 +214,12 @@ type App = { body: Body; labels?: Record<string, string>; workload: string; rout
 
 const resolved = (r: Route) => (r.status?.parents ?? []).some(p => p.conditions?.some(c => c.type === 'ResolvedRefs' && c.status === 'True'))
 
+/** An Ingress says the same as a route, in other words. A name with a wildcard is no address. */
+const asRoute = (i: V1Ingress): Route => ({
+  metadata: i.metadata, plain: !i.spec?.tls?.length && !/websecure|https/.test(i.metadata?.annotations?.['traefik.ingress.kubernetes.io/router.entrypoints'] ?? ''),
+  spec: { hostnames: i.spec?.rules?.flatMap(r => r.host && !r.host.startsWith('*') ? [r.host] : []), rules: i.spec?.rules?.map(r => ({ backendRefs: r.http?.paths.flatMap(p => p.backend.service ? [{ name: p.backend.service.name }] : []) })) },
+})
+
 function assignRoutes(apps: App[], routes: Route[], services: V1Service[], publicRoutes: string[], iconBase?: string) {
   const published = (r: Route) => [r.metadata?.annotations, r.metadata?.labels].some(m => Object.entries(m ?? {}).some(([k, v]) => publicRoutes.includes(`${k}=${v}`)))
   const selectors = new Map(services.map(s => [key(s), s.spec?.selector]))
@@ -238,7 +245,7 @@ function assignRoutes(apps: App[], routes: Route[], services: V1Service[], publi
     body.description = annotations?.['gethomepage.dev/description']?.slice(0, 400)
     body.icon = iconUrl(annotations?.['gethomepage.dev/icon'] || workload, iconBase)
     const host = route?.spec?.hostnames?.[0]
-    if (host) body.url = 'https://' + host
+    if (host) body.url = (route?.plain ? 'http://' : 'https://') + host
     if (host && route && published(route)) body.reach = 'internet'
     // The gateway is known by its Service, which has an address for the whole network.
     const door = route?.spec?.parentRefs?.[0], entrance = door && services.find(s => ns(s) === (door.namespace ?? ns(route)) && s.spec?.type === 'LoadBalancer')
@@ -334,7 +341,7 @@ export function mapKubernetes(lists: Lists, config: Config, k: KubernetesSetting
     bodies.push(body)
     apps.push({ body, labels: template?.metadata?.labels, workload: name(r), template })
   }
-  assignRoutes(apps, lists.routes ?? [], lists.services ?? [], k.publicRoutes, config.iconBase)
+  assignRoutes(apps, [...lists.routes ?? [], ...(lists.ingresses ?? []).map(asRoute)], lists.services ?? [], k.publicRoutes, config.iconBase)
   // Machines of the config, by address.
   const places = new Map(config.systems.flatMap(s => s.bodies.flatMap(b => (b.kind !== 'network' && b.facts?.IP ? [[String(b.facts.IP), b.id] as const] : []))))
   const speakers = apps.map(({ body, labels, route, template }) => ({ id: body.id, namespace: body.namespace ?? '', labels, template, host: route?.spec?.hostnames?.[0]?.toLowerCase() }))

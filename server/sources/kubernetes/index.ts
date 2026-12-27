@@ -1,4 +1,4 @@
-import { AppsV1Api, BatchV1Api, CoreV1Api, CustomObjectsApi, KubeConfig, createConfiguration } from '@kubernetes/client-node'
+import { AppsV1Api, BatchV1Api, CoreV1Api, CustomObjectsApi, KubeConfig, NetworkingV1Api, createConfiguration } from '@kubernetes/client-node'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
@@ -39,7 +39,7 @@ function clients(settings: KubernetesSettings) {
   else throw new Error('An explicit kubeconfig is required outside a cluster')
   return {
     apps: kc.makeApiClient(AppsV1Api), core: kc.makeApiClient(CoreV1Api),
-    batch: kc.makeApiClient(BatchV1Api), custom: kc.makeApiClient(CustomObjectsApi),
+    batch: kc.makeApiClient(BatchV1Api), custom: kc.makeApiClient(CustomObjectsApi), net: kc.makeApiClient(NetworkingV1Api),
   }
 }
 
@@ -47,7 +47,7 @@ function collector(settings: KubernetesSettings, config: Config) {
   let api: ReturnType<typeof clients> | undefined
   return async (signal: AbortSignal) => {
     api ??= clients(settings)
-    const { apps, core, batch, custom } = api
+    const { apps, core, batch, custom, net } = api
     const { middleware } = createConfiguration({ promiseMiddleware: [{
       async pre(request) {
         request.setSignal(AbortSignal.any([signal, AbortSignal.timeout(12000)]))
@@ -66,13 +66,15 @@ function collector(settings: KubernetesSettings, config: Config) {
         return items
       } catch (error) {
         const code = (error as { code?: unknown } | null)?.code
+        // Not every cluster has routes, metrics or snapshots, and that is no fault.
+        if (optional && code === 404) return []
         ;(optional ? missing : failed).push(code === undefined ? label : `${label} (${String(code)})`)
         return []
       }
     }
     const customList = (group: string, version: string, plural: string) =>
       custom.listClusterCustomObject({ group, version, plural }, options)
-    const [deployments, statefulSets, daemonSets, pods, nodes, volumes, services, claims, cronJobs, routes, podMetrics, nodeMetrics, snapshots] =
+    const [deployments, statefulSets, daemonSets, pods, nodes, volumes, services, claims, cronJobs, routes, podMetrics, nodeMetrics, snapshots, ingresses] =
       await Promise.all([
         list('Deployments', apps.listDeploymentForAllNamespaces({}, options)),
         list('StatefulSets', apps.listStatefulSetForAllNamespaces({}, options)),
@@ -87,6 +89,7 @@ function collector(settings: KubernetesSettings, config: Config) {
         list<NonNullable<Lists['podMetrics']>[number]>('pod metrics', customList('metrics.k8s.io', 'v1beta1', 'pods'), true),
         list<NonNullable<Lists['nodeMetrics']>[number]>('node metrics', customList('metrics.k8s.io', 'v1beta1', 'nodes'), true),
         settings.volumeCopies ? list<NonNullable<Lists['snapshots']>[number]>('volume snapshots', customList('snapshot.storage.k8s.io', 'v1', 'volumesnapshots'), true) : undefined,
+        list('Ingresses', net.listIngressForAllNamespaces({}, options), true),
       ])
     let findings: Findings | undefined
     const [namespace, name] = settings.findings?.split('/') ?? []
@@ -97,7 +100,7 @@ function collector(settings: KubernetesSettings, config: Config) {
     if (failed.length) throw new Trouble(`Could not list ${failed.join(', ')}.`)
     return {
       ...mapKubernetes({ deployments, statefulSets, daemonSets, pods, nodes, volumes, services, claims,
-        cronJobs, routes, podMetrics, nodeMetrics, snapshots, findings }, config, settings),
+        cronJobs, routes, ingresses, podMetrics, nodeMetrics, snapshots, findings }, config, settings),
       scan: findings && { at: findings.at, images: Object.keys(findings.images).length, failed: findings.failed.length },
       message: missing.length ? `Unavailable: ${missing.join(', ')}.` : undefined,
     }

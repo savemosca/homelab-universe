@@ -137,6 +137,8 @@ function relocate(source: Body, bodies: Map<string, Body>): Move[] {
 export function resilience(universe: Universe): Map<string, 'stays' | 'moves' | 'stops'> {
   const bodies = new Map(universe.systems.flatMap((s) => s.bodies.map((b) => [b.id, b] as const))), out = new Map<string, 'stays' | 'moves' | 'stops'>()
   for (const b of bodies.values()) if (b.kind === 'app' && !b.perNode && new Set(b.moons.flatMap((m) => (m.nodeId && m.status === 'healthy' ? [m.nodeId] : []))).size > 1) out.set(b.id, 'stays')
+  // Nothing moves an app away from a machine that is no node of a cluster.
+  for (const b of bodies.values()) if (b.kind === 'app' && !out.has(b.id) && b.moons.some((m) => m.nodeId && bodies.get(m.nodeId) && !isNode(bodies.get(m.nodeId)!))) out.set(b.id, 'stops')
   for (const n of bodies.values()) if (isNode(n)) {
     const moves = new Map(relocate(n, bodies).map((m) => [m.bodyId, m]))
     for (const b of bodies.values()) if (b.kind === 'app' && !b.perNode && !out.has(b.id) && b.moons.some((m) => m.nodeId === n.id)) out.set(b.id, moves.get(b.id)?.to ? 'moves' : 'stops')

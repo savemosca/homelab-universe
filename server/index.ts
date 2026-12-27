@@ -47,9 +47,10 @@ declare module 'fastify' {
 export function summary({ systems, sources }: Universe) {
   const all = systems.flatMap(s => s.bodies), nodes = all.filter(b => b.kind === 'node' && !b.tainted && b.memoryCapacityBytes)
   const trouble = all.filter(b => b.status === 'down' || b.status === 'degraded').length + sources.filter(s => !s.ok).length
+  const unseen = all.filter(b => b.status === 'unknown').length
   return {
     apps: all.filter(b => b.kind === 'app' && !b.perNode && b.moons.length > 0).length,
-    status: trouble ? `${trouble} to look at` : 'All healthy',
+    status: trouble ? `${trouble} to look at` : unseen === all.length ? 'Nothing is checked' : unseen ? `No trouble, ${unseen} not checked` : 'All healthy',
     freeMemoryBytes: Math.round(nodes.reduce((n, b) => n + Math.max(0, b.memoryCapacityBytes! - (b.memoryBytes ?? 0)), 0)),
     clients: all.filter(b => b.kind === 'network').reduce((n, b) => n + (b.traffic?.clients ?? 0), 0),
   }

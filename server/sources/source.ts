@@ -33,6 +33,8 @@ export interface Lab {
   secrets(settings: Credentials, ...fields: string[]): Promise<Secret>
   /** Keeps the token of the secret store alive. */
   renew(): void
+  /** The system that claims a namespace, or else the first. */
+  place(namespace?: string): string
 }
 export interface Reader {
   /** Reads, and changes nothing out there. Give `signal` to every request. */

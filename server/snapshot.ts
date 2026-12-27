@@ -51,6 +51,9 @@ export function keeper({ id, name, open }: Source, settings: unknown, lab: Lab) 
   }
 }
 
+/** Two sources may say the same thing. The last one to say it, the config, chooses the words. */
+const once = (links: Link[]) => [...new Map(links.map((l) => [l.kind === 'runs-on' ? `${l.from} ${l.to}` : `${l.from} ${l.to} ${l.kind} ${l.label}`, l])).values()]
+
 /** A map that sources write on in turn. */
 function drafting(first: Body[]) {
   const all = new Map<string, Body>(), links: Link[] = [], twice: string[] = []
@@ -76,7 +79,8 @@ export function snapshots(config?: Config, known: Source[] = shipped) {
   const used = config ? known.flatMap((source) => { const settings = settingsOf(config, source); return settings === undefined ? [] : [{ source, settings }] }) : []
   const icons = new Icons([...config?.iconHosts ?? [], ...config?.iconBase ? [new URL(config.iconBase).hostname] : [], ...used.flatMap(({ source }) => source.iconHosts ?? [])], catalogue, config?.remoteIcons)
   const vault = config?.openbao && openbao(config.openbao)
-  const lab = config && { config, catalogue, secrets: readSecrets(vault), renew: () => void vault?.renew() }
+  const claimed = new Map(config?.systems.flatMap((s) => s.namespaces.map((n) => [n, s.id] as const)))
+  const lab: Lab | undefined = config && { config, catalogue, secrets: readSecrets(vault), renew: () => void vault?.renew(), place: (namespace) => claimed.get(namespace ?? '') ?? config.systems[0].id }
   const keepers = used.map(({ source, settings }) => keeper(source, settings, lab!))
   let pending: Promise<Universe> | undefined
   let current: Universe
@@ -104,7 +108,7 @@ export function snapshots(config?: Config, known: Source[] = shipped) {
     icons.publish(bodies)
     return {
       title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, sources: states,
-      links: [...links.filter((l) => !(l.found && said.has(`${l.from} ${l.to}`))), ...config.links].filter(exists),
+      links: once([...links.filter((l) => !(l.found && said.has(`${l.from} ${l.to}`))), ...config.links]).filter(exists),
       ...config.assistant && { assistant: { deep: !!config.assistant.deepModel } }, ...whole,
     }
   }

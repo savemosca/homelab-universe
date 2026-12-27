@@ -322,7 +322,7 @@ function Overview() {
       <h1>{title}</h1>
       <dl className="stats">
         <div><dd>{running}</dd><dt>apps running{host && ` on ${host.name}`}</dt></div>
-        {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers{promised !== undefined && promised < free && `, ${bytes(promised)} not reserved`}</dt></div>}
+        {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} {nodes.every((b) => b.machine?.kind === 'node') ? 'on ordinary workers' : 'on the machines'}{promised !== undefined && promised < free && `, ${bytes(promised)} not reserved`}</dt></div>}
       </dl>
       {power?.battery && <p><span data-warn>The mains are out.</span> Running on battery{power.charge !== undefined && `, ${percent(power.charge)} left`}.</p>}
       {asks && <button className="ask-here" onClick={() => useAsk.getState().show(true)}><Beacon />{desk.greeting.split('. ').at(-1)}</button>}
@@ -354,8 +354,8 @@ function WhatIf({ body }: { body: Body }) {
 /** The physical machine: what is on it, and what depends on it. */
 /** What runs on the physical machine, in words. */
 const carried = (inside: Board[]) => {
-  const nodes = inside.filter((b) => b.kind === 'node').length, vms = inside.find((b) => b.kind === 'host')?.tiles.length
-  return [nodes && plural(nodes, 'Kubernetes node'), vms && plural(vms, 'other virtual machine')].filter(Boolean).join(' and ')
+  const carry = inside.filter((b) => b.kind === 'node'), nodes = carry.filter((b) => b.machine?.kind === 'node').length, busy = carry.length - nodes, vms = inside.find((b) => b.kind === 'host')?.tiles.length
+  return [nodes && plural(nodes, 'Kubernetes node'), busy && plural(busy, 'machine with apps', 'machines with apps'), vms && plural(vms, 'other virtual machine')].filter(Boolean).join(' and ')
 }
 
 function HostPanel({ host }: { host: Body }) {
@@ -476,8 +476,8 @@ function BodyPanel({ body }: { body: Body }) {
       {body.risk && <section><h3>{body.risk.exploited ? 'Security holes that attackers use' : 'Critical security holes'}</h3><ul className="rows holes">{body.risk.holes.map((h) => (
         <li key={h.id + h.pkg}><span><a href={`https://nvd.nist.gov/vuln/detail/${encodeURIComponent(h.id)}`} target="_blank" rel="noreferrer">{h.id}</a><small>{h.title ? `${h.title}. ` : ''}{h.pkg} {h.installed}, <span data-warn={h.exploited}>{h.fixed ? `fixed in ${h.fixed.split(',')[0]}` : 'no fix yet'}</span></small></span></li>
       ))}</ul></section>}
-      {body.moons.length > 0 && <section><h3>{plural(body.moons.length, 'pod')}</h3><ul className="rows">{body.moons.map((m) => (
-        <li key={m.id}><StatusDot status={m.status} /><span className="grow">{m.name}<small>on {bodies.get(m.nodeId ?? '')?.name ?? 'no node yet'}{m.restarts > 0 && `, ${plural(m.restarts, 'restart')}${m.lastRestart ? `, last ${ago(m.lastRestart)}` : ''}`}</small></span><small>{m.memoryBytes !== undefined && bytes(m.memoryBytes)}</small></li>
+      {body.moons.length > 0 && <section><h3>{body.moons.some((m) => bodies.get(m.nodeId ?? '')?.kind === 'node') ? plural(body.moons.length, 'pod') : plural(body.moons.length, 'copy', 'copies')}</h3><ul className="rows">{body.moons.map((m) => (
+        <li key={m.id}><StatusDot status={m.status} /><span className="grow">{m.name}<small>on {bodies.get(m.nodeId ?? '')?.name ?? 'no known machine'}{m.restarts > 0 && `, ${plural(m.restarts, 'restart')}${m.lastRestart ? `, last ${ago(m.lastRestart)}` : ''}`}</small></span><small>{m.memoryBytes !== undefined && bytes(m.memoryBytes)}</small></li>
       ))}</ul></section>}
       {body.volumes.length > 0 && <section><h3>Storage</h3><ul className="rows">{body.volumes.map((v) => <li key={v.name}><span className="grow">{v.name}<small>{v.source?.startsWith('//') ? v.source : v.source && `disk, class ${v.source}`}{v.shared && ', shared'}{v.unsaved && ', no copy elsewhere'}{v.snapshot && `, snapshot ${ago(v.snapshot)}`}{v.fullInDays !== undefined && v.fullInDays < 90 && `, full in about ${plural(v.fullInDays, 'day')}`}</small></span><small data-warn={fullness(v) > 0.9 || undefined}>{v.usedBytes !== undefined && `${percent(fullness(v))} of `}{bytes(v.capacityBytes)}</small></li>)}</ul></section>}
       {body.schedules.length > 0 && <section><h3>Scheduled jobs</h3><ul className="rows">{body.schedules.map((s) => <li key={s.name}><span className="grow">{s.name}<small>{s.cron}</small></span><small>{s.suspended ? 'suspended' : `worked ${ago(s.lastSuccess)}`}</small></li>)}</ul></section>}

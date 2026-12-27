@@ -11,6 +11,8 @@ const body = z.strictObject({
   probe: z.strictObject({ host: text, port: z.int().min(1).max(65535)
     // OpenSSH counts bare connections as abuse and locks the source address out.
     .refine(port => port !== 22, 'Do not probe SSH: sshd penalises repeated connections without a login') }).optional(),
+  /** ID of the machine under it. */
+  runsOn: id.optional(),
   cpuCores: z.number().nonnegative().optional(), memoryGb: z.number().nonnegative().optional(),
 })
 const base = z.strictObject({
@@ -101,7 +103,9 @@ export function settingsOf(config: Config, { id }: Pick<Source, 'id'>) {
 export function parseConfig(yaml: string): Config {
   const result = schema.safeParse(parse(yaml) ?? {})
   if (!result.success) throw new Error(z.prettifyError(result.error))
-  return result.data as Config
+  const config = result.data as Config
+  config.links.push(...config.systems.flatMap(s => s.bodies.flatMap(b => b.runsOn ? [{ from: b.id, to: b.runsOn, kind: 'runs-on' as const }] : [])))
+  return config
 }
 
 const candidates = () => process.env.UNIVERSE_CONFIG ? [process.env.UNIVERSE_CONFIG] : ['config/universe.local.yaml', 'config/universe.yaml']

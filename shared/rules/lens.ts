@@ -13,6 +13,7 @@ export interface Group { id: string; name: string; color: string }
 
 const machine: Group = { id: 'machine', name: 'Machines and networks', color: '#6f7d92' }
 const idle: Group = { id: 'idle', name: 'Not running', color: '#a9bccb' }
+const lost: Group = { id: 'somewhere', name: 'Nobody said where they run', color: '#8f86b8' }
 const agent: Group = { id: 'agent', name: 'Node agents, one on every node', color: '#57677f' }
 const groups = {
   data: {
@@ -43,7 +44,7 @@ export function group(u: Universe, lens: LensId): { groups: Group[]; of: (b: Bod
       return files ? (disk ? data.both : data.files) : disk ? data.disk : data.none
     }
     if (lens === 'reach') return b.reach === 'internet' ? reach.internet : b.url ? reach.home : reach.inside
-    return b.perNode ? agent : fate!.has(b.id) ? spare[fate!.get(b.id)!] : idle
+    return b.perNode ? agent : fate!.has(b.id) ? spare[fate!.get(b.id)!] : b.moons.length ? lost : idle
   }
-  return { groups: [...Object.values(groups[lens]), agent, idle, machine], of: (b) => (b.kind === 'app' ? app(b) : machine) }
+  return { groups: [...Object.values(groups[lens]), agent, lost, idle, machine], of: (b) => (b.kind === 'app' ? app(b) : machine) }
 }

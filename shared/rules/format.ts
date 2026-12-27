@@ -1,5 +1,5 @@
 import { time } from './clock.ts'
-import type { Volume, Body, Status, System, Traffic } from '../universe.ts'
+import type { Volume, Body, Status, Traffic } from '../universe.ts'
 
 export function bytes(n: number | undefined): string {
   if (n === undefined) return 'n/a'
@@ -49,12 +49,6 @@ export function headline(b: Body): string {
   if (b.traffic && !needsAttention(b)) return [(b.traffic.clients || !b.traffic.bytesPerSecond) && clients(b.traffic), b.traffic.bytesPerSecond && `${bytes(b.traffic.bytesPerSecond)}/s`].filter(Boolean).join(', ')
   if (b.memoryBytes !== undefined) return `${bytes(b.memoryBytes)} of memory`
   return statusLabel[b.status]
-}
-
-export function systemSummary(s: System): string {
-  const counts = new Map<Body['kind'], number>()
-  for (const b of s.bodies) counts.set(b.kind, (counts.get(b.kind) ?? 0) + 1)
-  return [...counts].map(([k, n]) => plural(n, kindLabel[k])).join(', ')
 }
 
 /** 0 to 1. A disk nobody measures counts as empty. */

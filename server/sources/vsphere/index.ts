@@ -1,50 +1,18 @@
 import { z } from 'zod'
-import type { Body, Link, Universe } from '../../../shared/universe.ts'
+import type { Universe } from '../../../shared/universe.ts'
 import { Trouble, wordsOf } from '../../trouble.ts'
-import { credentials, id, makeBody, ONE, oneOf, secure, source, type Lab } from '../source.ts'
+import { mergeMachines, type Machine } from '../machines.ts'
+import { credentials, id, ONE, oneOf, secure, source, type Lab } from '../source.ts'
 
-export interface Machine { vm: string; name: string; power_state: string; cpu_count?: number; memory_size_MiB?: number; ip?: string; os?: string }
+export interface Listed { vm: string; name: string; power_state: string; cpu_count?: number; memory_size_MiB?: number; ip?: string; os?: string }
 
 /** vSphere's own agents come and go by themselves. */
 const internal = /^vCLS-/
 
-const facts = (m: Machine) => [{ label: 'IP', value: m.ip }, { label: 'System', value: m.os }]
-  .flatMap(({ label, value }) => value ? [{ label, value }] : [])
-
-/**
- * Adds the machines vCenter knows to the ones written in the config. A machine already in the
- * config (its `VM` fact, name or id) is completed; a Kubernetes node is left to Kubernetes.
- */
-export function mergeMachines(bodies: Body[], machines: Machine[], { system, runsOn }: { system: string; runsOn?: string }): { bodies: Body[]; links: Link[] } {
-  const added: Body[] = [], links: Link[] = []
-  const known = new Map<string, Body>()
-  for (const b of bodies) if (b.kind === 'vm' || b.kind === 'node') {
-    for (const key of [b.facts.find(f => f.label === 'VM')?.value, b.name, b.id.replace(/^node\//, '')]) if (key) known.set(key.toLowerCase(), b)
-  }
-  for (const m of machines) {
-    if (internal.test(m.name)) continue
-    const off = m.power_state !== 'POWERED_ON'
-    const memoryBytes = m.memory_size_MiB === undefined ? undefined : m.memory_size_MiB * 1024 ** 2
-    const old = known.get(m.name.toLowerCase())
-    if (old) {
-      if (old.kind === 'node') continue
-      old.memoryBytes = memoryBytes ?? old.memoryBytes
-      old.cpuCores = m.cpu_count ?? old.cpuCores
-      for (const f of facts(m)) if (!old.facts.some(o => o.label === f.label)) old.facts.push(f)
-      if (off) { old.status = 'dormant'; old.statusReason = 'Powered off in vSphere.' }
-      else if (old.status === 'unknown') old.status = 'healthy'
-      continue
-    }
-    const id = `vm/${m.vm}`
-    added.push(makeBody({
-      id, systemId: system, kind: 'vm', name: m.name, status: off ? 'dormant' : 'healthy',
-      statusReason: off ? 'Powered off in vSphere.' : undefined, memoryBytes, cpuCores: m.cpu_count,
-      facts: facts(m),
-    }))
-    if (runsOn) links.push({ from: id, to: runsOn, kind: 'runs-on' })
-  }
-  return { bodies: added, links }
-}
+export const machineOf = (m: Listed, runsOn?: string): Machine => ({
+  id: `vm/${m.vm}`, name: m.name, on: m.power_state === 'POWERED_ON', cores: m.cpu_count, runsOn,
+  memoryBytes: m.memory_size_MiB === undefined ? undefined : m.memory_size_MiB * 1024 ** 2, facts: { IP: m.ip, System: m.os },
+})
 
 /** WINDOWS_SERVER_2025 and RHEL_9_64, as people write them. */
 export const systemName = (id?: string) => id && !/^OTHER/.test(id) ? id.replace(/_64$/, '').replace(/^RHEL/, 'RED_HAT').split('_').map(w => w[0] + w.slice(1).toLowerCase()).join(' ') : undefined
@@ -86,7 +54,7 @@ export function vsphereCollector(config: z.infer<typeof schema>, lab: Pick<Lab, 
     }
   }
   /** Address and system as told by the tools inside a machine; asked for rarely, they hardly change. */
-  async function describe(m: Machine) {
+  async function describe(m: Listed) {
     const old = guests.get(m.vm)
     const on = m.power_state === 'POWERED_ON'
     if (!old || old.on !== on || Date.now() - old.at > DETAILS) {
@@ -107,14 +75,14 @@ export function vsphereCollector(config: z.infer<typeof schema>, lab: Pick<Lab, 
     if (reply?.ok) disks = { at: Date.now(), list: (await reply.json() as { name: string; capacity?: number; free_space?: number }[]).flatMap(d => d.capacity && d.free_space !== undefined ? [{ name: d.name, capacityBytes: d.capacity, freeBytes: d.free_space }] : []) }
     return disks.list
   }
-  return Object.assign(async (): Promise<Machine[]> => {
+  return Object.assign(async (): Promise<Listed[]> => {
     if (Date.now() < quiet.until) throw new Trouble(quiet.reason)
     try {
       lab.renew()
       const reply = await get('/api/vcenter/vm')
       if (!reply.ok) throw new Trouble(`the list of machines answered ${reply.status}`)
-      const machines = (await reply.json() as Machine[]).filter(m => !internal.test(m.name))
-      const there = new Set(machines.map(m => m.vm)), out: Machine[] = [...machines], left = [...machines.keys()]
+      const machines = (await reply.json() as Listed[]).filter(m => !internal.test(m.name))
+      const there = new Set(machines.map(m => m.vm)), out: Listed[] = [...machines], left = [...machines.keys()]
       for (const vm of guests.keys()) if (!there.has(vm)) guests.delete(vm)
       // A few at a time.
       await Promise.all([1, 2, 3, 4].map(async () => { for (let i; (i = left.shift()) !== undefined;) out[i] = await describe(machines[i]).catch(() => machines[i]) }))
@@ -132,9 +100,9 @@ export default source({
     const list = vsphereCollector(settings, lab), system = settings.system ?? lab.config.systems[0].id
     return {
       async read() {
-        const machines = await list(), stores = await list.stores()
+        const machines = (await list()).map(m => machineOf(m, settings.runsOn)), stores = await list.stores()
         return (draft) => {
-          const { bodies, links } = mergeMachines(draft.bodies, machines, { system, runsOn: settings.runsOn })
+          const { bodies, links } = mergeMachines(draft.bodies, machines, { system, of: 'vSphere' })
           draft.add(bodies)
           draft.link(links)
           if (stores.length) draft.whole.stores = [...draft.whole.stores ?? [], ...stores]
