@@ -2,9 +2,9 @@
 .intro[data-stage='enter'] { background: transparent; }
 .intro[data-stage='enter'] .intro-desk { animation: sink .65s ease-in forwards; }
 @keyframes sink { to { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(calc(var(--zoom) * 2.2)); } }
-.intro-desk { position: absolute; width: var(--desk); transition: transform 1.5s cubic-bezier(.65,0,.2,1); animation: wake 1s ease-out both; }
+.intro-desk { position: absolute; width: var(--desk); translate: 0 var(--rise); transition: transform 1.5s cubic-bezier(.65,0,.2,1), translate 1.5s cubic-bezier(.65,0,.2,1); animation: wake 1s ease-out both; }
 .intro-desk img { width: 100%; height: 100%; display: block; }
-.intro:not([data-stage='off'], [data-stage='desk']) .intro-desk { transform: translate(var(--dx), var(--dy)) scale(var(--zoom)); }
+.intro:not([data-stage='off'], [data-stage='desk']) .intro-desk { translate: 0 0; transform: translate(var(--dx), var(--dy)) scale(var(--zoom)); }
 @keyframes wake { from { opacity: 0; filter: brightness(.2); } }
 .crt { position: absolute; padding: 1.6% 1.3%; overflow: hidden; border-radius: 5% / 6%; font: 500 12px/1.5 var(--mono); color: #d6e2dc; text-shadow: 0 0 .5em #9fffd055; }
 .crt { font-size: calc(var(--desk) * var(--glass-width) * .0253); }

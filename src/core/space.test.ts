@@ -9,7 +9,7 @@ const node = (id: string, gb: number, core = false) => ({ id, name: id, kind: 'n
 
 describe('orbits', () => {
   const boards = [node('c1', 8, true), node('c2', 8, true), node('c3', 8, true), node('a', 8), node('b', 8), node('c', 8), node('d', 8), node('gpu', 16)]
-  for (const aspect of [0.6, 1.4, 2]) {
+  for (const aspect of [0.6, 1.4, 2, 3]) {
     it(`never brings two planets together, at ${aspect}`, () => {
       const list = [...layoutSpace({ boards }, aspect).planets.values()]
       expect(new Set(list.map((p) => p.orbit!.rate)).size).toBe(3)
@@ -21,6 +21,10 @@ describe('orbits', () => {
       expect(least).toBeGreaterThan(0.4)
     })
   }
+  it('spreads the orbits over an ultrawide screen', () => {
+    const shape = (aspect: number) => { const { border } = layoutSpace({ boards }, aspect); return border!.a / border!.b }
+    expect(shape(3)).toBeGreaterThan(shape(2) * 1.2)
+  })
   it('uses fewer orbits on a phone', () => {
     expect(layoutSpace({ boards }, 1, { w: 390, h: 400 }).orbits).toHaveLength(2)
   })
