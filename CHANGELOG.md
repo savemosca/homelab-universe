@@ -7,11 +7,21 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ### New
 
 - **Ray tracing and photos in every theme.** On the planets mountains, towers and moons throw shadows away from the star; in the aquarium light falls through the city, the wreck and the shoals; on the blueprint shadows are washed in with thin ink. There a photo develops the light by path tracing, and the world holds still meanwhile.
-- A sea serpent lives in the grotto of the aquarium, and comes out when a machine stops. `?sky=serpent` shows it now.
 
 ### Changed
 
 - With *Detail* on *Automatic*, ray tracing that is not smooth first casts fewer rays, then draws a less sharp picture, and is switched off only if neither helps. So it stays on more often on large screens and with the CRT screen.
+
+## 0.33.0
+
+### New
+
+- **Roads on the planets go round the water**, and over a bridge where they have to cross it: some of them you may know, from San Francisco, New York, Sydney, London, Florence and Venice.
+- **The oldest apps of a planet have monuments**, once they are a month old: from one to four, all different, small, and in keeping with the landscape.
+- A sea serpent lives in the grotto of the aquarium, and comes out when a machine stops. `?sky=serpent` shows it now.
+
+### Changed
+
 - In the overview of the aquarium dragging turns the head instead of swinging the view round the middle of the tank, the wheel swims to the pointer without coming to an end, and the view slides along what is solid. The camera leaves a place that you have found alone for a minute and a half.
 - The grotto is black behind a curtain of kelp. No light and no shoal is in it, and its rock no longer dissolves.
 - Shoals have different rounds and keep further apart, and so do the fish in them and the groups near the bottom.

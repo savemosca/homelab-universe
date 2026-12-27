@@ -22,5 +22,10 @@ export function landmarksOf({ body, pods }: Tile, now = time()): Sight[] {
   if (body.createdAt && now - Date.parse(body.createdAt) < 7 * DAY) out.unshift({ kind: 'crane', size: 1 })
   return out
 }
+/** The apps that have been there for longest, a month or more: they have the monuments. One for every seven apps of a machine, and never more than four. */
+export function elders(tiles: Tile[], now = time()): Tile[] {
+  const old = tiles.filter(({ body: b }) => b.kind === 'app' && b.status !== 'dormant' && !!b.createdAt && now - Date.parse(b.createdAt) >= 30 * DAY)
+  return old.sort((a, b) => Date.parse(a.body.createdAt!) - Date.parse(b.body.createdAt!) || (a.body.id < b.body.id ? -1 : 1)).slice(0, Math.min(4, Math.ceil(tiles.length / 7)))
+}
 /** Changes only when something is built or removed. */
 export const landmarkKey = (t: Tile) => hash(landmarksOf(t).map((s) => `${s.kind}${s.size.toFixed(1)}`).join())
