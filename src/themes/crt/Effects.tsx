@@ -2,6 +2,7 @@ import { Bloom, EffectComposer } from '@react-three/postprocessing'
 import { useEffect, useMemo } from 'react'
 import { useHeadset } from '../../core/headset.ts'
 import { reducedMotion, useStore } from '../../core/store.ts'
+import { picture } from '../../scene/Picture.ts'
 import { glass, Tube } from './signal.ts'
 
 /** Glow, and the old tube the picture is shown on. Without them the picture goes straight to the window, or to a headset: they know one eye only. */
@@ -24,7 +25,7 @@ function Glass({ bloom = 0.8, threshold = 0.7 }: { bloom?: number; threshold?: n
     if (now.crt && !reducedMotion() && now.impact?.source.id !== before.impact?.source.id) tube.start()
   }), [tube])
   return (
-    <EffectComposer multisampling={4}>
+    <EffectComposer multisampling={4} renderPass={picture}>
       <Bloom intensity={bloom} luminanceThreshold={threshold} luminanceSmoothing={0.25} mipmapBlur radius={0.65} />
       <primitive object={tube} />
     </EffectComposer>

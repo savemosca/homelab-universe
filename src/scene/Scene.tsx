@@ -1,14 +1,15 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Body } from '../../shared/universe.ts'
 import type { Board, Tile } from '../../shared/rules/arrange.ts'
+import { drawn } from '../core/drawn.ts'
 import { cut } from './console.ts'
 import { useHeadset } from '../core/headset.ts'
 import { bytes, cores, cpuLevel as load, headline, percent } from '../../shared/rules/format.ts'
 import { ROAD, type Layout, type Rect } from '../core/layout.ts'
 import { hash } from '../../shared/rules/random.ts'
-import { boardInFocus, matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
+import { boardInFocus, castsRays, matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import type { CityParts, Look, ThemeScene } from '../themes/types.ts'
 import { useAir, anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
 import { Headset } from './Headset.tsx'
@@ -117,7 +118,7 @@ function Traffic({ board, w, d, night }: { board: Board; w: number; d: number; n
   })
   return (
     <group key={n}>
-      <instancedMesh ref={cars} args={[car, undefined, n]} frustumCulled={false}><meshBasicMaterial vertexColors toneMapped={false} /></instancedMesh>
+      <instancedMesh ref={cars} args={[car, undefined, n]} frustumCulled={false} userData={{ moves: true }}><meshBasicMaterial vertexColors toneMapped={false} /></instancedMesh>
       <instancedMesh ref={beams} args={[beam, light, n]} frustumCulled={false} raycast={() => null} />
     </group>
   )
@@ -360,7 +361,7 @@ function Pin({ look }: { look: Look }) {
     mesh.current.rotation.y = clock.elapsedTime * 1.6
     mesh.current.position.y = 0.6 + Math.sin(clock.elapsedTime * 3) * 0.12
   })
-  return <mesh ref={mesh} geometry={pin} position={[0, 0.6, 0]}>{look.flat ? <meshBasicMaterial color={look.cable} /> : <meshStandardMaterial color={look.cable} emissive={look.cable} emissiveIntensity={0.7} flatShading />}</mesh>
+  return <mesh ref={mesh} geometry={pin} position={[0, 0.6, 0]} userData={{ moves: true }}>{look.flat ? <meshBasicMaterial color={look.cable} /> : <meshStandardMaterial color={look.cable} emissive={look.cable} emissiveIntensity={0.7} flatShading />}</mesh>
 }
 
 function Clock() {
@@ -376,6 +377,9 @@ function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
   const look = useMemo(() => { const bare = (c: string) => (c === drawn.background ? air!.background : c); return drawn.flat && air ? { ...drawn, background: air.background, road: bare(drawn.road), water: bare(drawn.water) } : drawn }, [drawn, air])
   const layout = useStore((s) => s.layout)
   const view = useStore((s) => s.view), room = useHeadset((s) => s.on === 'ar')
+  const byRays = useStore((s) => castsRays(s) || s.photo !== undefined), aim = useRef<THREE.Object3D>(null)
+  // The target is not part of the scene, so nobody else works out where it is.
+  useLayoutEffect(() => { aim.current?.updateMatrixWorld() })
   if (!layout) return null
   const { bounds } = layout
   const shade = Math.max(bounds.w, bounds.d) * 0.62, lean = air?.lean ?? -1
@@ -392,7 +396,8 @@ function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
             shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.04}
             shadow-camera-left={-shade} shadow-camera-right={shade} shadow-camera-top={shade} shadow-camera-bottom={-shade} shadow-camera-far={140}
           >
-            <object3D attach="target" position={[lean * -26, -46, 14]} />
+            {/* The table was coloured with the light aimed at the origin, from above. Rays have it cross the city, so that shadows can be seen. */}
+            <object3D ref={aim} attach="target" position={byRays ? [bounds.x, 0, bounds.z] : [0, 0, 0]} />
           </directionalLight>
         </>
       )}
@@ -433,7 +438,7 @@ function Pace({ light, step, next }: { light: boolean; step: number; next: (step
       const took = now - last
       last = now
       // Loading, another tab and the intro say nothing. A headset has a pace of its own, and another canvas would end it.
-      if (useHeadset.getState().on || now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro') { times = []; return }
+      if (useHeadset.getState().on || now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro' || useStore.getState().photo !== undefined) { times = []; return }
       times.push(took)
       if (times.length < 90) return
       const middle = times.sort((a, b) => a - b)[45]
@@ -450,6 +455,13 @@ function Pace({ light, step, next }: { light: boolean; step: number; next: (step
   return null
 }
 
+/** Counts the pictures. During a photo it runs after the last effect, so that the picture can be kept; at other times that would stop the drawing where there are no effects. */
+function Count() {
+  const photo = useStore((s) => s.photo !== undefined)
+  useFrame(({ gl }) => { drawn.count++; if (photo) { drawn.save?.(gl.domElement); drawn.save = undefined } }, photo ? 2 : 0)
+  return null
+}
+
 export function Scene({ theme, look }: { theme: ThemeScene; look?: Look }) {
   const loaded = useStore((s) => !!s.layout)
   const [ready, setReady] = useState(false)
@@ -462,9 +474,10 @@ export function Scene({ theme, look }: { theme: ThemeScene; look?: Look }) {
     <>
       {ready && (
         // Antialiasing is chosen when a canvas is made, so each quality has its own.
-        <Canvas key={`${light}/${headset}`} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || headset || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { /* In the air one misses easily: there, a button leads out. */ if (useHeadset.getState().on) return; const s = useStore.getState(); if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
+        <Canvas key={`${light}/${headset}`} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || headset || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { /* In the air one misses easily: there, a button leads out. */ if (useHeadset.getState().on) return; const s = useStore.getState(); if (s.photo !== undefined) return; if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
           <Power />
           <Headset />
+          <Count />
           <Pace light={light} step={step} next={setStep} />
           {'World' in theme ? <theme.World /> : look && <City theme={theme} look={look} />}
         </Canvas>

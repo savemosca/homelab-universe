@@ -10,6 +10,7 @@ import type { Theme } from '../themes/types.ts'
 import { Ask } from './Ask.tsx'
 import { BoardPanel, BodyPanel, HostPanel, Overview } from './Panels.tsx'
 import { PastBar } from './Past.tsx'
+import { PhotoBar } from './Photo.tsx'
 import { Search } from './Search.tsx'
 import { About, Legend, Themes } from './Sheets.tsx'
 import { Simulation } from './Simulation.tsx'
@@ -34,7 +35,7 @@ export function Interface({ theme }: { theme: Theme }) {
   const panel = useStore((s) => s.panel), folded = useStore((s) => s.folded)
   const past = useStore((s) => !!s.past)
   const tour = useStore((s) => s.tour), bare = useStore(isBare)
-  const worn = useHeadset((s) => !!s.on)
+  const worn = useHeadset((s) => !!s.on), photo = useStore((s) => s.photo)
   const asking = useAsk((s) => s.open) && !!universe?.assistant
   // A tour and the past need the panel, and answers are about the present.
   const elsewhere = !!tour || past
@@ -44,6 +45,7 @@ export function Interface({ theme }: { theme: Theme }) {
     let typed: string[] = []
     const onKey = (e: KeyboardEvent) => {
       const s = useStore.getState()
+      if (s.photo !== undefined) { if (e.key === 'Escape') s.set({ photo: undefined }); return }
       typed = [...typed, e.key].slice(-10)
       if (typed.join() === 'ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight,b,a') useSky.getState().add({ kind: 'shower', text: 'Thirty lives. Use them well.' })
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement, steer = s.tour ? s.tourStep : s.step
@@ -96,6 +98,7 @@ export function Interface({ theme }: { theme: Theme }) {
   if (!universe) {
     return <main className="waiting"><h1>{connection === 'lost' ? 'The server is not answering' : 'Reading the homelab'}</h1><p>{connection === 'lost' ? 'Trying again on its own.' : 'The first reading takes a few seconds.'}</p></main>
   }
+  if (photo !== undefined) return <PhotoBar done={photo} />
   return (
     <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'} data-bare={bare} data-folded={folded} data-past={past}>
       {bare && <Caption />}

@@ -23,7 +23,7 @@ it('says what lights a sign up, with the reading', () => {
   expect(signsNow(u, 'blueprint').join()).not.toMatch(/Smoke|Constellation/)
   // Every theme with events in its own words, and only in words that its legend explains.
   expect(signsOn(u, down, 'aquarium').join()).toContain('Red bones')
-  expect(signsNow(u, 'aquarium').join()).not.toMatch(/Smoke|Storm|Volcano|Constellation|Eclipse/)
+  expect(signsNow(u, 'aquarium').join()).not.toMatch(/Smoke|Storm|Volcano|Constellation|Barrier tape/)
   const { words, legend } = themes.find((t) => t.id === 'aquarium')!, known = legend.flatMap((g) => g.signs.map((s) => s.name))
   for (const k of ['down', 'degraded', 'ring', 'cpu', 'gpu', 'closed', 'waiting', 'database', 'page', 'hole', 'restarted', 'backup', 'sending', 'battery', 'streak', 'ward', 'cargo', 'nova', 'comet', 'job', 'burst', 'moved'] as const) expect(known.some((n) => n.startsWith(words![k])), words![k]).toBe(true)
   expect(brief(u, { question: "cosa significa l'aurora?", turns: [], bodyId: node.id }).user).toMatch(new RegExp(`On ${node.name}: .*Polar lights`))
