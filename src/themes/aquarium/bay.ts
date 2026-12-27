@@ -29,7 +29,9 @@ export function layoutBay(boards: Board[], host: boolean, aspect: number): Bay {
   const riders = boards.filter((b) => rides(b) && !still(b)), rest = boards.filter((b) => !riders.includes(b)).map((b) => ({ id: b.id, r: still(b) ? Math.min(radiusOf(b), 1.6 + Math.sqrt(b.tiles.length) * 0.7) : radiusOf(b), still: still(b), w: Math.max(radiusOf(b) * 2.3, NAME) + 1.2 }))
   const high = 31 * Math.min(1.8, Math.max(1, Math.sqrt(riders.length / 7)))
   let half = { x: 0, z: 10 }, wreck: Spot | undefined, shoals: Bay['shoals'] = new Map()
-  half = { x: Math.max(host ? 37 : 17, (high * aspect) / 2), z: 10 }; shoals = new Map()
+  // Large groups on the bottom get a wider tank, or they would float before the wreck. Not on a narrow screen, where all would become too small.
+  const beside = 11.5 + rest.reduce((n, i) => n + (i.still ? 0 : i.w), 0)
+  half = { x: Math.max(host ? 37 : 17, (high * aspect) / 2, host && aspect > 1 ? Math.min(43, beside) : 0), z: 10 }; shoals = new Map()
   wreck = host ? { x: 0, y: level(-8), z: -8, r: WRECK } : undefined
   // Rows on the bottom: to the right of the wreck as long as there is room, then before it. To the left lies the grotto.
   const rows: { list: typeof rest; w: number }[] = [{ list: [], w: host ? half.x + 11.5 : 0 }], free = half.x * 2 - (host ? 15 : 0)

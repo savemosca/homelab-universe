@@ -48,7 +48,7 @@ Everything that lives or happens in the tank follows a reading of the cluster. T
 ## Places, and how one sees them
 
 All that the host carries roams through the whole tank, each shoal on a round of its own: into the grotto and out again, through the streets
-of the city, over the wreck, under the arch and over the garden. In a narrow place a shoal closes up, in open water it spreads. Where one
+of the city, over the wreck, under the arch and over the garden. In a narrow place a shoal closes up, in open water it spreads: the more animals, the wider, so that there is as much room round each with thirty as with five. One that is chosen gathers. Where one
 is means nothing. What does not depend on the host, such as networks and devices, stays near the bottom.
 
 The tank is wider and deeper than the overview shows, so that there is room to swim: some of it is seen only by whoever goes there, or on a tour.

@@ -19,13 +19,13 @@ let touched = 0
 /** Units a second. */
 const PACE = 2.3
 /** Nearer than this, two shoals make room for one another. Depth counts for less: one in front of the other cannot be read either. */
-const NEAR = 16
+const NEAR = 24
 const around = (from: number, to: number) => { const d = (to - from) % (Math.PI * 2); return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d }
 
 /** Leads every shoal along its route, now faster and now slower, as animals do. They slow down for a hand that points, and for whoever looks closely. */
 export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
   const pace = useRef(1), own = useRef(new Map<string, { pace: number; aside: THREE.Vector3 }>())
-  const put = (id: string) => { const s = bay.shoals.get(id)!, o = own.current.get(id); const room = bay.routes.get(id)!.at(heads.get(id)!, place, way); rooms.set(id, room); if (o) { from.copy(place); place.addScaledVector(o.aside, THREE.MathUtils.clamp((room - 1.6) / 2, 0, 1)); avoid(bay, posts, place, 1.3, from) }
+  const put = (id: string) => { const s = bay.shoals.get(id)!, o = own.current.get(id); const room = bay.routes.get(id)!.at(heads.get(id)!, place, way); rooms.set(id, room); if (o) { from.copy(place); place.addScaledVector(o.aside, THREE.MathUtils.clamp((room - 1.6) / 2, 0, 1)); place.y = Math.min(place.y, bay.tank.top - 4); place.x = THREE.MathUtils.clamp(place.x, -bay.half.x - 4, bay.half.x + 4); avoid(bay, posts, place, 1.3, from) }
     // Head, trunk and tail.
     if (bay.routes.get(id)) [1.7, 0, -1.7].forEach((d, i) => { const key = `${id}/${i}`, b = bodies.get(key) ?? { at: new THREE.Vector3(), r: 1.35 }; b.at.copy(place).addScaledVector(way, d); bodies.set(key, b) })
     s.x = place.x; s.y = place.y; s.z = place.z; s.yaw = Math.atan2(way.x, way.z); s.pitch = -Math.asin(THREE.MathUtils.clamp(way.y, -1, 1)) * 0.8 }
@@ -47,9 +47,11 @@ export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
         const dx = s.x - q.x, dy = s.y - q.y, dz = (s.z - q.z) * 0.4, d = Math.max(0.5, Math.hypot(dx, dy * 1.2, dz))
         if (d > NEAR) continue
         // They pass at different heights, and the one behind waits.
-        const k = 1 - d / NEAR; step.x += (dx / d) * k * 6; step.y += (Math.abs(dy) > 0.4 ? Math.sign(dy) : i < j ? 1 : -1) * k * 5; step.z += (dz / d) * k * 2
+        const k = 1 - d / NEAR; step.x += (dx / d) * k * 9; step.y += (Math.abs(dy) > 0.4 ? Math.sign(dy) : i < j ? 1 : -1) * k * 7; step.z += (dz / d) * k * 3
         if (Math.sin(s.yaw ?? 0) * dx + Math.cos(s.yaw ?? 0) * dz < 0) want = Math.min(want, d < 6 ? 0.05 : 0.35 + (i < j ? 0.25 : 0))
       }
+      // Not in front of the groups on the bottom either: over them, or beside them.
+      for (const [other, q] of bay.shoals) { if (bay.routes.has(other)) continue; const dx = s.x - q.x, dy = s.y - q.y, far = Math.hypot(dx, dy * 1.2, (s.z - q.z) * 0.4), reach = q.r + 9; if (far < reach) { const k = 1 - far / reach; step.x += Math.sign(dx) * k * 5; step.y += k * 12 } }
       if (!calm && !s.held) { o.pace += (Math.max(0.05, want) - o.pace) * ease(want < 0.3 ? 2 : 0.7, dt); o.aside.lerp(step, ease(0.6, dt)); heads.set(id, (heads.get(id)! + Math.min(dt, 0.1) * PACE * o.pace * pace.current) % route.length) }
       put(id)
     })

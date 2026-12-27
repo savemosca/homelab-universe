@@ -123,12 +123,14 @@ export function Animal({ tile, nth, of: many0, slot, spot, bay, posts, board, de
       const close = gathered.get(board) ?? 0, t = calm ? 0 : now, u = (seed % 1009) / 1009, v = ((seed >>> 5) % 1013) / 1013, w = ((seed >>> 9) % 997) / 997
       s.dart += calm ? 0 : dt * (0.2 + busy * 1.3)
       const many = Math.sqrt(many0), tight = THREE.MathUtils.clamp((3.4 - s.room) / 2, 0, 1)
-      const back = 1.4 + (u * 2 - 0.55) * many * 1.35 * (1 + tight * 2) + Math.sin(s.dart + u * 6) * 1.1 + Math.sin(t * 0.09 + v * 6) * 1.4 + tight * 2.5
+      // In open water everyone has room of its own, however many they are: the more, the larger the cloud. Those that one looks at gather.
+      const loose = THREE.MathUtils.smoothstep(s.room, 2.6, 7) * (1 - close)
+      const back = 1.4 + (u * 2 - 0.55) * many * (1.35 + loose * 1.3) * (1 + tight * 2) + Math.sin(s.dart + u * 6) * 1.1 + Math.sin(t * 0.09 + v * 6) * 1.4 + tight * 2.5
       const wide = bay.routes.get(board)?.at((heads.get(board) ?? 0) - back, goal, ahead) ?? 1; fallen.copy(goal); s.room += (wide - s.room) * ease(1.4, dt)
-      const roomy = Math.min(s.room, 1.2 + many * 1.15) * (1 - close * 0.18), stray = s.room > 3 ? 1 + 1.3 * Math.max(0, Math.sin(t * (0.07 + w * 0.05) + seed)) ** 4 * (1 - close) : 1
+      const roomy = THREE.MathUtils.lerp(Math.min(s.room, 5, 1.2 + many * 1.15) * (1 - close * 0.18), 2 + many * 2.3, loose), stray = s.room > 3 ? 1 + 1.3 * Math.max(0, Math.sin(t * (0.07 + w * 0.05) + seed)) ** 4 * (1 - close) : 1
       // Not in the ring itself, where the leader is.
       const angle = nth * 2.4 + Math.sin(t * 0.11 + w * 6) * 1.1 + t * 0.02 * (seed % 2 ? 1 : -1), off = Math.max(Math.abs(back) < 3.4 ? Math.min(2.5, s.room) : 0, roomy * (0.25 + 0.75 * Math.sqrt(v)) * stray), flat = Math.max(1e-3, Math.hypot(ahead.x, ahead.z))
-      goal.x += (ahead.z / flat) * Math.cos(angle) * off; goal.z -= (ahead.x / flat) * Math.cos(angle) * off; goal.y = Math.max(bottom(goal.x, goal.z, bay.wreck) + 0.9, goal.y + Math.sin(angle) * off * 0.7 + Math.sin(t * 0.5 + seed) * 0.25)
+      goal.x += (ahead.z / flat) * Math.cos(angle) * off; goal.z -= (ahead.x / flat) * Math.cos(angle) * off; goal.y = Math.min(bay.tank.top - 2, Math.max(bottom(goal.x, goal.z, bay.wreck) + 0.9, goal.y + Math.sin(angle) * off * 0.7 + Math.sin(t * 0.5 + seed) * 0.25))
       // Out of the way of rock, wood and of one another. All of it by and by, so that nobody is thrown about.
       const r = s.size * 0.3; from.copy(fallen); wish.copy(goal).add(s.push)
       shove.set(0, 0, 0); for (const [key, b] of bodies) { if (key === tile.key) continue; const far = b.r + r * 1.25; dummy.position.subVectors(wish, b.at); const d = dummy.position.length(); if (d < far && d > 1e-3) shove.addScaledVector(dummy.position, ((far - d) / d) * 0.6) }
