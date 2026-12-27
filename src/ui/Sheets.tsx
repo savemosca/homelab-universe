@@ -86,7 +86,7 @@ export function About() {
 }
 
 export function Themes({ current }: { current: string }) {
-  const { crt, quality, light, music, track, volume, set } = useStore()
+  const { crt, daylight, quality, light, music, track, volume, set } = useStore()
   return (
     <Sheet title="Appearance" wide>
       <div className="themes" role="group" aria-label="Theme">{themes.map((t) => (
@@ -96,6 +96,7 @@ export function Themes({ current }: { current: string }) {
         </button>
       ))}</div>
       <div className="options">
+        <Switch label="Light of the hour" note="Sunrise, day, sunset and night. Signs and names stay the same" on={daylight} set={(on) => set({ daylight: on })} />
         {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
         <div className="option"><span className="grow">Detail<small>{quality === 'light' ? 'For tablets and older machines' : quality === 'full' ? 'Everything, always' : light ? 'Light here, to keep it smooth' : 'Full here; light where it would not be smooth'}</small></span>
           <span className="tracks" role="group" aria-label="Detail">{([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']] as const).map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => set({ quality: id })}>{name}</button>)}</span>

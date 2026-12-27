@@ -8,7 +8,7 @@ import { ROAD, type Layout, type Rect } from '../core/layout.ts'
 import { hash } from '../../shared/rules/random.ts'
 import { boardInFocus, matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import type { CityParts, Look, ThemeScene } from '../themes/types.ts'
-import { anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
+import { useAir, anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
 import { printTop } from './labels.ts'
 import { car, clockUniform, facade, GROUND, island, parapet, plant, ringRoad, scatter, SEA, tree } from './world.ts'
 
@@ -358,7 +358,10 @@ function Clock() {
 }
 
 /** Machines as islands and apps as buildings. */
-function City({ theme, look }: { theme: CityParts; look: Look }) {
+function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
+  const air = useAir(drawn.hours)
+  // On paper, roads and water are the sheet itself.
+  const look = useMemo(() => { const bare = (c: string) => (c === drawn.background ? air!.background : c); return drawn.flat && air ? { ...drawn, background: air.background, road: bare(drawn.road), water: bare(drawn.water) } : drawn }, [drawn, air])
   const layout = useStore((s) => s.layout)
   const view = useStore((s) => s.view)
   if (!layout) return null
@@ -366,14 +369,14 @@ function City({ theme, look }: { theme: CityParts; look: Look }) {
   const shade = Math.max(bounds.w, bounds.d) * 0.62
   return (
     <>
-      <color attach="background" args={[look.background]} />
+      <color attach="background" args={[air?.background ?? look.background]} />
       <Clock />
       <Rig layout={layout} />
       {look.light > 0 && (
         <>
-          <hemisphereLight args={['#8fb0ff', '#2b2547', 1.5]} />
+          <hemisphereLight args={[air?.above ?? '#8fb0ff', air?.below ?? '#2b2547', 1.5]} />
           <directionalLight
-            key={`${bounds.w}/${bounds.d}`} castShadow intensity={look.light} color="#c9dcff" position={[bounds.x - 26, 46, bounds.z - 14]}
+            key={`${bounds.w}/${bounds.d}`} castShadow intensity={air?.power ?? look.light} color={air?.sun ?? '#c9dcff'} position={[bounds.x - 26, 46, bounds.z - 14]}
             shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.04}
             shadow-camera-left={-shade} shadow-camera-right={shade} shadow-camera-top={shade} shadow-camera-bottom={-shade} shadow-camera-far={140}
           >
@@ -381,7 +384,7 @@ function City({ theme, look }: { theme: CityParts; look: Look }) {
           </directionalLight>
         </>
       )}
-      <theme.Backdrop bounds={bounds} />
+      <theme.Backdrop bounds={bounds} air={air} />
       {layout.chassis && view.host && <HostIsland rect={layout.chassis} host={view.host} look={look} />}
       {layout.roads.map((r) => (
         <mesh key={`${r.x}/${r.z}`} position={[r.x, GROUND + 0.015, r.z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>

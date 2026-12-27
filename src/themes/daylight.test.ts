@@ -1,0 +1,30 @@
+import { expect, it } from 'vitest'
+import { airAt, dayAt, minuteOf, usualMinute, type Hours } from '../../shared/rules/daylight.ts'
+import { themes } from './index.ts'
+import { hours as planets } from './planets/hours.ts'
+
+const light = (hex: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
+const lit = themes.flatMap((t) => { const h: Hours | undefined = t.id === 'planets' ? planets : t.look?.hours; return h ? [{ t, h }] : [] })
+
+it('knows night from day, and changes without a jump', () => {
+  expect([0, 5, 13, 21].map((h) => dayAt(h * 60))).toEqual([0, 0, 1, 0])
+  expect(minuteOf(new Date(2026, 0, 1, 7, 31).getTime())).toBe(450)
+  for (let m = 0; m < 1440; m += 2) expect(Math.abs(dayAt(m) - dayAt((m + 2) % 1440))).toBeLessThan(0.03)
+})
+it('leaves a theme as it was drawn for those who switch it off', () => {
+  for (const { t, h } of lit) if (t.look) expect(airAt(h, usualMinute(h)).background).toBe(t.look.background)
+})
+it('keeps every name and sign as easy to read, at any hour', () => {
+  expect(lit).toHaveLength(themes.length)
+  for (const { t, h } of lit) {
+    const drawn = airAt(h, usualMinute(h)), signs = (['--ink', '--dim', '--accent', '--healthy', '--degraded', '--down'] as const).map((v) => [v, t.vars[v]] as const)
+    for (let m = 0; m < 1440; m += 10) {
+      const air = airAt(h, m)
+      for (const [name, color] of signs) [air.background, ...air.sea ?? []].forEach((ground, i) => {
+        const before = contrast(color, [drawn.background, ...drawn.sea ?? []][i]), now = contrast(color, ground)
+        expect(now, `${t.id} ${name} ${color} on ${ground} at ${m / 60}`).toBeGreaterThanOrEqual(Math.min(4.5, before * 0.9))
+      })
+    }
+  }
+})
