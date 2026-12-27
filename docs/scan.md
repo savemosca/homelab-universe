@@ -9,6 +9,9 @@ It needs to list pods, and to create and update that ConfigMap.
 kubernetes: { findings: homelab-universe/homelab-universe-findings }
 ```
 
+An app whose image changed after the last scan loses its old holes at once, and its panel says that the new image was not looked at yet. The reports and the counts wait for the next scan.
+As only new images are downloaded, the scan can also run every hour.
+
 Kernel headers are left out, as a container runs on the kernel of its node. Of the rest, only two kinds are kept: holes on the CISA list of those that attackers use, and critical ones with a fix. The map marks the first everywhere, the second only on apps open to the internet.
 The server needs to `get` that one ConfigMap.
 
