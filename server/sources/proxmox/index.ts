@@ -71,7 +71,7 @@ export default source({
   systems: ({ system }) => ({ system }),
   open(settings, lab) {
     let signal: AbortSignal
-    const system = settings.system ?? lab.config.systems[0].id
+    const system = settings.system ?? lab.place()
     const get: Get = async <T>(path: string) => {
       const { data: { token } } = await lab.secrets(settings, 'token')
       return (await getJson<{ data: T }>('Proxmox', new URL(`/api2/json${path}`, settings.url), { headers: { authorization: `PVEAPIToken=${token}` }, signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) })).data

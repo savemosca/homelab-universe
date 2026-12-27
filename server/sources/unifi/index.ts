@@ -150,7 +150,7 @@ export function unifiCollector(config: Settings, lab: Pick<Lab, 'secrets'>) {
 export default source({
   id: 'unifi', name: 'UniFi', order: 40, schema, iconHosts: [new URL(PRODUCTS).hostname], systems: ({ system }) => ({ system }),
   open(settings, lab) {
-    const ask = unifiCollector(settings, lab), system = settings.system ?? lab.config.systems[0].id
+    const ask = unifiCollector(settings, lab), system = settings.system ?? lab.place()
     return {
       every: EVERY,
       async read(signal) {

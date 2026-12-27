@@ -2,14 +2,14 @@ import { readdirSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { parseConfig } from '../config.ts'
-import { snapshots } from '../snapshot.ts'
+import { grouped, snapshots } from '../snapshot.ts'
 import { Trouble } from '../trouble.ts'
 import { sources } from './index.ts'
 import { makeBody, type Reader, type Source } from './source.ts'
 
 const config = parseConfig('title: T\niconHosts: []\nlinks: [{ from: a, to: nowhere, kind: depends-on }]')
 const fake = (id: string, order: number, reader: Reader): Source => ({ id, name: id.toUpperCase(), order, schema: z.any(), open: () => reader })
-const app = (id: string) => makeBody({ id, systemId: 'homelab', kind: 'app', name: id, status: 'healthy' })
+const app = (id: string) => makeBody({ id, systemId: 'machines', kind: 'app', name: id, status: 'healthy' })
 const all = (list: Source[]) => snapshots({ ...config, ...Object.fromEntries(list.map((s) => [s.id, {}])) }, list)
 
 it('finds every folder, each with the ID that is its name', () => {
@@ -53,4 +53,10 @@ it('does not wait for ever, and reads each source at its own pace', async () => 
   await next()
   expect(read).toHaveBeenCalledTimes(2)
   vi.useRealTimers()
+})
+it('makes groups of its own when the config names none', () => {
+  const many = Array.from({ length: 10 }, (_, i) => makeBody({ id: `n${i}/a`, systemId: 'machines', kind: 'app', name: 'a', namespace: `n${i}` })), box = makeBody({ id: 'box', systemId: 'machines', kind: 'vm', name: 'box' })
+  const groups = grouped([box, makeBody({ id: 'n9/b', systemId: 'machines', kind: 'app', name: 'b', namespace: 'n9' }), ...many])
+  expect(groups.map((g) => [g.id, g.bodies.length])).toEqual([['machines', 1], ...[0, 1, 2, 3, 4, 5].map((i) => [`n${i}`, 1]), ['n9', 2], ['other-apps', 3]])
+  expect(groups.every((g) => g.bodies.every((b) => b.systemId === g.id))).toBe(true)
 })

@@ -1,6 +1,7 @@
 /**
  * What a source of the map is. A folder here with an `index.ts` that exports one by default is all it takes: its
  * `id` becomes a section of the config, checked by its `schema`. See docs/sources.md.
+ * A source takes only types from config.ts and snapshot.ts: both wait for all sources, and would wait for ever.
  */
 import { z } from 'zod'
 import type { Body, Link, Universe } from '../../shared/universe.ts'
@@ -57,6 +58,8 @@ export interface Source<S = unknown> {
   iconHosts?: string[]
   open(settings: S, lab: Lab): Reader
 }
+/** Where things go that name no system. */
+export const MACHINES = 'machines', firstSystem = (config: Pick<Config, 'systems'>) => config.systems[0]?.id ?? MACHINES
 /** Keeps the type of the settings between `schema` and `open`. */
 export const source = <S>(s: Source<S>): Source => s as unknown as Source
 

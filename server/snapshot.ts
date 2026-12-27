@@ -6,7 +6,7 @@ import { openbao, readSecrets } from './openbao.ts'
 import { Catalogue } from './catalogue.ts'
 import { Icons } from './icons.ts'
 import { sources as shipped } from './sources/index.ts'
-import type { Change, Draft, Lab, Source } from './sources/source.ts'
+import { firstSystem, MACHINES, type Change, type Draft, type Lab, type Source } from './sources/source.ts'
 import { wordsOf } from './trouble.ts'
 
 /** Shared, so that a new config does not fetch the lists again. */
@@ -51,6 +51,18 @@ export function keeper({ id, name, open }: Source, settings: unknown, lab: Lab) 
   }
 }
 
+const palette = ['#e9ab67', '#73d9a2', '#f084a4', '#b795ff', '#ffd75e', '#5fd3e0', '#ff8a66', '#a5d64c']
+/** Where the config names no systems, the namespaces and Compose projects do: the largest have a colour of their own. */
+export function grouped(bodies: Body[]): Universe['systems'] {
+  const by = [...Map.groupBy(bodies.filter((b) => b.kind === 'app' && b.namespace), (b) => b.namespace!)].sort(([a, x], [b, y]) => y.length - x.length || a.localeCompare(b)), own = by.slice(0, by.length > palette.length ? palette.length - 1 : palette.length)
+  // In the order of their names, so that a new app does not change every colour.
+  const large = own.sort(([a], [b]) => a.localeCompare(b)).map(([name, list], i) => ({ id: name, name: name.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase()), tagline: '', color: palette[i], bodies: list }))
+  const taken = new Set(large.flatMap((s) => s.bodies)), rest = bodies.filter((b) => !taken.has(b)), apps = rest.filter((b) => b.kind === 'app'), machines = rest.filter((b) => b.kind !== 'app')
+  const systems = [{ id: MACHINES, name: 'Machines and networks', tagline: '', color: '#7db8ff', bodies: machines }, ...large, { id: 'other-apps', name: 'Other apps', tagline: '', color: '#9fb0c3', bodies: apps }].filter((s) => s.bodies.length)
+  for (const s of systems) for (const b of s.bodies) b.systemId = s.id
+  return systems
+}
+
 /** Two sources may say the same thing. The last one to say it, the config, chooses the words. */
 const once = (links: Link[]) => [...new Map(links.map((l) => [l.kind === 'runs-on' ? `${l.from} ${l.to}` : `${l.from} ${l.to} ${l.kind} ${l.label}`, l])).values()]
 
@@ -80,7 +92,7 @@ export function snapshots(config?: Config, known: Source[] = shipped) {
   const icons = new Icons([...config?.iconHosts ?? [], ...config?.iconBase ? [new URL(config.iconBase).hostname] : [], ...used.flatMap(({ source }) => source.iconHosts ?? [])], catalogue, config?.remoteIcons)
   const vault = config?.openbao && openbao(config.openbao)
   const claimed = new Map(config?.systems.flatMap((s) => s.namespaces.map((n) => [n, s.id] as const)))
-  const lab: Lab | undefined = config && { config, catalogue, secrets: readSecrets(vault), renew: () => void vault?.renew(), place: (namespace) => claimed.get(namespace ?? '') ?? config.systems[0].id }
+  const lab: Lab | undefined = config && { config, catalogue, secrets: readSecrets(vault), renew: () => void vault?.renew(), place: (namespace) => claimed.get(namespace ?? '') ?? firstSystem(config) }
   const keepers = used.map(({ source, settings }) => keeper(source, settings, lab!))
   let pending: Promise<Universe> | undefined
   let current: Universe
@@ -104,10 +116,10 @@ export function snapshots(config?: Config, known: Source[] = shipped) {
     // While a source is away its bodies may be missing, and nobody has to correct the config for that.
     const wrong = states.every((s) => s.ok) ? config.links.filter((l) => !exists(l)).map((l) => (find(l.from) ? l.to : l.from)) : []
     if (written && wrong.length) written.message = `Links to what is not on the map: ${[...new Set(wrong)].slice(0, 3).join(', ')}.`
-    const systems = config.systems.map(({ id, name, tagline, color }) => ({ id, name, tagline, color, bodies: bodies.filter((b) => b.systemId === id) })).filter((s) => s.bodies.length)
+    const systems = config.systems.length ? config.systems.map(({ id, name, tagline, color }) => ({ id, name, tagline, color, bodies: bodies.filter((b) => b.systemId === id) })).filter((s) => s.bodies.length) : grouped(bodies)
     icons.publish(bodies)
     return {
-      title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, sources: states,
+      schemaVersion: 1, title: config.title, generatedAt: new Date().toISOString(), mode: 'live', systems, sources: states,
       links: once([...links.filter((l) => !(l.found && said.has(`${l.from} ${l.to}`))), ...config.links]).filter(exists),
       ...config.assistant && { assistant: { deep: !!config.assistant.deepModel } }, ...whole,
     }

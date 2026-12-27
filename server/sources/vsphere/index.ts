@@ -97,7 +97,7 @@ export function vsphereCollector(config: z.infer<typeof schema>, lab: Pick<Lab, 
 export default source({
   id: 'vsphere', name: 'vSphere', order: 20, schema, systems: ({ system }) => ({ system }),
   open(settings, lab) {
-    const list = vsphereCollector(settings, lab), system = settings.system ?? lab.config.systems[0].id
+    const list = vsphereCollector(settings, lab), system = settings.system ?? lab.place()
     return {
       async read() {
         const machines = (await list()).map(m => machineOf(m, settings.runsOn)), stores = await list.stores()

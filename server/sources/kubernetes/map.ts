@@ -5,7 +5,7 @@ import { discover } from './discover.ts'
 import type { Body, Link, Moon, Schedule, Volume } from '../../../shared/universe.ts'
 import type { Findings, Hole } from '../../../shared/findings.ts'
 import type { Config } from '../../config.ts'
-import type { Draft } from '../source.ts'
+import { firstSystem, type Draft } from '../source.ts'
 import type { KubernetesSettings } from './index.ts'
 import { iconUrl } from '../../icons.ts'
 
@@ -255,7 +255,7 @@ function assignRoutes(apps: App[], routes: Route[], services: V1Service[], publi
 }
 
 export function mapKubernetes(lists: Lists, config: Config, k: KubernetesSettings) {
-  const first = config.systems[0].id, runs: Draft['runs'] = new Map()
+  const first = firstSystem(config), runs: Draft['runs'] = new Map()
   const systems = new Map(config.systems.flatMap(s => s.namespaces.map(n => [n, s.id] as const)))
   const system = (r: Resource) => systems.get(ns(r)) ?? k.defaultSystem ?? first
   const ignored = (r: Resource) => k.ignoreNamespaces.includes(ns(r)) || k.ignoreWorkloads.includes(key(r))

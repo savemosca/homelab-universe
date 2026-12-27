@@ -65,7 +65,7 @@ const base = z.strictObject({
   systems: z.array(z.strictObject({
     id, name: text, tagline: z.string(), color: text.regex(/^#[\da-f]{6}$/i, 'Expected #rrggbb'),
     namespaces: z.array(text).default([]), bodies: z.array(body).default([]),
-  })).min(1).default([{ id: 'homelab', name: 'Homelab', tagline: 'Everything at home', color: '#7db8ff', namespaces: [], bodies: [] }]),
+  })).default([]),
   links: z.array(z.strictObject({
     from: id, to: id, kind: z.enum(['runs-on', 'shares-storage', 'depends-on']), label: text.optional(),
   })).default([]),
@@ -120,6 +120,7 @@ export function loadConfig(): Config | undefined {
       return parseConfig(readFileSync(file, 'utf8'))
     } catch (error) {
       if (!path && (error as NodeJS.ErrnoException).code === 'ENOENT') continue
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw new Error(`There is no config at ${file}. Write one, or start with DEMO=1 to look around.`)
       throw new Error(`${file}: ${error instanceof Error ? error.message : error}`)
     }
   }

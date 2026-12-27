@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { CustomObjectsApi, type KubeConfig, type V1Pod } from '@kubernetes/client-node'
-import { digestOf, type Report } from './scan.ts'
+import { digestOf, type Report } from './images.ts'
 
 const API = { group: 'aquasecurity.github.io', version: 'v1alpha1', plural: 'vulnerabilityreports' }
 const MINE = 'app.kubernetes.io/managed-by', ME = 'homelab-universe', HASH = 'homelab-universe/content'

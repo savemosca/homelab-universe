@@ -43,7 +43,7 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
         method: 'POST', redirect: 'error', signal: AbortSignal.any([gone, slow.signal]),
         headers: { 'Content-Type': 'application/json', ...token && { Authorization: `Bearer ${token}` } },
         body: JSON.stringify({
-          model: deep ? config.deepModel : config.model, stream: true, ...!deep && { max_tokens: 900, temperature: 0.3 },
+          model: deep ? config.deepModel : config.model, stream: true, max_tokens: deep ? 8000 : 900, ...!deep && { temperature: 0.3 },
           messages: [{ role: 'system', content: system }, ...ask.turns.flatMap((t) => [{ role: 'user', content: t.question }, { role: 'assistant', content: t.answer }]), { role: 'user', content: user }],
         }),
       })
@@ -67,6 +67,7 @@ export function assistant(config: NonNullable<Config['assistant']>, secrets?: Pi
         rest += decoder.decode(chunk, { stream: true })
         const lines = rest.split('\n')
         rest = lines.pop()!
+        if (rest.length > 1e6) throw refusal(500)
         for (const line of lines) {
           const data = line.match(/^data:\s*(\{.*)/)?.[1]
           if (!data) continue

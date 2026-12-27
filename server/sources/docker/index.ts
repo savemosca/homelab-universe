@@ -50,7 +50,7 @@ export default source({
         const seen = all.flatMap(({ h, last }) => (last ? [{ h, ...last }] : []))
         return (draft) => {
           for (const { h, containers, info, load } of seen) {
-            const machine = h.runsOn ?? `docker/${h.name}`, on = draft.find(machine), system = h.system ?? lab.config.systems[0].id
+            const machine = h.runsOn ?? `docker/${h.name}`, on = draft.find(machine), system = h.system ?? lab.place()
             if (!h.runsOn) draft.add([makeBody({ id: machine, systemId: system, kind: 'device', name: h.name, status: silent.some((s) => s.name === h.name) ? 'down' : 'healthy', memoryCapacityBytes: info?.MemTotal, facts: [['System', info?.OperatingSystem], ['CPU threads', info?.NCPU], ['Docker', info?.ServerVersion]].flatMap(([label, value]) => (value ? [{ label: String(label), value: String(value) }] : [])) })])
             else if (on) on.memoryCapacityBytes ??= info?.MemTotal
             const { bodies, links, runs } = mapDocker(containers, { host: h.name, machine, system: (project) => h.system ?? lab.place(project), ignore: h.ignore, load })

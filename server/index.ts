@@ -12,6 +12,7 @@ import { demo } from './demo.ts'
 import { catalogue, snapshots } from './snapshot.ts'
 import type { Part } from '../shared/ask.ts'
 import type { Universe } from '../shared/universe.ts'
+import { carriers, roomOf } from '../shared/rules/machines.ts'
 import { accessRoutes, forScreens, gate, type Gate } from './access.ts'
 import { chronicle } from './assistant/signs.ts'
 import { askSchema, assistant, pretend } from './assistant/index.ts'
@@ -45,13 +46,13 @@ declare module 'fastify' {
 
 /** A few numbers for a card on another dashboard, counted as the main page counts them. */
 export function summary({ systems, sources }: Universe) {
-  const all = systems.flatMap(s => s.bodies), nodes = all.filter(b => b.kind === 'node' && !b.tainted && b.memoryCapacityBytes)
+  const all = systems.flatMap(s => s.bodies), rooms = carriers(all).filter(b => !b.tainted).map(b => roomOf(b, all))
   const trouble = all.filter(b => b.status === 'down' || b.status === 'degraded').length + sources.filter(s => !s.ok).length
   const unseen = all.filter(b => b.status === 'unknown').length
   return {
     apps: all.filter(b => b.kind === 'app' && !b.perNode && b.moons.length > 0).length,
     status: trouble ? `${trouble} to look at` : unseen === all.length ? 'Nothing is checked' : unseen ? `No trouble, ${unseen} not checked` : 'All healthy',
-    freeMemoryBytes: Math.round(nodes.reduce((n, b) => n + Math.max(0, b.memoryCapacityBytes! - (b.memoryBytes ?? 0)), 0)),
+    freeMemoryBytes: Math.round(rooms.reduce((n, r) => n + Math.max(0, (r.capacity ?? 0) - (r.used ?? 0)), 0)),
     clients: all.filter(b => b.kind === 'network').reduce((n, b) => n + (b.traffic?.clients ?? 0), 0),
   }
 }

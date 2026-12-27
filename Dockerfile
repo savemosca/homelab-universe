@@ -22,4 +22,5 @@ COPY server server
 COPY --from=build /app/about src/themes
 USER 1000:1000
 EXPOSE 8420
+HEALTHCHECK --interval=30s --start-period=60s CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}/api/health`).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 CMD ["node", "server/index.ts"]

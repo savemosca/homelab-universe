@@ -2,7 +2,7 @@ import type { Body, Moon, Universe } from '../universe.ts'
 import { plural } from './format.ts'
 import { isControlPlane, type Impact } from './impact.ts'
 import { group as sort, type LensId } from './lens.ts'
-import { carriers } from './machines.ts'
+import { carriers, roomOf } from './machines.ts'
 
 /** One app on one machine: an app with copies on two nodes is two tiles. */
 export interface Tile {
@@ -78,9 +78,7 @@ export function arrange(u: Universe, impact?: Impact, lens: LensId = 'purpose'):
       return { key: `${b.id}#${places.indexOf(n.id)}`, body: b, bytes: bytesOf(pods), ...look(b), pods }
     })
     const agents = here.filter((b) => b.perNode), sum = tiles.reduce((s, t) => s + t.bytes, 0)
-    // Of a virtual machine it is known what it was given, not what it uses: then its apps tell.
-    const lent = n.memoryCapacityBytes === undefined || (n.kind !== 'node' && n.memoryRatio === undefined)
-    const capacity = n.memoryCapacityBytes ?? n.memoryBytes, used = lent ? Math.min(sum, capacity ?? sum) : n.memoryBytes
+    const { capacity, used } = roomOf(n, all)
     return {
       id: n.id, name: n.name, kind: 'node', machine: n, inside: !!host && parent.get(n.id) === host.id,
       capacity, used, overhead: Math.max(0, (used ?? 0) - sum),

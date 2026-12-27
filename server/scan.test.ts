@@ -4,8 +4,9 @@ import { mapKubernetes } from './sources/kubernetes/map.ts'
 import { plainImage, updateFor, waiting } from './sources/renovate/index.ts'
 import type { KubernetesSettings } from './sources/kubernetes/index.ts'
 import { parseConfig } from './config.ts'
-import { placesOf, publish, reportOf } from './reports.ts'
-import { counts, imagesOf, worst } from './scan.ts'
+import { placesOf, publish, reportOf } from './scan/reports.ts'
+import { imagesOf, worst } from './scan/images.ts'
+import { counts } from './scan.ts'
 
 const D = (c: string) => 'sha256:' + c.repeat(64)
 it('lists each image once, by content, and skips what has not started', () => {
