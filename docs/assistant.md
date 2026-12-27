@@ -30,18 +30,23 @@ assistant:
   url: http://litellm.example:4000/v1
   model: small-model
   speech:
-    url: http://speech.example:8000/v1   # optional: if it is another server
-    credentialsDir: /run/speech          # optional, only with a url: the field `key`
-    listen: whisper-model                # speech to text
-    speak: voice-model                   # text to speech
-    voice: name-of-voice
-    language: it                         # optional: the language of your questions
+    listen:                              # speech to text
+      url: http://speech.example:8000/v1
+      model: whisper-model
+      language: it                       # optional: the language of your questions
+    speak:                               # text to speech
+      url: http://speech.example:8000/v1
+      model: voice-model
+      voice: name-of-voice
 ```
 
-Any server with the OpenAI audio API works (`/audio/transcriptions` and `/audio/speech`, which has to give MP3), such as Speaches. With only `listen` you speak and read; with only `speak`
-you type, and **Read aloud** is below each answer. The key of the chat model is never sent to another `url`.
+Any server with the OpenAI audio API works, at home or not: `/audio/transcriptions` for `listen`, and `/audio/speech`, which has to give MP3, for `speak`. The two may be on different servers. It is tried with
+Speaches. For services with an API of their own, put a gateway such as LiteLLM in front.
 
-Press the microphone, speak, and press again: the question is asked at once and the answer is read out sentence by sentence, while the rest is still being written. Code is left out. A question may last a minute.
+- **One half is enough.** With only `listen` you speak and read; with only `speak` you type, and **Read aloud** is below each answer.
+- **Address and key.** Without a `url` the model is asked at the address of the chat model, with its key. With a `url` it has a key of its own, in `credentialsDir` (the field `key`) or `secret`, or none. The key of the chat model is never sent elsewhere.
+
+Press the microphone and speak. When you stop, the question is asked, and the answer is read out sentence by sentence, while the rest is still being written. A second press ends the question sooner, for a noisy room. The model is told that it will be heard, and keeps it short. Each theme has a sound of its own. Code is left out. A question may last a minute.
 
 - **HTTPS.** Browsers give the microphone only to pages that came over HTTPS, or from `localhost`. Elsewhere the button is not there.
 - **What is sent.** `listen` gets the recording and the names on the map, up to 600 characters: without them the names of apps are misheard. `speak` gets the text of the answer. The map keeps no sound.

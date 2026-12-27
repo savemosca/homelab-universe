@@ -71,7 +71,9 @@ links:
 # assistant:
 #   url: http://localhost:11434/v1
 #   model: small-model
-#   speech: { url: http://localhost:8000/v1, listen: whisper-model, speak: voice-model, voice: name-of-voice }   # optional: ask and answer by voice
+#   speech:   # optional: ask and answer by voice
+#     listen: { url: http://localhost:8000/v1, model: whisper-model }
+#     speak: { url: http://localhost:8000/v1, model: voice-model, voice: name-of-voice }
 
 # Who may look. Set this before you open the map to a network. See docs/access.md.
 # access:

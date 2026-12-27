@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { z } from 'zod'
 import type { Universe } from '../../shared/universe.ts'
 import type { Config } from '../config.ts'
-import type { SecretStore } from '../openbao.ts'
+import type { Credentials, SecretStore } from '../openbao.ts'
 import { Trouble } from '../trouble.ts'
 import { keyOf } from './key.ts'
 
@@ -31,19 +31,22 @@ export function namesFor(u: Universe, most = 600) {
   return out
 }
 
+/** What such models make of a noise without words: they learned from subtitles, and these end many of them. A plain hello or thanks is let through: people say it. */
+const phantom = /^(?:grazie (?:a tutti|per (?:la visione|l'attenzione|aver guardato.*))|ciao a tutti|sottotitoli (?:creati|a cura|e revisione).*|.*amara\.org.*|thank(?:s| you)(?: (?:so|very) much)? for watching.*|you|subtitles by .*|gracias por ver.*|merci d'avoir regardé.*|sous-titr(?:es|age) .*(?:par|société).*|untertitel (?:von|der|im auftrag).*|vielen dank fürs zuschauen.*)$/i
+export const isPhantom = (text: string) => phantom.test(text.replace(/[.!?…♪\s]+$/u, '').trim())
+
 export function speech(config: NonNullable<Config['assistant']>, secrets?: Pick<SecretStore, 'read'>): Speech {
-  const { speech: s } = config
-  if (!s) return {}
-  // The key of the chat model is for its own server only.
-  const url = (s.url ?? config.url).replace(/\/$/, ''), login = s.url ? s : config
+  const { listen, speak } = config.speech ?? {}
   let busy = 0
-  async function call(path: string, body: FormData | string, most: number, gone: AbortSignal) {
+  async function call(to: Credentials & { url?: string }, path: string, body: FormData | string, most: number, gone: AbortSignal) {
     if (busy >= AT_ONCE) throw new Trouble('Too many voices at once. Try again in a moment.')
     busy++
     const slow = AbortSignal.timeout(most)
     try {
+      // The key of the chat model is for its own server only.
+      const { url, ...login } = to.url ? { ...to, url: to.url } : config
       const token = await keyOf(login, secrets)
-      const reply = await fetch(`${url}/audio/${path}`, { method: 'POST', redirect: 'error', signal: AbortSignal.any([gone, slow]), body, headers: { ...typeof body === 'string' && { 'Content-Type': 'application/json' }, ...token && { Authorization: `Bearer ${token}` } } })
+      const reply = await fetch(`${url.replace(/\/$/, '')}/audio/${path}`, { method: 'POST', redirect: 'error', signal: AbortSignal.any([gone, slow]), body, headers: { ...typeof body === 'string' && { 'Content-Type': 'application/json' }, ...token && { Authorization: `Bearer ${token}` } } })
       // Answers of the other side may hold addresses and keys: they are never passed on.
       if (!reply.ok) { await reply.body?.cancel(); throw new Trouble(reply.status === 401 || reply.status === 403 ? 'The speech model does not accept the key of this map.' : reply.status === 429 ? 'The speech model has too much to do. Try again later.' : 'The speech model is not answering. It may be starting, or its computer may be off.') }
       return { type: reply.headers.get('content-type') ?? '', data: Buffer.from(await reply.arrayBuffer()) }
@@ -51,24 +54,23 @@ export function speech(config: NonNullable<Config['assistant']>, secrets?: Pick<
       throw error instanceof Trouble ? error : new Trouble(slow.aborted ? 'The speech model took too long. It may be busy with something else.' : 'The speech model is not answering. It may be starting, or its computer may be off.')
     } finally { busy-- }
   }
-  const { listen, speak, voice, language } = s
   return {
     ...listen && { async listen(audio, type, universe, gone) {
       const { mime, file } = kindOf(type)!, form = new FormData()
       form.set('file', new Blob([new Uint8Array(audio)], { type: mime }), file)
-      form.set('model', listen)
+      form.set('model', listen.model)
       form.set('response_format', 'json')
-      if (language) form.set('language', language)
+      if (listen.language) form.set('language', listen.language)
       const names = namesFor(universe)
       if (names) form.set('prompt', names)
-      const { data } = await call('transcriptions', form, LISTEN, gone)
+      const { data } = await call(listen, 'transcriptions', form, LISTEN, gone)
       let text: unknown
       try { text = (JSON.parse(data.toString()) as { text?: unknown }).text } catch { /* Said below. */ }
       if (typeof text !== 'string') throw new Trouble('The speech model gave an answer that this map does not understand.')
-      return text.trim().slice(0, 600)
+      return isPhantom(text) ? '' : text.trim().slice(0, 600)
     } },
     ...speak && { async speak(text, gone) {
-      const { type, data } = await call('speech', JSON.stringify({ model: speak, voice, input: text, response_format: 'mp3' }), SPEAK, gone)
+      const { type, data } = await call(speak, 'speech', JSON.stringify({ model: speak.model, voice: speak.voice, input: text, response_format: 'mp3' }), SPEAK, gone)
       if (!type.startsWith('audio/') || !data.length) throw new Trouble('The speech model gave an answer that this map does not understand.')
       return { type: 'audio/mpeg', audio: data }
     } },

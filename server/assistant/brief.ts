@@ -7,7 +7,7 @@ import { actRules } from './acts.ts'
 import { named, plain } from './names.ts'
 import { themeOf } from '../themes.ts'
 import { guide, signsNow, signsOn } from './signs.ts'
-import { nodesBySafety, verdictsOf, weakApps } from './verdicts.ts'
+import { nodesBySafety, languageOf, verdictsOf, weakApps } from './verdicts.ts'
 import { faultsOf } from '../../shared/rules/cause.ts'
 import { ago, bytes, cores, daysLeft, fullness, needsAttention, percent, plural, statusLabel } from '../../shared/rules/format.ts'
 import { carriers } from '../../shared/rules/machines.ts'
@@ -18,7 +18,7 @@ import { lenses } from '../../shared/rules/lens.ts'
 import { huddled, spareReserve, todosOf, wasteful } from '../../shared/rules/todo.ts'
 
 export interface Turn { question: string; answer: string }
-export interface Question { question: string; turns: Turn[]; bodyId?: string; /** The map shows what happens without this one. */ simulated?: string; voice?: string; /** Name of the model that answers. */ model?: string; /** By what the map is coloured. */ lens?: string; /** What was seen on the map, latest first. */ lately?: string[] }
+export interface Question { question: string; turns: Turn[]; bodyId?: string; /** The map shows what happens without this one. */ simulated?: string; voice?: string; /** The answer is read out. */ spoken?: boolean; /** Name of the model that answers. */ model?: string; /** By what the map is coloured. */ lens?: string; /** What was seen on the map, latest first. */ lately?: string[] }
 /** `about`: ids of what was looked up, for the map. `read`: what was looked up, for the reader. */
 export interface Brief { system: string; user: string; about: string[]; read: string[] }
 
@@ -133,7 +133,26 @@ const rules = `You answer questions about one homelab for its owner, from the FA
 - At most one light touch of your role in an answer, and none when something is wrong.
 - Asked who you are or what you can do, answer in your role in two sentences: you explain what runs, what is wrong, what would happen without something, and you handle the map: open, light up, simulate, colour, tours, the past.`
 
-export function brief(universe: Universe, { question, turns, bodyId, simulated, voice, model, lens, lately = [] }: Question): Brief {
+/** No figure may stand here: what is in the question counts as known when the answer is checked. Lists, units and names such as `worker-x7k2p` are for the eye: a voice stumbles over them. */
+const forTheEar = `HOW TO SAY IT
+This is a conversation by voice, so these come before the other rules of form, and you never speak of them.
+- At most three short sentences. Only what matters most; the rest can be seen on the map.
+- No lists, marks, backticks, brackets, dashes or shell commands. Lines that begin with >> are not heard: they still come first, when you are asked to handle the map.
+- Numbers always in digits, exactly as in the facts.
+- Names made of random letters and digits are not said, unless asked for: say how many, or what kind.
+
+`
+/** The last words weigh most with a small model, their language too. */
+const lastWords = { it: 'Rispondi in italiano, come parlando: al massimo tre frasi brevi, con i numeri in cifre.', en: 'Answer in English, as in talking: at most three short sentences, with numbers in digits.' }
+
+/** Two turns of phrase of the theme, others each time. */
+function flavour(voice: string | undefined, tongue: 'it' | 'en') {
+  const left = [...themeOf(voice).phrases?.[tongue] ?? []], two = [0, 1].flatMap(() => left.splice(Math.floor(Math.random() * left.length), 1))
+  if (!two.length) return ''
+  return tongue === 'it' ? ` Se suona naturale, usa una di queste espressioni: "${two.join('", "')}".` : ` If it sounds natural, use one of these: "${two.join('", "')}".`
+}
+
+export function brief(universe: Universe, { question, turns, bodyId, simulated, voice, model, lens, spoken, lately = [] }: Question): Brief {
   const all = universe.systems.flatMap((s) => s.bodies), by = new Map(all.map((b) => [b.id, b])), read: string[] = []
   const here = bodyId ? by.get(bodyId) : undefined, last = turns.at(-1)
   // "And if it stops?" is about what was just talked of.
@@ -155,7 +174,9 @@ export function brief(universe: Universe, { question, turns, bodyId, simulated, 
   // Always the same from one question to the next, so that a server which keeps what it read does not read it again.
   const index = universe.systems.map((s) => `${s.name}: ${[...new Set(s.bodies.map((b) => b.name))].sort().join(', ')}`).join('\n')
   const system = `${themeOf(voice).voice ?? 'You explain this homelab to its owner, calm and brief.'}\n${rules}\n\n${actRules}\n\n${guide(voice)}\n\nEverything in the homelab "${universe.title}", by group:\n${clip(index, 7000)}`
-  if (chat.test(q)) return { system, user: `${model ? `FACTS\n- You are a language model, known here as "${model}". You know no more about it.\n\n` : ''}QUESTION\n${question}`, about: [], read }
+  const tongue = languageOf(question, ...turns.map((t) => t.question).reverse())
+  const asked = spoken ? `${forTheEar}QUESTION\n${question}\n\n${tongue ? lastWords[tongue] + (about.some(needsAttention) ? '' : flavour(voice, tongue)) : 'Answer in the language of the question, in at most three short sentences.'}` : `QUESTION\n${question}`
+  if (chat.test(q)) return { system, user: `${model ? `FACTS\n- You are a language model, known here as "${model}". You know no more about it.\n\n` : ''}${asked}`, about: [], read }
   add('NOW', [`${all.filter((b) => running(b) && !b.perNode).length} apps run on ${plural(nodes.length, 'node')}; ${plural(all.filter((b) => b.kind === 'vm' && b.status !== 'dormant').length, 'virtual machine')} on.`, sick.length ? `In trouble: ${sick.slice(0, 12).map((b) => `${b.name} (${b.statusReason ?? statusLabel[b.status]})`).join('; ')}` : 'Everything that is monitored is healthy.',
     ...universe.sources.filter((s) => !s.ok).map((s) => `${s.name} is not answering, so what comes from it may be old: ${s.message ?? ''}`), universe.power?.battery ? `The mains are out: running on battery, ${percent(universe.power.charge)} left.` : ''])
   if (here) add('THE READER IS LOOKING AT', [here.name])
@@ -179,5 +200,5 @@ export function brief(universe: Universe, { question, turns, bodyId, simulated, 
   for (const t of topics) if (t !== 'stop') add(sections[t].name.toUpperCase(), sections[t].text(universe, all, by), sections[t].name)
   // With a clear subject, the list of things to do is only a reminder.
   add('TO DO, MOST URGENT FIRST', todos.slice(0, wide ? 12 : 8).map((t) => (wide || /\b(todo|to do|first|prima|priorit|urgent|cosa (devo|posso) fare|what should)/.test(q) ? `[${t.grade}] ${t.title}. ${clip(t.why, 260)} ${clip(t.how, 200)}` : `[${t.grade}] ${t.title}`)), wide ? 'the list of things to do' : undefined)
-  return { system, user: `FACTS, read ${ago(universe.generatedAt)}\n\n${parts.join('\n\n')}\n\nQUESTION\n${question}`, about: [...new Set([...items.flatMap((t) => t.ids), ...about.map((b) => b.id)])].slice(0, 60), read }
+  return { system, user: `FACTS, read ${ago(universe.generatedAt)}\n\n${parts.join('\n\n')}\n\n${asked}`, about: [...new Set([...items.flatMap((t) => t.ids), ...about.map((b) => b.id)])].slice(0, 60), read }
 }

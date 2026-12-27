@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { Part } from '../../shared/ask.ts'
 import { perform } from './act.ts'
-import { hush, reader } from './speech.ts'
+import { deaf, hush, reader } from './speech.ts'
 import { reducedMotion, useStore } from './store.ts'
 
 /** One question and what came of it. */
@@ -50,7 +50,8 @@ export const useAsk = create<Asking>((set, get) => ({
   open: false, list: remembered(), draft: '',
   show(open) {
     if (open) { const s = useStore.getState(); if (s.tour) s.endTour(); if (s.past) s.toPresent(); s.set({ panel: undefined, folded: false }) }
-    if (!open) hush()
+    // An answer that starts a tour or goes back in time closes the panel by itself, and has yet to say so.
+    if (!open) { const { tour, past } = useStore.getState(); if ((tour || past) && get().list.at(-1)?.acted) deaf(); else hush() }
     set({ open })
   },
   async ask(question, deep = false, bodyId = useStore.getState().focus.bodyId ?? useStore.getState().impact?.source.id ?? machineInFocus(), aloud = false) {
@@ -75,7 +76,7 @@ export const useAsk = create<Asking>((set, get) => ({
     }
     const write = () => { if (document.hidden && last) finish(); else drawing ||= requestAnimationFrame(draw) }
     try {
-      const reply = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ question, deep, bodyId, lens: useStore.getState().lens, simulated: useStore.getState().impact?.source.id, voice: useStore.getState().themeId, turns }) })
+      const reply = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ question, deep, ...voice && { spoken: true }, bodyId, lens: useStore.getState().lens, simulated: useStore.getState().impact?.source.id, voice: useStore.getState().themeId, turns }) })
       if (!reply.ok || !reply.body) throw new Error()
       const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader()
       let rest = '', ended = false

@@ -4,7 +4,7 @@ import type { Body, Universe } from '../../shared/universe.ts'
 import { busy, machineInFocus, useAsk, type Exchange } from '../core/ask.ts'
 import { needsAttention, plural } from '../../shared/rules/format.ts'
 import { finder, mentions, type Finder } from '../../shared/rules/names.ts'
-import { canRecord, heard, hush, listen, readOut, useSpeech } from '../core/speech.ts'
+import { canRecord, heard, hush, listen, readOut, soundsLike, useSpeech } from '../core/speech.ts'
 import { useStore } from '../core/store.ts'
 import { todosOf } from '../../shared/rules/todo.ts'
 import { themeById } from '../themes/index.ts'
@@ -126,6 +126,7 @@ export function Ask() {
   }, [lit, last?.id])
 
   const send = (text: string) => { follow.current = true; void ask(text) }
+  useEffect(() => soundsLike(themeById(theme).sound), [theme])
   const { ear, trouble } = useSpeech(), mic = !!universe.assistant?.listen && canRecord()
   const speak = () => { if (ear === 'on') heard(); else if (ear === 'off') void listen((words) => { follow.current = true; void ask(words, false, undefined, true) }) }
   return (
@@ -144,7 +145,7 @@ export function Ask() {
       <form onSubmit={(e) => { e.preventDefault(); send(draft) }}>
         {about && <small className="aim">{desk.aim} {about.name}</small>}
         <textarea
-          ref={input} rows={1} value={draft} maxLength={600} enterKeyHint="send" aria-label="Your question" placeholder={ear === 'on' ? 'Listening. Press when done' : ear === 'reading' ? 'Writing down what you said' : about ? 'About this, or anything else' : 'Ask in any language'}
+          ref={input} rows={1} value={draft} maxLength={600} enterKeyHint="send" aria-label="Your question" placeholder={ear === 'on' ? 'Listening' : ear === 'reading' ? 'Writing down what you said' : about ? 'About this, or anything else' : 'Ask in any language'}
           onChange={(e) => useAsk.setState({ draft: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!going) send(draft) } }}
         />

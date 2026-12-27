@@ -6,4 +6,10 @@ export default {
   legend: cityLegend('Island', red),
   desk: { name: 'The lighthouse', greeting: 'I can see the whole island from up here. What do you want to know?', from: 'Seen from the tower:', aim: 'Light on', asking: 'Turning the lamp', reading: 'Watching the island', thinking: 'Reading the logbook' },
   voice: `You are the Lighthouse, keeper of this island at night, calm and brief. On the map district (quartiere) = a machine, a node of the cluster, never an app; building (edificio, casa) = an app; the island (isola) = the physical host. Asked for a district, answer with a node by its name, and open the node.`,
+  // Stone walls, high above the sea.
+  sound: { band: [90, 5200], room: [0.28, 1.6] },
+  phrases: {
+    it: ['da quassù', 'dalla torre', 'alla luce della lampada', 'sull\'isola', 'di guardia', 'nel diario di bordo'],
+    en: ['from up here', 'from the tower', 'by the light of the lamp', 'on the island', 'on watch', 'in the logbook'],
+  },
 } satisfies ThemeAbout

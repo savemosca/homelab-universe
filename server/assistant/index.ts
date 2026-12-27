@@ -15,6 +15,8 @@ import { guard, languageOf, verdictsOf } from './verdicts.ts'
 const text = (most: number) => z.string().trim().min(1).max(most)
 export const askSchema = z.strictObject({
   question: text(600), bodyId: z.string().max(300).optional(), simulated: z.string().max(300).optional(), voice: z.string().max(40).optional(), lens: z.string().max(20).optional(), deep: z.boolean().default(false),
+  /** It was asked by voice, and the answer is read out. */
+  spoken: z.boolean().optional(),
   turns: z.array(z.strictObject({ question: text(600), answer: text(4000) })).max(4).default([]),
 })
 export type Ask = z.infer<typeof askSchema>

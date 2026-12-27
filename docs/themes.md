@@ -22,6 +22,8 @@ Both also need:
 
 And may have:
 
+- `phrases`: a few turns of phrase in Italian and English for answers that are read out. Two are offered to the model each time.
+- `sound`: how the voice of the assistant sounds when it reads out, such as a radio or a large room. Keep it easy to understand.
 - `desk`, `voice`, `Badge` and `Wait`: who answers questions, and what is seen while one waits. Without them there is a plain assistant.
 - A `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the scene, `Crt` does the same for the interface. Use both or neither.
 

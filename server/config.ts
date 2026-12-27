@@ -15,6 +15,10 @@ const body = z.strictObject({
   runsOn: id.optional(),
   cpuCores: z.number().nonnegative().optional(), memoryGb: z.number().nonnegative().optional(),
 })
+/** Without a `url` it is at the address of the chat model, and takes the same key. With one it has a key of its own, or none. */
+const speechModel = { model: text, url: z.url({ protocol: /^https?$/ }).optional(), ...credentials }
+const ownKey = (v: { url?: string; secret?: string; credentialsDir?: string }) => !(v.secret && v.credentialsDir) && (!!v.url || !(v.secret || v.credentialsDir))
+const OWN_KEY = 'Expected one of secret and credentialsDir at most, and only with a url'
 const base = z.strictObject({
   title: text.default('My homelab'),
   /** Shorter than this, the readings would overtake each other. */
@@ -31,17 +35,15 @@ const base = z.strictObject({
     deepModel: text.optional(),
     /** `key`. Without either, no key is sent. */
     ...credentials,
-    /** Models that hear a question and read out the answer. Without it there is only text. */
+    /** Models that hear a question and read out the answer, each where it runs. Without them there is only text. */
     speech: z.strictObject({
-      /** Where they are, if not at the address of the model above. Then they have a key of their own, or none. */
-      url: z.url({ protocol: /^https?$/ }).optional(), ...credentials,
-      listen: text.optional(), speak: text.optional(), voice: text.optional(),
-      /** The language of the questions, such as `it`. Without it the model guesses. */
-      language: text.regex(/^[a-z]{2,3}$/, 'Expected a code such as "it"').optional(),
-    }).refine(v => v.listen || v.speak, 'Expected listen, speak or both')
-      .refine(v => !v.speak === !v.voice, 'speak and voice go together')
-      .refine(v => v.url || !(v.secret || v.credentialsDir), 'A key of its own needs a url of its own')
-      .refine(v => !(v.secret && v.credentialsDir), 'Expected secret or credentialsDir, not both').optional(),
+      listen: z.strictObject({
+        ...speechModel,
+        /** The language of the questions, such as `it`. Without it the model guesses. */
+        language: text.regex(/^[a-z]{2,3}$/, 'Expected a code such as "it"').optional(),
+      }).refine(ownKey, OWN_KEY).optional(),
+      speak: z.strictObject({ ...speechModel, voice: text }).refine(ownKey, OWN_KEY).optional(),
+    }).refine(v => v.listen || v.speak, 'Expected listen, speak or both').optional(),
   }).refine(v => !(v.secret && v.credentialsDir), 'Expected secret or credentialsDir, not both').optional(),
   /** Who may look. Without it everybody who reaches the server. */
   access: z.strictObject({
@@ -85,7 +87,7 @@ const base = z.strictObject({
 const schema = z.strictObject({ ...base.shape, ...Object.fromEntries(sources.map(s => [s.id, s.schema.optional()])) }).superRefine((whole, ctx) => {
   const config = whole as Config, { systems, assistant, openbao, access } = config
   const vaulted = (who: string, settings: unknown) => { if ((settings as { secret?: string } | undefined)?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: `${who} takes its credentials from openbao` }) }
-  vaulted('access', access?.password); vaulted('access', access?.oidc); vaulted('assistant', assistant); vaulted('assistant.speech', assistant?.speech)
+  vaulted('access', access?.password); vaulted('access', access?.oidc); vaulted('assistant', assistant); vaulted('assistant.speech.listen', assistant?.speech?.listen); vaulted('assistant.speech.speak', assistant?.speech?.speak)
   for (const s of sources) {
     const settings = settingsOf(config, s)
     if (settings === undefined) continue

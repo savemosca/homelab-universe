@@ -9,6 +9,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ### New
 
 - **Ask by voice**, and have answers read out, if you connect speech models of your own: `assistant.speech`. See [docs/assistant.md](docs/assistant.md#by-voice).
+- The question ends by itself when you stop speaking. Answers that are read out are short, and each theme has a sound and a few words of its own: `sound` and `phrases` in its `about.ts`.
 
 ## 0.20.0
 
