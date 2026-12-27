@@ -20,6 +20,11 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - The legend starts with what is on the map, and has a row of buttons that go to each of its parts. All themes are in one row under Appearance.
 - The needle and the lamps of the mains on the intro's rack move too: now and then the volts drop, and the battery steps in.
+- **Barrier tape** around a planet marks a node closed to new apps. The eclipse that did so looked like a hole in the planet, or like a moon, which is a graphics card.
+
+### Fixed
+
+- *Getting around* covered other signs in the legend, and the drawing of *Smoke and fire* did not look like a fire.
 
 ## 0.28.0
 

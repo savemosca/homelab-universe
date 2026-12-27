@@ -29,7 +29,7 @@ export interface ThemeAbout {
   blurb: string
   /** Every sign that the picture uses, in groups. */
   legend: LegendGroup[]
-  /** It shows the events and signs of the sky: comets, craters, eclipses. See server/signs.ts. */
+  /** It shows the events and signs of the sky: comets, craters, barrier tape. See server/signs.ts. */
   sky?: boolean
   /** What those events and signs are called here. Without it, as on the planets. */
   words?: SkyWords

@@ -444,7 +444,7 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
       <mesh geometry={smooth} material={air} scale={1.2} raycast={() => null} />
       {gpu && !dead && <Moons id={board.id} {...gpu} taken={shares} />}
       {board.id === 'networks' && <Rings list={board.tiles.map((t) => t.body)} />}
-      {board.machine?.cordoned && !dead && !focused && <Eclipse />}
+      {board.machine?.cordoned && !dead && !focused && <Tape />}
       {!dead && !stranded && board.tiles.some((t) => t.body.update) && <Waiting />}
       {stranded && <Accretion />}
       {ratio !== undefined && <MemoryRing ratio={ratio} dead={dead} />}
@@ -465,9 +465,22 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
     </group>
   )
 }
-/** Closed to new apps by order of somebody: a dark moon stands before it, and it goes on shining behind. */
-function Eclipse() {
-  return <Billboard><mesh position={[0.3, 0.22, 1.3]} geometry={smooth} scale={0.62} raycast={() => null}><meshBasicMaterial color="#05070c" /></mesh><sprite position={[0.3, 0.22, 1.05]} scale={2.1} raycast={() => null}><spriteMaterial map={glowTexture()} color="#ffd9a0" transparent opacity={0.9} depthWrite={false} blending={THREE.AdditiveBlending} /></sprite></Billboard>
+const tape = new THREE.CylinderGeometry(1.13, 1.13, 0.13, 96, 1, true)
+/** Closed to new apps by order of somebody: barrier tape, all the way round. Never a moon, which is a graphics card. */
+function Tape() {
+  const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    vertexShader: 'varying vec2 vP;void main(){vP=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec2 vP;
+      void main(){
+        float s=vP.x*30.+vP.y*.5,w=max(fwidth(s),.001),f=abs(fract(s)-.5);
+        vec3 c=mix(vec3(.012,.014,.02),vec3(1.,.56,.04),smoothstep(.25-w,.25+w,f));
+        gl_FragColor=vec4(c*(gl_FrontFacing?1.:.35),1.);
+        #include <colorspace_fragment>
+      }`,
+  }), []))
+  // Turned to whoever looks: seen from its pole, tape would be a thin line around the edge.
+  return <Billboard><mesh geometry={tape} material={material} rotation={[0.32, 0, 0.42]} raycast={() => null} /></Billboard>
 }
 const goal = new THREE.Vector3(), local = new THREE.Vector3(), inverse = new THREE.Quaternion(), euler = new THREE.Euler()
 

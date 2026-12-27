@@ -45,11 +45,11 @@ const legend: LegendGroup[] = [
   ] },
   { title: 'State', signs: [
     { name: 'Storm', text: 'The app is degraded.', art: [['M9 13a5 5 0 0 1 3-9 7 7 0 0 1 13 0 5 5 0 0 1 5 9z', '#7a839a'], ['M21 11l-5 6h4l-2 6 6-8h-4z', gold]] },
-    { name: 'Smoke and fire', text: 'The app is down.', art: [[disc(17, 8, 5), grey], [disc(24, 6, 4), '#7a625a'], ['M20 11q6 5 3 11h-6q-3-5 3-11z', '#ff6a2a']] },
+    { name: 'Smoke and fire', text: 'The app is down.', art: [['M22 11a4 4 0 0 1 2-7 5 5 0 0 1 9-1 4 4 0 0 1 1 7.500 5 5 0 0 1-6 1.500 5 5 0 0 1-6-1z', '#6d747c'], ['M17 23c-5 0-8-3-8-7 0-3 2-4.500 2.500-7.500 2 1 3 2.500 3.200 4 1.300-2 1.800-5 .8-8.500 4 2 6 5.500 6 8.500 .8-.6 1.200-1.500 1.300-2.500 1.700 1.800 2.200 4 2.200 6 0 4-3 7-8 7z', '#ff6a2a'], ['M17 23c-2.500 0-4-1.600-4-3.800 0-2.400 2.500-3.400 3.500-6.200 2.500 1.800 4.500 3.800 4.500 6.200 0 2.200-1.500 3.800-4 3.800z', gold]] },
     { name: 'Meteor on a country', text: 'Restarted in the last 24 hours.', art: [['M36 2L17 17', '#ffc27a', 2], [disc(16, 18, 3), '#ffc27a']] },
     { name: 'Dome', text: 'A machine with a recent backup. Red and full of holes when the copy is old, or the latest run failed.', art: [['M6 20a14 14 0 0 1 28 0z', '#6fe6ff', 1.8], ['M20 6v14M10 11q10 5 20 0', '#6fe6ff', 1.2]] },
     { name: 'Red, slow star', text: 'The mains are out: everything runs on the battery of the UPS.', art: [[disc(20, 12, 9), '#8a1f10'], [disc(20, 12, 5), '#ff5a3c']] },
-    { name: 'Eclipse', text: 'A node that takes no new apps, by order of somebody.', art: [[disc(20, 12, 9.5), '#ffd9a0'], [disc(21, 11.5, 8.5), '#0b0e16']] },
+    { name: 'Barrier tape', text: 'A node that takes no new apps, by order of somebody.', art: [[disc(20, 12, 9), blue], ['M6 17L34 7', amber, 5], ['M10 18l2-6M17 15.500l2-6M24 13l2-6M31 10.500l2-6', '#0b0e16', 2.4]] },
     { name: 'Flight between planets', text: 'The app has moved to another node.', art: [['M5 19Q20-6 34 13', violet, 1.8], ['M37 18l-7-3 5-5z', violet]] },
     { name: 'Glowing disc', text: 'Only in a simulation: apps that would fit nowhere.', art: [['M3 13a17 5 0 1 0 34 0a17 5 0 1 0-34 0z', orange], [disc(20, 12, 5), '#1a0d0a']] },
   ] },
