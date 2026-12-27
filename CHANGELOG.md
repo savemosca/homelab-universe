@@ -8,7 +8,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - **Ultrawide screens**, up to 32:9: the orbits spread over the width, the curved glass takes no more from the sides than on 16:9, and the computer of the intro shows its whole screen.
 - **A new rack on the desk** of the intro, still of the old days: jacks at one pitch, each cable in its own port, and everything screwed in place.
-- **Images not scanned yet**: an app whose image is newer than the last scan for security holes says so, instead of looking clean.
+- **Images not scanned yet**: an app whose image is newer than the last scan for security holes says so, instead of looking clean. On the planets its crack goes dark, and closes with a green flash once a scan finds the holes gone.
 
 ## 0.25.0
 
