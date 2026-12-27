@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### New
+
+- At night a dim lamp burns in the bathysphere of the aquarium, enough to see who looks out.
+
 ## 0.37.0
 
 ### Changed
