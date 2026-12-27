@@ -217,6 +217,21 @@ export function Lamps({ places, late }: { places: THREE.Vector3[]; /** Which of 
   return places.length ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
 }
 
+/** Lamps on the land of apps that run: more of them with more CPU, as the windows of the island. Each has its own moment at dusk. */
+export function Towns({ places, share, night }: { places: THREE.Vector3[][]; /** How much of each country is lit. */ share: number[]; night: number }) {
+  const material = useDispose(useMemo(() => new THREE.ShaderMaterial({
+    uniforms: { uNight: { value: 0 }, uScale: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float dim;uniform float uNight,uScale;varying float vL;void main(){float a=fract(sin(dot(position,vec3(12.98,78.23,37.71)))*43758.54);
+      vL=dim*smoothstep(a*.8,a*.8+.2,uNight);vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=min(24.*uScale,uScale*max(3.,length(modelMatrix[0].xyz)*210./-m.z));}`,
+    fragmentShader: 'varying float vL;void main(){float r=length(gl_PointCoord-.5)*2.;float g=exp(-r*3.6)*(1.-smoothstep(.6,1.,r))*.8+exp(-r*r*22.)*1.3;gl_FragColor=vec4(vec3(1.,.76,.42)*g*vL,1.);\n#include <colorspace_fragment>\n}',
+  }), []))
+  const lit = places.map((p, i) => Math.ceil(p.length * Math.min(1, Math.abs(share[i] ?? 0)))), dim = share.map((s) => (s < 0 ? 0.15 : 1))
+  const geometry = useDispose(useMemo(() => new THREE.BufferGeometry().setFromPoints(places.flatMap((p, i) => p.slice(0, lit[i])))
+    .setAttribute('dim', new THREE.Float32BufferAttribute(places.flatMap((p, i) => p.slice(0, lit[i]).map(() => dim[i])), 1)), [places, lit.join(), dim.join()])) // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame(({ gl }) => { material.uniforms.uScale.value = gl.getPixelRatio(); material.uniforms.uNight.value = night })
+  return night > 0 && lit.some(Boolean) ? <points geometry={geometry} material={material} raycast={() => null} frustumCulled={false} /> : null
+}
+
 const level: Record<number, THREE.BufferGeometry> = {}
 const fish = (color: string) => {
   const g = new THREE.SphereGeometry(0.05, 8, 5).scale(1.7, 0.6, 0.6)

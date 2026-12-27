@@ -39,6 +39,7 @@ const legend: LegendGroup[] = [
     { name: 'Glowing crack', text: 'A security hole that attackers use, or a critical one with a fix in an app open to the internet.', art: [['M5 20l7-6 3 3 6-9 4 5 9-9M15 17l3 6M25 13l8 3', '#ff4a1c', 2.2]] },
     { name: 'Meteors on the air', text: 'Attacks that were turned away, on the planet that keeps the guard: one for each, up to five.', art: [['M6 23a14 10 0 0 1 28 0', '#7fe0ff', 1.8], ['M36 1L26 13', '#ff7a4a', 2.2], [disc(25, 14, 2.6), '#ffd2a0']] },
     { name: 'Curtain of light', text: 'The app is sending more than 1 MB a second, such as a film. Taller with more.', art: [['M8 20V8M14 21V4M20 21V7M26 21V3M32 20V8', '#5df0b0', 2.4]] },
+    { name: 'Lights of a city', text: 'At night, on the land of an app that runs. The more of its land is lit, the more CPU it uses. None where the app is stopped or down.', art: [['M4 17q8-9 16-5t16 2v8H4z', '#3a4668'], [disc(12, 15, 1.6), '#ffe0b0'], [disc(18, 18, 1.6), '#ffe0b0'], [disc(23, 15, 1.6), '#ffe0b0'], [disc(29, 18, 1.6), '#ffe0b0']] },
     { name: 'Sea life', text: 'Jumps more often when the machine is busy.', art: [['M12 14q8-12 17-3l5-3-1 8-5-2q-8 4-16-2z', '#8fb0c8']] },
   ] },
   { title: 'State', signs: [

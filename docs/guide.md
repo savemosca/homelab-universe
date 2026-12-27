@@ -92,7 +92,9 @@ Two more themes tell the same story. **Night island** is a city at sea: building
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
 
 **The light of the hour.** All themes follow the clock of your browser: night until 6, sunrise until 8, sunset from 18 to 20. While you look back, it is the
-light of that hour. It is scenery and says nothing about the homelab; the colours of apps, states and names keep their meaning. *Appearance*, *Light of the
+light of that hour. At night, planets show lights on the land of apps that run, more of them with more CPU, and the island lights its street lamps, except
+around a machine that has stopped. Nothing is told only at night: CPU and state are there at every hour, and the colours of apps, states and names keep
+their meaning. *Appearance*, *Light of the
 hour* switches it off.
 
 ## What you can do

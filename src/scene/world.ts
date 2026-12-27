@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { hash } from '../../shared/rules/random.ts'
+import { ROAD } from '../core/layout.ts'
 
 /** Height of the water; the ground of every island is just below zero. */
 export const SEA = -1.7
@@ -82,6 +83,14 @@ export function ringRoad(w: number, d: number, inner: number, outer: number) {
   const shape = new THREE.Shape(box(outer))
   shape.holes.push(new THREE.Path(box(inner)))
   return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2)
+}
+
+/** Along the road around a machine. None in front, where its name stands. */
+export function lampsAround(w: number, d: number) {
+  const out: [number, number][] = [], x = w / 2 + ROAD.inner - 0.08, z = d / 2 + ROAD.inner - 0.08, wide = Math.max(1, Math.round(w / 3)), deep = Math.max(1, Math.round(d / 3))
+  for (let i = 0; i <= wide; i++) out.push([-x + (2 * x * i) / wide, -z])
+  for (let i = 1; i <= deep; i++) { const at = -z + (2 * z * (i - 0.35)) / deep; if (at < d / 2 - 0.6) out.push([-x, at], [x, at]) }
+  return out
 }
 
 const paint = (g: THREE.BufferGeometry, color: string) => {

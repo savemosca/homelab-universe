@@ -56,6 +56,8 @@ export const fullness = (v: Volume) => (v.usedBytes !== undefined && v.capacityB
 
 const DAY = 864e5
 /** Days until the certificate of its address runs out; negative when it has. */
+/** CPU between 0 and 1, by orders of magnitude: 1 millicore, 10, 100, a full core. */
+export const cpuLevel = (pods: { cpuCores?: number }[]) => Math.min(1, Math.max(0, Math.log10(Math.max(pods.reduce((n, m) => n + (m.cpuCores ?? 0), 0), 0.001) / 0.001) / 3))
 export const daysLeft = (b: Body, now = time()) => (b.certificateUntil ? Math.floor((Date.parse(b.certificateUntil) - now) / DAY) : undefined)
 /** Two weeks: whatever renews certificates should have done it by then. */
 export const expiring = (b: Body) => (daysLeft(b) ?? 99) < 14

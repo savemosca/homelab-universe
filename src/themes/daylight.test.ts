@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
-import { airAt, dayAt, minuteOf, usualMinute, type Hours } from '../../shared/rules/daylight.ts'
+import { airAt, dayAt, leanAt, minuteOf, usualAir, usualMinute, type Hours } from '../../shared/rules/daylight.ts'
+import { lampsAround } from '../scene/world.ts'
 import { themes } from './index.ts'
 import { hours as planets } from './planets/hours.ts'
 
@@ -27,4 +28,16 @@ it('keeps every name and sign as easy to read, at any hour', () => {
       })
     }
   }
+})
+it('lights the lamps at night only, and never for those who switch it off', () => {
+  for (const { h } of lit) {
+    expect([0, 13, 22].map((x) => airAt(h, x * 60).night)).toEqual([1, 0, 1])
+    expect(usualAir(h)).toMatchObject({ night: 0, lean: -1 })
+  }
+})
+it('moves the sun without a jump', () => {
+  for (let m = 0; m < 1440; m += 2) expect(Math.abs(leanAt(m) - leanAt((m + 2) % 1440))).toBeLessThan(0.03)
+})
+it('puts no lamp in front of a machine, where its name stands', () => {
+  for (const [w, d] of [[4, 3], [9, 6], [14, 5]]) expect(Math.max(...lampsAround(w, d).map(([, z]) => z))).toBeLessThan(d / 2 - 0.5)
 })

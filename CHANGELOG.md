@@ -4,6 +4,11 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+### New
+
+- **Lights at night.** On the planets, the land of apps that run is lit: the more of it, the more CPU they use. On the island there are street lamps, dark around a machine that has stopped, and headlights. All are in the legend.
+- By day the sun crosses the island and clouds cast shadows on the sea; at night the stars are brighter, and the blueprint lies under a lamp.
+
 ## 0.22.0
 
 ### New
