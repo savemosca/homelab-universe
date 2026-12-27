@@ -1,0 +1,65 @@
+import { useEffect, useState } from 'react'
+import type { Board } from '../../shared/rules/arrange.ts'
+import { ago } from '../../shared/rules/format.ts'
+import type { Body } from '../../shared/universe.ts'
+import { useAsk } from '../core/ask.ts'
+import { useStore } from '../core/store.ts'
+import { Beacon } from './Ask.tsx'
+import { Path } from './bits.tsx'
+
+/** Opened from the home screen of a tablet there are no bars to get rid of. */
+export const alone = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || (navigator as { standalone?: boolean }).standalone === true
+
+export function LookBack() {
+  const past = useStore((s) => !!s.past), [empty, setEmpty] = useState(false)
+  return past ? null : <button className="button ghost" onClick={() => void useStore.getState().lookBack().then((ok) => setEmpty(!ok))}>{empty ? 'Nothing kept yet' : 'Look back'}</button>
+}
+
+export const toggleFull = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {})
+
+/** Not on iPhones, which allow it for films only. */
+function FullScreen() {
+  const [on, setOn] = useState(!!document.fullscreenElement)
+  useEffect(() => {
+    const look = () => setOn(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', look)
+    return () => document.removeEventListener('fullscreenchange', look)
+  }, [])
+  if (!document.fullscreenEnabled || alone) return null
+  return <button className="chip" onClick={toggleFull} aria-label="Full screen" aria-pressed={on} title="Full screen (F)"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d={on ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'} fill="none" stroke="currentColor" strokeWidth="1.7" /></svg></button>
+}
+
+export function TopBar({ board, body }: { board?: Board; body?: Body }) {
+  const { title, mode, sources, generatedAt, assistant: asks } = useStore((s) => s.universe)!, asking = useAsk((s) => s.open)
+  const host = useStore((s) => s.view.host)
+  const connection = useStore((s) => s.connection)
+  const music = useStore((s) => s.music)
+  const { travel, set } = useStore.getState()
+  const broken = sources.filter((s) => !s.ok)
+  const atHost = useStore((s) => !!host && s.focus.boardId === host.id)
+  return (
+    <header className="top">
+      <nav className="path" aria-label="Where you are">
+        <button onClick={() => travel({})} aria-current={!board && !atHost}><b>{title}</b>{mode === 'demo' && <em>demo</em>}</button>
+        {/* On a phone this is the arrow back, and goes where the one in the panel goes. */}
+        {host && (atHost || board?.inside) && <button onClick={() => travel(matchMedia('(max-width: 759px) and (orientation: portrait)').matches ? {} : { boardId: host.id })} aria-current={atHost}>{host.name}</button>}
+        {board && <button onClick={() => travel({ boardId: board.id })} aria-current={!body}>{board.name}</button>}
+        {body && <span aria-current="true">{body.name}</span>}
+      </nav>
+      <div className="tools">
+        {(connection === 'lost' || broken.length > 0) && (
+          <span className="chip warn" title={broken.map((s) => `${s.name}: ${s.message ?? 'not available'}`).join('\n')}>
+            {connection === 'lost' ? `Offline, data from ${ago(generatedAt)}` : broken[0].id === 'vsphere' ? `vSphere ${broken[0].message}` : `${broken[0].name} not answering`}
+          </span>
+        )}
+        <button className="chip" onClick={() => set({ music: !music })} aria-label="Music" aria-pressed={music}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={music ? 'M2 6h3l4-3.500v11L5 10H2zM11 5.500a3.500 3.500 0 0 1 0 5M12.800 3.500a6.300 6.300 0 0 1 0 9' : 'M2 6h3l4-3.500v11L5 10H2zM11.500 6l4 4M15.500 6l-4 4'} fill="none" stroke="currentColor" strokeWidth="1.5" /></svg></button>
+        {asks && <button className="chip" onClick={() => useAsk.getState().show(!asking)} aria-label="Ask" aria-pressed={asking} title="Ask (A)"><Beacon /><span className="wide">Ask</span></button>}
+        <button className="chip" onClick={() => set({ panel: 'search' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
+        <button className="chip roomy" onClick={() => set({ panel: 'tour' })} aria-label="Tour" title="Tour (T)"><Path d="M4 2.500l9 5.500-9 5.500z" /><span className="wide">Tour</span></button>
+        <button className="chip" onClick={() => set({ panel: 'legend' })} aria-label="Legend"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.500 3.500h2M1.500 8h2M1.500 12.500h2M6.500 3.500h8M6.500 8h8M6.500 12.500h8" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Legend</span></button>
+        <button className="chip" onClick={() => set({ panel: 'themes' })} aria-label="Appearance"><span className="wide">Appearance</span><i className="swatch" aria-hidden="true" /></button>
+        <FullScreen />
+      </div>
+    </header>
+  )
+}

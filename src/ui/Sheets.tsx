@@ -1,0 +1,111 @@
+import type { LegendGroup } from '../../shared/theme.ts'
+import { pieces } from '../core/music.ts'
+import { useStore } from '../core/store.ts'
+import { themeById, themes } from '../themes/index.ts'
+import { Leave } from './Door.tsx'
+import { Arrow, Facts, Out, Sheet, StatusDot, Switch } from './bits.tsx'
+
+/** Written into the page when it is built, see vite.config.ts. */
+declare const __ABOUT__: { version: string; commit: string; built: string }
+
+export const about = __ABOUT__
+
+export const moves = matchMedia('(hover: none)').matches ? [
+  ['Tap', 'Opens a machine, then an app on it.'],
+  ['Tap on empty space', 'One step out: from the app to its machine, from the machine to everything.'],
+  ['Drag', 'Turns the chosen planet, or moves the view.'],
+  ['Two fingers', 'Closer or further away.'],
+  ['The bar on top of the panel', 'On a phone held upright, folds the panel and brings it back.'],
+] : [
+  ['Click', 'Opens a machine, then an app on it.'],
+  ['Click on empty space, or Esc', 'One step out: from the app to its machine, from the machine to everything.'],
+  ['← and →', 'The next app on the same machine, or the next machine.'],
+  ['Drag', 'Turns the chosen planet, or moves the view.'],
+  ['H', 'During a tour, hides everything but the scene.'],
+  ['/', 'Finds anything by name, address or status.'],
+  ['A', 'Asks a question, where a language model is connected.'],
+  ['T, then Space', 'Starts a tour; pauses it.'],
+  ['F and M', 'Full screen; music.'],
+  ['To do', 'In the overview. Opens why and how, and lights up on the map what it is about.'],
+  ['Look back', 'In the overview. Goes back over the last day, week or month; marks on the line are changes, red when something went down.'],
+]
+
+const marks = [['worker', 'Does the work in the background'], ['api', 'Answers other programs'], ['schedule', 'Starts work at set times'], ['webhook', 'Is called when something happens'], ['metrics', 'Measures'], ['alert', 'Warns'], ['setup', 'Prepares the rest'], ['control', 'Steers the rest'], ['agent', 'Runs on every machine'], ['server', 'The server behind it'], ['auth', 'Checks who comes in'], ['search', 'Indexes and finds'], ['sync', 'Passes data on'], ['clean', 'Tidies up'], ['sandbox', 'Closed off, to try things']]
+
+export function Legend({ groups }: { groups: LegendGroup[] }) {
+  return (
+    <Sheet title="Legend" wide>
+      <section className="signs"><h3>Getting around</h3><dl className="keys">{moves.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
+      <section className="signs"><h3>Marks on icons</h3><p className="fine">A part has the icon of its product and a mark for what it does. A database is marked with its own logo.</p><ul className="marks">{marks.map(([m, text]) => <li key={m}><img src={`/icons/parts/${m}.svg`} alt="" />{text}</li>)}</ul></section>
+      {groups.map((g) => (
+        <section className="signs" key={g.title}>
+          <h3>{g.title}</h3>
+          <dl>{g.signs.map((s) => (
+            <div key={s.name}>
+              <svg viewBox="0 0 40 24" aria-hidden="true">{s.art.map(([d, color, line], i) => <path key={i} d={d} {...(line ? { fill: 'none', stroke: color, strokeWidth: line, strokeLinecap: 'round' } : { fill: color })} />)}</svg>
+              <dt>{s.name}</dt><dd>{s.text}</dd>
+            </div>
+          ))}</dl>
+        </section>
+      ))}
+    </Sheet>
+  )
+}
+
+const REPO = 'https://github.com/savemosca/homelab-universe'
+
+/** Where About was opened: from the first page there is nothing to go back to. */
+let aboutFrom: 'themes' | undefined
+
+export const openAbout = (from?: 'themes') => { aboutFrom = from; useStore.getState().set({ panel: 'about' }) }
+
+export function About() {
+  const { mode, generatedAt, sources } = useStore((s) => s.universe!)
+  const light = useStore((s) => s.light), open = useStore((s) => s.connection === 'open')
+  const built = new Date(about.built).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  return (
+    <Sheet title="About" back={aboutFrom === 'themes' ? { name: 'Appearance', go: () => useStore.getState().set({ panel: 'themes' }) } : undefined}>
+      <p className="lead">Homelab universe is a live map of a homelab: what runs, where it runs, and what stops when a machine does. It only reads, and changes nothing.</p>
+      <Facts rows={[
+        ['Version', <><Out to={`${REPO}/releases/tag/v${about.version}`}>{about.version}</Out>{about.commit && <span className="quiet">commit <Out to={`${REPO}/commit/${about.commit}`}>{about.commit}</Out></span>}</>],
+        ['Built', built],
+        ['Author', <Out to="https://github.com/savemosca">savemosca</Out>],
+        ['Source', <Out to={REPO}>{REPO.slice(8)}</Out>],
+        ['Licence', <Out to={`${REPO}/blob/main/LICENSE`}>AGPL-3.0-or-later</Out>],
+      ]} />
+      <Leave />
+      <h3>Data</h3>
+      <ul className="rows">{sources.map((s) => <li key={s.id}><StatusDot status={s.ok ? 'healthy' : 'down'} /><span className="grow">{s.name}{s.message && <small>{s.message}</small>}</span><small>{s.ok ? 'answering' : 'not answering'}</small></li>)}</ul>
+      <p className="fine">{mode === 'demo' ? 'These are invented data.' : open ? `Last reading at ${new Date(generatedAt).toLocaleTimeString('en-GB')}.` : 'The server is not answering.'} Detail is {light ? 'light' : 'full'}.</p>
+      <h3>Made with</h3>
+      <p className="fine">
+        <Out to="https://threejs.org">three.js</Out>, <Out to="https://r3f.docs.pmnd.rs">React Three Fiber</Out>, <Out to="https://react.dev">React</Out> and <Out to="https://fastify.dev">Fastify</Out>. Icons from <Out to="https://dashboardicons.com">Dashboard Icons</Out>, <Out to="https://selfh.st/icons/">selfh.st</Out>, <Out to="https://simpleicons.org">Simple Icons</Out> and <Out to="https://pictogrammers.com/library/mdi/">Material Design Icons</Out>; logos belong to their owners. Type: Figtree and IBM Plex Mono, SIL Open Font License. The music is played by the page itself, note by note.
+      </p>
+    </Sheet>
+  )
+}
+
+export function Themes({ current }: { current: string }) {
+  const { crt, quality, light, music, track, volume, set } = useStore()
+  return (
+    <Sheet title="Appearance" wide>
+      <div className="themes" role="group" aria-label="Theme">{themes.map((t) => (
+        <button key={t.id} aria-pressed={t.id === current} onClick={() => set({ themeId: t.id })}>
+          <span className="shot" style={{ backgroundColor: t.swatch[0], backgroundImage: `url(${t.preview})` }} />
+          <strong>{t.name}</strong><span className="blurb">{t.blurb}</span>
+        </button>
+      ))}</div>
+      <div className="options">
+        {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
+        <div className="option"><span className="grow">Detail<small>{quality === 'light' ? 'For tablets and older machines' : quality === 'full' ? 'Everything, always' : light ? 'Light here, to keep it smooth' : 'Full here; light where it would not be smooth'}</small></span>
+          <span className="tracks" role="group" aria-label="Detail">{([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']] as const).map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => set({ quality: id })}>{name}</button>)}</span>
+        </div>
+        <Switch label="Music" note="Changes with what you look at" on={music} set={(on) => set({ music: on })} />
+        {music && <div className="option tracks" role="group" aria-label="Piece">{pieces.map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</div>}
+        {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}
+        <button className="option" onClick={() => { openAbout('themes') }}><span className="grow">About<small>Version {about.version}</small></span><Arrow /></button>
+        <button className="option" onClick={() => set({ panel: undefined, phase: 'intro' })}><span className="grow">Replay the intro</span><Arrow /></button>
+      </div>
+    </Sheet>
+  )
+}
