@@ -17,6 +17,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ### Fixed
 
+- With the CRT screen the edge of the glass no longer cuts off the frame rate.
 - Two fingers apart on a trackpad moved the lens of the camera in the aquarium, and nothing moved it back.
 
 ## 0.32.1
