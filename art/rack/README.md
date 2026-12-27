@@ -16,4 +16,6 @@ cwebp -q 90 -m 6 -sharp_yuv /tmp/rack/wide.png -o public/art/macintosh.webp
 cwebp -q 90 -m 6 -sharp_yuv /tmp/rack/tall.png -o public/art/macintosh-tall.webp
 ```
 
+The lights that blink are dark in the picture. `rack.py` writes where they are next to it, in `r_wide.json` and `r_tall.json`: that goes into `lights` of `src/themes/night-desk/desk.json`, and `intro.css` lights them.
+
 It renders on a Mac with Metal; elsewhere change `METAL` in `rack.py`.
