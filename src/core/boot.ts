@@ -28,6 +28,15 @@ export function speaker(): GainNode {
   return out
 }
 
+/** Somebody speaks or listens: the sound must not be switched off with the music. */
+export const talk = { on: false }
+let under: GainNode | undefined
+/** The music goes through here, so that it can make room for a voice. */
+export function bed(): GainNode {
+  if (!under) { under = new GainNode(audio()); under.connect(speaker()) }
+  return under
+}
+
 /**
  * The sounds of the old computer, all made here: the hum of its screen, the chime and the disk when it wakes,
  * a beep for each line, the fanfare of the title, and the fall into the tunnel.

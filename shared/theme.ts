@@ -7,6 +7,18 @@ export interface LegendGroup { title: string; signs: Sign[] }
 /** Whoever answers questions, and the words for the wait. */
 export interface Desk { name: string; greeting: string; /** The line above an answer. */ from: string; aim: string; asking: string; reading: string; thinking: string }
 
+/** How a voice sounds that reads an answer out. */
+export interface Sound {
+  /** The lowest and highest tone that gets through, in Hz: a telephone is 300 to 3400. */
+  band: [low: number, high: number]
+  /** 0 is clean, 1 an old radio. More than 0.4 is hard to understand. */
+  grit?: number
+  /** How much echo of a room, 0 to 1, and how long it lasts in seconds. */
+  room?: [level: number, seconds: number]
+  /** A tone before the first word and after the last, in Hz. */
+  tones?: [before: number, after: number]
+}
+
 export interface ThemeAbout {
   /** Same as the name of its folder. */
   id: string
@@ -21,6 +33,10 @@ export interface ThemeAbout {
   desk?: Desk
   /** How the assistant speaks here: who it is, and what the words of this theme stand for. */
   voice?: string
+  /** How that voice sounds. Without it as the speech model made it. */
+  sound?: Sound
+  /** Turns of phrase for answers that are read out. Two are offered each time, so that they do not wear out. They must be true whatever the answer is. */
+  phrases?: Record<'it' | 'en', string[]>
 }
 
 export const grey = '#98a0a8', white = '#e9edf0', lime = '#b4e61c', amber = '#ffb038', red = '#ff5a4d', gold = '#ffc940', blue = '#7db8ff', violet = '#b07cf0', green = '#35b487', orange = '#ff8a3c'

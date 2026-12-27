@@ -104,7 +104,7 @@ CPU, green land is free memory. **Blueprint** is the same city as an engineering
 - **Look back**: a line to drag, or to play, over the last day, week or month, that brings back the whole map as it was, with a mark at each change. After
   an hour away, the overview says what changed since your last visit.
 - **Ask**: questions in any language about what is on the map, answered by a language model of your choice from facts that the map has worked out. Names in the
-  answer are links, and what it speaks of lights up.
+  answer are links, and what it speaks of lights up. With speech models, press the microphone to ask, and hear the answer.
 - **Four ways to colour it**: by purpose, by where the data is, by who can open it, and by what happens to each app if its machine stops.
 - When a pod really moves, its app flies to the new node.
 

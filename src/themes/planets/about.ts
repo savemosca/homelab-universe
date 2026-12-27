@@ -72,4 +72,10 @@ export default {
 - planet (pianeta) = a machine: a node of the cluster. Never an app. Asked for a planet, answer with a node by its name, and open the node.
 - country (paese) = an app on its planet. star (stella, sole) = the physical host. moon (luna) = a graphics card. rings (anelli) = the networks.
 So "a planet with a hole" is the node on which the app with the hole runs: name the node, then the app.`,
+  // The radio of a mission: a narrow band, and a beep at each end of the line.
+  sound: { band: [320, 3400], grit: 0.3, tones: [2525, 2475] },
+  phrases: {
+    it: ['qui controllo missione', 'dalla telemetria', 'sul radar', 'dagli schermi', 'in questo settore', 'passo'],
+    en: ['flight control here', 'telemetry shows', 'on the radar', 'on my screens', 'in this sector', 'over'],
+  },
 } satisfies ThemeAbout

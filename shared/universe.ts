@@ -161,8 +161,8 @@ export interface Universe {
   systems: System[]
   links: Link[]
   sources: SourceState[]
-  /** Questions can be asked; `deep`: also to a model that thinks first. */
-  assistant?: { deep: boolean }
+  /** Questions can be asked; `deep`: also to a model that thinks first; `listen` and `speak`: also by voice. */
+  assistant?: { deep: boolean; listen?: boolean; speak?: boolean }
   /** The mains, as the UPS sees it. Ratios are 0..1. */
   power?: { battery: boolean; low: boolean; charge?: number; load?: number; minutes?: number }
   /** Attacks seen since the guard started, and addresses it keeps out: by its own judgement, and known to all. */

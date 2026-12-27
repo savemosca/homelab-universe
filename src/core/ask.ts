@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { Part } from '../../shared/ask.ts'
 import { perform } from './act.ts'
+import { deaf, hush, reader } from './speech.ts'
 import { reducedMotion, useStore } from './store.ts'
 
 /** One question and what came of it. */
@@ -29,7 +30,8 @@ interface Asking {
   list: Exchange[]
   draft: string
   show(open: boolean): void
-  ask(question: string, deep?: boolean, bodyId?: string): Promise<void>
+  /** `aloud`: the answer is also read out. */
+  ask(question: string, deep?: boolean, bodyId?: string, aloud?: boolean): Promise<void>
   /** The same question once more, in the place of its answer. */
   again(id: number, deep: boolean): void
   stop(): void
@@ -48,13 +50,17 @@ export const useAsk = create<Asking>((set, get) => ({
   open: false, list: remembered(), draft: '',
   show(open) {
     if (open) { const s = useStore.getState(); if (s.tour) s.endTour(); if (s.past) s.toPresent(); s.set({ panel: undefined, folded: false }) }
+    // An answer that starts a tour or goes back in time closes the panel by itself, and has yet to say so.
+    if (!open) { const { tour, past } = useStore.getState(); if ((tour || past) && get().list.at(-1)?.acted) deaf(); else hush() }
     set({ open })
   },
-  async ask(question, deep = false, bodyId = useStore.getState().focus.bodyId ?? useStore.getState().impact?.source.id ?? machineInFocus()) {
+  async ask(question, deep = false, bodyId = useStore.getState().focus.bodyId ?? useStore.getState().impact?.source.id ?? machineInFocus(), aloud = false) {
     question = question.trim().slice(0, 600)
     if (!question || busy(get().list.at(-1))) return
     const id = ++count, mine = new AbortController()
     line = mine
+    hush()
+    const voice = aloud && useStore.getState().universe?.assistant?.speak ? reader(id) : undefined
     const turns = get().list.filter((e) => e.answer && (e.state === 'done' || e.state === 'stopped')).slice(-3).map((e) => ({ question: e.question, answer: e.answer.slice(0, 4000) }))
     set({ draft: '', list: [...get().list, { id, question, bodyId, deep, answer: '', state: 'waiting' as const, about: [], read: [], since: Date.now() }].slice(-KEPT) })
     const change = (part: Partial<Exchange>) => set({ list: get().list.map((e) => (e.id === id ? { ...e, ...part } : e)) })
@@ -70,7 +76,7 @@ export const useAsk = create<Asking>((set, get) => ({
     }
     const write = () => { if (document.hidden && last) finish(); else drawing ||= requestAnimationFrame(draw) }
     try {
-      const reply = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ question, deep, bodyId, lens: useStore.getState().lens, simulated: useStore.getState().impact?.source.id, voice: useStore.getState().themeId, turns }) })
+      const reply = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ question, deep, ...voice && { spoken: true }, bodyId, lens: useStore.getState().lens, simulated: useStore.getState().impact?.source.id, voice: useStore.getState().themeId, turns }) })
       if (!reply.ok || !reply.body) throw new Error()
       const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader()
       let rest = '', ended = false
@@ -85,15 +91,16 @@ export const useAsk = create<Asking>((set, get) => ({
           if (p.about) change({ about: p.about, read: p.read ?? [], ahead: undefined })
           if (p.act) { change({ acted: true }); perform(p.act) }
           if (p.thinking) change({ state: 'thinking' })
-          if (p.text) { words += p.text; write() }
+          if (p.text) { words += p.text; voice?.add(p.text); write() }
           if (p.cut) change({ cut: true })
           if (p.unsure) change({ unsure: p.unsure })
-          if (p.trouble) { ended = true; last = { state: 'failed', trouble: p.trouble }; finish() }
-          if (p.done) { ended = true; last = { state: 'done' }; write() }
+          if (p.trouble) { ended = true; last = { state: 'failed', trouble: p.trouble }; voice?.stop(); finish() }
+          if (p.done) { ended = true; last = { state: 'done' }; voice?.end(); write() }
         }
       }
       if (!ended) throw new Error()
     } catch {
+      voice?.stop()
       last = mine.signal.aborted ? { state: 'stopped' } : { state: 'failed', trouble: 'The connection to the map was lost. Try again.' }
       if (mine.signal.aborted) words = words.slice(0, shown)
       finish()
@@ -106,7 +113,7 @@ export const useAsk = create<Asking>((set, get) => ({
     void get().ask(e.question, deep, e.bodyId)
   },
   stop: () => line?.abort(),
-  clear() { line?.abort(); set({ list: [] }) },
+  clear() { line?.abort(); hush(); set({ list: [] }) },
 }))
 /** A board without an app in focus stands for its machine. */
 export function machineInFocus() {

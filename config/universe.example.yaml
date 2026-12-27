@@ -68,7 +68,12 @@ links:
   # - { from: media/player, to: archive, kind: depends-on }
 
 # Questions in any language, for a model behind an OpenAI-compatible address. See docs/assistant.md.
-# assistant: { url: http://localhost:11434/v1, model: small-model }
+# assistant:
+#   url: http://localhost:11434/v1
+#   model: small-model
+#   speech:   # optional: ask and answer by voice
+#     listen: { url: http://localhost:8000/v1, model: whisper-model }
+#     speak: { url: http://localhost:8000/v1, model: voice-model, voice: name-of-voice }
 
 # Who may look. Set this before you open the map to a network. See docs/access.md.
 # access:

@@ -3,7 +3,7 @@ import { watchFile } from 'node:fs'
 import { isIP } from 'node:net'
 import { resolve } from 'node:path'
 import { constants, createGzip, type Gzip } from 'node:zlib'
-import Fastify from 'fastify'
+import Fastify, { type FastifyReply } from 'fastify'
 import fastifyStatic from '@fastify/static'
 import { configFile, loadConfig } from './config.ts'
 import type { Config } from './config.ts'
@@ -16,6 +16,7 @@ import { carriers, roomOf } from '../shared/rules/machines.ts'
 import { accessRoutes, forScreens, gate, type Gate } from './access.ts'
 import { chronicle } from './assistant/signs.ts'
 import { askSchema, assistant, pretend } from './assistant/index.ts'
+import { kindOf, MOST_AUDIO, pretendSpeech, speakSchema, speech, type Speech } from './assistant/speech.ts'
 import { openbao } from './openbao.ts'
 import { Trouble } from './trouble.ts'
 
@@ -95,7 +96,7 @@ export async function buildServer(config?: Config) {
     reply.header('Referrer-Policy', 'no-referrer')
     if (!knownHost(request.headers.host, [process.env.ALLOWED_HOSTS, access?.host].filter(Boolean).join())) return reply.code(421).send()
     if (access && !access.passes(request)) return reply.code(401).header('Cache-Control', 'no-store').send()
-    if (request.method === 'POST' && ['/api/ask', '/api/login', '/api/logout'].includes(request.routeOptions.url ?? '')) {
+    if (request.method === 'POST' && ['/api/ask', '/api/listen', '/api/speak', '/api/login', '/api/logout'].includes(request.routeOptions.url ?? '')) {
       // Only this page may: another site would spend the time of the model, or try passwords.
       const { origin } = request.headers
       if (origin && URL.parse(origin)?.host !== request.headers.host) return reply.code(403).send()
@@ -120,6 +121,8 @@ export async function buildServer(config?: Config) {
   const log = chronicle()
   const answering = (c?: Config) => (!c ? pretend : c.assistant && assistant(c.assistant, c.assistant.secret ? openbao(c.openbao!) : undefined))
   let answer = answering(config)
+  const voiceOf = (c?: Config): Speech => (!c ? pretendSpeech : c.assistant ? speech(c.assistant, c.openbao && openbao(c.openbao)) : {})
+  let voice = voiceOf(config)
   app.post('/api/ask', { bodyLimit: 64 * 1024 }, async (request, reply) => {
     if (!answer) return reply.code(404).send()
     const ask = askSchema.safeParse(request.body)
@@ -137,6 +140,29 @@ export async function buildServer(config?: Config) {
       if (!(error instanceof Trouble)) console.error('Question not answered:', error instanceof Error ? error.message : error)
       say({ trouble: error instanceof Trouble ? error.message : 'Something went wrong here. Try again.' })
     } finally { clearInterval(alive); stream.end() }
+  })
+  app.addContentTypeParser(/^audio\//, { parseAs: 'buffer' }, (_, body, done) => done(null, body))
+  /** Ends the work for somebody who has left, and tells the others what went wrong. */
+  async function voiced<T>(reply: FastifyReply, work: (gone: AbortSignal) => Promise<T>) {
+    const gone = new AbortController()
+    reply.raw.once('close', () => gone.abort())
+    reply.header('Cache-Control', 'no-store')
+    try { return await work(gone.signal) } catch (error) {
+      if (!(error instanceof Trouble)) console.error('Voice failed:', error instanceof Error ? error.message : error)
+      return reply.code(502).send({ trouble: error instanceof Trouble ? error.message : 'Something went wrong here. Try again.' })
+    }
+  }
+  app.post('/api/listen', { bodyLimit: MOST_AUDIO }, async (request, reply) => {
+    const { listen } = voice, { body } = request, type = request.headers['content-type']
+    if (!listen) return reply.code(404).send()
+    if (!kindOf(type) || !Buffer.isBuffer(body) || !body.length) return reply.code(400).send()
+    return voiced(reply, async (gone) => ({ text: await listen(body, type!, store.current, gone) }))
+  })
+  app.post('/api/speak', { bodyLimit: 8 * 1024 }, async (request, reply) => {
+    const { speak } = voice, asked = speakSchema.safeParse(request.body)
+    if (!speak) return reply.code(404).send()
+    if (!asked.success) return reply.code(400).send()
+    return voiced(reply, async (gone) => { const { type, audio } = await speak(asked.data.text, gone); return reply.type(type).send(audio) })
   })
   app.get('/api/health', async () => ({ ok: true, mode: store.current.mode }))
   app.get<{ Params: { id: string } }>('/api/icon/:id', async (request, reply) => {
@@ -201,6 +227,7 @@ export async function buildServer(config?: Config) {
     const over = store.stop()
     store = fresh
     answer = answering(next)
+    voice = voiceOf(next)
     publish(fresh.current)
     await over
   }
