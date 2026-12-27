@@ -24,7 +24,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ### Fixed
 
-- *Getting around* covered other signs in the legend, and the flame of *Smoke and fire* looked cut off.
+- *Getting around* covered other signs in the legend, and the drawing of *Smoke and fire* did not look like a fire.
 
 ## 0.28.0
 
