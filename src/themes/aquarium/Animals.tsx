@@ -226,4 +226,3 @@ export function Animal({ tile, nth, of: many0, slot, spot, bay, posts, board, de
 const plates = new Set<string>()
 export const plated = (key: string) => plates.has(key)
 export const setPlated = (keys: string[]) => { plates.clear(); for (const k of keys) plates.add(k) }
-

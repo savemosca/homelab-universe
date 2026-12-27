@@ -3,10 +3,15 @@ import { events, useFrame, useThree, type RootStore } from '@react-three/fiber'
 import CameraControlsImpl from 'camera-controls'
 import { useEffect, useMemo, useRef, type ComponentProps } from 'react'
 import * as THREE from 'three'
+import { useHeadset } from '../core/headset.ts'
 import { panelSize } from '../core/layout.ts'
 import { hash } from '../../shared/rules/random.ts'
 import { roomLeft, reducedMotion, relatedTo, useStore } from '../core/store.ts'
+import { cut, cutAway } from './console.ts'
+import { LabelSheet, struck, TableRig, type Beam } from './Headset.tsx'
 import { lasting, plan, voyage, type View } from './voyage.ts'
+import { airAt, minuteOf, usualAir, type Air, type Hours } from '../../shared/rules/daylight.ts'
+import { time } from '../../shared/rules/clock.ts'
 import { bend, unbend } from '../themes/crt/signal.ts'
 
 /** Home of every HTML label. Html otherwise changes its parent once events connect. */
@@ -19,14 +24,17 @@ export const onGlass = (el: THREE.Object3D, camera: THREE.Camera, size: { width:
   const [x, y] = bend(spot.x, spot.y)
   return [((x + 1) * size.width) / 2, ((1 - y) * size.height) / 2]
 }
-/** HTML at a place in the scene, also when the picture is bent by the tube. */
-export const Label = (props: ComponentProps<typeof Html>) => <Html portal={labels} calculatePosition={onGlass} className="label-anchor" {...props} />
+/** HTML at a place in the scene, also when the picture is bent by the tube, and in a headset, where the page is not seen. */
+export function Label(props: ComponentProps<typeof Html>) {
+  const html = useRef<HTMLDivElement>(null), worn = useHeadset((s) => !!s.on)
+  return <><Html ref={html} portal={labels} calculatePosition={onGlass} className="label-anchor" {...props} />{worn && <LabelSheet html={html} position={props.position} />}</>
+}
 
 /** A finger is less steady than a mouse, and hides what it aims at. */
 let finger = false
 addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch' }, { passive: true, capture: true })
-/** How far a press may slide, in pixels, and still count as one. */
-export const slack = () => (finger ? 16 : 6)
+/** How far a press may slide, in pixels, and still count as one. An arm in the air trembles most. */
+export const slack = () => (useHeadset.getState().on ? 60 : finger ? 16 : 6)
 
 /**
  * Taps on small things that move. What counts is what was nearest when the finger came down, a little way off included:
@@ -81,13 +89,20 @@ export const pointer = (store: RootStore) => {
   const onClick = (e: Event) => {
     const event = e as MouseEvent
     const { internal } = store.getState(), [x, y] = internal.initialClick
-    if (finger && Math.hypot(event.offsetX - x, event.offsetY - y) < slack()) internal.initialClick = [event.offsetX, event.offsetY]
+    if ((finger || 'beam' in e) && Math.hypot(event.offsetX - x, event.offsetY - y) < slack()) internal.initialClick = [event.offsetX, event.offsetY]
     click(event)
   }
   return {
     ...all,
     handlers: { ...all.handlers!, onClick },
+    filter(all: THREE.Intersection[]) { const hits = cut.edges.length ? all.filter((h) => !cutAway(h.point)) : all; struck.distance = hits[0]?.distance; return hits },
     compute(event: { offsetX: number; offsetY: number }, state: ReturnType<RootStore['getState']>) {
+      if ('beam' in event) {
+        state.pointer.set(0, 0)
+        state.raycaster.ray.copy((event as Beam).beam)
+        state.raycaster.camera = state.camera
+        return
+      }
       state.pointer.set(...unbend((event.offsetX / state.size.width) * 2 - 1, 1 - (event.offsetY / state.size.height) * 2))
       state.raycaster.setFromCamera(state.pointer, state.camera)
     },
@@ -139,8 +154,11 @@ const { ACTION } = CameraControlsImpl
 const now: View = { target: new THREE.Vector3(), dir: new THREE.Vector3(), d: 1 }
 const TOP = 64
 
-/** Frames what is in focus. Drag moves the view, right drag or two fingers turn it, the wheel zooms where it points. */
-export function CameraRig({ frame, id }: { frame: Framing; id: string }) {
+/** Frames what is in focus. In a headset the head is the camera, and it is the map that moves. */
+export const CameraRig = (props: { frame: Framing; id: string }) => (useHeadset((s) => !!s.on) ? <TableRig {...props} /> : <WindowRig {...props} />)
+
+/** Drag moves the view, right drag or two fingers turn it, the wheel zooms where it points. */
+function WindowRig({ frame, id }: { frame: Framing; id: string }) {
   const controls = useRef<CameraControls>(null)
   const { width, height } = useThree((s) => s.size)
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
@@ -291,4 +309,10 @@ export function Cables({ color }: { color: string }) {
     if (home) ends.add(`${other}@${home.includes(boardId) ? boardId : home[0]}`)
   }
   return [...ends].slice(0, 40).map((to) => <Cable key={to} from={from} to={to} color={color} packets={ends.size > 8 ? 2 : 5} />)
+}
+
+/** The light of the hour on screen, also while looking back. Every new reading looks at the clock. */
+export function useAir<H extends Hours | undefined>(hours: H): H extends Hours ? Air : undefined {
+  const minute = useStore((s) => (hours && s.daylight ? minuteOf(time()) : -1))
+  return useMemo(() => hours && (minute < 0 ? usualAir(hours) : airAt(hours, minute)), [hours, minute]) as H extends Hours ? Air : undefined
 }

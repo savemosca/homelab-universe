@@ -11,6 +11,11 @@ There are two ways to make one.
 what surrounds the islands, and `Effects`, the post-processing. `index.ts` holds a `look`: the colours of land, buildings and states. Set `look.flat` for ink and outlines instead of light. `cityLegend` in
 `shared/theme.ts` gives you the legend.
 
+**Light of the hour.** `hours` in a `look` gives the sky, water and light at `night`, at sunrise and sunset (`glow`) and by `day`; `usual` is the one shown when
+somebody switches it off. `Backdrop` gets the present one as `air`, with `night`, from 0 to 1, for lamps, and
+`lean`, where the light stands. A `World` of its own lights itself: the planets have their star. Keep the differences small: light must not change
+what a colour says. `src/themes/daylight.test.ts` fails if names or signs become harder to read at any hour.
+
 **Bring a world of your own.** `scene.tsx` exports `World`, which draws everything inside the canvas. `src/themes/planets/` does this. It reads the same store: `view.boards` says what runs where, `layout` how much
 room each app takes, `impact` what a simulation changes. `src/scene/shared.tsx` has the camera, the labels, the lines between apps and the arrival animation.
 
@@ -29,6 +34,9 @@ And may have:
 - `music`: pieces of its own, played instead of the usual ones. `src/themes/aquarium/music.ts` has three. They are notes, not recordings, and have to be written for this project.
 - `desk`, `voice`, `Badge` and `Wait`: who answers questions, and what is seen while one waits. Without them there is a plain assistant.
 - A `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the scene, `Crt` does the same for the interface. Use both or neither.
+
+**In a headset** the scene is seen by two eyes, through a view with a scale of its own, and without `Effects` and `Screen`. The camera from `useFrame` is the head, as ever. In a shader, take sizes
+from `modelViewMatrix`, not from `modelMatrix`. HTML goes through `Label`, or it is not seen there.
 
 Rules that keep every theme usable:
 

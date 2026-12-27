@@ -1,6 +1,7 @@
 import type { LegendGroup } from '../../shared/theme.ts'
 import { piecesOf } from '../core/music.ts'
 import { reducedMotion, useStore } from '../core/store.ts'
+import { useHeadset } from '../core/headset.ts'
 import { themeById, themes } from '../themes/index.ts'
 import { Leave } from './Door.tsx'
 import { Arrow, Facts, Out, Sheet, StatusDot, Switch } from './bits.tsx'
@@ -30,11 +31,23 @@ export const moves = matchMedia('(hover: none)').matches ? [
   ['Look back', 'In the overview. Goes back over the last day, week or month; marks on the line are changes, red when something went down.'],
 ]
 
+/** For whoever wears a headset. */
+const worn = [
+  ['Trigger, or a pinch', 'Opens what the ray is on: a machine, then an app on it.'],
+  ['Back', 'In the bar over the map. One step out.'],
+  ['Recentre', 'Puts the map in front of you again, as it was.'],
+  ['Grip, or pinch and move', 'Takes the map along.'],
+  ['Both hands', 'Stretch and turn it.'],
+  ['Stick, or the pad pressed', 'Up and down for size, left and right to turn. On a panel it rolls the list.'],
+  ['Speak', 'Asks by voice, where speech models are connected.'],
+]
+
 const marks = [['worker', 'Does the work in the background'], ['api', 'Answers other programs'], ['schedule', 'Starts work at set times'], ['webhook', 'Is called when something happens'], ['metrics', 'Measures'], ['alert', 'Warns'], ['setup', 'Prepares the rest'], ['control', 'Steers the rest'], ['agent', 'Runs on every machine'], ['server', 'The server behind it'], ['auth', 'Checks who comes in'], ['search', 'Indexes and finds'], ['sync', 'Passes data on'], ['clean', 'Tidies up'], ['sandbox', 'Closed off, to try things']]
 
 const at = (title: string) => `legend-${title.toLowerCase().replaceAll(' ', '-')}`
 /** What is on the map comes first: that is what one opens it for. */
 export function Legend({ groups }: { groups: LegendGroup[] }) {
+  const on = useHeadset((s) => !!s.on)
   return (
     <Sheet title="Legend" wide>
       <nav className="jump tracks" aria-label="Parts of the legend">{[...groups.map((g) => g.title), 'Marks on icons', 'Getting around'].map((t) => <button key={t} onClick={() => document.getElementById(at(t))?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth' })}>{t}</button>)}</nav>
@@ -50,7 +63,7 @@ export function Legend({ groups }: { groups: LegendGroup[] }) {
         </section>
       ))}
       <section className="signs" id={at('Marks on icons')}><h3>Marks on icons</h3><p className="fine">A part has the icon of its product and a mark for what it does. A database is marked with its own logo.</p><ul className="marks">{marks.map(([m, text]) => <li key={m}><img src={`/icons/parts/${m}.svg`} alt="" />{text}</li>)}</ul></section>
-      <section className="signs" id={at('Getting around')}><h3>Getting around</h3><dl className="keys">{moves.map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
+      <section className="signs" id={at('Getting around')}><h3>Getting around</h3><dl className="keys">{(on ? worn : moves).map(([key, text]) => <div key={key}><dt>{key}</dt><dd>{text}</dd></div>)}</dl></section>
     </Sheet>
   )
 }
@@ -89,9 +102,10 @@ export function About() {
 }
 
 export function Themes({ current }: { current: string }) {
-  const { crt, cruise, quality, light, music, track, volume, themeId, set } = useStore()
+  const { crt, cruise, themeId, daylight, console, quality, light, music, track, volume, set } = useStore(), inside = useHeadset((s) => !!s.on), headset = useHeadset((s) => !!s.on || s.able.vr || s.able.ar)
   return (
     <Sheet title="Appearance" wide>
+      {inside && <p className="fine">Another theme or another detail takes you out of the headset. Put it on again to go on.</p>}
       <div className="themes" role="group" aria-label="Theme">{themes.map((t) => (
         <button key={t.id} aria-pressed={t.id === current} onClick={() => set({ themeId: t.id })}>
           <span className="shot" style={{ backgroundColor: t.swatch[0], backgroundImage: `url(${t.preview})` }} />
@@ -99,8 +113,10 @@ export function Themes({ current }: { current: string }) {
         </button>
       ))}</div>
       <div className="options">
+        <Switch label="Day and night" note="Planets turn in the light of their star. The other themes follow the clock" on={daylight} set={(on) => set({ daylight: on })} />
         {themeById(current).Screen && <Switch label="CRT screen" note="Scan lines, glow and curved glass" on={crt} set={(on) => set({ crt: on })} />}
         {themeById(current).cruise && <Switch label="Moving camera" note="Swims along while you touch nothing" on={cruise} set={(on) => set({ cruise: on })} />}
+        {headset && <Switch label="Control room" note="In the headset: a room round a table that projects the map, with real keys and screens" on={console} set={(on) => set({ console: on })} />}
         <div className="option"><span className="grow">Detail<small>{quality === 'light' ? 'For tablets and older machines' : quality === 'full' ? 'Everything, always' : light ? 'Light here, to keep it smooth' : 'Full here; light where it would not be smooth'}</small></span>
           <span className="tracks" role="group" aria-label="Detail">{([['auto', 'Automatic'], ['full', 'Full'], ['light', 'Light']] as const).map(([id, name]) => <button key={id} aria-pressed={quality === id} onClick={() => set({ quality: id })}>{name}</button>)}</span>
         </div>

@@ -3,6 +3,7 @@ import type { Board } from '../../shared/rules/arrange.ts'
 import { ago } from '../../shared/rules/format.ts'
 import type { Body } from '../../shared/universe.ts'
 import { useAsk } from '../core/ask.ts'
+import { putOn, takeOff, useHeadset, type Wear } from '../core/headset.ts'
 import { useStore } from '../core/store.ts'
 import { Beacon } from './Ask.tsx'
 import { Path } from './bits.tsx'
@@ -27,6 +28,15 @@ function FullScreen() {
   }, [])
   if (!document.fullscreenEnabled || alone) return null
   return <button className="chip" onClick={toggleFull} aria-label="Full screen" aria-pressed={on} title="Full screen (F)"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d={on ? 'M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4' : 'M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4'} fill="none" stroke="currentColor" strokeWidth="1.7" /></svg></button>
+}
+
+/** Only where a headset, or a phone that can, is there to answer. */
+function Headsets() {
+  const { able, on } = useHeadset(), [failed, setFailed] = useState(false)
+  const chip = (wear: Wear, name: string, title: string) => able[wear] && (!on || on === wear) && (
+    <button className="chip" aria-pressed={on === wear} title={failed ? 'The headset did not start' : title} onClick={() => { if (on) takeOff(); else void putOn(wear).then((ok) => setFailed(!ok)) }}>{on ? `Leave ${name}` : name}</button>
+  )
+  return <>{chip('vr', 'VR', 'In a headset')}{chip('ar', 'AR', 'In your own room, with a headset or a phone')}</>
 }
 
 export function TopBar({ board, body }: { board?: Board; body?: Body }) {
@@ -58,6 +68,7 @@ export function TopBar({ board, body }: { board?: Board; body?: Body }) {
         <button className="chip roomy" onClick={() => set({ panel: 'tour' })} aria-label="Tour" title="Tour (T)"><Path d="M4 2.500l9 5.500-9 5.500z" /><span className="wide">Tour</span></button>
         <button className="chip" onClick={() => set({ panel: 'legend' })} aria-label="Legend"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.500 3.500h2M1.500 8h2M1.500 12.500h2M6.500 3.500h8M6.500 8h8M6.500 12.500h8" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Legend</span></button>
         <button className="chip" onClick={() => set({ panel: 'themes' })} aria-label="Appearance"><span className="wide">Appearance</span><i className="swatch" aria-hidden="true" /></button>
+        <Headsets />
         <FullScreen />
       </div>
     </header>

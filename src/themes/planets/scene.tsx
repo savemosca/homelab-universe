@@ -5,26 +5,28 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../../shared/rules/arrange.ts'
-import { aside, bytes, cores, expiring, fullness, holed, headline, needsAttention, percent } from '../../../shared/rules/format.ts'
+import { aside, bytes, cores, cpuLevel, expiring, fullness, holed, headline, needsAttention, percent } from '../../../shared/rules/format.ts'
 import { spaceRoom, panelSize } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../../shared/rules/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
 import { sharesOn } from '../../../shared/rules/gpu.ts'
+import { useHeadset } from '../../core/headset.ts'
 import { boardInFocus, roomLeft, matches, reducedMotion, relatedTo, restartedToday, useStore } from '../../core/store.ts'
 import { anchors, arrival, Cables, CameraRig, Label, onGlass, slack, useTaps, useWide } from '../../scene/shared.tsx'
 import { settle, voyage } from '../../scene/voyage.ts'
 import { Effects } from '../crt/Effects.tsx'
 import { BodyPicture } from '../../ui/Icon.tsx'
 import type { ThemeScene } from '../types.ts'
-import { airMaterial, cloudTexture, glowTexture, planetMaterial, starMaterial } from './materials.ts'
+import { airMaterial, cloudTexture, daylight, glowTexture, planetMaterial, starMaterial } from './materials.ts'
 import { buildPlanet, light, survey, type Country, type Land, type Mover, type Road } from './planet.ts'
 import { Flares, Heavens } from './Heavens.tsx'
 import { Act, Carts, Sails } from './Life.tsx'
 import { Crack, Curtain, Shield, Visitors, Volcano, Waiting, type Whereabouts } from './Visitors.tsx'
+import { mends } from '../../../shared/rules/mend.ts'
 import { recent, type Pulse } from '../../../shared/rules/pulse.ts'
 import { landmarkKey } from '../../../shared/rules/landmarks.ts'
-import { Accretion, Aurora, Clients, Clouds, Lamps, Sea, Moons, Rings } from './sights.tsx'
+import { Accretion, Aurora, Clients, Clouds, Lamps, Towns, Sea, Moons, Rings } from './sights.tsx'
 import { worlds, worldsFor, type World as Kind } from './worlds.ts'
 
 const TAU = Math.PI * 2, LIME = '#c8ff1f', RED = '#ff4a2a', AMBER = '#ffb038'
@@ -259,7 +261,7 @@ function useTurn(newest: Land, order: number): Land {
   return land.id === newest.id ? newest : land
 }
 
-function Planet({ board, at, land: newest, world, order }: { board: Board; at: Place; land: Land; world: Kind; order: number }) {
+function Planet({ sunny, board, at, land: newest, world, order }: { /** A star shines on it. */ sunny: boolean; board: Board; at: Place; land: Land; world: Kind; order: number }) {
   const land = useTurn(newest, order), list = land.countries
   const { travel } = useStore.getState()
   const focused = useStore((s) => s.focus.boardId === board.id)
@@ -290,7 +292,8 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
   const shape = `${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${dead}/${land.id}/${list.map((c) => c.color).join()}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const geometry = useDispose(useMemo(() => buildPlanet(board, land, dead ? worlds.dead : world, dead, roads), [board.id, shape, world]))
-  const material = useDispose(useMemo(() => planetMaterial.clone(), []))
+  const day = useMemo(daylight, []), cycle = useStore((s) => s.daylight)
+  const material = useDispose(useMemo(() => planetMaterial(day), [day]))
   const filter = useStore((s) => s.filter), chosen = useStore((s) => s.focus.bodyId), universe = useStore((s) => s.universe)
   // Only names count: the list itself is new at every reading.
   const lit = list.map((c) => {
@@ -359,6 +362,11 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
     group.current.visible = shown.current[0] > 0.01
     globe.current.quaternion.copy(ground.turn)
     material.color.setScalar(1 - dim.current)
+    // The star stands at the origin. Day and night pass over the ground as the planet turns. Close by, where one reads the land, the night is lighter.
+    day.uSun.value.copy(ground.position).negate().normalize().applyQuaternion(inverse.copy(ground.turn).invert())
+    air.uniforms.uAway.value.copy(ground.position).normalize().multiplyScalar(day.uShine.value)
+    day.uShine.value += (Number(cycle && sunny && !dead && !stranded) - day.uShine.value) * ease(3, dt)
+    day.uFloor.value += ((focused && !wide ? 0.32 : 0.2) - day.uFloor.value) * ease(3, dt)
     const bad = dead || stranded
     air.uniforms.uColor.value.set(bad ? '#ff3a1a' : world.air)
     air.uniforms.uPower.value = (bad ? 0.85 + Math.sin(t * 3) * 0.3 : 0.55) * (1 - dim.current)
@@ -423,10 +431,11 @@ function Planet({ board, at, land: newest, world, order }: { board: Board; at: P
           onPointerMove={(e) => { e.stopPropagation(); if (!spin.current.held) { setHot(under(e)); flow.held = true } }} onPointerOut={() => { setHot(undefined); flow.held = false }}
         />
         {!dead && board.machine?.cpuRatio !== undefined && <Aurora load={board.machine.cpuRatio} />}
-        {!dead && world.sea && <Sea key={world.sea.color} sea={world.sea} deep={geometry.userData.deep as THREE.Vector3[]} live={focused} busy={busy} full={full} dark={!all || !!gone} />}
+        {!dead && world.sea && <Sea key={world.sea.color} day={day} sea={world.sea} deep={geometry.userData.deep as THREE.Vector3[]} live={focused} busy={busy} full={full} dark={!all || !!gone} />}
         {!dead && (geometry.userData.sails as Mover[]).length > 0 && <Sails movers={geometry.userData.sails as Mover[]} list={list} lit={(n) => all || !!lit[n]} />}
         {!dead && whole && (geometry.userData.roads as Road[]).length > 0 && <Carts roads={geometry.userData.roads as Road[]} list={list} lit={(n) => all || !!lit[n]} />}
         {!dead && <Lamps places={geometry.userData.beacons as THREE.Vector3[]} late={(geometry.userData.keepers as number[]).map((n) => { const b = list[n]?.tile?.body; return !!b && expiring(b) })} />}
+        {!dead && <Towns places={geometry.userData.towns as THREE.Vector3[][]} day={day} share={list.map(({ tile }, n) => (tile?.body.kind !== 'app' || tile.body.status === 'down' || tile.body.status === 'dormant' ? 0 : Math.max(0.01, cpuLevel(tile.pods)) * (all || lit[n] ? 1 : -1)))} />}
         {!dead && board.machine?.gpuRatio !== undefined && <Volcano load={board.machine.gpuRatio} />}
         {!dead && board.tiles.some((t) => t.body.traffic) && <Clients list={list} owner={land.owner} geometry={geometry} />}
         {!dead && world.clouds && <Clouds id={board.id} color={world.clouds} />}
@@ -650,7 +659,7 @@ function Site({ tile, country, board }: { tile: Tile; country: Country; board: s
       )}
       {body.status === 'down' && (calmly || here) && <group ref={trouble}>{[0, 1, 2, 3, 4].map((i) => <sprite key={i} raycast={() => null}><spriteMaterial map={cloudTexture()} color={i % 2 ? '#7a625a' : '#ff6a2a'} transparent depthWrite={false} /></sprite>)}</group>}
       {act && calmly && <Act key={act.at} kind={act.kind} start={act.at} onEnd={() => { if (recent.get(body.id)?.at === act.at) recent.delete(body.id); setAct(undefined) }} />}
-      {here && calmly && holed(body) && <Crack size={Math.max(0.19, reach)} seed={seed % 1000} />}
+      {here && calmly && (holed(body) || mends.has(body.id)) && <Crack size={Math.max(0.19, reach)} seed={seed % 1000} mend={holed(body) ? undefined : mends.get(body.id)} />}
       {here && calmly && body.backup && (body.backup.good || body.status !== 'dormant') && <Shield good={body.backup.good} size={reach} />}
       {calmly && (here || !anywhere) && (body.sendingBytes ?? 0) > 1e6 && <Curtain bytes={body.sendingBytes!} size={reach * 0.8} />}
       {restarted && <mesh ref={meteor} geometry={streak} scale={0.55} visible={false} raycast={() => null}><meshBasicMaterial color="#ffc27a" toneMapped={false} /></mesh>}
@@ -721,6 +730,8 @@ function World() {
   const layout = useStore((s) => s.layout)
   const focus = useStore(boardInFocus), star = useStore((s) => !!s.focus.boardId && s.focus.boardId === s.view.host?.id)
   const wide = useWide(), room = useStore(roomLeft)
+  // With the real room in view there is no sky.
+  const indoors = useHeadset((s) => s.on === 'ar')
   const { width, height } = useThree((s) => s.size)
   const space = useMemo(() => { const r = spaceRoom(width, height); return layoutSpace(view, r.aspect, r) }, [view, width, height, room]) // eslint-disable-line react-hooks/exhaustive-deps
   const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
@@ -738,13 +749,13 @@ function World() {
       <Fingers />
       <Warm />
       <Orbits paused={near || view.host?.status === 'down'} />
-      <Sky />
+      {!indoors && <Sky />}
       <Visitors where={where} />
-      <Heavens space={space} overview={!near && !star} />
+      {!indoors && <Heavens space={space} overview={!near && !star} />}
       {space.orbits.map((o, i) => <Ellipse key={i} {...o} color="#9fb4ff" opacity={0.16} away={near} />)}
       {space.border && <Ellipse away={near} {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
       {view.host && space.sun > 0 && <Sun space={space} />}
-      {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} land={maps.get(b.id)!} world={kinds.get(b.id)!} order={i} />)}
+      {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} land={maps.get(b.id)!} world={kinds.get(b.id)!} sunny={!!view.host && space.sun > 0} order={i} />)}
       {view.boards.flatMap((b) => maps.get(b.id)!.countries.flatMap((c) => (c.tile ? [<Site key={c.key} tile={c.tile} country={c} board={b.id} />] : [])))}
       <Cables color={LIME} />
       <Effects bloom={0.7} threshold={0.85} />

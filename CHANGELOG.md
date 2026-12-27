@@ -20,6 +20,51 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - The legend starts with what is on the map, and has a row of buttons that go to each of its parts. All themes are in one row under Appearance.
 
+## 0.28.0
+
+### New
+
+- **Control room**, a switch under *Appearance* where there is a headset: the same map and theme, projected by a table in a hall as the sixties saw the future, with leather chairs, walnut, walls of instruments and light worked out beforehand, so that it stays easy on a headset. It is fetched only when switched on (6 MB, 4 MB on a standalone headset). The table has keys that go down when pressed and a lamp for *Live*, *Past* or *Simulation*, the panels are screens in frames, there is a lamp on the wall for every app, a screen on the desks for each of the first eight machines, and the reels turn while readings come in. In AR the table stands in your own room. Off, all is as before. It can be switched while the headset is worn.
+
+## 0.27.0
+
+### New
+
+- **Images not scanned yet**: an app whose image is newer than the last scan for security holes says so, instead of looking clean. On the planets its crack goes dark, and closes with a green flash once a scan finds the holes gone.
+- **The rack on the desk of the intro is alive**: its links flicker as traffic passes and its disks work in bursts.
+
+## 0.26.0
+
+### New
+
+- **Ultrawide screens**, up to 32:9: the orbits spread over the width, the curved glass takes no more from the sides than on 16:9, and the computer of the intro shows its whole screen.
+- **A new rack on the desk** of the intro, still of the old days: jacks at one pitch, each cable in its own port, and everything screwed in place.
+
+## 0.25.0
+
+### New
+
+- **Headsets**: *VR* and *AR* in the bar on top, where a browser with WebXR finds one: Meta Quest, HTC Vive and others through SteamVR, without settings for each make. The map becomes a model in front of you, to walk round, take in your hands, turn and stretch, with the panels beside it. In AR it stands in your own room. A bar over the map says whether you see now, the past or a simulation, and has *Back*, *Recentre*, *Find* with a keyboard in the scene, and *Speak* to ask by voice. It needs HTTPS: see [docs/guide.md](docs/guide.md#in-a-headset).
+
+## 0.24.0
+
+### Changed
+
+- **Day and night on the planets come from their star**, not from the clock: the side that faces it has day, and as a planet turns, night passes over its countries and their lights come on. The other themes still follow the hour. The switch is now called *Day and night*.
+
+## 0.23.0
+
+### New
+
+- **Lights at night.** On the planets, the land of apps that run is lit: the more of it, the more CPU they use. On the island there are street lamps, dark around a machine that has stopped, and headlights. All are in the legend.
+- By day the sun crosses the island and clouds cast shadows on the sea; at night the stars are brighter, and the blueprint lies under a lamp.
+
+## 0.22.0
+
+### New
+
+- **Light of the hour**: every theme has a sunrise, a day, a sunset and a night, on the clock of your browser, and *Look back* shows the light of that hour. Names and signs stay as easy to read at every hour. Switch it off under *Appearance*.
+
 ## 0.21.0
 
 ### New

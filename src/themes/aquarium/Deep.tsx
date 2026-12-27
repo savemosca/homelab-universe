@@ -280,4 +280,3 @@ export function Wonders({ bay }: { bay: Bay }) {
     </>
   )
 }
-

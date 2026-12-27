@@ -241,3 +241,20 @@ html[data-crt] .past { right: var(--tube-x); bottom: var(--tube-y); }
 .door input { height: 44px; padding: 0 12px; border: 1px solid #ffffff40; border-radius: 4px; background: #090b16; color: #f4f6f2; }
 .door :is(button, a) { display: grid; place-content: center; height: 44px; border: 1px solid #c8ff1f; border-radius: 4px; background: none; color: #f4f6f2; font-weight: 600; text-decoration: none; }
 .door :is(a, form:only-of-type button) { background: #c8ff1f; color: #0b1000; } .door a ~ form button { background: none; color: #f4f6f2; } .door :focus-visible { outline: 2px solid #c8ff1f; outline-offset: 2px; }
+
+/* In a headset the page is copied onto sheets in the scene (scene/mirror.ts). It has to be laid out, still, and complete. */
+html[data-headset] :is(.ui, .labels, .sheet), html[data-headset] :is(.ui, .labels, .sheet) * { animation: none !important; transition: none !important; }
+html[data-headset] .labels { opacity: 0; } html[data-headset] .labels > div { display: block !important; }
+/* Sizes of their own: the window that lies behind says nothing about the room. */
+html[data-headset] .ui > .panel { left: 22px; right: auto; top: 74px; bottom: auto; width: 404px; height: 720px; margin: 0; padding: 14px 16px 18px; mask-image: none; }
+html[data-headset] .ui > :is(.past, .tour) { left: 50%; right: auto; bottom: 90px; translate: -50% 0; font-size: 17px; } html[data-headset] .ui > .past { width: 780px; flex-wrap: nowrap; }
+html[data-headset] :is(.past, .tour) small { font-size: 14px; } html[data-headset] .past .when { width: 104px; } html[data-headset] .past .track { height: 40px; } html[data-headset] .past .track i { top: 8px; width: 3px; height: 24px; } html[data-headset] .past .track::after { top: 6px; height: 28px; } html[data-headset] .past .ends button { min-height: 34px; font-size: 14px; } html[data-headset] .tour button { width: 56px; height: 56px; }
+html[data-headset] .sheet { width: 640px; height: auto; max-height: 720px; } html[data-headset] .sheet.broad { width: 880px; }
+/* A link would open behind the headset. */
+html[data-headset] a[target='_blank'] { opacity: .5; }
+.worn, .keys { position: absolute; z-index: 6; left: 50%; bottom: 18px; translate: -50% 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg); font: 500 17px/1 var(--mono); pointer-events: auto; }
+.worn { display: flex; align-items: center; gap: 6px; padding: 6px; white-space: nowrap; } .worn b { padding: 0 14px; font-weight: 600; text-transform: uppercase; color: var(--healthy); } .worn b:is([data-state='past'], [data-state='offline']) { color: var(--degraded); } .worn b[data-state='simulation'] { color: var(--down); }
+.worn button, .keys button { min-height: 56px; padding: 0 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); } :is(.worn, .keys) button:disabled { opacity: .4; } .worn [aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.keys { display: grid; gap: 6px; width: 680px; padding: 10px; z-index: 7; } .keys div { display: flex; gap: 6px; } .keys button { flex: 1; padding: 0 6px; font-size: 20px; } .keys div:last-child button { font-size: 16px; } .keys .wide { flex: 3; }
+/* On a console the keys are made of something: here is only what is written on them. */
+html[data-console] .worn > * { display: grid; place-items: center; width: 108px; min-height: 56px; padding: 0 6px; border: 0; background: none; white-space: normal; text-align: center; line-height: 1.15; } html[data-console] .worn b[data-state='simulation'] { font-size: 14px; }

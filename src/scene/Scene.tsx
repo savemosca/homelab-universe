@@ -3,12 +3,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Body } from '../../shared/universe.ts'
 import type { Board, Tile } from '../../shared/rules/arrange.ts'
-import { bytes, cores, headline, percent } from '../../shared/rules/format.ts'
+import { cut } from './console.ts'
+import { useHeadset } from '../core/headset.ts'
+import { bytes, cores, cpuLevel as load, headline, percent } from '../../shared/rules/format.ts'
 import { ROAD, type Layout, type Rect } from '../core/layout.ts'
 import { hash } from '../../shared/rules/random.ts'
 import { boardInFocus, matches, reducedMotion, relatedTo, useStore } from '../core/store.ts'
 import type { CityParts, Look, ThemeScene } from '../themes/types.ts'
-import { anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
+import { useAir, anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
+import { Headset } from './Headset.tsx'
+import { pool, StreetLamps } from './lamps.tsx'
 import { printTop } from './labels.ts'
 import { car, clockUniform, facade, GROUND, island, parapet, plant, ringRoad, scatter, SEA, tree } from './world.ts'
 
@@ -80,17 +84,21 @@ function HostIsland({ rect, host, look }: { rect: Rect; host: Body; look: Look }
   )
 }
 
-const dummy = new THREE.Object3D()
+const dummy = new THREE.Object3D(), beam = new THREE.PlaneGeometry(0.8, 0.36).rotateX(-Math.PI / 2).translate(0.5, 0.012, 0)
 
 /** Cars around a node: more apps, more cars; more CPU, more speed. */
-function Traffic({ board, w, d }: { board: Board; w: number; d: number }) {
-  const cars = useRef<THREE.InstancedMesh>(null)
+function Traffic({ board, w, d, night }: { board: Board; w: number; d: number; night: number }) {
+  const cars = useRef<THREE.InstancedMesh>(null), beams = useRef<THREE.InstancedMesh>(null)
+  const light = useMemo(() => pool('#ffe6b0'), [])
+  useEffect(() => () => light.dispose(), [light])
   const travelled = useRef(0)
   const n = Math.min(12, 3 + Math.round(board.tiles.length / 4))
   useFrame((_, dt) => {
     const m = cars.current
     if (!m) return
     m.visible = board.machine?.status !== 'down'
+    if (beams.current) beams.current.visible = m.visible && night > 0
+    light.uniforms.uPower.value = night * 0.35
     if (!reducedMotion()) travelled.current += Math.min(dt, 0.1) * (0.5 + (board.machine?.cpuRatio ?? 0) * 7)
     const W = w + 1.5, D = d + 1.5, length = 2 * (W + D)
     for (let i = 0; i < n; i++) {
@@ -102,10 +110,17 @@ function Traffic({ board, w, d }: { board: Board; w: number; d: number }) {
       dummy.position.y = GROUND + 0.02
       dummy.updateMatrix()
       m.setMatrixAt(i, dummy.matrix)
+      beams.current?.setMatrixAt(i, dummy.matrix)
     }
     m.instanceMatrix.needsUpdate = true
+    if (beams.current) beams.current.instanceMatrix.needsUpdate = true
   })
-  return <instancedMesh key={n} ref={cars} args={[car, undefined, n]} frustumCulled={false}><meshBasicMaterial vertexColors toneMapped={false} /></instancedMesh>
+  return (
+    <group key={n}>
+      <instancedMesh ref={cars} args={[car, undefined, n]} frustumCulled={false}><meshBasicMaterial vertexColors toneMapped={false} /></instancedMesh>
+      <instancedMesh ref={beams} args={[beam, light, n]} frustumCulled={false} raycast={() => null} />
+    </group>
+  )
 }
 
 /** Free memory: green land, with room to build. */
@@ -142,7 +157,7 @@ function Plant({ rect, seed, text, look, dead }: { rect: Rect; seed: string; tex
   )
 }
 
-function BoardNode({ board, rect, overhead, free, look }: { board: Board; rect: Rect; overhead?: Rect; free?: Rect; look: Look }) {
+function BoardNode({ board, rect, overhead, free, look, night }: { night: number; board: Board; rect: Rect; overhead?: Rect; free?: Rect; look: Look }) {
   const { travel } = useStore.getState()
   const focused = useStore((s) => s.focus.boardId === board.id)
   const elsewhere = useStore((s) => (boardInFocus(s) ?? board.id) !== board.id)
@@ -157,7 +172,8 @@ function BoardNode({ board, rect, overhead, free, look }: { board: Board; rect: 
     <group position={[rect.x, 0, rect.z]}>
       {!board.inside && <Island rect={{ ...rect, w: rect.w + (road ? 3 : 1), d: rect.d + (road ? 3 : 1) }} seed={board.id} look={look} edge={stranded ? look.down : undefined} />}
       {road && <mesh geometry={road} position={[0, GROUND + 0.015, 0]} receiveShadow>{look.flat ? <meshBasicMaterial color={look.road} toneMapped={false} /> : <meshStandardMaterial color={look.road} roughness={0.9} />}</mesh>}
-      {road && board.kind === 'node' && <Traffic board={board} w={rect.w} d={rect.d} />}
+      {road && board.kind === 'node' && <Traffic board={board} w={rect.w} d={rect.d} night={look.flat ? 0 : night} />}
+      {road && !look.flat && board.kind === 'node' && <StreetLamps w={rect.w} d={rect.d} night={night} dead={dead} />}
       <group onClick={(e) => { if (e.delta < slack()) { e.stopPropagation(); travel({ boardId: board.id }) } }}>
         <Slab w={rect.w} d={rect.d} h={0.3} y={0} color={dead ? look.dead : look.board} look={look} edge={stranded || dead ? look.down : look.flat} />
       </group>
@@ -203,11 +219,6 @@ function Printed({ w, d, text, y, color }: { w: number; d: number; text: string;
   )
 }
 
-/** CPU between 0 and 1, by orders of magnitude: 1 millicore, 10, 100, a full core. */
-const load = (pods: Tile['pods']) => {
-  const cpu = pods.reduce((n, m) => n + (m.cpuCores ?? 0), 0)
-  return THREE.MathUtils.clamp(Math.log10(Math.max(cpu, 0.001) / 0.001) / 3, 0, 1)
-}
 const heightOf = ({ body, pods }: Tile) =>
   body.status === 'dormant' ? 0.16 : body.kind === 'network' ? 0.4 : body.kind !== 'app' ? 1.3 : 0.5 + load(pods) ** 1.2 * 2.1
 
@@ -358,30 +369,35 @@ function Clock() {
 }
 
 /** Machines as islands and apps as buildings. */
-function City({ theme, look }: { theme: CityParts; look: Look }) {
+function City({ theme, look: drawn }: { theme: CityParts; look: Look }) {
+  const air = useAir(drawn.hours)
+  useEffect(() => { cut.city = true; return () => { cut.city = false } }, [])
+  // On paper, roads and water are the sheet itself.
+  const look = useMemo(() => { const bare = (c: string) => (c === drawn.background ? air!.background : c); return drawn.flat && air ? { ...drawn, background: air.background, road: bare(drawn.road), water: bare(drawn.water) } : drawn }, [drawn, air])
   const layout = useStore((s) => s.layout)
-  const view = useStore((s) => s.view)
+  const view = useStore((s) => s.view), room = useHeadset((s) => s.on === 'ar')
   if (!layout) return null
   const { bounds } = layout
-  const shade = Math.max(bounds.w, bounds.d) * 0.62
+  const shade = Math.max(bounds.w, bounds.d) * 0.62, lean = air?.lean ?? -1
   return (
     <>
-      <color attach="background" args={[look.background]} />
+      <color attach="background" args={[air?.background ?? look.background]} />
       <Clock />
       <Rig layout={layout} />
       {look.light > 0 && (
         <>
-          <hemisphereLight args={['#8fb0ff', '#2b2547', 1.5]} />
+          <hemisphereLight args={[air?.above ?? '#8fb0ff', air?.below ?? '#2b2547', 1.5]} />
           <directionalLight
-            key={`${bounds.w}/${bounds.d}`} castShadow intensity={look.light} color="#c9dcff" position={[bounds.x - 26, 46, bounds.z - 14]}
+            key={`${bounds.w}/${bounds.d}`} castShadow intensity={air?.power ?? look.light} color={air?.sun ?? '#c9dcff'} position={[bounds.x + lean * 26, 46, bounds.z - 14]}
             shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.04}
             shadow-camera-left={-shade} shadow-camera-right={shade} shadow-camera-top={shade} shadow-camera-bottom={-shade} shadow-camera-far={140}
           >
-            <object3D attach="target" position={[26, -46, 14]} />
+            <object3D attach="target" position={[lean * -26, -46, 14]} />
           </directionalLight>
         </>
       )}
-      <theme.Backdrop bounds={bounds} />
+      {/* With the real room in view, that is the backdrop. */}
+      {!room && <theme.Backdrop bounds={bounds} air={air} />}
       {layout.chassis && view.host && <HostIsland rect={layout.chassis} host={view.host} look={look} />}
       {layout.roads.map((r) => (
         <mesh key={`${r.x}/${r.z}`} position={[r.x, GROUND + 0.015, r.z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
@@ -390,7 +406,7 @@ function City({ theme, look }: { theme: CityParts; look: Look }) {
       ))}
       {view.boards.map((b) => {
         const rect = layout.boards.get(b.id)
-        return rect && <BoardNode key={b.id} board={b} rect={rect} overhead={layout.overhead.get(b.id)} free={layout.free.get(b.id)} look={look} />
+        return rect && <BoardNode key={b.id} board={b} rect={rect} overhead={layout.overhead.get(b.id)} free={layout.free.get(b.id)} look={look} night={air?.night ?? 0} />
       })}
       {view.boards.flatMap((b) => b.tiles.map((t) => {
         const rect = layout.tiles.get(t.key)
@@ -416,8 +432,8 @@ function Pace({ light, step, next }: { light: boolean; step: number; next: (step
       if (light && step === 2) { odd = !odd; if (odd) invalidate(); return }
       const took = now - last
       last = now
-      // Loading, another tab and the intro say nothing.
-      if (now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro') { times = []; return }
+      // Loading, another tab and the intro say nothing. A headset has a pace of its own, and another canvas would end it.
+      if (useHeadset.getState().on || now < from || took > 400 || document.hidden || useStore.getState().phase === 'intro') { times = []; return }
       times.push(took)
       if (times.length < 90) return
       const middle = times.sort((a, b) => a - b)[45]
@@ -439,13 +455,16 @@ export function Scene({ theme, look }: { theme: ThemeScene; look?: Look }) {
   const [ready, setReady] = useState(false)
   const home = useCallback((el: HTMLDivElement | null) => { if (el) { labels.current = el; passThrough(el); setReady(true) } }, [])
   const light = useStore((s) => s.light), [step, setStep] = useState(0)
+  // Without the glow, which smooths edges by itself, a headset would show every one of them.
+  const headset = useHeadset((s) => s.able.vr || s.able.ar)
   if (!loaded) return null
   return (
     <>
       {ready && (
         // Antialiasing is chosen when a canvas is made, so each quality has its own.
-        <Canvas key={String(light)} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { const s = useStore.getState(); if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
+        <Canvas key={`${light}/${headset}`} flat={light} frameloop={light && step === 2 ? 'demand' : 'always'} className="canvas" events={pointer} shadows={!light && { type: THREE.PCFShadowMap }} dpr={light ? [1, step ? 1 : 1.25] : [1, 2]} camera={{ fov: FOV, near: 1, far: 4000 }} gl={{ antialias: light || headset || !!look?.flat, powerPreference: 'high-performance' }} aria-hidden="true" onPointerMissed={() => { /* In the air one misses easily: there, a button leads out. */ if (useHeadset.getState().on) return; const s = useStore.getState(); if (s.focus.boardId || s.filter) { s.endTour(); s.up() } }}>
           <Power />
+          <Headset />
           <Pace light={light} step={step} next={setStep} />
           {'World' in theme ? <theme.World /> : look && <City theme={theme} look={look} />}
         </Canvas>

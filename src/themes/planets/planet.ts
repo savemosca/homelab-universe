@@ -317,9 +317,19 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
     roof.set(color)
     stand(dry[Math.floor(random() * dry.length)], kind, color, 0.04 + random() ** 2 * 0.06)
   }
+  // Where lamps are lit at night, spread over each country and off its middle, which belongs to the name. Without `random`, which would move the trees.
+  const towns = list.map((x, i) => {
+    if (!x.tile || dead) return []
+    const own = faces[i].length ? faces[i] : middle.flatMap((_, f) => (owner[f] === i && !wet(f) ? [f] : [])), out: number[] = []
+    for (const f of [...own].sort((a, b) => hash(`${a}`) - hash(`${b}`))) {
+      if (out.length >= Math.min(detail.light ? 8 : 18, 3 + x.share * 170)) break
+      if ((own.length < 4 || middle[f].angleTo(x.at) > 0.05) && out.every((o) => middle[o].angleTo(middle[f]) > 0.035)) out.push(f)
+    }
+    return out.map((f) => middle[f].clone().multiplyScalar(height(f) + 0.012))
+  })
   const merged = mergeGeometries(parts)!
   for (const x of parts) x.dispose()
-  merged.userData = { stood, bare: far, beacons, keepers, sails, roads: ways, deep: water.map((f) => middle[f]), owners: Int16Array.from(owners), base: (merged.getAttribute('color').array as Float32Array).slice() }
+  merged.userData = { stood, bare: far, beacons, towns, keepers, sails, roads: ways, deep: water.map((f) => middle[f]), owners: Int16Array.from(owners), base: (merged.getAttribute('color').array as Float32Array).slice() }
   return merged
 }
 

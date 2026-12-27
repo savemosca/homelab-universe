@@ -1,5 +1,6 @@
 import type { ComponentType, LazyExoticComponent } from 'react'
 import type { ThemeAbout } from '../../shared/theme.ts'
+import type { Air, Hours } from '../../shared/rules/daylight.ts'
 import type { Rect } from '../core/layout.ts'
 import type { Piece } from '../core/music.ts'
 
@@ -39,11 +40,13 @@ export interface Look {
   flat?: string
   /** Strength of the light that hits the table, 0 to about 3. */
   light: number
+  /** The light through the day. Names and signs have to stay as easy to read at every hour; `daylight.test.ts` checks it. */
+  hours?: Hours
 }
 
 /** What a theme adds to the city drawn by src/scene. */
 export interface CityParts {
-  Backdrop: ComponentType<{ bounds: Rect }>
+  Backdrop: ComponentType<{ bounds: Rect; air?: Air }>
   Effects: ComponentType
 }
 
