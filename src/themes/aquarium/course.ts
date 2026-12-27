@@ -13,6 +13,8 @@ export interface Course {
 type Stop = [x: number, y: number, z: number, room: number]
 type Tank = Pick<Bay, 'half' | 'high' | 'wreck'>
 const N = 1000
+/** Room to either side in open water. A large shoal needs all of it. */
+const OPEN = 9
 /** Where the grotto lies: beside the wreck, with its mouth turned to the middle of the tank, so that one looks into it. */
 export const grotto = (x: number) => ({ x: -0.7 * x, z: -0.5, way: new THREE.Vector3(Math.sin(0.5), 0, Math.cos(0.5)) })
 /** From the middle of a passage: how far to its side, and how far along it. */
@@ -42,11 +44,14 @@ function sights({ half: { x: X }, high: H, wreck }: Tank): Record<'grotto' | 'we
   }
 }
 
-/** Every shoal has a round of its own through the tank: the same sights, in an order, a direction and with detours that nobody else has. */
+/**
+ * Every shoal has a round of its own through the tank: the same sights, in an order, a direction and with detours that nobody else has.
+ * What there is to visit lies low and in the middle, so after each sight the way leads through open water on both sides, up to the surface.
+ */
 export function routeOf(tank: Tank, seed: number): Course {
-  const all = sights(tank), r = seeded(seed * 7919 + 13), X = tank.half.x, H = tank.high, stops: Stop[] = [], names = Object.keys(all) as (keyof typeof all)[], open = (): Stop => [(r() * 1.3 - 0.65) * X, (0.68 + r() * 0.2) * H, r() * 26 - 11, 5]
+  const all = sights(tank), r = seeded(seed * 7919 + 13), X = tank.half.x, H = tank.high, stops: Stop[] = [], names = Object.keys(all) as (keyof typeof all)[], open = (side: number): Stop => [side * (0.2 + r() * 0.72) * X, (0.7 + r() * 0.4) * H, r() * 28 - 12, OPEN]
   for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [names[i], names[j]] = [names[j], names[i]] }
-  for (const name of names) { const list = all[name]; stops.push(...(r() < 0.5 && !ONE_WAY.has(name) ? [...list].reverse() : list), open()); if (r() < 0.45) stops.push(open()) }
+  for (const name of names) { const list = all[name]; const side = r() < 0.5 ? -1 : 1; stops.push(...(r() < 0.5 && !ONE_WAY.has(name) ? [...list].reverse() : list), open(side), open(-side)) }
   const curve = new THREE.CatmullRomCurve3(stops.map(([x, y, z]) => new THREE.Vector3(x, y, z)), true, 'centripetal'); curve.arcLengthDivisions = 1400
   const length = curve.getLength(), spots = Array.from({ length: N }, (_, i) => curve.getPointAt(i / N)), marks = stops.map((_, k) => (curve.getLengths()[Math.round((k / stops.length) * 1400)] / length) * N)
   const room = spots.map((_, i) => { let k = marks.length - 1; while (k > 0 && marks[k] > i) k--; const a = marks[k], b = k + 1 < marks.length ? marks[k + 1] : N; return THREE.MathUtils.lerp(stops[k][3], stops[(k + 1) % stops.length][3], (i - a) / Math.max(1e-6, b - a)) })
