@@ -37,9 +37,9 @@ export function gather(runs: { task: Task; result: Map<number, boolean> }[], cop
 }
 
 /** `planned`: it is in a job. One in no job, and never saved, gets no word: the to-do list tells of those. */
-export function backupOf(r: Record | undefined, planned: boolean, maxAgeHours: number, now = Date.now()): Body['backup'] {
+export function backupOf(r: Record | undefined, planned: boolean, maxAgeHours: number, /** All copies were seen, so one that is not there is gone. */ sure = false, now = Date.now()): Body['backup'] {
   if (!r && !planned) return
   // A copy that is there counts more than a log which says that one was made.
-  const at = r?.copy ?? (r?.broken ? undefined : r?.done), failed = r?.run?.ok === false && r.run.at > (at ?? 0)
+  const at = r?.copy ?? (sure || r?.broken ? undefined : r?.done), failed = r?.run?.ok === false && r.run.at > (at ?? 0)
   return { at: at ? new Date(at).toISOString() : undefined, failed, good: !failed && !!at && now - at < maxAgeHours * 36e5 }
 }

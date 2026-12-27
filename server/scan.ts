@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { CoreV1Api, KubeConfig } from '@kubernetes/client-node'
 import type { Findings, Hole } from '../shared/findings.ts'
-import { imagesOf, worst, type Report } from './scan/images.ts'
+import { both, imagesOf, worst, type Report } from './scan/images.ts'
 import { placesOf, publish } from './scan/reports.ts'
 
 const run = promisify(execFile)
@@ -62,7 +62,7 @@ async function main() {
       }
       const text = await trivy('sbom', '--skip-db-update', '--skip-java-db-update', '--cache-backend', 'memory', '--format', 'json', bom), found = worst(JSON.parse(text) as Report, known)
       if (REPORTS) await writeFile(join(full, digest), text)
-      for (const n of names) result.images[n] = found
+      for (const n of names) result.images[n] = both(result.images[n], found)
     } catch (error) {
       result.failed.push(...names)
       const { stderr, message, killed } = error as Error & { stderr?: string; killed?: boolean }

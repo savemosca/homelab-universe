@@ -36,6 +36,25 @@ it('asks for a password, and shows nothing without it', async () => {
   expect((await login('correct horse battery')).statusCode).toBe(429)
 }, 15000)
 
+it('is not talked past by another spelling of an address', async () => {
+  const app = await serve(`access: { password: { credentialsDir: ${dir({ password: 'correct horse battery' })} } }`)
+  for (const url of ['/%61pi/universe', '/%61%70%69/history', '//api/universe', '/API/universe', '/api%2Funiverse', '/./api/universe', '/api/universe/']) {
+    const r = await app.inject(url)
+    expect([url, r.statusCode === 401 || r.statusCode === 404, r.body.includes('Box')]).toEqual([url, true, false])
+  }
+})
+
+it('does not lose its login to a config that is empty or has none, and drops watchers cleanly', async () => {
+  expect(() => parseConfig('')).toThrow(/empty/)
+  const access = `access: { password: { credentialsDir: ${dir({ password: 'correct horse battery' })} } }`, app = await serve(access), at = await app.listen({ port: 0 })
+  const cookie = cookieOf(await app.inject({ method: 'POST', url: '/api/login', payload: { password: 'correct horse battery' } }))
+  const live = await fetch(`${at}/api/events`, { headers: { cookie, 'accept-encoding': 'gzip' } })
+  await expect(app.replaceConfig(parseConfig(base))).rejects.toThrow(/access/)
+  expect((await app.inject('/api/universe')).statusCode).toBe(401)
+  await app.replaceConfig(parseConfig(base + access))
+  expect(await live.text()).toContain('event: universe')
+})
+
 it('refuses settings that would let people in by mistake', async () => {
   expect(() => parseConfig(`${base}access: {}`)).toThrow(/password, oidc or both/)
   const client = 'issuer: https://id.example, clientId: u'

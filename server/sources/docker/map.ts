@@ -5,6 +5,8 @@ import { makeBody } from '../source.ts'
 /** Only what is used of the long answers of Docker. */
 export interface Container {
   Id: string; Names?: string[]; Image: string; State: string; Status: string; Created?: number; Labels?: Record<string, string>
+  /** Asked for when it ended with 137, which may mean two things. */
+  killed?: boolean
   Mounts?: { Type: string; Name?: string; Source?: string; Destination: string }[]
 }
 export interface Stats { cpu_stats?: { cpu_usage?: { total_usage?: number } }; memory_stats?: { usage?: number; stats?: Record<string, number> } }
@@ -16,13 +18,14 @@ const tidy = (s: string) => s.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUp
 const slug = (s: string) => s.replace(/[^\w.-]+/g, '-')
 
 /** What Docker itself counts: without the pages of files, which it gives back when they are wanted. */
-export const memoryOf = ({ memory_stats: m }: Stats) => (m?.usage === undefined ? undefined : Math.max(0, m.usage - (m.stats?.inactive_file ?? m.stats?.total_inactive_file ?? 0)))
+export const memoryOf = ({ memory_stats: m }: Stats) => (m?.usage === undefined ? undefined : Math.max(0, m.usage - (m.stats?.total_inactive_file ?? m.stats?.inactive_file ?? 0)))
 
 /** Stopped by somebody, or done with its work, is not the same as broken. */
 export function statusOf(c: Container): Pick<Moon, 'status'> & { why?: string } {
   if (c.State === 'running') return /\(unhealthy\)/.test(c.Status) ? { status: 'degraded', why: 'Its own health check fails.' } : { status: 'healthy' }
   if (c.State === 'restarting') return { status: 'degraded', why: 'It keeps restarting.' }
   if (c.State === 'paused') return { status: 'dormant', why: 'It is paused.' }
+  if (c.killed) return { status: 'down', why: 'It ran out of memory.' }
   const code = Number(c.Status.match(/\((\d+)\)/)?.[1] ?? 0)
   // 137 and 143 are what is left behind by `docker stop`.
   return c.State === 'dead' || ![0, 137, 143].includes(code) ? { status: 'down', why: `It stopped with code ${code}.` } : { status: 'dormant', why: 'It is stopped.' }

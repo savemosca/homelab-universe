@@ -43,3 +43,10 @@ export function worst(report: Report, known: Set<string>) {
   const all = [...holes.values()].sort((a, b) => Number(!!b.exploited) - Number(!!a.exploited) || a.id.localeCompare(b.id)), ids = (list: Hole[]) => new Set(list.map(h => h.id)).size
   return { exploited: ids(all.filter(h => h.exploited)), critical: ids(all.filter(h => h.severity === 'critical')), holes: all.slice(0, SHOWN) }
 }
+
+/** While an app is updated, one name stands for two images that both run. */
+export function both(a: ReturnType<typeof worst> | undefined, b: ReturnType<typeof worst>) {
+  if (!a) return b
+  const holes = [...new Map([...a.holes, ...b.holes].map(h => [`${h.id} ${h.pkg}`, h])).values()].sort((x, y) => Number(!!y.exploited) - Number(!!x.exploited) || x.id.localeCompare(y.id))
+  return { exploited: Math.max(a.exploited, b.exploited), critical: Math.max(a.critical, b.critical), holes: holes.slice(0, SHOWN) }
+}

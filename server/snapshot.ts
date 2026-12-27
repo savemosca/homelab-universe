@@ -139,7 +139,7 @@ export function snapshots(config?: Config, known: Source[] = shipped) {
       await refresh()
       if (stopped) return
       timer = setInterval(() => {
-        if (!pending) void refresh().then(publish).catch(console.error)
+        if (!pending) void refresh().then((value) => { if (!stopped) publish(value) }).catch(console.error)
       }, (config?.refreshSeconds ?? 15) * 1000)
     },
     async stop() {

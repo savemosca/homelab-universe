@@ -21,7 +21,7 @@ const HOUR = 36e5, TRIES = 8, WINDOW = 6e4
 /** Browsers keep a cookie for 400 days at most. It is renewed each time the page opens. */
 const KIOSK_HOURS = 24 * 400
 /** All that a screen on a wall may ask for. */
-const forKiosks = /^\/api\/(universe|events|summary|icon\/[^/]+)$/
+const forKiosks = new Set(['/api/universe', '/api/events', '/api/summary', '/api/icon/:id'])
 /** Asked for by the page before anybody has come in, and by whatever watches the server. */
 const open = new Set(['/api/health', '/api/access', '/api/login', '/api/logout', '/api/oidc/start', '/api/oidc/callback'])
 const same = (a: string, b: string) => timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest())
@@ -82,7 +82,8 @@ export async function gate(settings: Settings | undefined, store?: SecretStore) 
   return {
     sessionOf,
     host: base?.hostname,
-    passes: (r: FastifyRequest) => { const path = r.url.split('?')[0]; return !path.startsWith('/api') || open.has(path) || (settings.openSummary && path === '/api/summary') || ((s) => !!s && (!s.kiosk || forKiosks.test(path)))(sessionOf(r)) },
+    /** By the route that will answer, not by the address: `/%61pi` is `/api` too. What nobody answers is only the page. */
+    passes: (r: FastifyRequest) => { const at = r.routeOptions.url; return at === undefined ? !r.url.startsWith('/api') : !at.startsWith('/api') || open.has(at) || (settings.openSummary && at === '/api/summary') || ((s) => !!s && (!s.kiosk || forKiosks.has(at)))(sessionOf(r)) },
     isScreen: (r: FastifyRequest) => !!sessionOf(r)?.kiosk,
     state: (r: FastifyRequest, reply: FastifyReply): AccessState => { const s = sessionOf(r), screen = screenOf(s); if (screen) enter(r, reply, screen.name, screen.token); return { ...(screen && { kiosk: screen.view }), needed: true, password: !!password, ...(provider && { provider: provider.name }), ...(s && { name: s.name }) } },
     async password(r: FastifyRequest, reply: FastifyReply) {
@@ -110,11 +111,12 @@ export async function gate(settings: Settings | undefined, store?: SecretStore) 
         // The address as the provider was told it, whatever a proxy has made of it.
         const here = new URL(back!); here.search = new URL(r.url, base).search
         const config = await discover(), tokens = await oidc.authorizationCodeGrant(config, here, { pkceCodeVerifier: flow.verifier, expectedState: flow.state, expectedNonce: flow.nonce, idTokenExpected: true })
-        let claims = tokens.claims() as Record<string, unknown>
+        const claims = tokens.claims() as Record<string, unknown>
         // Some providers tell groups and addresses only when asked.
-        if (!allowed(claims, provider) && config.serverMetadata().userinfo_endpoint) claims = { ...await oidc.fetchUserInfo(config, tokens.access_token, String(claims.sub)), ...claims }
-        if (!allowed(claims, provider)) return failed(reply, 'refused')
-        return enter(r, reply, String(claims.preferred_username ?? claims.name ?? claims.email ?? claims.sub)).redirect('/')
+        // Each answer is judged by itself: the address of one and the check of the other do not make a checked address.
+        const more = !allowed(claims, provider) && config.serverMetadata().userinfo_endpoint ? await oidc.fetchUserInfo(config, tokens.access_token, String(claims.sub)) as Record<string, unknown> : undefined
+        if (!allowed(claims, provider) && !(more && allowed(more, provider))) return failed(reply, 'refused')
+        return enter(r, reply, String(claims.preferred_username ?? more?.preferred_username ?? claims.name ?? more?.name ?? claims.email ?? claims.sub)).redirect('/')
       } catch (error) { return failed(reply, 'failed', error) }
     },
     leave: (r: FastifyRequest, reply: FastifyReply) => reply.header('Set-Cookie', put(r, 'session', '', 0)).code(204).send(),

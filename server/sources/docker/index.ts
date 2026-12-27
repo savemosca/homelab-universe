@@ -32,6 +32,7 @@ function reader({ name, url }: Host) {
     const load = new Map<string, Load>(), left = containers.filter((c) => c.State === 'running').map((c) => c.Id)
     // Without these the map is still right, only without sizes.
     await Promise.all(Array.from({ length: 6 }, async () => { for (let id; (id = left.pop());) { const s = await get<Stats>(`/containers/${encodeURIComponent(id)}/stats?stream=false&one-shot=true`).catch(() => undefined); if (s) load.set(id, measure(id, s)) } }))
+    await Promise.all(containers.filter((c) => c.State === 'exited' && c.Status.includes('(137)')).slice(0, 20).map(async (c) => { c.killed = (await get<{ State?: { OOMKilled?: boolean } }>(`/containers/${encodeURIComponent(c.Id)}/json`).catch(() => undefined))?.State?.OOMKilled }))
     return { containers, info, load }
   }
 }

@@ -21,6 +21,7 @@ it('makes one app of the copies of a service, on its machine, with what it needs
 it('tells broken from stopped', () => {
   const is = (State: string, Status = '') => statusOf(container('x', {}, { State, Status })).status
   expect([is('running', 'Up 1 hour (unhealthy)'), is('restarting'), is('exited', 'Exited (0) 2 days ago'), is('exited', 'Exited (143) 1 hour ago'), is('exited', 'Exited (1) 1 hour ago'), is('dead')]).toEqual(['degraded', 'degraded', 'dormant', 'dormant', 'down', 'down'])
+  expect(statusOf(container('x', {}, { State: 'exited', Status: 'Exited (137) 1 hour ago', killed: true })).status).toBe('down')
   expect(map([container('off', {}, { State: 'exited', Status: 'Exited (0) 1 day ago' })]).bodies[0]).toMatchObject({ status: 'dormant', moons: [] })
 })
 it('counts memory without what files hold for a while', () => {

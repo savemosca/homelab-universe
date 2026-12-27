@@ -5,7 +5,7 @@ import { plainImage, updateFor, waiting } from './sources/renovate/index.ts'
 import type { KubernetesSettings } from './sources/kubernetes/index.ts'
 import { parseConfig } from './config.ts'
 import { placesOf, publish, reportOf } from './scan/reports.ts'
-import { imagesOf, worst } from './scan/images.ts'
+import { both, imagesOf, worst } from './scan/images.ts'
 import { counts } from './scan.ts'
 
 const D = (c: string) => 'sha256:' + c.repeat(64)
@@ -20,6 +20,11 @@ it('keeps holes that attackers use, and critical ones with a fix', () => {
   expect([r.exploited, r.critical, r.holes.map(h => h.id)]).toEqual([1, 1, ['CVE-4', 'CVE-1']])
   expect(worst({ Results: [{ Vulnerabilities: [{ ...v('CVE-4', 'CRITICAL', '2'), PkgName: 'linux-libc-dev' }] }] }, new Set(['CVE-4'])).holes).toEqual([])
   expect(counts({ at: '', images: { a: r }, failed: ['b'] })).toContain('homelab_images_vulnerable{kind="exploited"} 1\n')
+})
+it('keeps the holes of both images while an app is updated', () => {
+  const hole = { id: 'CVE-1', pkg: 'p', installed: '1', severity: 'critical', fixed: '2' }, clean = { exploited: 0, critical: 0, holes: [] }
+  expect(both({ exploited: 0, critical: 1, holes: [hole] }, clean)).toEqual({ exploited: 0, critical: 1, holes: [hole] })
+  expect(both(undefined, clean)).toBe(clean)
 })
 it('reads the dashboard of Renovate', () => {
   const list = waiting(`## Pending

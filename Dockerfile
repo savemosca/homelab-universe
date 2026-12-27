@@ -20,6 +20,8 @@ COPY shared shared
 COPY server server
 # What each theme is called and what its signs mean, as plain data.
 COPY --from=build /app/about src/themes
+# A new volume takes over the owner of the folder it covers.
+RUN mkdir /history && chown 1000:1000 /history
 USER 1000:1000
 EXPOSE 8420
 HEALTHCHECK --interval=30s --start-period=60s CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}/api/health`).then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]

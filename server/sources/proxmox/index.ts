@@ -13,7 +13,14 @@ export interface Resource {
 const nodeId = (name: string) => `pve/${name}`
 
 type Get = <T>(path: string) => Promise<T>
-const EVERY = 10 * 60000, KEEP = 40 * 86400
+const EVERY = 10 * 60000, KEEP = 40 * 86400, PAGE = 500
+
+type Rights = Record<string, Record<string, unknown>>
+/** What is set on a path counts, or else what is set above it. */
+export function seesCopies(rights: Rights, storage: string) {
+  const may = (path: string, right: string) => right in (rights[path] ?? rights[path.replace(/\/[^/]+$/, '')] ?? rights['/'] ?? {})
+  return may(`/storage/${storage}`, 'Datastore.Allocate') || (may(`/storage/${storage}`, 'Datastore.AllocateSpace') && may('/vms', 'VM.Backup') && Object.entries(rights).every(([path, r]) => !path.startsWith('/vms/') || 'VM.Backup' in r))
+}
 
 /**
  * What vzdump did, from its own logs, which the role PVEAuditor may read. The copies themselves are only shown to
@@ -21,22 +28,30 @@ const EVERY = 10 * 60000, KEEP = 40 * 86400
  */
 export function backupReader(get: Get) {
   const known = new Map<string, Map<number, boolean>>()
-  let last: { at: number; records: ReturnType<typeof gather>; loose: Set<number> } | undefined
+  let last: { at: number; records: ReturnType<typeof gather>; loose: Set<number>; sure: boolean } | undefined
   return async (all: Resource[], now = Date.now()) => {
     if (last && now - last.at < EVERY) return last
     const nodes = all.flatMap((r) => (r.type === 'node' && r.status === 'online' && r.node ? [r.node] : []))
     const since = Math.floor(now / 1000) - KEEP, on = (n: string) => `/nodes/${encodeURIComponent(n)}`
-    const tasks = (await Promise.all(nodes.map((n) => get<Task[]>(`${on(n)}/tasks?typefilter=vzdump&limit=200&since=${since}`)))).flat().filter((t) => t.endtime)
+    const runs = async (n: string) => {
+      const all: Task[] = []
+      for (let page = 0; page < 20; page++) { const some = await get<Task[]>(`${on(n)}/tasks?typefilter=vzdump&start=${page * PAGE}&limit=${PAGE}&since=${since}`); all.push(...some); if (some.length < PAGE) break }
+      return all
+    }
+    const tasks = (await Promise.all(nodes.map(runs))).flat().filter((t) => t.endtime)
     const there = new Set(tasks.map((t) => t.upid)), left = tasks.filter((t) => !known.has(t.upid))
     for (const upid of known.keys()) if (!there.has(upid)) known.delete(upid)
     // A finished run does not change: each log is read once, and a few at a time.
     await Promise.all(Array.from({ length: 4 }, async () => {
       for (let t; (t = left.pop());) { const log = await get<{ t: string }[]>(`${on(t.node)}/tasks/${encodeURIComponent(t.upid)}/log?limit=100000`).catch(() => undefined); if (log) known.set(t.upid, outcomes(log.map((l) => l.t))) }
     }))
-    const places = new Map(all.flatMap((r) => (r.type === 'storage' && r.node && r.storage && r.status === 'available' && r.content?.split(',').includes('backup') ? [[r.shared ? r.storage : `${r.node} ${r.storage}`, r] as const] : [])))
-    const copies = (await Promise.all([...places.values()].map((r) => get<Copy[]>(`${on(r.node!)}/storage/${encodeURIComponent(r.storage!)}/content?content=backup`).catch(() => [])))).flat()
+    const places = new Map(all.flatMap((r) => (r.type === 'storage' && r.node && r.storage && r.content?.split(',').includes('backup') ? [[r.shared ? r.storage : `${r.node} ${r.storage}`, r] as const] : [])))
+    const lists = await Promise.all([...places.values()].map((r) => (r.status === 'available' ? get<Copy[]>(`${on(r.node!)}/storage/${encodeURIComponent(r.storage!)}/content?content=backup`).catch(() => undefined) : undefined)))
+    // Proxmox leaves out what a token may not see, without a word. Only if it may see all, no copy means no copy.
+    const rights = await get<Rights>('/access/permissions').catch((): Rights => ({}))
+    const sure = lists.length > 0 && lists.every((l) => l) && [...places.values()].every((r) => seesCopies(rights, r.storage!)), copies = lists.flatMap((l) => l ?? [])
     const loose = new Set((await get<{ vmid: number }[]>('/cluster/backup-info/not-backed-up')).map((g) => g.vmid))
-    return (last = { at: now, loose, records: gather(tasks.flatMap((task) => { const result = known.get(task.upid); return result ? [{ task, result }] : [] }), copies) })
+    return (last = { at: now, loose, sure, records: gather(tasks.flatMap((task) => { const result = known.get(task.upid); return result ? [{ task, result }] : [] }), copies) })
   }
 }
 
@@ -86,7 +101,7 @@ export default source({
         return (draft) => {
           const idOf = (m: Machine) => Number(m.id.slice(3))
           draft.add(hosts)
-          const { bodies, links } = mergeMachines(draft.bodies, known && backups ? machines.map((m) => ({ ...m, backup: backupOf(known.records.get(idOf(m)), !known.loose.has(idOf(m)), backups.maxAgeHours) })) : machines, { system, of: 'Proxmox' })
+          const { bodies, links } = mergeMachines(draft.bodies, known && backups ? machines.map((m) => ({ ...m, backup: backupOf(known.records.get(idOf(m)), !known.loose.has(idOf(m)), backups.maxAgeHours, known.sure) })) : machines, { system, of: 'Proxmox' })
           draft.add(bodies)
           draft.link(links)
           if (stores.length) draft.whole.stores = [...draft.whole.stores ?? [], ...stores]

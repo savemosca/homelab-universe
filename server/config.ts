@@ -101,7 +101,10 @@ export function settingsOf(config: Config, { id }: Pick<Source, 'id'>) {
 }
 
 export function parseConfig(yaml: string): Config {
-  const result = schema.safeParse(parse(yaml) ?? {})
+  const read: unknown = parse(yaml)
+  // Editors empty a file before they write it, and an empty config would have no login.
+  if (read === null || read === undefined) throw new Error('The file is empty')
+  const result = schema.safeParse(read)
   if (!result.success) throw new Error(z.prettifyError(result.error))
   const config = result.data as Config
   config.links.push(...config.systems.flatMap(s => s.bodies.flatMap(b => b.runsOn ? [{ from: b.id, to: b.runsOn, kind: 'runs-on' as const }] : [])))

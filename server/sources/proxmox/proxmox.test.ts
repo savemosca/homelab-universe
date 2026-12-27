@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { mergeMachines } from '../machines.ts'
 import { backupOf, gather, outcomes } from './backups.ts'
-import { backupReader, read } from './index.ts'
+import { backupReader, read, seesCopies } from './index.ts'
 
 it('reads hosts, machines, containers and disks from one answer', () => {
   const { hosts, machines, stores } = read([
@@ -25,9 +25,11 @@ it('takes from a log how each machine came through', () => {
 it('trusts a copy that is there more than a log, and a broken one not at all', () => {
   const hour = 3600, run = (at: number, result: [number, boolean][]) => ({ task: { upid: `${at}`, node: 'one', starttime: at, endtime: at }, result: new Map(result) })
   const all = gather([run(10 * hour, [[1, true], [2, true], [3, true]]), run(20 * hour, [[1, true], [2, false], [3, true]])], [{ vmid: 3, ctime: 5 * hour }, { vmid: 4, ctime: 20 * hour, verification: { state: 'failed' } }])
-  const of = (id: number, planned = true) => { const b = backupOf(all.get(id), planned, 12, 21 * hour * 1000); return b && [b.at?.slice(11, 13), b.failed, b.good] }
+  const of = (id: number, planned = true, sure = false) => { const b = backupOf(all.get(id), planned, 12, sure, 21 * hour * 1000); return b && [b.at?.slice(11, 13), b.failed, b.good] }
   expect([1, 2, 3, 4, 5].map((id) => of(id))).toEqual([['20', false, true], ['10', true, false], ['05', false, false], [undefined, false, false], [undefined, false, false]])
   expect(of(5, false)).toBeUndefined()
+  // Its only copy was deleted.
+  expect(of(1, true, true)).toEqual([undefined, false, false])
 })
 it('reads each log once, and does without the list of copies', async () => {
   const asked: string[] = [], get = async (path: string) => {
@@ -41,4 +43,8 @@ it('reads each log once, and does without the list of copies', async () => {
   await reader(all, 1e12 + 1000)
   await reader(all, 1e12 + 7e5)
   expect(asked.filter((p) => p.includes('/log'))).toHaveLength(1)
+})
+it('knows whether a token may see every copy', () => {
+  const all = { 'VM.Backup': 1, 'Datastore.AllocateSpace': 1 }
+  expect([seesCopies({ '/': { 'VM.Audit': 1 } }, 's'), seesCopies({ '/': all }, 's'), seesCopies({ '/': all, '/storage/s': { 'Datastore.Audit': 1 } }, 's'), seesCopies({ '/': all, '/vms/7': {} }, 's'), seesCopies({}, 's')]).toEqual([false, true, false, false, false])
 })

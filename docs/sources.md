@@ -85,7 +85,7 @@ your containers. [examples/compose.yaml](../examples/compose.yaml) does this.
 - `runsOn` is the ID of the machine, if another source or the config has it. Otherwise the host is added.
 - `ignore` takes names of containers and of projects.
 - Volumes, folders and `depends_on` are taken from Compose. Addresses and names come from the labels `homepage.href`, `homepage.name`, `homepage.icon` and `homepage.description`, or from a rule of Traefik.
-- A container that stopped with code 0, 137 or 143 was stopped by somebody. Any other code is a fault.
+- A container that stopped with code 0, 137 or 143 was stopped by somebody, unless Docker says that it ran out of memory. Any other code is a fault.
 
 ## Proxmox
 
@@ -101,13 +101,13 @@ pveum acl modify / --users universe@pve --roles PVEAuditor
 pveum user token add universe@pve map --privsep 0
 ```
 
-Virtual machines and Linux containers hang from their host. Machines that are nodes of a Kubernetes cluster are recognised by name and stay nodes.
+Virtual machines and Linux containers hang from their host. Machines that are nodes of a Kubernetes cluster are recognised by name and stay nodes, without a word on their backups: a node can be made again.
 
 **Backups.** The map reads how each machine came through the runs of `vzdump` in the last 40 days, to a disk or to Proxmox Backup Server, and which machines are in no job.
 `backups: { maxAgeHours: 48 }` says when a copy is too old: raise it if you copy once a week. `backups: false` leaves them out.
 
 With PVEAuditor this comes from the logs, which tell that a copy was made, not that it is still there. Proxmox shows the copies themselves only to those who may also start a backup
-(`VM.Backup` and `Datastore.AllocateSpace`). With such a token the map uses the copies, and one that failed the verification of Proxmox Backup Server does not count.
+(`VM.Backup` and `Datastore.AllocateSpace`). With such a token the map goes by the copies: one that was deleted, or that failed the verification of Proxmox Backup Server, does not count.
 
 ## vSphere
 

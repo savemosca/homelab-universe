@@ -79,6 +79,12 @@ export async function buildServer(config?: Config) {
     zip.write(text)
     zip.flush()
   }
+  /** Ends it, and sends nothing more there: a stream may take a while to close. */
+  function finish(stream: ServerResponse) {
+    const zip = clients.get(stream)
+    clients.delete(stream); screens.delete(stream);
+    (zip ?? stream).end()
+  }
   function broadcast(text: string, forScreen = text) {
     for (const [stream, zip] of clients) send(stream, zip, screens.has(stream) ? forScreen : text)
   }
@@ -89,7 +95,7 @@ export async function buildServer(config?: Config) {
     reply.header('Referrer-Policy', 'no-referrer')
     if (!knownHost(request.headers.host, [process.env.ALLOWED_HOSTS, access?.host].filter(Boolean).join())) return reply.code(421).send()
     if (access && !access.passes(request)) return reply.code(401).header('Cache-Control', 'no-store').send()
-    if (request.method === 'POST' && ['/api/ask', '/api/login', '/api/logout'].includes(request.url)) {
+    if (request.method === 'POST' && ['/api/ask', '/api/login', '/api/logout'].includes(request.routeOptions.url ?? '')) {
       // Only this page may: another site would spend the time of the model, or try passwords.
       const { origin } = request.headers
       if (origin && URL.parse(origin)?.host !== request.headers.host) return reply.code(403).send()
@@ -107,7 +113,8 @@ export async function buildServer(config?: Config) {
   app.get<{ Params: { at: string } }>('/api/history/:at', async (request, reply) => {
     const data = await history.get(Number(request.params.at))
     if (!data) return reply.code(404).send()
-    reply.header('Cache-Control', 'private, max-age=86400').header('Vary', 'Accept-Encoding').type('application/json')
+    // With a login, whoever comes next to this browser may be somebody else.
+    reply.header('Cache-Control', access ? 'no-store' : 'private, max-age=86400').header('Vary', 'Accept-Encoding').type('application/json')
     return /\bgzip\b/.test(String(request.headers['accept-encoding'] ?? '')) ? reply.header('Content-Encoding', 'gzip').send(data) : reply.send(await unpack(data))
   })
   const log = chronicle()
@@ -153,7 +160,7 @@ export async function buildServer(config?: Config) {
     const screen = !!access?.isScreen(request)
     if (screen) screens.add(stream)
     // A login that ends also ends what it had opened.
-    const left = access?.sessionOf(request)?.until, end = left && setTimeout(() => (zip ?? stream).end(), Math.min(left - Date.now(), 2 ** 31 - 1))
+    const left = access?.sessionOf(request)?.until, end = left && setTimeout(() => finish(stream), Math.min(left - Date.now(), 2 ** 31 - 1))
     stream.once('close', () => { clients.delete(stream); screens.delete(stream); zip?.destroy(); if (end) clearTimeout(end) })
     send(stream, zip, event(screen ? forScreens(store.current) : store.current))
   })
@@ -183,16 +190,19 @@ export async function buildServer(config?: Config) {
     return done
   })
   async function replace(next: Config) {
+    // Whoever wants that has to mean it.
+    if (access && !next.access) throw new Error('it has no `access` any more, which would let everybody in. Restart the server if that is meant')
     const door = await gateOf(next), fresh = snapshots(next)
     await fresh.start(publish)
     // Whoever is watching has to show the login again: it may not be enough any more.
-    if (access || door) for (const [stream, zip] of clients) (zip ?? stream).end()
+    if (access || door) for (const stream of [...clients.keys()]) finish(stream)
     access = door
-    const old = store
+    // Stopped before anything is sent, so that a late reading of the old config is dropped.
+    const over = store.stop()
     store = fresh
     answer = answering(next)
     publish(fresh.current)
-    await old.stop()
+    await over
   }
   let heartbeat: NodeJS.Timeout
   app.addHook('onReady', async () => {
@@ -203,7 +213,7 @@ export async function buildServer(config?: Config) {
   })
   app.addHook('preClose', async () => {
     clearInterval(heartbeat)
-    for (const [stream, zip] of clients) (zip ?? stream).end()
+    for (const stream of [...clients.keys()]) finish(stream)
     await store.stop()
   })
   return app

@@ -214,11 +214,11 @@ type App = { body: Body; labels?: Record<string, string>; workload: string; rout
 
 const resolved = (r: Route) => (r.status?.parents ?? []).some(p => p.conditions?.some(c => c.type === 'ResolvedRefs' && c.status === 'True'))
 
-/** An Ingress says the same as a route, in other words. A name with a wildcard is no address. */
-const asRoute = (i: V1Ingress): Route => ({
+/** An Ingress says the same as routes, in other words: one for each name in it. A name with a wildcard is no address, so those come last. */
+const asRoutes = (i: V1Ingress): Route[] => (i.spec?.rules ?? []).map(r => ({
   metadata: i.metadata, plain: !i.spec?.tls?.length && !/websecure|https/.test(i.metadata?.annotations?.['traefik.ingress.kubernetes.io/router.entrypoints'] ?? ''),
-  spec: { hostnames: i.spec?.rules?.flatMap(r => r.host && !r.host.startsWith('*') ? [r.host] : []), rules: i.spec?.rules?.map(r => ({ backendRefs: r.http?.paths.flatMap(p => p.backend.service ? [{ name: p.backend.service.name }] : []) })) },
-})
+  spec: { hostnames: r.host && !r.host.startsWith('*') ? [r.host] : [], rules: [{ backendRefs: r.http?.paths.flatMap(p => p.backend.service ? [{ name: p.backend.service.name }] : []) }] },
+}))
 
 function assignRoutes(apps: App[], routes: Route[], services: V1Service[], publicRoutes: string[], iconBase?: string) {
   const published = (r: Route) => [r.metadata?.annotations, r.metadata?.labels].some(m => Object.entries(m ?? {}).some(([k, v]) => publicRoutes.includes(`${k}=${v}`)))
@@ -237,7 +237,7 @@ function assignRoutes(apps: App[], routes: Route[], services: V1Service[], publi
       }
     }
     const app = [...candidates].find(a => a.workload === name(route)) ?? candidates.values().next().value
-    if (app && (!app.route || name(route) === app.workload)) app.route = route
+    if (app && (!app.route || (name(route) === app.workload && name(app.route) !== app.workload))) app.route = route
   }
   for (const { body, workload, route } of apps) {
     const annotations = route?.metadata?.annotations
@@ -341,7 +341,7 @@ export function mapKubernetes(lists: Lists, config: Config, k: KubernetesSetting
     bodies.push(body)
     apps.push({ body, labels: template?.metadata?.labels, workload: name(r), template })
   }
-  assignRoutes(apps, [...lists.routes ?? [], ...(lists.ingresses ?? []).map(asRoute)], lists.services ?? [], k.publicRoutes, config.iconBase)
+  assignRoutes(apps, [...lists.routes ?? [], ...(lists.ingresses ?? []).flatMap(asRoutes).sort((x, y) => (y.spec?.hostnames?.length ?? 0) - (x.spec?.hostnames?.length ?? 0))], lists.services ?? [], k.publicRoutes, config.iconBase)
   // Machines of the config, by address.
   const places = new Map(config.systems.flatMap(s => s.bodies.flatMap(b => (b.kind !== 'network' && b.facts?.IP ? [[String(b.facts.IP), b.id] as const] : []))))
   const speakers = apps.map(({ body, labels, route, template }) => ({ id: body.id, namespace: body.namespace ?? '', labels, template, host: route?.spec?.hostnames?.[0]?.toLowerCase() }))

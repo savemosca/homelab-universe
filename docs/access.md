@@ -59,4 +59,6 @@ Whoever has the link can look, so do not send it around. Take the lines out of t
 
 ## More
 
+Taking `access` out of the config needs a restart: while the server runs, such a file is refused.
+
 `sessionHours` (168) is how long a login lasts. A new password or client secret ends all of them. Somebody who leaves a group at the provider can look until then. `openSummary: true` lets another dashboard read the four numbers of `/api/summary` without a login.

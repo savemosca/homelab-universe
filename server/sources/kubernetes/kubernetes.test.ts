@@ -144,3 +144,9 @@ test('a shared GPU is one card, two GPUs are two', () => {
   // Without the labels, each one offered is a card. None offered: none.
   expect([gpuOf(node('2')), gpuOf(node('0')), gpuOf({})]).toEqual([{ cards: 2, shares: 1 }, undefined, undefined])
 })
+
+test('an Ingress gives each app the name that leads to it', () => {
+  const service = (n: string) => ({ metadata: meta(n), spec: { selector: { app: n } } }), rule = (host: string, to: string) => ({ host, http: { paths: [{ path: '/', pathType: 'Prefix', backend: { service: { name: to } } }] } })
+  const { bodies } = mapKubernetes({ deployments: [workload('photos'), workload('music')], services: [service('photos'), service('music')], ingresses: [{ metadata: meta('all'), spec: { tls: [{}], rules: [rule('*.example.lan', 'music'), rule('photos.example.lan', 'photos'), rule('music.example.lan', 'music')] } }] } as unknown as Lists)
+  expect(bodies.map(b => [b.name, b.url])).toEqual([['Photos', 'https://photos.example.lan'], ['Music', 'https://music.example.lan']])
+})
