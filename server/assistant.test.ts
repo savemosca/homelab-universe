@@ -2,6 +2,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, expect, it } from 'vitest'
 import type { Part } from '../shared/ask.ts'
+import { todosOf } from '../src/core/todo.ts'
 import { finder, mentions } from '../src/core/names.ts'
 import { assistant, type Ask } from './assistant.ts'
 import { brief, named } from './brief.ts'
@@ -51,6 +52,11 @@ it('gives the facts that a question is about, and stays small', () => {
   expect(brief(u, ask('and if it stops?', { turns: [{ question: `How is ${sick.name}?`, answer: 'Down.' }] })).about).toContain(sick.id)
   expect(brief(u, ask('quali dischi si riempiono?')).read).toContain('disks')
   expect(brief(u, ask('hello')).read).toEqual(['the list of things to do'])
+  // An item of the list by its title, and a simulation that is on the map.
+  const item = todosOf(u)[0], how = brief(u, ask(`${item.title}: what does it mean?`))
+  expect(how.about).toEqual(expect.arrayContaining(item.ids))
+  expect(how.user).toContain(`[${item.grade}] ${item.title}. ${item.why}`)
+  expect(brief(u, ask('and Plex?', { simulated: node.id })).user).toContain(`If ${node.name} stopped`)
   const heavy = brief(u, ask('memoria cpu dischi backup sicurezza aggiornamenti riavvii rete certificati nodi cron stop', { bodyId: node.id }))
   expect(heavy.user.length).toBeLessThan(20_000)
   // What a server may keep from one question to the next is the same.

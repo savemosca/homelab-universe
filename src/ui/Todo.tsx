@@ -3,6 +3,7 @@ import type { Mark } from '../../shared/changes.ts'
 import { ago, plural } from '../core/format.ts'
 import { useStore } from '../core/store.ts'
 import { todosOf } from '../core/todo.ts'
+import { AskHere } from './Ask.tsx'
 import { Reveal } from './Reveal.tsx'
 
 const FIRST = 3
@@ -26,6 +27,7 @@ export function TodoList() {
           <button aria-expanded={t.id === open} onClick={() => setOpen(t.id === open ? undefined : t.id)}><i aria-hidden="true" /><span className="grow">{t.title}</span><small>{{ now: 'now', soon: 'soon', later: 'when you can' }[t.grade]}</small></button>
           <Reveal open={t.id === open}><div className="detail">
             <p>{t.why}</p><p><b>{t.how}</b></p>
+            <AskHere question={`${t.title}: what does it mean, and how do I fix it?`}>Ask how</AskHere>
             {t.ids.length > 0 && <div className="related">{t.ids.slice(0, 8).map((id) => bodies.get(id) && <button key={id} className="place" onClick={() => visit(id)}><i className="dot" data-status={bodies.get(id)!.status} />{bodies.get(id)!.name}</button>)}{t.ids.length > 8 && <small className="more">and {t.ids.length - 8} more, lit on the map</small>}</div>}
           </div></Reveal>
         </Reveal></li>

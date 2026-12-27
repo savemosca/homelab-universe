@@ -8,23 +8,44 @@ import { todosOf } from '../core/todo.ts'
 import { Said } from './Said.tsx'
 import './ask.css'
 
-/** Who answers, in each theme. */
-const desks: Record<string, { name: string; greeting: string }> = {
-  planets: { name: 'Flight control', greeting: 'I have every planet on screen. What do you want to know?' },
-  'night-desk': { name: 'The lighthouse', greeting: 'I can see the whole island from up here. What do you want to know?' },
-  blueprint: { name: 'Drawing office', greeting: 'The plan is on the table. What do you want to know?' },
+interface Desk { name: string; greeting: string; /** The line above an answer. */ from: string; aim: string; asking: string; reading: string; thinking: string }
+/** Who answers, in each theme, and what the wait looks like from there. */
+const desks: Record<string, Desk> = {
+  planets: { name: 'Flight control', greeting: 'I have every planet on screen. What do you want to know?', from: 'Telemetry from', aim: 'Antenna on', asking: 'Sending the signal', reading: 'Receiving telemetry', thinking: 'Plotting a course' },
+  'night-desk': { name: 'The lighthouse', greeting: 'I can see the whole island from up here. What do you want to know?', from: 'Seen from the tower:', aim: 'Light on', asking: 'Turning the lamp', reading: 'Watching the island', thinking: 'Reading the logbook' },
+  blueprint: { name: 'Drawing office', greeting: 'The plan is on the table. What do you want to know?', from: 'Sheets:', aim: 'Detail', asking: 'Unrolling the plan', reading: 'Taking measurements', thinking: 'Working it out on paper' },
+}
+export const useDesk = () => desks[useStore((s) => s.themeId)] ?? desks.planets
+
+/** The instrument of whoever answers: a planet with its satellite, a lighthouse, a pair of compasses. It hurries while an answer is on its way. */
+export function Beacon({ working }: { working?: boolean }) {
+  const theme = useStore((s) => s.themeId)
+  return (
+    <svg className="beacon" data-working={working} viewBox="0 0 32 32" aria-hidden="true">
+      {theme === 'night-desk' ? <>
+        <g className="lamp"><path d="M16 9L33 3v12zM16 9L-1 3v12z" fill="currentColor" fillOpacity=".35" /></g>
+        <path d="M13 13h6l2 16H11zM12.500 6.500h7V12h-7zM16 2l4.500 4h-9z" fill="currentColor" />
+      </> : theme === 'blueprint' ? <>
+        <circle cx="16" cy="17" r="12" fill="none" stroke="currentColor" strokeOpacity=".3" strokeDasharray="2 2.500" />
+        <g className="orbiter"><path d="M16 17V5" stroke="currentColor" strokeWidth="1.600" /><circle cx="16" cy="5" r="2" fill="currentColor" /></g><path d="M16 12v10M11 17h10" stroke="currentColor" strokeWidth="1.600" />
+      </> : <>
+        <circle cx="16" cy="16" r="6.500" fill="currentColor" /><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeOpacity=".35" />
+        <g className="orbiter"><circle cx="29" cy="16" r="2.400" fill="currentColor" /></g>
+      </>}
+    </svg>
+  )
 }
 
-/** A planet with its satellite, which hurries while an answer is on its way. */
-export const Beacon = ({ working }: { working?: boolean }) => (
-  <svg className="beacon" data-working={working} viewBox="0 0 32 32" aria-hidden="true">
-    <circle cx="16" cy="16" r="6.5" fill="currentColor" /><ellipse cx="16" cy="16" rx="13" ry="13" fill="none" stroke="currentColor" strokeOpacity=".35" />
-    <g className="orbiter"><circle cx="29" cy="16" r="2.4" fill="currentColor" /></g>
-  </svg>
-)
+/** Opens the talk from where the reader is. With a question, it is asked at once. */
+export function AskHere({ question, bodyId, children }: { question?: string; bodyId?: string; children: string }) {
+  const on = useStore((s) => !!s.universe?.assistant && !s.past)
+  if (!on) return null
+  return <button className={question ? 'link' : 'button ghost'} onClick={() => { const { show, ask } = useAsk.getState(); show(true); if (question) void ask(question, false, bodyId) }}>{children}</button>
+}
 
 /** Questions worth asking right now, about what is on screen. */
-function ideas(universe: Universe, body?: Body): string[] {
+function ideas(universe: Universe, body?: Body, simulated?: Body): string[] {
+  if (simulated) return [`What do I lose while ${simulated.name} is off?`, `How do I stop ${simulated.name} without harm?`, `How would I make a stop of ${simulated.name} hurt less?`]
   if (body) return [
     needsAttention(body) ? `Why is ${body.name} ${body.status}, and what do I do?` : `How is ${body.name} doing?`,
     `What happens if ${body.name} stops?`,
@@ -42,11 +63,11 @@ function Seconds({ since }: { since: number }) {
 
 /** What is going on while there is no word yet: a small computer takes its time, and silence looks like a fault. */
 function Progress({ e }: { e: Exchange }) {
-  const [late, setLate] = useState(false)
+  const [late, setLate] = useState(false), desk = useDesk()
   useEffect(() => { const t = setTimeout(() => setLate(true), Math.max(0, e.since + 25000 - Date.now())); return () => clearTimeout(t) }, [e.since])
   return (
     <div className="progress">
-      <span>{e.ahead ? `${plural(e.ahead, 'question')} before yours` : e.state === 'thinking' ? 'Thinking it over' : e.about.length || e.read.length ? 'Reading the facts' : 'Looking it up'}, <Seconds since={e.since} /> s</span>
+      <span>{e.ahead ? `${plural(e.ahead, 'question')} before yours` : e.state === 'thinking' ? desk.thinking : e.about.length || e.read.length ? desk.reading : desk.asking}, <Seconds since={e.since} /> s</span>
       <i aria-hidden="true" />
       {late && <small>{e.deep ? 'Thinking takes a minute or two.' : 'The model may be busy with something else. It answers one question at a time.'}</small>}
     </div>
@@ -54,12 +75,12 @@ function Progress({ e }: { e: Exchange }) {
 }
 
 function Reply({ e, find, last, deep, locked }: { e: Exchange; find: Finder; last: boolean; deep: boolean; locked: boolean }) {
-  const [copied, setCopied] = useState(false), { again, stop } = useAsk.getState(), going = busy(e)
+  const [copied, setCopied] = useState(false), { again, stop } = useAsk.getState(), desk = useDesk(), going = busy(e)
   const copy = () => void navigator.clipboard.writeText(e.answer).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }, () => {})
   return (
     <article className="exchange" data-state={e.state}>
       <h3>{e.question}</h3>
-      {e.read.length > 0 && <p className="looked">Looked at {e.read.join(' · ')}</p>}
+      {e.read.length > 0 && <p className="looked">{desk.from} {e.read.join(' · ')}</p>}
       {/* Read out once, when it is whole: not word by word. */}
       <div className="answer" aria-busy={going} aria-live={last ? 'polite' : 'off'}><Said text={e.answer} find={find} />{e.state === 'writing' && <i className="pen" aria-hidden="true" />}</div>
       {(e.state === 'waiting' || e.state === 'thinking') && <Progress e={e} />}
@@ -78,15 +99,15 @@ function Reply({ e, find, last, deep, locked }: { e: Exchange; find: Finder; las
 }
 
 export function Ask() {
-  const universe = useStore((s) => s.universe)!, bodies = useStore((s) => s.bodies), theme = useStore((s) => s.themeId), focus = useStore((s) => s.focus)
+  const universe = useStore((s) => s.universe)!, bodies = useStore((s) => s.bodies), focus = useStore((s) => s.focus), simulated = useStore((s) => s.impact?.source)
   const { list, draft } = useAsk(), { ask, show, clear } = useAsk.getState()
   const input = useRef<HTMLTextAreaElement>(null), talk = useRef<HTMLDivElement>(null), follow = useRef(true)
-  const last = list.at(-1), going = busy(last), desk = desks[theme] ?? desks.planets
-  const about = bodies.get(focus.bodyId ?? machineInFocus() ?? '')
+  const last = list.at(-1), going = busy(last), desk = useDesk(), theme = useStore((s) => s.themeId)
+  const about = bodies.get(focus.bodyId ?? simulated?.id ?? machineInFocus() ?? '')
   // The reading is new every few seconds, the names are not.
   const names = useMemo(() => [...bodies.values()].map((b) => b.name).join('\n'), [bodies])
   const find = useMemo(() => finder(useStore.getState().bodies.values()), [names]) // eslint-disable-line react-hooks/exhaustive-deps
-  const tips = useMemo(() => ideas(universe, about), [universe, about])
+  const tips = useMemo(() => ideas(universe, about, about?.id === simulated?.id ? simulated : undefined), [universe, about, simulated])
 
   // On a touch screen the keyboard would cover the ideas.
   useEffect(() => { if (matchMedia('(hover: hover)').matches) input.current?.focus() }, [])
@@ -106,19 +127,19 @@ export function Ask() {
     if (el && follow.current) el.scrollTop = newest ? newest.offsetTop - el.offsetTop : 0
   }, [list])
 
-  // What an answer speaks of lights up, until something else is asked, chosen or closed.
-  const spoken = last?.state === 'done' ? mentions(last.answer, find).join('\n') : ''
+  // While it works, what is being looked up lights up on the map; then what the answer speaks of, until something else is asked, chosen or closed.
+  const lit = !last ? '' : last.state === 'done' ? mentions(last.answer, find).join('\n') : going ? last.about.join('\n') : ''
   useEffect(() => {
     const { set, filter: before } = useStore.getState()
-    if (!spoken || before) return
-    const filter = { ids: spoken.split('\n') }
+    if (!lit || before) return
+    const filter = { ids: lit.split('\n') }
     set({ filter })
     return () => { if (useStore.getState().filter === filter) set({ filter: undefined }) }
-  }, [spoken, last?.id])
+  }, [lit, last?.id])
 
   const send = (text: string) => { follow.current = true; void ask(text) }
   return (
-    <section className="ask" aria-label="Ask about the homelab">
+    <section className="ask" data-desk={theme} aria-label="Ask about the homelab">
       <header>
         <Beacon working={going} /><h2>{desk.name}</h2>
         {list.length > 0 && <button className="link" onClick={() => { clear(); input.current?.focus() }}>New</button>}
@@ -130,9 +151,9 @@ export function Ask() {
         {!going && <div className="ideas">{tips.filter((t) => !list.some((e) => e.question === t)).slice(0, list.length ? 2 : 4).map((t) => <button key={t} onClick={() => send(t)}>{t}</button>)}</div>}
       </div>
       <form onSubmit={(e) => { e.preventDefault(); send(draft) }}>
-        {about && <small className="aim">About {about.name}</small>}
+        {about && <small className="aim">{desk.aim} {about.name}</small>}
         <textarea
-          ref={input} rows={1} value={draft} maxLength={600} enterKeyHint="send" aria-label="Your question" placeholder={about ? `Ask about ${about.name}, or anything else` : 'Ask in any language'}
+          ref={input} rows={1} value={draft} maxLength={600} enterKeyHint="send" aria-label="Your question" placeholder={about ? 'About this, or anything else' : 'Ask in any language'}
           onChange={(e) => useAsk.setState({ draft: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); if (!going) send(draft) } }}
         />

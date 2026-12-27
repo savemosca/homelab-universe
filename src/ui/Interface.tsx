@@ -8,7 +8,7 @@ import type { Effect, Impact } from '../core/impact.ts'
 import { lenses } from '../core/lens.ts'
 import { steadyTaps } from './taps.ts'
 import { useAsk } from '../core/ask.ts'
-import { Ask, Beacon } from './Ask.tsx'
+import { Ask, AskHere, Beacon, useDesk } from './Ask.tsx'
 import { Reveal, useGlide } from './Reveal.tsx'
 import { SinceVisit, TodoList } from './Todo.tsx'
 import { faultsOf } from '../core/cause.ts'
@@ -296,7 +296,7 @@ function Meter({ label, ratio, note, quiet }: { label: string; ratio: number; no
 }
 
 function Overview() {
-  const { title, power, streakDays, assistant: asks } = useStore((s) => s.universe)!
+  const desk = useDesk(), { title, power, streakDays, assistant: asks } = useStore((s) => s.universe)!
   const { boards, host, groups } = useStore((s) => s.view), lens = useStore((s) => s.lens)
   const bodies = useStore((s) => s.bodies)
   const filter = useStore((s) => s.filter)
@@ -323,7 +323,7 @@ function Overview() {
         {total > 0 && <div><dd>{bytes(free)}</dd><dt>free of {bytes(total)} on ordinary workers{promised !== undefined && promised < free && `, ${bytes(promised)} not reserved`}</dt></div>}
       </dl>
       {power?.battery && <p><span data-warn>The mains are out.</span> Running on battery{power.charge !== undefined && `, ${percent(power.charge)} left`}.</p>}
-      {asks && <button className="ask-here" onClick={() => useAsk.getState().show(true)}><Beacon />Ask about the homelab</button>}
+      {asks && <button className="ask-here" onClick={() => useAsk.getState().show(true)}><Beacon />{desk.greeting.split('. ').at(-1)}</button>}
       <SinceVisit />
       <TodoList />
       <div className="lenses" role="radiogroup" aria-label="Colour by">{lenses.map((l) => <button key={l.id} role="radio" aria-checked={l.id === lens} title={l.text} onClick={() => colourBy(l.id)}>{l.name}</button>)}</div>
@@ -336,7 +336,7 @@ function Overview() {
       <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button><LookBack /></div>
       {scan && <p className="fine">{plural(scan.images, 'image')} looked at for security holes {ago(scan.at)}{scan.failed > 0 && `, ${scan.failed} could not be read`}.</p>}
       {!!streakDays && <p className="fine">{plural(streakDays, 'whole day')} without a break in the readings{streakDays >= 100 && ', or more'}.</p>}
-      <button className="version" onClick={() => set({ panel: 'about' })}>Version {about.version}</button>
+      <button className="version" onClick={() => { aboutFrom = undefined; set({ panel: 'about' }) }}>Version {about.version}</button>
     </>
   )
 }
@@ -367,7 +367,7 @@ function HostPanel({ host }: { host: Body }) {
       {host.cpuRatio !== undefined && host.status !== 'down' && <Meter label="CPU" ratio={host.cpuRatio} />}
       {power && <Facts rows={[['Power', <span key="p" data-warn={power.battery || undefined}>{power.battery ? `on battery${power.minutes ? `, about ${plural(power.minutes, 'minute')} left` : ''}` : 'from the mains'}</span>], ...(power.charge !== undefined ? [['Battery', percent(power.charge)] as [string, string]] : []), ...(power.load !== undefined ? [['UPS load', percent(power.load)] as [string, string]] : [])]} />}
       {stores && <section><h3>Disks</h3><ul className="rows">{stores.map((d) => { const used = 1 - d.freeBytes / d.capacityBytes; return <li key={d.name}><span className="grow">{d.name}<small>{bytes(d.freeBytes)} free</small></span><small data-warn={used > 0.85 || undefined}>{percent(used)} of {bytes(d.capacityBytes)}</small></li> })}</ul></section>}
-      <div className="actions"><WhatIf body={host} />{host.url && <a className="button ghost" href={host.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>
+      <div className="actions"><WhatIf body={host} /><AskHere>Ask about it</AskHere>{host.url && <a className="button ghost" href={host.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>
       <ul className="list">
         {boards.map((b) => (
           <li key={b.id}><button onClick={() => travel({ boardId: b.id })}>
@@ -396,7 +396,7 @@ function BoardPanel({ board }: { board: Board }) {
       {machine?.cpuRatio !== undefined && machine.status !== 'down' && <Meter label="CPU" ratio={machine.cpuRatio} />}
       {machine?.gpuRatio !== undefined && machine.status !== 'down' && <Meter label="GPU" ratio={machine.gpuRatio} quiet />}
       {machine?.cordoned && <p><span data-warn>Closed to new apps</span> by order of somebody (cordoned).</p>}
-      {machine && <div className="actions"><WhatIf body={machine} />{machine.url && <a className="button ghost" href={machine.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>}
+      {machine && <div className="actions"><WhatIf body={machine} /><AskHere>Ask about it</AskHere>{machine.url && <a className="button ghost" href={machine.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}</div>}
       <ul className="list">
         {list.map(({ key, body, bytes: used, color }) => (
           <li key={key}><button onClick={() => travel({ boardId: board.id, bodyId: body.id })}>
@@ -444,7 +444,7 @@ function BodyPanel({ body }: { body: Body }) {
       </p>
       <div className="actions">
         {body.url && <a className="button" href={body.url} target="_blank" rel="noreferrer">Open <Arrow /></a>}
-        <WhatIf body={body} />
+        <WhatIf body={body} /><AskHere>Ask about it</AskHere>
       </div>
       <dl className="facts where">
         {row('Runs on', <>{body.perNode && machines.length > 3 ? `all ${machines.length} nodes` : machines.map((m) => <Place key={m.id} body={m} />)}{under.map((m) => <span key={m.id}>inside <Place body={m} /></span>)}</>, machines.length)}
@@ -509,7 +509,7 @@ function Simulation({ impact, compact }: { impact: Impact; compact: boolean }) {
       {told.length > 1 && <p>{told.slice(1).join('; ')}.</p>}
       {notes.map((n) => <p key={n}>{n}</p>)}
       {moves.length > 0 && <p className="fine">An estimate, placing the largest first, on memory and the rules of each app. Another order would leave out others.</p>}
-      <div className="actions"><button className="button" onClick={() => simulate()}>End simulation</button></div>
+      <div className="actions"><button className="button" onClick={() => simulate()}>End simulation</button><AskHere>Ask about it</AskHere></div>
       <details className="plan"><summary>How to switch it off with the least trouble</summary><ol>{plan.map((s) => <li key={s.text}>{s.text}{s.command && <code>{s.command}</code>}</li>)}</ol></details>
       {effects.map(([e, title]) => list(e === 'stops' && files ? 'Without files' : title, apps[e]))}
       {list('Machines and devices off', machines)}
@@ -518,13 +518,14 @@ function Simulation({ impact, compact }: { impact: Impact; compact: boolean }) {
   )
 }
 
-function Sheet({ title, wide, children }: { title: string; wide?: boolean; children: React.ReactNode }) {
+/** `back`: the sheet that this one was opened from. Esc goes there; the cross and the space around close everything. */
+function Sheet({ title, wide, back: before, children }: { title: string; wide?: boolean; back?: { name: string; go: () => void }; children: React.ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   const set = useStore((s) => s.set)
   useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus() }, [])
   return (
-    <dialog ref={ref} className={wide ? 'sheet broad' : 'sheet'} onClose={() => { if (useStore.getState().panel) set({ panel: undefined }) }} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation() }} onClick={(e) => { if (e.target === ref.current) ref.current?.close() }}>
-      <div className="sheet-body"><header><h2>{title}</h2><button className="close" aria-label="Close" onClick={() => ref.current?.close()}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></button></header>{children}</div>
+    <dialog ref={ref} className={wide ? 'sheet broad' : 'sheet'} onClose={() => { if (useStore.getState().panel) set({ panel: undefined }) }} onKeyDown={(e) => { if (e.key !== 'Escape') return; e.stopPropagation(); if (before) { e.preventDefault(); before.go() } }} onClick={(e) => { if (e.target === ref.current) ref.current?.close() }}>
+      <div className="sheet-body"><header>{before && <button className="link before" onClick={before.go}><Path d={back} />{before.name}</button>}<h2>{title}</h2><button className="close" aria-label="Close" onClick={() => ref.current?.close()}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></button></header>{children}</div>
     </dialog>
   )
 }
@@ -578,12 +579,14 @@ function Legend({ groups }: { groups: LegendGroup[] }) {
 const REPO = 'https://github.com/savemosca/homelab-universe'
 const Out = ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>
 
+/** Where About was opened: from the first page there is nothing to go back to. */
+let aboutFrom: 'themes' | undefined
 function About() {
   const { mode, generatedAt, sources } = useStore((s) => s.universe!)
   const light = useStore((s) => s.light), open = useStore((s) => s.connection === 'open')
   const built = new Date(about.built).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
   return (
-    <Sheet title="About">
+    <Sheet title="About" back={aboutFrom === 'themes' ? { name: 'Appearance', go: () => useStore.getState().set({ panel: 'themes' }) } : undefined}>
       <p className="lead">Homelab universe is a live map of a homelab: what runs, where it runs, and what stops when a machine does. It only reads, and changes nothing.</p>
       <Facts rows={[
         ['Version', <><Out to={`${REPO}/releases/tag/v${about.version}`}>{about.version}</Out>{about.commit && <span className="quiet">commit <Out to={`${REPO}/commit/${about.commit}`}>{about.commit}</Out></span>}</>],
@@ -621,7 +624,7 @@ function Themes({ current }: { current: string }) {
         <Switch label="Music" note="Changes with what you look at" on={music} set={(on) => set({ music: on })} />
         {music && <div className="option tracks" role="group" aria-label="Piece">{pieces.map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</div>}
         {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}
-        <button className="option" onClick={() => set({ panel: 'about' })}><span className="grow">About<small>Version {about.version}</small></span><Arrow /></button>
+        <button className="option" onClick={() => { aboutFrom = 'themes'; set({ panel: 'about' }) }}><span className="grow">About<small>Version {about.version}</small></span><Arrow /></button>
         <button className="option" onClick={() => set({ panel: undefined, phase: 'intro' })}><span className="grow">Replay the intro</span><Arrow /></button>
       </div>
     </Sheet>

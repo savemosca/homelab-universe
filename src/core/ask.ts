@@ -45,7 +45,7 @@ export const useAsk = create<Asking>((set, get) => ({
     if (open) { const s = useStore.getState(); if (s.tour) s.endTour(); if (s.past) s.toPresent(); s.set({ panel: undefined, folded: false }) }
     set({ open })
   },
-  async ask(question, deep = false, bodyId = useStore.getState().focus.bodyId ?? machineInFocus()) {
+  async ask(question, deep = false, bodyId = useStore.getState().focus.bodyId ?? useStore.getState().impact?.source.id ?? machineInFocus()) {
     question = question.trim().slice(0, 600)
     if (!question || busy(get().list.at(-1))) return
     const id = ++count, mine = new AbortController()
@@ -57,7 +57,7 @@ export const useAsk = create<Asking>((set, get) => ({
     let words = '', drawing = 0
     const draw = () => { drawing = 0; if (words) change({ answer: words, state: mine.signal.aborted ? 'stopped' : 'writing' }) }
     try {
-      const reply = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ question, deep, bodyId, voice: useStore.getState().themeId, turns }) })
+      const reply = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: mine.signal, body: JSON.stringify({ question, deep, bodyId, simulated: useStore.getState().impact?.source.id, voice: useStore.getState().themeId, turns }) })
       if (!reply.ok || !reply.body) throw new Error()
       const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader()
       let rest = '', ended = false

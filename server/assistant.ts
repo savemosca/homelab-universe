@@ -12,7 +12,7 @@ import type { SecretStore } from './openbao.ts'
 
 const text = (most: number) => z.string().trim().min(1).max(most)
 export const askSchema = z.strictObject({
-  question: text(600), bodyId: z.string().max(300).optional(), voice: z.string().max(40).optional(), deep: z.boolean().default(false),
+  question: text(600), bodyId: z.string().max(300).optional(), simulated: z.string().max(300).optional(), voice: z.string().max(40).optional(), deep: z.boolean().default(false),
   turns: z.array(z.strictObject({ question: text(600), answer: text(4000) })).max(4).default([]),
 })
 export type Ask = z.infer<typeof askSchema>

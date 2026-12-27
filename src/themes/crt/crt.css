@@ -18,8 +18,29 @@ html[data-crt] .sky-note { right: var(--tube-x); bottom: var(--tube-y); }
 html[data-crt] .panel :is(h1, h2), html[data-crt] .board-label { text-shadow: 0 0 .5em #bfe6ff59, -1px 0 #ff2b4a66, 1px 0 #2bb8ff66; }
 html[data-crt] .panel p, html[data-crt] .chip { text-shadow: 0 0 .6em #bfe6ff40; }
 html[data-crt] .sheet { --line: #ffffff2e; }
-html[data-crt] .panel-body > * { animation-name: tune; }
-@keyframes tune { from { opacity: 0; transform: translateX(-18px); filter: blur(3px); } }
+/* The panel is drawn as an old terminal draws: titles letter by letter, all else by a ray from top to bottom that leaves the
+   phosphor glowing. Heights still glide, so that nothing jumps. */
+html[data-crt] .panel-body > * { animation: paint .42s linear both, glow .75s ease-out both; }
+html[data-crt] .panel-body > :nth-child(2) { animation-delay: .1s; } html[data-crt] .panel-body > :nth-child(3) { animation-delay: .18s; } html[data-crt] .panel-body > :nth-child(n+4) { animation-delay: .26s; }
+html[data-crt] .panel-body > h1, html[data-crt] .ask > header h2 { animation: type .38s steps(14) both; }
+html[data-crt] .ask { animation: none; } html[data-crt] .exchange, html[data-crt] .ideas button { animation: paint .3s linear both, glow .7s ease-out both; } html[data-crt] .ideas button:nth-child(2) { animation-delay: .07s; } html[data-crt] .ideas button:nth-child(3) { animation-delay: .14s; } html[data-crt] .ideas button:nth-child(4) { animation-delay: .21s; }
+@keyframes paint { from { clip-path: inset(0 -20px 100% -20px); } to { clip-path: inset(0 -20px -4px -20px); } }
+@keyframes glow { from { filter: brightness(2.4) saturate(.4); } 45% { filter: brightness(1.7) saturate(.8); } }
+@keyframes type { from { clip-path: inset(-6px 100% -6px 0); } to { clip-path: inset(-6px -20px -6px 0); } }
+/* The ray itself. */
+html[data-crt] .panel-body { position: relative; } html[data-crt] .panel-body::before, html[data-crt] .reveal > div::after { content: ''; position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 2px; background: #dff6ff; box-shadow: 0 0 10px 1px #bfe6ffb0, 0 -10px 18px 2px #bfe6ff30; opacity: 0; pointer-events: none; }
+html[data-crt] .panel-body::before { animation: ray .68s linear; } @keyframes ray { from { top: 0; opacity: .9; } 85% { opacity: .7; } to { top: min(100%, 90vh); opacity: 0; } }
+/* What opens is painted; what closes falls into a bright line, as a screen that is switched off. */
+html[data-crt] .reveal > div { position: relative; } html[data-crt] .reveal { transition: grid-template-rows .24s cubic-bezier(.5,0,.8,.5), opacity .1s .18s, visibility .28s; }
+html[data-crt] .reveal[data-open='true'] { transition: grid-template-rows .34s cubic-bezier(.45,0,.25,1), opacity 0s, visibility 0s; } html[data-crt] .reveal[data-open='true'] > div::after { animation: ray .36s linear; }
+html[data-crt] .reveal[data-open='true'] .detail { animation: paint .36s linear both; } html[data-crt] .reveal[data-open='true'] .detail :is(p, .link, .place) { animation: phosphor .9s ease-out; } html[data-crt] .reveal[data-open='false'] .detail :is(p, .link, .place) { color: #fff; text-shadow: 0 0 12px #dff6ff; }
+@keyframes phosphor { from, 30% { color: #fff; text-shadow: 0 0 12px #dff6ff; } }
+/* A chosen line goes to inverse video for a moment, then stays marked. */
+html[data-crt] :is(.todos, .purposes, .lenses) button { transition: none; }
+html[data-crt] .todos [aria-expanded='true']:not(.link), html[data-crt] .purposes button[aria-pressed="true"], html[data-crt] .lenses button[aria-checked="true"] { animation: inverse .26s steps(1); } @keyframes inverse { 0%, 66% { background: var(--accent); color: var(--bg); } 33% { background: none; color: inherit; } }
+html[data-crt] .purposes .row button > * { animation: lit .3s steps(3) backwards; } @keyframes lit { from { opacity: 0; filter: brightness(2.5); } }
+/* A hard cursor, as wide as a letter. */
+html[data-crt] .pen { width: 11px; height: 18px; box-shadow: 0 0 9px var(--accent); }
 @media (prefers-reduced-motion: reduce) { .crt-screen i { display: none; } }
 html[data-crt] .intro-skip { top: max(var(--tube-y), env(safe-area-inset-top)); right: max(var(--tube-x), env(safe-area-inset-right)); }
 /* On a phone the panel reaches the corners of the glass, so what scrolls in it ends above them. */
