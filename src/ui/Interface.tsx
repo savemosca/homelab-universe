@@ -21,7 +21,7 @@ import { BodyPicture } from './Icon.tsx'
 import { beside, bySize, isBare, restartedToday, useStore, type Filter } from '../core/store.ts'
 import { stay, toursOf, type TourMode } from '../../shared/rules/tour.ts'
 import { themeById, themes } from '../themes/index.ts'
-import type { LegendGroup } from '../themes/types.ts'
+import type { LegendGroup } from '../../shared/theme.ts'
 import type { Theme } from '../themes/types.ts'
 
 /** Written into the page when it is built, see vite.config.ts. */
@@ -616,7 +616,7 @@ function Themes({ current }: { current: string }) {
     <Sheet title="Appearance" wide>
       <div className="themes" role="group" aria-label="Theme">{themes.map((t) => (
         <button key={t.id} aria-pressed={t.id === current} onClick={() => set({ themeId: t.id })}>
-          <span className="shot" style={{ backgroundColor: t.swatch[0], backgroundImage: `url(/art/theme-${t.id}.webp)` }} />
+          <span className="shot" style={{ backgroundColor: t.swatch[0], backgroundImage: `url(${t.preview})` }} />
           <strong>{t.name}</strong><span className="blurb">{t.blurb}</span>
         </button>
       ))}</div>
@@ -683,7 +683,7 @@ function Notices() {
 
 /** A word on what passes in the sky, for those who wonder. */
 function SkyNote() {
-  const event = useSky((s) => s.event), overview = useStore((s) => !s.focus.boardId && !s.panel && s.phase === 'explore'), here = useStore((s) => s.themeId === 'planets')
+  const event = useSky((s) => s.event), overview = useStore((s) => !s.focus.boardId && !s.panel && s.phase === 'explore'), here = useStore((s) => !!themeById(s.themeId).sky)
   if (!event || !here || (!overview && (event.kind === 'probe' || event.kind === 'alignment'))) return null
   const { bodyId, text, id } = event
   return bodyId ? <button className="sky-note" key={id + text} onClick={() => useStore.getState().visit(bodyId)}>{text}</button> : <p className="sky-note" key={id + text}>{text}</p>

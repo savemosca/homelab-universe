@@ -1,73 +1,10 @@
-import { lazy } from 'react'
-import { Crt } from './crt/Crt.tsx'
-import * as legends from './legends.ts'
-import type { Theme } from './types.ts'
+import type { ThemeAbout } from '../../shared/theme.ts'
+import type { Theme, ThemeParts } from './types.ts'
 
-export const themes: Theme[] = [
-  {
-    id: 'planets',
-    name: 'Planets',
-    blurb: 'Every machine is a planet, and its apps are the countries on it.',
-    swatch: ['#04050c', '#ffc940', '#c8ff1f'],
-    scheme: 'dark',
-    vars: {
-      '--bg': '#020308', '--ink': '#f4f6f2', '--dim': '#a5ada6', '--line': '#ffffff24',
-      '--panel': '#090b16eb', '--raise': '#ffffff12', '--accent': '#c8ff1f', '--on-accent': '#0b1000',
-      '--healthy': '#7fe8a4', '--degraded': '#ffb038', '--down': '#ff5a4d', '--dormant': '#9ecbe8', '--unknown': '#98a0a8',
-      '--radius': '4px', '--glow': '0 0 34px #c8ff1f38', '--shade': '#020308',
-      '--display': "'Figtree Variable', system-ui, sans-serif", '--mono': "'IBM Plex Mono', ui-monospace, monospace",
-    },
-    legend: legends.planets,
-    Intro: lazy(() => import('./planets/Intro.tsx')),
-    scene: () => import('./planets/scene.tsx'),
-    Screen: Crt,
-  },
-  {
-    id: 'night-desk',
-    name: 'Night island',
-    blurb: 'A small city at sea by moonlight, seen through an old CRT.',
-    swatch: ['#0b2740', '#ffc940', '#c8ff1f'],
-    scheme: 'dark',
-    vars: {
-      '--bg': '#050b1a', '--ink': '#f4f6f2', '--dim': '#a5ada6', '--line': '#ffffff24',
-      '--panel': '#0a1226eb', '--raise': '#ffffff12', '--accent': '#c8ff1f', '--on-accent': '#0b1000',
-      '--healthy': '#7fe8a4', '--degraded': '#ffb038', '--down': '#ff5a4d', '--dormant': '#9ecbe8', '--unknown': '#98a0a8',
-      '--radius': '4px', '--glow': '0 0 34px #c8ff1f38', '--shade': '#050b1a',
-      '--display': "'Figtree Variable', system-ui, sans-serif", '--mono': "'IBM Plex Mono', ui-monospace, monospace",
-    },
-    look: {
-      background: '#050b1a', free: '#d9ffd0', board: '#2b3550', boardEdge: '#50666a', chassis: '#26314a', chassisEdge: '#c8ff1f',
-      overhead: '#4b5876', faded: '#2a3450', dead: '#191d2b', down: '#ff3b24', degraded: '#ffab2e', healthy: '#8dffb0', dormant: '#56627e',
-      cable: '#c8ff1f', water: '#0d3550', rock: '#3d3f63', shore: '#7a7568', grass: '#2f7a55', tree: '#3f9a68', road: '#151c2e',
-      window: '#ffcf7a', ink: '#fbf8f0', light: 1.7,
-    },
-    legend: legends.island,
-    Intro: lazy(() => import('./night-desk/Intro.tsx')),
-    scene: () => import('./night-desk/scene.tsx'),
-    Screen: Crt,
-  },
-  {
-    id: 'blueprint',
-    name: 'Blueprint',
-    blurb: 'The same homelab as an engineering drawing.',
-    swatch: ['#e9eff5', '#1d4fa0', '#e4481f'],
-    scheme: 'light',
-    vars: {
-      '--bg': '#e9eff5', '--ink': '#10294f', '--dim': '#4a6085', '--line': '#1d4fa04d',
-      '--panel': '#f6f9fcf2', '--raise': '#1d4fa014', '--accent': '#1d4fa0', '--on-accent': '#ffffff',
-      '--healthy': '#1c7a4c', '--degraded': '#a86100', '--down': '#cc2f14', '--dormant': '#5b7796', '--unknown': '#66758a',
-      '--radius': '0px', '--glow': 'none', '--shade': '#e9eff5',
-      '--display': "'Figtree Variable', system-ui, sans-serif", '--mono': "'IBM Plex Mono', ui-monospace, monospace",
-    },
-    look: {
-      background: '#e9eff5', free: '#1d4fa0', board: '#f8fbfd', boardEdge: '#1d4fa0', chassis: '#dfe8f2', chassisEdge: '#1d4fa0',
-      overhead: '#cddaea', faded: '#e6edf5', dead: '#c9ced6', down: '#e4481f', degraded: '#f0a02c', healthy: '#1c9a5c', dormant: '#b7c4d4',
-      cable: '#e4481f', water: '#e9eff5', rock: '#dfe8f2', shore: '#dfe8f2', grass: '#d5ecdc', tree: '#1c9a5c', road: '#e9eff5', window: '#ffffff', ink: '#0c1c38', flat: '#1d4fa0', light: 0,
-    },
-    legend: legends.drawing,
-    Intro: lazy(() => import('./blueprint/Intro.tsx')),
-    scene: () => import('./blueprint/scene.tsx'),
-  },
-]
+/** A folder with `about.ts` and `index.ts` is a theme. Nothing else has to be told. */
+const about = import.meta.glob<ThemeAbout>('./*/about.ts', { eager: true, import: 'default' })
+const parts = import.meta.glob<ThemeParts>('./*/index.ts', { eager: true, import: 'default' })
 
+export const themes: Theme[] = Object.entries(about).flatMap(([path, a]) => { const p = parts[path.replace('about.ts', 'index.ts')]; return p ? [{ ...a, ...p }] : [] })
+  .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 export const themeById = (id: string) => themes.find((t) => t.id === id) ?? themes[0]

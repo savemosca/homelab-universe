@@ -13,8 +13,8 @@ import { catalogue, snapshots } from './snapshot.ts'
 import type { Part } from '../shared/ask.ts'
 import type { Universe } from '../shared/universe.ts'
 import { accessRoutes, forScreens, gate, type Gate } from './access.ts'
-import { chronicle } from './signs.ts'
-import { askSchema, assistant, pretend, Trouble } from './assistant.ts'
+import { chronicle } from './assistant/signs.ts'
+import { askSchema, assistant, pretend, Trouble } from './assistant/index.ts'
 import { openbao } from './openbao.ts'
 
 const policy = [

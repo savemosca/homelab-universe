@@ -1,40 +1,23 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { Desk } from '../../shared/theme.ts'
 import type { Body, Universe } from '../../shared/universe.ts'
 import { busy, machineInFocus, useAsk, type Exchange } from '../core/ask.ts'
 import { needsAttention, plural } from '../../shared/rules/format.ts'
 import { finder, mentions, type Finder } from '../../shared/rules/names.ts'
 import { useStore } from '../core/store.ts'
 import { todosOf } from '../../shared/rules/todo.ts'
+import { themeById } from '../themes/index.ts'
 import { Said } from './Said.tsx'
-import { Wait } from './Wait.tsx'
 import './ask.css'
 
-interface Desk { name: string; greeting: string; /** The line above an answer. */ from: string; aim: string; asking: string; reading: string; thinking: string }
-/** Who answers, in each theme, and what the wait looks like from there. */
-const desks: Record<string, Desk> = {
-  planets: { name: 'Flight control', greeting: 'I have every planet on screen. What do you want to know?', from: 'Telemetry from', aim: 'Antenna on', asking: 'Sending the signal', reading: 'Receiving telemetry', thinking: 'Plotting a course' },
-  'night-desk': { name: 'The lighthouse', greeting: 'I can see the whole island from up here. What do you want to know?', from: 'Seen from the tower:', aim: 'Light on', asking: 'Turning the lamp', reading: 'Watching the island', thinking: 'Reading the logbook' },
-  blueprint: { name: 'Drawing office', greeting: 'The plan is on the table. What do you want to know?', from: 'Sheets:', aim: 'Detail', asking: 'Unrolling the plan', reading: 'Taking measurements', thinking: 'Working it out on paper' },
-}
-export const useDesk = () => desks[useStore((s) => s.themeId)] ?? desks.planets
+/** For a theme that names nobody. */
+const plain: Desk = { name: 'Assistant', greeting: 'I can see the whole homelab. What do you want to know?', from: 'From', aim: 'About', asking: 'Asking', reading: 'Reading', thinking: 'Thinking' }
+export const useDesk = () => themeById(useStore((s) => s.themeId)).desk ?? plain
 
-/** The instrument of whoever answers: a planet with its satellite, a lighthouse, a pair of compasses. It hurries while an answer is on its way. */
+/** The instrument of whoever answers. It hurries while an answer is on its way. */
 export function Beacon({ working }: { working?: boolean }) {
-  const theme = useStore((s) => s.themeId)
-  return (
-    <svg className="beacon" data-working={working} viewBox="0 0 32 32" aria-hidden="true">
-      {theme === 'night-desk' ? <>
-        <g className="lamp"><path d="M16 9L33 3v12zM16 9L-1 3v12z" fill="currentColor" fillOpacity=".35" /></g>
-        <path d="M13 13h6l2 16H11zM12.500 6.500h7V12h-7zM16 2l4.500 4h-9z" fill="currentColor" />
-      </> : theme === 'blueprint' ? <>
-        <circle cx="16" cy="17" r="12" fill="none" stroke="currentColor" strokeOpacity=".3" strokeDasharray="2 2.500" />
-        <g className="orbiter"><path d="M16 17V5" stroke="currentColor" strokeWidth="1.600" /><circle cx="16" cy="5" r="2" fill="currentColor" /></g><path d="M16 12v10M11 17h10" stroke="currentColor" strokeWidth="1.600" />
-      </> : <>
-        <circle cx="16" cy="16" r="6.500" fill="currentColor" /><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" strokeOpacity=".35" />
-        <g className="orbiter"><circle cx="29" cy="16" r="2.400" fill="currentColor" /></g>
-      </>}
-    </svg>
-  )
+  const { Badge } = themeById(useStore((s) => s.themeId))
+  return <svg className="beacon" data-working={working} viewBox="0 0 32 32" aria-hidden="true">{Badge ? <Badge /> : <circle cx="16" cy="16" r="9" fill="currentColor" />}</svg>
 }
 
 /** Opens the talk from where the reader is. With a question, it is asked at once. */
@@ -64,12 +47,12 @@ function Seconds({ since }: { since: number }) {
 
 /** What is going on while there is no word yet: a small computer takes its time, and silence looks like a fault. */
 function Progress({ e }: { e: Exchange }) {
-  const [late, setLate] = useState(false), desk = useDesk()
+  const [late, setLate] = useState(false), desk = useDesk(), { Wait } = themeById(useStore((s) => s.themeId))
   useEffect(() => { const t = setTimeout(() => setLate(true), Math.max(0, e.since + 25000 - Date.now())); return () => clearTimeout(t) }, [e.since])
   return (
     <div className="progress">
       <span>{e.ahead ? `${plural(e.ahead, 'question')} before yours` : e.state === 'thinking' ? desk.thinking : e.about.length || e.read.length ? desk.reading : desk.asking}, <Seconds since={e.since} /> s</span>
-      <Wait way={e.state === 'thinking' ? 'round' : e.about.length || e.read.length ? 'in' : 'out'} />
+      {Wait && <Wait way={e.state === 'thinking' ? 'round' : e.about.length || e.read.length ? 'in' : 'out'} />}
       {late && <small>{e.deep ? 'Thinking takes a minute or two.' : 'The model may be busy with something else. It answers one question at a time.'}</small>}
     </div>
   )

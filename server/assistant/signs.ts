@@ -1,32 +1,31 @@
 /** The map as whoever answers has to know it: how it works, what each sign means, and what lights each of them up now. */
-import type { Body, Universe } from '../shared/universe.ts'
-import { bytes, daysLeft, expiring, fullness, holed, percent, plural, restartedToday } from '../shared/rules/format.ts'
-import { sharesOn } from '../shared/rules/gpu.ts'
-import { group, lenses, type LensId } from '../shared/rules/lens.ts'
-import { birthdays, news, showerOn } from '../shared/rules/news.ts'
-import { beats, flowing, working } from '../shared/rules/pulse.ts'
-import { toursOf } from '../shared/rules/tour.ts'
-import { landmarksOf } from '../shared/rules/landmarks.ts'
-import * as legends from '../src/themes/legends.ts'
+import type { Body, Universe } from '../../shared/universe.ts'
+import { bytes, daysLeft, expiring, fullness, holed, percent, plural, restartedToday } from '../../shared/rules/format.ts'
+import { sharesOn } from '../../shared/rules/gpu.ts'
+import { group, lenses, type LensId } from '../../shared/rules/lens.ts'
+import { birthdays, news, showerOn } from '../../shared/rules/news.ts'
+import { beats, flowing, working } from '../../shared/rules/pulse.ts'
+import { toursOf } from '../../shared/rules/tour.ts'
+import { landmarksOf } from '../../shared/rules/landmarks.ts'
+import { themeOf, themes } from '../themes.ts'
 
-const signsOf = (voice?: string) => ({ 'night-desk': legends.island, blueprint: legends.drawing } as Record<string, typeof legends.planets>)[voice ?? ''] ?? legends.planets
 /** The same from one question to the next, so that a server may keep what it has read of it. */
 export const guide = (voice?: string) => `HOW THE MAP WORKS
 - It is called Homelab Universe. It draws the real homelab, read again every 15 seconds: new apps, moves and faults appear by themselves. Nothing moves by chance: each motion is work that is being done, apart from what is called scenery below.
 - Choosing something opens a panel with its details, and lights up what it needs and what needs it. Escape, or the names at the top left, lead back. A planet that has been chosen can be turned by dragging it.
 - Colours follow one question at a time: ${lenses.map((l) => `${l.name} (${l.text})`).join(' ')}
 - A simulation shows what would stop, move or be cut off without something, and how to switch it off well. The bar along the bottom goes back in time. Tours: ${toursOf([]).map((t) => t.name).join(', ')}.
-- Appearance holds the themes (Planets, Night island, Blueprint), the old-screen effect, the music, Full or Light drawing, and About.
+- Appearance holds the themes (${themes.map((t) => t.name).join(', ')}), the old-screen effect, the music, Full or Light drawing, and About.
 - A few small things are hidden for those who look around. Asked about one that is not in the legend, say that some are there to be found, and give none away.
 
 LEGEND: WHAT EACH SIGN MEANS, AND WHY IT IS THERE
-${signsOf(voice).flatMap((g) => g.signs.map((s) => `- ${s.name}: ${s.text}`)).join('\n')}`
+${themeOf(voice).legend.flatMap((g) => g.signs.map((s) => `- ${s.name}: ${s.text}`)).join('\n')}`
 
 const some = (names: string[], most = 8, list = [...new Set(names)]) => (list.length > most ? `${list.slice(0, most).join(', ')} and ${list.length - most} more` : list.join(', '))
 
 /** What one of them shows now, with the reading behind each sign. The numbers are those that the drawing uses. */
 export function signsOn(u: Universe, b: Body, voice?: string, lens: LensId = 'purpose'): string[] {
-  const all = u.systems.flatMap((s) => s.bodies), out: (string | false | undefined)[] = [], planets = !voice || voice === 'planets'
+  const all = u.systems.flatMap((s) => s.bodies), out: (string | false | undefined)[] = [], planets = !!themeOf(voice).sky
   if (b.kind === 'app') out.push(`Colour: ${group(u, lens).of(b).name} (coloured by ${lens})`)
   if (b.status === 'down') out.push(planets ? `Smoke and fire: it is down${b.statusReason ? `, ${b.statusReason}` : ''}` : 'Red: it is down')
   if (b.status === 'degraded') out.push(planets ? `Storm: it is degraded${b.statusReason ? `, ${b.statusReason}` : ''}` : 'Amber: it is degraded')
@@ -57,7 +56,7 @@ export function signsOn(u: Universe, b: Body, voice?: string, lens: LensId = 'pu
 export function signsNow(u: Universe, voice?: string, now = new Date()): string[] {
   const all = u.systems.flatMap((s) => s.bodies), apps = all.filter((b) => b.kind === 'app'), out: string[] = []
   const add = (sign: string, list: Body[]) => { if (list.length) out.push(`${sign}: ${some(list.map((b) => b.name))}`) }
-  const planets = !voice || voice === 'planets'
+  const planets = !!themeOf(voice).sky
   add(planets ? 'Smoke and fire (down)' : 'Red (down)', all.filter((b) => b.status === 'down')); add(planets ? 'Storm (degraded)' : 'Amber (degraded)', all.filter((b) => b.status === 'degraded'))
   if (!planets) return out
   // Told apart here: who answers would mix them up.

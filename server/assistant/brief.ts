@@ -2,17 +2,19 @@
  * What the model is told: the facts that a question is about, and no more. Whatever can be worked out is worked out
  * here, by the same rules as on the map, because a small model explains well and counts badly.
  */
-import type { Body, Universe, Volume } from '../shared/universe.ts'
+import type { Body, Universe, Volume } from '../../shared/universe.ts'
 import { actRules } from './acts.ts'
+import { named, plain } from './names.ts'
+import { themeOf } from '../themes.ts'
 import { guide, signsNow, signsOn } from './signs.ts'
 import { nodesBySafety, verdictsOf, weakApps } from './verdicts.ts'
-import { faultsOf } from '../shared/rules/cause.ts'
-import { ago, bytes, cores, daysLeft, fullness, needsAttention, percent, plural, statusLabel } from '../shared/rules/format.ts'
-import { sharesOn } from '../shared/rules/gpu.ts'
-import { impactOf } from '../shared/rules/impact.ts'
-import { planFor } from '../shared/rules/plan.ts'
-import { lenses } from '../shared/rules/lens.ts'
-import { huddled, spareReserve, todosOf, wasteful } from '../shared/rules/todo.ts'
+import { faultsOf } from '../../shared/rules/cause.ts'
+import { ago, bytes, cores, daysLeft, fullness, needsAttention, percent, plural, statusLabel } from '../../shared/rules/format.ts'
+import { sharesOn } from '../../shared/rules/gpu.ts'
+import { impactOf } from '../../shared/rules/impact.ts'
+import { planFor } from '../../shared/rules/plan.ts'
+import { lenses } from '../../shared/rules/lens.ts'
+import { huddled, spareReserve, todosOf, wasteful } from '../../shared/rules/todo.ts'
 
 export interface Turn { question: string; answer: string }
 export interface Question { question: string; turns: Turn[]; bodyId?: string; /** The map shows what happens without this one. */ simulated?: string; voice?: string; /** Name of the model that answers. */ model?: string; /** By what the map is coloured. */ lens?: string; /** What was seen on the map, latest first. */ lately?: string[] }
@@ -22,26 +24,6 @@ export interface Brief { system: string; user: string; about: string[]; read: st
 /** Characters of facts for one question: about 6000 tokens, a quarter of a minute to read for a model on a small computer. */
 const ROOM = 18_000
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
-const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-const words = (s: string) => ` ${plain(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
-
-/** Everyday words that are also names of apps: these count only when written as the name is. */
-const everyday = new Set(['home', 'media', 'node', 'nodes', 'web', 'app', 'apps', 'server', 'storage', 'network', 'internet', 'default', 'backup', 'proxy', 'dns', 'map', 'music', 'operator', 'agent', 'worker', 'controller', 'exporter', 'test', 'main', 'rete', 'casa'])
-
-/** The bodies that a text names, in the order of their names' length, so that "Sonarr exporter" wins over "Sonarr". */
-export function named(bodies: Body[], text: string): Body[] {
-  let rest = words(text)
-  const out: Body[] = []
-  const names = bodies.flatMap((b) => [...new Set([b.name, b.id.split('/').pop()!])].filter((n) => n === b.name || !everyday.has(n)).map((n) => ({ b, n, key: words(n) }))).filter(({ key }) => key.trim().length > 1).sort((x, y) => y.key.length - x.key.length)
-  for (const { b, n, key } of names) {
-    if (!rest.includes(key) || (everyday.has(key.trim()) && !new RegExp(`(?:^|[^\\p{L}\\p{N}])${n.replace(/[^\p{L}\p{N}]/gu, '\\$&')}(?:$|[^\\p{L}\\p{N}])`, 'u').test(text))) continue
-    // The same name may stand for more than one body, as an app and its machine: all count.
-    for (const other of names) if (other.key === key && !out.includes(other.b)) out.push(other.b)
-    if (!out.includes(b)) out.push(b)
-    rest = rest.replaceAll(key, ' ')
-  }
-  return out
-}
 
 /** Subjects, by the words that ask about them in English and Italian. */
 const subjects = {
@@ -131,14 +113,6 @@ const sections: Record<Exclude<Subject, 'stop'>, { name: string; text: (u: Unive
   jobs: { name: 'scheduled jobs', text: (_, all) => all.flatMap((b) => b.schedules.map((s) => `${b.name}, ${s.name}: ${s.cron}${s.suspended ? ', suspended' : ''}, last run ${ago(s.lastRun)}, last success ${ago(s.lastSuccess)}`)).slice(0, 25) },
 }
 
-const voices: Record<string, string> = {
-  planets: `You are Flight control, the flight controller of this small universe, calm and brief. These words have one meaning each on the map, and you keep to it:
-- planet (pianeta) = a machine: a node of the cluster. Never an app. Asked for a planet, answer with a node by its name, and open the node.
-- country (paese) = an app on its planet. star (stella, sole) = the physical host. moon (luna) = a graphics card. rings (anelli) = the networks.
-So "a planet with a hole" is the node on which the app with the hole runs: name the node, then the app.`,
-  'night-desk': `You are the Lighthouse, keeper of this island at night, calm and brief. On the map district (quartiere) = a machine, a node of the cluster, never an app; building (edificio, casa) = an app; the island (isola) = the physical host. Asked for a district, answer with a node by its name, and open the node.`,
-  blueprint: `You are the Drawing office, the engineer who drew this plan, precise and brief. On the plan a board (scheda) = a machine, a node of the cluster, never an app; block (blocco) = an app. Asked for a board, answer with a node by its name, and open the node.`,
-}
 
 /** Said to whoever answers, not about the homelab: no facts are needed. */
 const chat = /^\W*(ciao|salve|buon(giorno|asera)|hey|hi|hello|grazie|thanks?|thank you|ok|come (ti chiami|stai)|chi sei|(che|quale|qual e il tuo) modello( (sei|usi))?|(what|which) (language )?model|cosa sai fare|come funzioni|who are you|what('s| is) your name|what can you do|how are you)\b[^,]{0,25}$/i
@@ -179,7 +153,7 @@ export function brief(universe: Universe, { question, turns, bodyId, simulated, 
   const nodes = all.filter((b) => b.kind === 'node'), sick = all.filter(needsAttention), todos = todosOf(universe)
   // Always the same from one question to the next, so that a server which keeps what it read does not read it again.
   const index = universe.systems.map((s) => `${s.name}: ${[...new Set(s.bodies.map((b) => b.name))].sort().join(', ')}`).join('\n')
-  const system = `${voices[voice ?? ''] ?? voices.planets}\n${rules}\n\n${actRules}\n\n${guide(voice)}\n\nEverything in the homelab "${universe.title}", by group:\n${clip(index, 7000)}`
+  const system = `${themeOf(voice).voice ?? 'You explain this homelab to its owner, calm and brief.'}\n${rules}\n\n${actRules}\n\n${guide(voice)}\n\nEverything in the homelab "${universe.title}", by group:\n${clip(index, 7000)}`
   if (chat.test(q)) return { system, user: `${model ? `FACTS\n- You are a language model, known here as "${model}". You know no more about it.\n\n` : ''}QUESTION\n${question}`, about: [], read }
   add('NOW', [`${all.filter((b) => running(b) && !b.perNode).length} apps run on ${plural(nodes.length, 'node')}; ${plural(all.filter((b) => b.kind === 'vm' && b.status !== 'dormant').length, 'virtual machine')} on.`, sick.length ? `In trouble: ${sick.slice(0, 12).map((b) => `${b.name} (${b.statusReason ?? statusLabel[b.status]})`).join('; ')}` : 'Everything that is monitored is healthy.',
     ...universe.sources.filter((s) => !s.ok).map((s) => `${s.name} is not answering, so what comes from it may be old: ${s.message ?? ''}`), universe.power?.battery ? `The mains are out: running on battery, ${percent(universe.power.charge)} left.` : ''])
@@ -190,7 +164,7 @@ export function brief(universe: Universe, { question, turns, bodyId, simulated, 
   if (items.length) add('THE ITEM ASKED ABOUT', items.map((t) => `[${t.grade}] ${t.title}. ${t.why} ${t.how}${t.ids.length ? ` It is about: ${list(t.ids.flatMap((id) => by.get(id) ?? []), 30)}` : ''}`), 'the list of things to do')
   const shown = about.slice(0, 3).flatMap((b) => { const on = signsOn(universe, b, voice, lenses.find((l) => l.id === lens)?.id); return on.length ? [`On ${b.name}: ${on.join('; ')}`] : [] })
   add('SEEN ON THE MAP NOW, AND WHY', [...shown, ...signsNow(universe, voice)])
-  if (!voice || voice === 'planets') add('SEEN ON THE MAP LATELY, AND WHY', lately.slice(0, 12))
+  if (themeOf(voice).sky) add('SEEN ON THE MAP LATELY, AND WHY', lately.slice(0, 12))
   const off = simulated ? by.get(simulated) : undefined
   if (off) add('THE MAP SHOWS A SIMULATION', [`${off.name} is off in it. In truth it is ${statusLabel[off.status]}.`])
   const machines = [...new Set([...(off ? [off] : []), ...(topics.includes('stop') ? about.filter((b) => b.status !== 'dormant') : [])])].slice(0, 2)

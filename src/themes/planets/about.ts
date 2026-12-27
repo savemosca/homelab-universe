@@ -1,10 +1,6 @@
-import type { LegendGroup } from './types.ts'
+import { disc, grey, white, lime, amber, red, gold, blue, violet, green, orange, type LegendGroup, type ThemeAbout } from '../../../shared/theme.ts'
 
-const grey = '#98a0a8', white = '#e9edf0', lime = '#b4e61c', amber = '#ffb038', red = '#ff5a4d', gold = '#ffc940', blue = '#7db8ff', violet = '#b07cf0', green = '#35b487', orange = '#ff8a3c'
-const disc = (x: number, y: number, r: number) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0-${2 * r} 0z`
-
-/** Drawings are SVG paths in a 40 by 24 box; a third entry makes a line of that width. */
-export const planets: LegendGroup[] = [
+const legend: LegendGroup[] = [
   { title: 'Machines', signs: [
     { name: 'Star', text: 'The physical host. Choose it for everything it carries.', art: [[disc(20, 12, 9), '#ffb347'], [disc(20, 12, 5), '#ffe2a8']] },
     { name: 'Planet', text: 'A machine, larger with more memory. Without a ring it is a group, such as the virtual machines.', art: [[disc(20, 12, 9), blue], ['M13 8q5-4 8 0t5 3q-3 5-8 4t-5-7z', gold]] },
@@ -66,24 +62,14 @@ export const planets: LegendGroup[] = [
   ] },
 ]
 
-const city = (land: string, down: string): LegendGroup[] => [
-  { title: 'Buildings', signs: [
-    { name: 'Building', text: 'An app. A larger plot is more memory.', art: [['M3 4h19v17H3z', gold], ['M26 12h9v9h-9z', violet]] },
-    { name: 'Height and lit windows', text: 'How much CPU it uses.', art: [['M6 2h11v20H6z', blue], ['M23 15h11v7H23z', blue], ['M8.500 5h2v3h-2zM12.500 5h2v3h-2zM8.500 11h2v3h-2z', '#fff3c0']] },
-    { name: 'Colour', text: 'Its group, as in the list on the main page.', art: [['M3 6h9v12H3z', gold], ['M15.500 6h9v12h-9z', violet], ['M28 6h9v12h-9z', green]] },
-  ] },
-  { title: 'Land', signs: [
-    { name: land, text: 'A machine, with everything that runs on it.', art: [['M3 9l6-5h22l6 5v6l-6 5H9l-6-5z', grey]] },
-    { name: 'Green land', text: 'Free memory.', art: [['M2 16h36v6H2z', green], ['M11 3l6 13H5zM28 6l5 10H23z', '#3f9a68']] },
-    { name: 'Long hall', text: 'Memory used by the system and by the agents on every node.', art: [['M3 10h34v11H3z', grey], ['M8 5h4v5H8zM16 5h4v5h-4z', white]] },
-    { name: 'Cars', text: 'More apps, more cars. More CPU, more speed.', art: [['M2 18h36', grey, 1.6], ['M8 11h9v5H8zM24 11h9v5h-9z', gold]] },
-  ] },
-  { title: 'State', signs: [
-    { name: 'Amber building', text: 'The app is degraded.', art: [['M13 4h14v18H13z', amber]] },
-    { name: 'Red building or edge', text: 'It is down, or would fit nowhere in a simulation.', art: [['M13 4h14v18H13z', down]] },
-    { name: 'Cables', text: 'What the chosen app needs, and what needs it.', art: [['M5 20q15-32 30 0', lime, 2], [disc(5, 20, 2.4), lime], [disc(35, 20, 2.4), lime]] },
-    { name: 'Building in flight', text: 'The app has moved to another node.', art: [['M5 21Q18 2 28 7', grey, 1.4], ['M27 3h9v9h-9z', violet]] },
-  ] },
-]
-export const island = city('Island', red)
-export const drawing = city('Sheet', '#e4481f')
+export default {
+  id: 'planets', order: 1, name: 'Planets',
+  blurb: 'Every machine is a planet, and its apps are the countries on it.',
+  legend,
+  sky: true,
+  desk: { name: 'Flight control', greeting: 'I have every planet on screen. What do you want to know?', from: 'Telemetry from', aim: 'Antenna on', asking: 'Sending the signal', reading: 'Receiving telemetry', thinking: 'Plotting a course' },
+  voice: `You are Flight control, the flight controller of this small universe, calm and brief. These words have one meaning each on the map, and you keep to it:
+- planet (pianeta) = a machine: a node of the cluster. Never an app. Asked for a planet, answer with a node by its name, and open the node.
+- country (paese) = an app on its planet. star (stella, sole) = the physical host. moon (luna) = a graphics card. rings (anelli) = the networks.
+So "a planet with a hole" is the node on which the app with the hole runs: name the node, then the app.`,
+} satisfies ThemeAbout

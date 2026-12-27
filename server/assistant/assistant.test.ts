@@ -1,14 +1,15 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, expect, it } from 'vitest'
-import type { Part } from '../shared/ask.ts'
-import { todosOf } from '../shared/rules/todo.ts'
-import { finder, mentions } from '../shared/rules/names.ts'
-import { assistant, type Ask } from './assistant.ts'
+import type { Part } from '../../shared/ask.ts'
+import { todosOf } from '../../shared/rules/todo.ts'
+import { finder, mentions } from '../../shared/rules/names.ts'
+import { assistant, type Ask } from './index.ts'
 import { actOf, plainAct, sieve, wantsAct } from './acts.ts'
-import { brief, named } from './brief.ts'
-import { demo } from './demo.ts'
-import { buildServer } from './index.ts'
+import { brief } from './brief.ts'
+import { named } from './names.ts'
+import { demo } from '../demo.ts'
+import { buildServer } from '../index.ts'
 
 const u = demo(), all = u.systems.flatMap((s) => s.bodies), ask = (question: string, more: Partial<Ask> = {}): Ask => ({ question, deep: false, turns: [], ...more })
 const body = (name: string) => all.find((b) => b.name === name)!

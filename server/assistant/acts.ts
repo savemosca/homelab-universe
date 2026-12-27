@@ -1,14 +1,16 @@
-import type { Act } from '../shared/ask.ts'
-import type { Body, Universe } from '../shared/universe.ts'
-import { lenses } from '../shared/rules/lens.ts'
-import { toursOf } from '../shared/rules/tour.ts'
-import { named } from './brief.ts'
+import type { Act } from '../../shared/ask.ts'
+import type { Body, Universe } from '../../shared/universe.ts'
+import { lenses } from '../../shared/rules/lens.ts'
+import { toursOf } from '../../shared/rules/tour.ts'
+import { named } from './names.ts'
+import { themes } from '../themes.ts'
 
 /** Words that ask for something to be done. Without one of them an answer cannot move the map, whatever the model writes. */
 const asks = /\b(apr[ei]\w*|mostr\w+|fa(mmi|cci|i)|va[id]\w*|port[ai]\w*|selezion\w+|inquadr\w+|zoom\w*|evidenzi\w*|illumin\w+|simul\w+|torn\w+|chiud\w+|esc[io]|ferm\w+|interromp\w+|termin\w+|annull\w+|color\w+|avvi\w*|mett\w+|togli\w*|attiv\w+|disattiv\w+|accend\w+|spegn\w+|cambi\w*|pass[ai]\w*|impost\w+|us[ai]|tour|giro|vista|puoi|voglio|vorrei|open|show|go|take me|select|focus|bring|highlight|light up|simulate|simulation|back|close|leave|end|stop|cancel|colou?r|start|play|put|turn|switch|change|set|use|can you|i want|overview)\b/i
 export const wantsAct = (question: string) => asks.test(question)
 
-const themes: Record<string, string> = { planets: 'planets', island: 'night-desk', blueprint: 'blueprint' }
+/** By its name or its ID. */
+const themeNamed = (what: string) => what && themes.find((t) => t.id === what || t.name.toLowerCase().includes(what))
 const tours = toursOf([]), plainNames = (some: { id: string }[]) => some.map((x) => x.id).join(', ')
 export const actRules = `You can handle the map for the reader, only when asked to. Then, and only then, the answer begins with a line like these, alone. One is almost always enough:
 >>open NAME (go to a machine, an app or a device)
@@ -19,7 +21,7 @@ export const actRules = `You can handle the map for the reader, only when asked 
 >>colour WAY (one of: ${lenses.map((l) => `${l.id} = ${l.text}`).join('; ')})
 >>tour WHICH (one of: ${plainNames(tours)}; or the name of a group)
 >>past HOURS (the map as it was so many hours ago, as a number; a bar along the bottom then leads back to the present)
->>theme WHICH (planets, island, blueprint)
+>>theme WHICH (one of: ${themes.map((t) => t.name).join(', ')})
 >>crt on, >>crt off, >>music on, >>music off, >>legend
 NAME is written exactly as in the facts: choose what fits the description. These lines come before all else, never later in the answer, and the reader does not see them: do not mention or explain them. After them say in one or two sentences what is to be seen. Without the line nothing happens, so never say that you did something and leave it out.
 The homelab itself you cannot touch: asked to stop, start, restart, update, change or delete something for real, say so, and offer the simulation if it helps.`
@@ -40,7 +42,7 @@ export function actOf(u: Universe, line: string): Act | undefined {
   if (kind === 'crt' || kind === 'music') return /^(on|off)$/.test(what) ? { kind, on: what === 'on' } : undefined
   if (kind === 'past') { const hours = parseFloat(what); return hours > 0 ? { kind, hours: Math.min(hours, 24 * 366) } : undefined }
   if (kind === 'colour') return lenses.some((l) => l.id === what) ? { kind, to: what } : undefined
-  if (kind === 'theme') return themes[what] ? { kind, to: themes[what] } : undefined
+  if (kind === 'theme') { const to = themeNamed(what); return to && { kind, to: to.id } }
   if (kind === 'tour') {
     const group = u.systems.find((s) => s.name.toLowerCase() === what || s.id === what)
     return tours.some((t) => t.id === what) ? { kind, to: what } : group && { kind, to: `purpose:${group.id}` }

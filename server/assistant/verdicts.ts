@@ -3,9 +3,9 @@
  * here: every "worst", "safest" or "fullest" is worked out from the readings, and a sentence of the model that compares
  * is held against them before it is shown. What has no ground is replaced with what has, or left out.
  */
-import type { Body, Universe } from '../shared/universe.ts'
-import { ago, bytes, cores, daysLeft, fullness, percent, plural } from '../shared/rules/format.ts'
-import { spareReserve, todosOf } from '../shared/rules/todo.ts'
+import type { Body, Universe } from '../../shared/universe.ts'
+import { ago, bytes, cores, daysLeft, fullness, percent, plural } from '../../shared/rules/format.ts'
+import { spareReserve, todosOf } from '../../shared/rules/todo.ts'
 
 export type Language = 'it' | 'en'
 /** `topic`: words that show what a sentence compares. `names`: who or what comes out first. Without `it` and `en`, it only allows a sentence. */

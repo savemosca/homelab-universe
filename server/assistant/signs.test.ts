@@ -1,14 +1,15 @@
 import { expect, it } from 'vitest'
-import type { Universe } from '../shared/universe.ts'
-import { demo } from './demo.ts'
+import type { Universe } from '../../shared/universe.ts'
+import { demo } from '../demo.ts'
 import { brief } from './brief.ts'
 import { chronicle, guide, signsNow, signsOn } from './signs.ts'
 import { guard, languageOf, verdictsOf } from './verdicts.ts'
-import * as legends from '../src/themes/legends.ts'
+import { themes } from '../themes.ts'
 
 const u = demo(), all = u.systems.flatMap((s) => s.bodies)
 it('knows the whole legend of the theme, in every answer', () => {
-  for (const [voice, groups] of [['planets', legends.planets], ['night-desk', legends.island], ['blueprint', legends.drawing]] as const) {
+  expect(themes.map((t) => t.id)).toEqual(['planets', 'night-desk', 'blueprint'])
+  for (const { id: voice, legend: groups } of themes) {
     const { system } = brief(u, { question: 'x', turns: [], voice })
     for (const s of groups.flatMap((g) => g.signs)) expect(system).toContain(`- ${s.name}: ${s.text}`)
   }

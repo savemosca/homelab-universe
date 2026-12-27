@@ -9,6 +9,7 @@ import { detail } from './detail.ts'
 import { firstChoice, wantsLight, type Quality } from './quality.ts'
 import { beats, note } from '../../shared/rules/pulse.ts'
 import { sameStop, stopsOf, toursOf, type TourMode } from '../../shared/rules/tour.ts'
+import { themeById } from '../themes/index.ts'
 import { news, useSky } from './sky.ts'
 import { impactOf, type Impact } from '../../shared/rules/impact.ts'
 import type { LensId } from '../../shared/rules/lens.ts'
@@ -212,7 +213,7 @@ export const useStore = create<State>((set, get) => ({
   through: false,
   focus: {},
   notices: [],
-  themeId: localStorage.getItem('look') ?? 'planets',
+  themeId: themeById(localStorage.getItem('look') ?? '').id,
   recentre: 0,
   moving: false,
   music: localStorage.getItem('music') !== 'off',
@@ -240,7 +241,7 @@ export const useStore = create<State>((set, get) => ({
       if (text) changes.push({ id: ++noticeId, bodyId: b.id, status: b.status, text: `${b.name}: ${text}` })
     }
     if (previous) note(beats(previous, universe))
-    if (previous && !impact && get().themeId === 'planets') for (const e of news(previous, universe)) useSky.getState().add(e)
+    if (previous && !impact && themeById(get().themeId).sky) for (const e of news(previous, universe)) useSky.getState().add(e)
     const next = derive(universe, impact?.source.id, get().lens)
     set({ universe, ...next, connection: 'open', focus: valid(focus, next.view), notices: [...notices, ...changes].slice(-4) })
   },

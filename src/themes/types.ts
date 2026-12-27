@@ -1,4 +1,5 @@
 import type { ComponentType, LazyExoticComponent } from 'react'
+import type { ThemeAbout } from '../../shared/theme.ts'
 import type { Rect } from '../core/layout.ts'
 
 /** How the table looks. The scene owns shapes, places and motion; a theme owns this. */
@@ -48,14 +49,13 @@ export interface CityParts {
 /** The 3D half of a theme, loaded on demand: the shared city in its own look, or a world of its own. */
 export type ThemeScene = CityParts | { World: ComponentType }
 
-/** One thing that is seen, what it means, and a drawing of it: path, colour, and width if it is a line. */
-export interface Sign { name: string; text: string; art: [path: string, color: string, line?: number][] }
-export interface LegendGroup { title: string; signs: Sign[] }
+/** While an answer is awaited the question goes `out`, the facts come `in`, and a longer thought goes `round`. */
+export type Way = 'out' | 'in' | 'round'
 
-export interface Theme {
-  id: string
-  name: string
-  blurb: string
+/** What a theme draws. What it is called and what its signs mean is in its `about.ts`. */
+export interface ThemeParts {
+  /** For the theme picker: 640 by 400, taken from the demo. */
+  preview: string
   /** Background, block, accent: drawn in the theme picker. */
   swatch: [string, string, string]
   scheme: 'dark' | 'light'
@@ -63,11 +63,14 @@ export interface Theme {
   vars: Record<`--${string}`, string>
   /** Needed by themes that use the city. */
   look?: Look
-  /** How to read the picture. */
-  legend: LegendGroup[]
   /** Shown once per session; must call onDone, and must cope with no data. */
   Intro: LazyExoticComponent<ComponentType<{ onDone: () => void }>>
   scene: () => Promise<{ default: ThemeScene }>
   /** A layer over the whole window, interface included. The reader can turn it off. */
   Screen?: ComponentType
+  /** The instrument of whoever answers questions, inside an SVG of 32 by 32. It has a class of its own if it moves. */
+  Badge?: ComponentType
+  /** The picture while an answer is awaited. Moves by `transform`, `opacity`, `offset-distance` or `stroke-dashoffset`. */
+  Wait?: ComponentType<{ way: Way }>
 }
+export type Theme = ThemeAbout & ThemeParts

@@ -35,31 +35,5 @@
 /* A phone held sideways: every line counts. */
 @media (max-height: 480px) { .panel .ask > .fine { display: none; } .ask > header { padding-bottom: 2px; } .ask > header h2 { font-size: 16px; } .ask > header .beacon { width: 22px; height: 22px; } .panel .exchange { padding-top: 8px; } }
 
-/* Each theme has its own instrument and its own wait. */
-.lamp { transform-origin: 16px 9px; animation: lamp 5s ease-in-out infinite; } .beacon[data-working='true'] .lamp { animation-duration: 1.1s; } @keyframes lamp { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(.12); } }
-[data-desk='blueprint'] .orbiter, .beacon .orbiter:has(path) { transform-origin: 16px 17px; }
-[data-desk='night-desk'] .answer { padding-left: 12px; border-left: 1px solid var(--line); }
-/* A line is drawn, and the answer is a sheet with its corners. */
-[data-desk='blueprint'] .answer:not(:empty) { margin-top: 10px; padding: 2px 12px 12px; --c: var(--accent); background: linear-gradient(var(--c) 0 0) 0 0 / 12px 1.500px, linear-gradient(var(--c) 0 0) 0 0 / 1.500px 12px, linear-gradient(var(--c) 0 0) 100% 0 / 12px 1.500px, linear-gradient(var(--c) 0 0) 100% 0 / 1.500px 12px, linear-gradient(var(--c) 0 0) 0 100% / 12px 1.500px, linear-gradient(var(--c) 0 0) 0 100% / 1.500px 12px, linear-gradient(var(--c) 0 0) 100% 100% / 12px 1.500px, linear-gradient(var(--c) 0 0) 100% 100% / 1.500px 12px; background-repeat: no-repeat; }
-
-/* The wait: see Wait.tsx. */
+/* The wait. Each theme brings its own picture and styles, see Desk.tsx in its folder. */
 .wait { display: block; width: 100%; height: auto; max-height: 96px; overflow: hidden; color: var(--accent); }
-.wait .star { fill: var(--ink); animation: twinkle 3.5s ease-in-out infinite; } @keyframes twinkle { 50% { opacity: .15; } }
-.wait .path { fill: none; stroke: var(--line); stroke-dasharray: 2 5; }
-.wait .dish path { fill: var(--dim); stroke: var(--dim); stroke-width: 1.600; stroke-linejoin: round; } .wait .dish .strut { fill: none; stroke-width: 1; } .wait .dish .bowl { fill: var(--ink); stroke: var(--ink); } .wait .dish circle { fill: currentColor; }
-.wait .wave { fill: none; stroke: currentColor; stroke-width: 1.400; transform-box: fill-box; transform-origin: center; opacity: 0; animation: wave 1.8s ease-out infinite; } @keyframes wave { from { transform: scale(.25); opacity: .9; } to { transform: scale(1.5); opacity: 0; } }
-.wait .packet { fill: currentColor; offset-path: path('M39.6 34.4C60 10 200 -4 279 33'); offset-rotate: 0deg; animation: packet 1.92s linear infinite; } .wait[data-way='in'] .packet { animation-direction: reverse; } @keyframes packet { from { offset-distance: 0%; opacity: 0; } 12%, 88% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
-.wait .globe { fill: color-mix(in srgb, var(--accent) 24%, var(--bg)); } .wait .lands { fill: var(--accent); animation: spin-globe 5s linear infinite; } @keyframes spin-globe { to { transform: translateX(-68px); } } .wait .shade { fill: #000; opacity: .45; }
-/* The satellite is behind the planet for one half of its way, and before it for the other. */
-.wait .moonlet { fill: var(--ink); offset-path: path('M268 44a28 8 -12 1 0 56-12a28 8 -12 1 0-56 12z'); offset-rotate: 0deg; animation: round 3s linear infinite; } .wait .moonlet.back { animation-name: round, behind; } .wait .moonlet.front { animation-name: round, before; } .wait .moonlet { animation-duration: 3s; animation-timing-function: linear, steps(1); animation-iteration-count: infinite; } @keyframes round { to { offset-distance: 100%; } } @keyframes behind { 0% { opacity: 0; } 50% { opacity: 1; } } @keyframes before { 0% { opacity: 1; } 50% { opacity: 0; } }
-/* Nothing is on its way during a thought: the satellites go round and round. */
-.wait[data-way='round'] :is(.packet, .wave) { display: none; } .wait[data-way='round'] .moonlet { animation-duration: 1.3s; } .wait[data-way='round'] .lands { animation-duration: 2.4s; }
-
-.island .land { fill: color-mix(in srgb, var(--dim) 34%, var(--bg)); } .island .house { fill: color-mix(in srgb, var(--dim) 60%, var(--bg)); } .island .tower { fill: var(--ink); } .island .lens { fill: #fff3cf; }
-.island .sweep { fill: #ffe9a8; opacity: .24; transform-origin: 40px 23px; animation: beam-round 3.400s ease-in-out infinite alternate; } @keyframes beam-round { from { transform: rotate(-9deg); } to { transform: rotate(15deg); } }
-.island .window { fill: #ffd27a; animation: window 3.400s ease-in-out infinite; } @keyframes window { 0%, 12% { opacity: .08; } 30%, 72% { opacity: 1; } 100% { opacity: .08; } }
-.island[data-way='round'] .sweep { animation-duration: 1.4s; }
-
-.sheet-wait .grid { stroke: var(--line); fill: none; opacity: .6; } .sheet-wait .drawn, .sheet-wait .measure { fill: none; stroke: currentColor; stroke-width: 1.500; stroke-dasharray: 100; stroke-linejoin: round; animation: draw 4.200s ease-in-out infinite; } .sheet-wait .measure { stroke-width: 1; opacity: .7; animation-delay: .5s; } @keyframes draw { from { stroke-dashoffset: 100; } 72%, 88% { stroke-dashoffset: 0; opacity: 1; } to { stroke-dashoffset: 0; opacity: 0; } }
-.sheet-wait .nib { fill: var(--ink); offset-path: path('M60 68H282'); animation: nib 4.200s ease-in-out .5s infinite; } @keyframes nib { 72%, to { offset-distance: 100%; } }
-.sheet-wait[data-way='round'] * { animation-duration: 2.400s; }

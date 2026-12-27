@@ -4,7 +4,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
 ARG COMMIT
-RUN COMMIT=$COMMIT npm run build && npm prune --omit=dev --no-audit --no-fund
+RUN COMMIT=$COMMIT npm run build && npm prune --omit=dev --no-audit --no-fund \
+ && cd src/themes && for t in */about.ts; do mkdir -p /app/about/$(dirname $t) && cp $t /app/about/$t; done
 
 FROM node:26-alpine
 LABEL org.opencontainers.image.source=https://github.com/savemosca/homelab-universe
@@ -17,10 +18,8 @@ COPY --from=build /app/dist dist
 COPY package.json ./
 COPY shared shared
 COPY server server
-# The rules of the map that the server shares.
-COPY src/core src/core
-COPY src/themes/legends.ts src/themes/legends.ts
-COPY src/themes/planets/landmarks.ts src/themes/planets/landmarks.ts
+# What each theme is called and what its signs mean, as plain data.
+COPY --from=build /app/about src/themes
 USER 1000:1000
 EXPOSE 8420
 CMD ["node", "server/index.ts"]
