@@ -243,10 +243,14 @@ export function City({ bay, city: { towers, lights, windows } }: { bay: Bay; cit
     <mesh geometry={stone.rocks} material={cliff} raycast={nothing} />{/* The rock of the grotto never dissolves, or one would look into it. */}<mesh geometry={stone.hill} material={rocky} raycast={nothing} /><mesh geometry={stone.den} raycast={nothing}><meshBasicMaterial vertexColors fog={false} /></mesh><mesh geometry={stone.shade} raycast={nothing}><meshBasicMaterial vertexColors transparent depthWrite={false} fog={false} side={THREE.DoubleSide} /></mesh><mesh geometry={stone.weeds} material={hiding} raycast={nothing} /><Dweller x={stone.grotto.x} y={stone.grotto.y} z={stone.grotto.z} way={stone.grotto.way} /></>
 }
 
+/** The wall behind the keeper, by day and by the light of her lamp. */
+const CABIN = { day: new THREE.Color('#251c24'), lit: new THREE.Color('#4a2c1a') }
 const STONE = { theme: rocky }, BRONZE = { theme: metal }
 /** Things that somebody lost, or that were never here. They mean nothing at all, and are in no legend. */
 function Lost({ bay }: { bay: Bay }) {
-  const { half, tank } = bay, duck = useRef<THREE.Group>(null), keeper = useRef<THREE.Group>(null), gold = useRef<THREE.Group>(null)
+  const { half, tank } = bay, duck = useRef<THREE.Group>(null), keeper = useRef<THREE.Group>(null), gold = useRef<THREE.Group>(null), cabin = useRef<THREE.PointLight>(null), wall = useRef<THREE.MeshBasicMaterial>(null)
+  // Dim, and lit with the lanterns outside: a real light, since a model that replaces ours has materials of its own. It reaches no further than the window. Light detail does without, as every surface would have to reckon with it.
+  useFrame(() => { if (cabin.current) cabin.current.intensity = sea.lit.value * 0.45; wall.current?.color.lerpColors(CABIN.day, CABIN.lit, Math.min(1, sea.lit.value)) })
   const spots = useMemo(() => { const at = ({ x, z }: { x: number; z: number }): [number, number, number] => [x, bottom(x, z, bay.wreck), z], home = standing(bay); return { mac: at(home.mac), pot: at(home.pot), probe: at(home.probe), box: at(home.box), radio: at(home.radio), cap: at(home.cap), temple: at(home.temple) } }, [bay])
   useFrame(({ clock }) => { const t = reducedMotion() ? 0 : clock.elapsedTime; keeper.current?.rotation.set(Math.sin(t * 0.5) * 0.032, Math.sin(t * 0.37) * 0.23, Math.sin(t * 0.8) * 0.04); duck.current?.position.set(-half.x * 0.3 + Math.sin(t * 0.03) * half.x * 0.6, tank.top - 0.5 + Math.sin(t) * 0.12, -half.z * 0.8 + Math.cos(t * 0.021) * 5); duck.current?.rotation.set(Math.sin(t * 1.1) * 0.08, t * 0.1, Math.cos(t * 0.9) * 0.08); if (gold.current) { gold.current.position.set(Math.sin(t * 0.7) * 0.36, 1.62 + Math.sin(t * 1.9) * 0.07, 1.01); gold.current.rotation.y = Math.cos(t * 0.7) > 0 ? Math.PI / 2 : -Math.PI / 2 } })
   const M = (p: { color: string; glow?: string }) => <meshStandardMaterial color={p.color} emissive={p.glow ?? '#000'} flatShading roughness={0.7} />
@@ -262,8 +266,9 @@ function Lost({ bay }: { bay: Bay }) {
         <Model name="bathysphere" skins={STONE}><mesh geometry={bathysphere()} material={rocky} /></Model>
         <mesh position={[0, 1.55, 0.19]}>
           <circleGeometry args={[0.98, 20]} />
-          <meshBasicMaterial color="#251c24" />
+          <meshBasicMaterial ref={wall} color={CABIN.day} />
         </mesh>
+        {!detail.light && <pointLight ref={cabin} position={[0.25, 2.05, 1.05]} color="#ffb867" intensity={0} distance={2.2} decay={1.5} />}
         <group ref={keeper} position={[0, 1.54, 0.56]}>
           <Model name="keeper" skins={STONE}><mesh geometry={girl()} material={rocky} position={[0, 0.04, 0]} scale={0.74} /></Model>
         </group>
