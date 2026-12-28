@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Fixed
+
+- A tour that starts by itself, such as on a kiosk, stayed silent, and the touch that brought the music ended the tour. The music now starts at once where the browser allows it. Elsewhere the first touch is for the sound alone, and the tour goes on.
+
 ## 0.40.2
 
 ### Fixed

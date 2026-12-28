@@ -74,6 +74,8 @@ interface State {
   /** What `quality` comes to on this device. */
   light: boolean
   music: boolean
+  /** Music is on, but the browser lets nothing sound until somebody touches the page. */
+  hushed: boolean
   /** The piece that plays. */
   track: string
   /** 0 to 1. */
@@ -236,6 +238,7 @@ export const useStore = create<State>((set, get) => ({
   recentre: 0,
   moving: false,
   music: localStorage.getItem('music') !== 'off',
+  hushed: false,
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
