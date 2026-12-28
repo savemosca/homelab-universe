@@ -7,6 +7,7 @@ docker:
 # proxmox: { url: "https://pve.example.lan:8006", credentialsDir: /run/secrets/proxmox }
 
 # Who may look. Set this before you open the map to a network: docs/access.md says how to make the password.
+# Or make users in the app, under Settings: the log of the server has a code for the first one.
 # access:
 #   publicUrl: https://universe.example.com
 #   password: { credentialsDir: /run/secrets/access }

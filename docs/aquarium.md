@@ -30,7 +30,7 @@ keeps clear of towers, hull, rock and one another. A new thing on the bottom bel
 The names keep off one another too: the wreck and the groups on the bottom hold their place, and the names of shoals go up or down as little as they can (`names.ts`).
 
 A shoal or an app that is chosen is followed by the camera. In the overview the camera goes from shoal to shoal when nobody has touched
-anything for a while, and to whatever happens. Any input stops it. *Moving camera* under Appearance turns this off, and so does the
+anything for a while, and to whatever happens. Any input stops it. *Moving camera* under *Settings*, *Appearance* turns this off, and so does the
 setting of the system for less motion. Rock and weeds that would hide what the camera follows dissolve.
 
 In the overview one swims (`Look`): dragging turns the head and leaves the eye where it is, the wheel or two fingers swim to where the pointer is, and the right button moves the view.

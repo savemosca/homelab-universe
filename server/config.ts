@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { parse } from 'yaml'
 import { z } from 'zod'
+import type { General, Provider } from '../shared/settings.ts'
 import { sources } from './sources/index.ts'
 import { credentials, id, text, type Source } from './sources/source.ts'
 
@@ -53,6 +54,8 @@ const base = z.strictObject({
   access: z.strictObject({
     /** The address that people open. A provider sends them back to it. */
     publicUrl: z.url({ protocol: /^https?$/ }).optional(),
+    /** Users are made in the app. Said here, nobody comes in without a login even when the file that holds them is lost. */
+    users: z.literal(true).optional(),
     /** `password` in the secret, or a file of that name. */
     password: z.strictObject(credentials)
       .refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
@@ -78,7 +81,7 @@ const base = z.strictObject({
     sessionHours: z.number().positive().max(24 * 90).default(24 * 7),
     /** Lets a dashboard read the few numbers of /api/summary without a login. */
     openSummary: z.boolean().default(false),
-  }).refine(a => a.password || a.oidc, 'Expected password, oidc or both').refine(a => new Set(a.kiosks.map(k => k.token)).size === a.kiosks.length, 'Each kiosk needs a token of its own').refine(a => !a.oidc || a.publicUrl, 'oidc needs publicUrl').optional(),
+  }).refine(a => a.password || a.oidc || a.users, 'Expected password, oidc or both, or users: true').refine(a => new Set(a.kiosks.map(k => k.token)).size === a.kiosks.length, 'Each kiosk needs a token of its own').refine(a => !a.oidc || a.publicUrl, 'oidc needs publicUrl').optional(),
   openbao: z.strictObject({
     url: z.url({ protocol: /^https$/ }), keychain: text.optional(), tokenFile: text.optional(),
   }).refine(o => !o.keychain !== !o.tokenFile, 'Expected either keychain or tokenFile').optional(),
@@ -120,15 +123,53 @@ export function settingsOf(config: Config, { id }: Pick<Source, 'id'>) {
   return settings === false || (settings as { enabled?: boolean } | undefined)?.enabled === false ? undefined : settings
 }
 
+/** What was set in the app. The file wins over it, field by field. */
+export interface Panel { general: Partial<General>; provider?: Provider; users: boolean }
+const raws = new WeakMap<Config, Record<string, unknown>>()
+const HERE = ['title', 'refreshSeconds', 'remoteIcons'] as const, DOOR = ['publicUrl', 'sessionHours', 'openSummary'] as const
+/** The same file, with what was set in the app added again. */
+export const withPanel = (config: Config, panel: Panel) => build(raws.get(config)!, panel)
+export function fixedIn(config: Config): (keyof General | 'oidc')[] {
+  const raw = raws.get(config)!, door = (raw.access ?? {}) as Record<string, unknown>
+  return [...HERE.filter(k => raw[k] !== undefined), ...DOOR.filter(k => door[k] !== undefined), ...(door.oidc !== undefined ? ['oidc' as const] : [])]
+}
+/** For reading only: every section of the file but the long ones. The file holds no secrets, only where they are; a login inside an address is left out all the same. */
+export function shown(config: Config): [string, string][] {
+  const out: [string, string][] = [], plain = (v: string) => v.replace(/(\w:\/\/)[^/@\s]*@/g, '$1…@')
+  const walk = (path: string, v: unknown, deep = 0) => {
+    if (v === null || v === undefined) return
+    if (Array.isArray(v)) return void (v.every(x => typeof x !== 'object') ? out.push([path, plain(v.join(', '))]) : deep < 4 ? v.slice(0, 30).forEach((x, i) => { walk(`${path}[${i}]`, x, deep + 1) }) : 0)
+    if (typeof v === 'object') { if (deep < 5) for (const [k, x] of Object.entries(v)) walk(path ? `${path}.${k}` : k, x, deep + 1); return }
+    out.push([path, plain(String(v as string | number | boolean))])
+  }
+  const { systems, links, ...rest } = raws.get(config)!
+  walk('', rest)
+  if (Array.isArray(systems)) out.push(['systems', String(systems.length)])
+  if (Array.isArray(links)) out.push(['links', String(links.length)])
+  return out.slice(0, 200)
+}
+
 export function parseConfig(yaml: string): Config {
   const read: unknown = parse(yaml)
   // Editors empty a file before they write it, and an empty config would have no login.
   if (read === null || read === undefined) throw new Error('The file is empty')
-  const result = schema.safeParse(read)
+  return build(read as Record<string, unknown>)
+}
+function build(read: Record<string, unknown>, panel?: Panel): Config {
+  const result = schema.safeParse(panel ? merged(read, panel) : read)
   if (!result.success) throw new Error(z.prettifyError(result.error))
   const config = result.data as Config
+  raws.set(config, read)
   config.links.push(...config.systems.flatMap(s => s.bodies.flatMap(b => b.runsOn ? [{ from: b.id, to: b.runsOn, kind: 'runs-on' as const }] : [])))
   return config
+}
+
+function merged(raw: Record<string, unknown>, { general, provider, users }: Panel) {
+  const take = (keys: readonly (keyof General)[]) => Object.fromEntries(keys.flatMap(k => (general[k] === undefined ? [] : [[k, general[k]]])))
+  const file = raw.access as Record<string, unknown> | undefined, door = { ...take(DOOR), ...file }
+  // A provider sends people back to an address, and is of no use without one.
+  const oidc = provider && door.publicUrl !== undefined && door.oidc === undefined ? { oidc: provider } : {}
+  return { ...take(HERE), ...raw, ...((file || users || 'oidc' in oidc) && { access: { ...door, ...oidc, ...(users && { users: true }) } }) }
 }
 
 const candidates = () => process.env.UNIVERSE_CONFIG ? [process.env.UNIVERSE_CONFIG] : ['config/universe.local.yaml', 'config/universe.yaml']

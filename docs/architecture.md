@@ -14,7 +14,7 @@ Proxmox, and no source knows about planets.
 | `shared/` | the shape of the universe, and rules that both sides need: causes, simulation, to-do list, tours | nothing |
 | `server/sources/` | one folder for each source | `shared`, and the contract beside it |
 | `server/assistant/` | questions: what is looked up, what is checked, what the model may do to the map | `shared`, the `about.ts` of themes |
-| `server/` | config, snapshot, history, icons, access, management, HTTP | all of the above |
+| `server/` | config, snapshot, history, icons, access, settings, HTTP | all of the above |
 | `src/core/` | state, layout, flights, sound | `shared`, the list of themes |
 | `src/scene/` | the city, and what every world shares: camera, labels, lines | `shared`, `src/core`, the list of themes |
 | `src/scene/Headset.tsx` | VR and AR over WebXR, with what belongs to it beside it: see [Headsets](headsets.md) | `shared`, `src/core` |

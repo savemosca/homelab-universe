@@ -189,7 +189,9 @@ export function layoutBoards({ boards }: Arrangement, settled: Settled, aspect =
   for (const b of boards) {
     const place = places.get(b.id)!
     const full: Rect = { x: place.x, z: place.z, w: place.w - MARGIN * 2, d: place.d - MARGIN * 2 }
-    const ratio = b.capacity ? settled.get(`${b.id}/used`, Math.min(1, (b.used ?? 0) / b.capacity), 0.04) : 1
+    // Some machines do not tell how much their containers use, such as a Raspberry Pi. What runs there needs ground all the same.
+    const least = b.tiles.some((t) => !t.guest) ? (b.used ? 0.02 : Math.min(0.5, b.tiles.length * 0.06)) : 0
+    const ratio = b.capacity ? Math.max(least, settled.get(`${b.id}/used`, Math.min(1, (b.used ?? 0) / b.capacity), 0.04)) : 1
     // Used memory fills the board from the left; what stays bare is free.
     const area: Rect = { ...full, w: full.w * ratio, x: full.x - (full.w * (1 - ratio)) / 2 }
     const sized = b.kind === 'node' || b.kind === 'host' || b.kind === 'stranded'

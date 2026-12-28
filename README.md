@@ -69,7 +69,7 @@ identity provider before you open it to a network: [docs/access.md](docs/access.
 | [Configuration](docs/configuration.md) | systems, machines and links written by hand, settings |
 | [Sources](docs/sources.md) | each integration, and the least rights it needs |
 | [Models of your own](docs/models.md) | other 3D models in place of ours |
-| [Access](docs/access.md) | password, OpenID Connect, kiosks, who may manage |
+| [Access](docs/access.md) | users, password, OpenID Connect, screens on a wall, and the Settings in the app |
 | [Questions to a model](docs/assistant.md) | which models, and what they are sent |
 | [Security holes](docs/scan.md) | the nightly scan |
 | [Architecture](docs/architecture.md) | how it is built, and where things go |

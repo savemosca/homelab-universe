@@ -11,7 +11,8 @@ import { bySize, restartedToday, useStore, type Filter } from '../core/store.ts'
 import { AskHere, Beacon, useDesk } from './Ask.tsx'
 import { Reveal, useGlide } from './Reveal.tsx'
 import { about } from '../core/about.ts'
-import { openAbout } from './Sheets.tsx'
+import { openSettings } from './Settings.tsx'
+import { asScreen, leave } from './Door.tsx'
 import { SinceVisit, TodoList } from './Todo.tsx'
 import { LookBack } from './TopBar.tsx'
 import { Arrow, Facts, Icon, Meter, Place, StatusDot } from './bits.tsx'
@@ -57,7 +58,8 @@ export function Overview() {
       <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button><LookBack /></div>
       {scan && <p className="fine">{plural(scan.images, 'image')} looked at for security holes {ago(scan.at)}{scan.failed > 0 && `, ${scan.failed} could not be read`}{unseen > 0 && `. ${plural(unseen, 'app')} changed since, not looked at yet`}.</p>}
       {!!streakDays && <p className="fine">{plural(streakDays, 'whole day')} without a break in the readings{streakDays >= 100 && ', or more'}.</p>}
-      <button className="version" onClick={() => { openAbout() }}>Version {about.version}</button>
+      <button className="version" onClick={() => openSettings('about')}>Version {about.version}</button>
+      {asScreen() && <p className="fine">This browser is the screen {asScreen()}. <button className="link" onClick={() => void leave()}>Log in as yourself</button></p>}
     </>
   )
 }

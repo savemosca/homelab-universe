@@ -2,6 +2,31 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.42.0
+
+### Added
+
+- **Settings**, a button of its own at the top and the key `,`. It takes the place of *Appearance* and *Management*. Everybody finds there *Appearance*, *Sound*, *Account* and *About*. Administrators also find:
+  - **General**: title, public address, refresh interval, session length, and more.
+  - **Users**: a name and a password each, as administrator or viewer. The first is made with a code from the log of the server, without writing a config.
+  - **Single sign-on**: an identity provider, tested before it is saved.
+  - **Wall screens**, **Activity** and **System status**.
+  - **Configuration file**, to read. What it sets stays set by it, and is shown in grey.
+- `access: { users: true }` asks for a login even when the file with the users is lost.
+- A screen on a wall can be renamed and shown something else without a new link. It follows at once.
+- `?intro=on&tour=wall` begins at the computer and then goes round. New screens do so, unless told otherwise.
+- `?night=22-7` makes a screen dark between these hours. A touch lifts it for a minute.
+
+### Changed
+
+- Where an identity provider is the only way in, the map goes there by itself. After a login it opens what the address had asked for.
+- A browser that is a screen on a wall says so in the overview, with a way to log in as yourself.
+- With `HISTORY_DIR`, `settings.json` there holds what is set in the app, a client secret included. Protect its backups.
+
+### Fixed
+
+- The planets did not show at all where a machine does not tell how much memory its containers use, such as a Raspberry Pi with its default settings.
+
 ## 0.41.0
 
 ### Added

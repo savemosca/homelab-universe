@@ -2,7 +2,7 @@
 
 How VR and AR work, for whoever changes them or writes a theme. How to use them is in the [guide](guide.md#in-a-headset).
 
-Every theme can be worn as it is, and then one is in the middle of it. A theme may also have a **place**, from which the map is seen: a switch under *Appearance* goes there and back, also while worn.
+Every theme can be worn as it is, and then one is in the middle of it. A theme may also have a **place**, from which the map is seen: a switch under *Settings*, *Appearance* goes there and back, also while worn.
 
 | Theme | The switch | On, in VR | On, in AR | Off |
 | --- | --- | --- | --- | --- |

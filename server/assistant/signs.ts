@@ -17,7 +17,7 @@ export const guide = (voice?: string) => `HOW THE MAP WORKS
 - Choosing something opens a panel with its details, and lights up what it needs and what needs it. Escape, or the names at the top left, lead back. A planet that has been chosen can be turned by dragging it.
 - Colours follow one question at a time: ${lenses.map((l) => `${l.name} (${l.text})`).join(' ')}
 - A simulation shows what would stop, move or be cut off without something, and how to switch it off well. The bar along the bottom goes back in time. Tours: ${toursOf([]).map((t) => t.name).join(', ')}.
-- Appearance holds the themes (${themes.map((t) => t.name).join(', ')}), the old-screen effect, the music, Full or Light drawing, and About.
+- Settings, Appearance holds the themes (${themes.map((t) => t.name).join(', ')}), the old-screen effect and the quality of the drawing. The other sections of Settings hold the music, the account, users, single sign-on, wall screens and About.
 - A few small things are hidden for those who look around. Asked about one that is not in the legend, say that some are there to be found, and give none away.
 
 LEGEND: WHAT EACH SIGN MEANS, AND WHY IT IS THERE

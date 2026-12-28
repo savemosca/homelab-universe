@@ -17,7 +17,8 @@ export interface Management {
 export interface Failure { at: string; text: string }
 export interface Screen { id: string; name: string; view: string; /** Written in the config: only there can it be changed. */ fixed: boolean; seen?: string; open: number; by?: string; at?: string }
 /** `who` is a name as the provider gives it. */
-export interface Happening { at: string; what: 'login' | 'refused' | 'wrong-password' | 'screen-added' | 'screen-removed' | 'closed-all'; who?: string; about?: string }
+export const WHAT = ['login', 'refused', 'wrong-password', 'screen-added', 'screen-removed', 'closed-all', 'user-added', 'user-changed', 'user-removed', 'password-changed', 'settings-changed'] as const
+export interface Happening { at: string; what: (typeof WHAT)[number]; who?: string; about?: string }
 
 /** What a screen may open on, as in the address. */
 export const VIEW = /^[\w:=&-]{1,200}$/
