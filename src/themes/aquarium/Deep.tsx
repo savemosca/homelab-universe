@@ -186,13 +186,23 @@ function Dust({ at }: { at: THREE.Vector4 }) {
   return <><group ref={puffs}>{born.current.map((_, i) => <sprite key={i} visible={false} raycast={nothing}><spriteMaterial map={i % 2 ? cloudTexture() : glowTexture()} color="#cfc09a" transparent depthWrite={false} opacity={0} /></sprite>)}</group><instancedMesh ref={grains} args={[bubble, undefined, N]} visible={false} frustumCulled={false} raycast={nothing}><meshStandardMaterial color="#a4966f" flatShading /></instancedMesh></>
 }
 
+/** A little sand that a boot throws up where it comes down. It stays low and thin, and hides nobody. `at`: a place for each foot, of which `w` says how hard it has just come down. */
+function Steps({ at }: { at: THREE.Vector4[] }) {
+  const puffs = useRef<THREE.Group>(null), born = useRef(Array.from({ length: 12 }, () => ({ age: 9, k: 0, x: 0, y: 0, z: 0, a: 0 }))), next = useRef(0)
+  useFrame((_, dt) => {
+    for (const p of at) { if (p.w > 0.3) for (let i = 0; i < 4; i++) Object.assign(born.current[next.current++ % 12], { age: i * -0.05, k: p.w, x: p.x, y: p.y, z: p.z, a: next.current * 1.9 }); p.w = 0 }
+    puffs.current?.children.forEach((m, i) => { const p = born.current[i], s = m as THREE.Sprite, k = p.age / 1.7; p.age += Math.min(dt, 0.1); s.visible = k > 0 && k < 1; if (!s.visible) return; const out = 0.25 + (1 - (1 - k) ** 2) * 0.6; s.position.set(p.x + Math.cos(p.a) * out, p.y + 0.3 + k * 0.45, p.z + Math.sin(p.a) * out); s.scale.setScalar(0.7 + k * 1.1); s.material.opacity = Math.min(1, k * 8) * (1 - k) * 0.7 * p.k })
+  })
+  return <group ref={puffs}>{born.current.map((_, i) => <sprite key={i} visible={false} raycast={nothing}><spriteMaterial map={cloudTexture()} color="#cfc09a" transparent depthWrite={false} opacity={0} /></sprite>)}</group>
+}
+
 /** Yellow eyes: all is well. Red: somebody is attacking. Green: it has noticed you, and does not mind. */
 /** It has a day of its own, see `CHORES`: some heavy steps along its round, then it bores into the sand, looks about, sees to its drill, or stares back. */
 function Guardian({ bay }: { bay: Bay }) {
   const all = useRef<THREE.Group>(null), trunk = useRef<THREE.Group>(null), legs = useRef<(THREE.Group | null)[]>([]), arm = useRef<THREE.Group>(null), sleeve = useRef<THREE.Group>(null), drill = useRef<THREE.Group>(null), glass = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false }), [])), glow = useRef<THREE.SpriteMaterial>(null)
   const swap = useSwap('diver'), joints = { hip: swap?.at.leg ?? JOINTS.hip, shoulder: swap?.at.arm ?? JOINTS.shoulder, sleeve: swap?.at.sleeve ?? [-JOINTS.shoulder[0], JOINTS.shoulder[1], JOINTS.shoulder[2]] as const, drill: swap?.at.drill ?? JOINTS.drill, glow: swap?.at.glow ?? JOINTS.glow }, hip = joints.hip[1], skins = useMemo(() => ({ theme: rocky, lamp: glass }), [glass])
   const sole = useMemo(() => { const leg = swap?.parts.leg; return leg ? new THREE.Box3().setFromObject(leg) : new THREE.Box3().setFromBufferAttribute(diver.leg().getAttribute('position') as THREE.BufferAttribute) }, [swap])
-  const near = useRef(false), color = useMemo(() => new THREE.Color(), []), go = useRef({ a: 2.2, pace: 1, step: 0, yaw: 0, spin: 0, day: 0, dig: 0, check: 0, bore: 0 }), SIZE = 1.45, dust = useMemo(() => new THREE.Vector4(), [])
+  const near = useRef(false), color = useMemo(() => new THREE.Color(), []), go = useRef({ a: 2.2, pace: 1, step: 0, yaw: 0, spin: 0, day: 0, dig: 0, check: 0, bore: 0 }), SIZE = 1.45, dust = useMemo(() => new THREE.Vector4(), []), prints = useMemo(() => [new THREE.Vector4(), new THREE.Vector4()], []), aloft = useRef([false, false])
   const shape = useMemo(() => ({ at: new THREE.Vector3(), r: 2.1 }), [])
   useEffect(() => { bodies.set('diver', shape); return () => { bodies.delete('diver') } }, [shape, bay])
   useFrame(({ clock, camera }, dt) => {
@@ -213,7 +223,7 @@ function Guardian({ bay }: { bay: Bay }) {
     // Each foot stands on the sand that is under it, see `footing`. The end of the boot that reaches lowest looks for the ground.
     const feet = [0, 1].map((i) => { const q = (i ? w : -w) * 0.5 * k, { up, z: reach } = footing(q, hip, sole.min.z, sole.max.z); return { x: (i ? -1 : 1) * joints.hip[0], z: joints.hip[2] + reach, up } }), under = feet.map((f) => sand(f.x, f.z)), mean = (under[0] + under[1]) / 2
     g.position.set(x, mean, z); g.rotation.y = s.yaw; shape.at.set(x, g.position.y + 2, z)
-    legs.current.forEach((l, i) => { if (!l) return; const q = i ? -w : w, up = Math.max(0, i ? -Math.cos(s.step) : Math.cos(s.step)); l.rotation.x = -q * 0.5 * k; l.position.y = feet[i].up + up * 0.13 * k + (under[i] - mean) / SIZE })
+    legs.current.forEach((l, i) => { if (!l) return; const q = i ? -w : w, up = Math.max(0, i ? -Math.cos(s.step) : Math.cos(s.step)); l.rotation.x = -q * 0.5 * k; if (up > 0) aloft.current[i] = true; else if (aloft.current[i]) { aloft.current[i] = false; const f = feet[i]; prints[i].set(x + (f.x * COS + f.z * SIN) * SIZE, under[i], z + (f.z * COS - f.x * SIN) * SIZE, calm ? 0 : k) }; l.position.y = feet[i].up + up * 0.13 * k + (under[i] - mean) / SIZE })
     // It rolls from one foot to the other, and breathes.
     trunk.current?.position.set(0, Math.abs(w) * -0.05 * k + Math.sin(t * 1.3) * 0.012, 0); const shake = s.dig * s.bore
     trunk.current?.rotation.set(0.1 + (angry ? 0.12 : 0) + s.dig * 0.27 + shake * (Math.sin(t * 31) * 0.006 + Math.sin(t * 1.7) * 0.025), w * 0.09 * k + s.check * 0.22, Math.cos(s.step) * 0.055 * k + shake * Math.sin(t * 27) * 0.006)
@@ -222,7 +232,7 @@ function Guardian({ bay }: { bay: Bay }) {
     if (drill.current) { drill.current.rotation.z = s.spin; a.set(0, 0, 1.25); drill.current.localToWorld(a); dust.set(a.x, sandAt(bay, a.x, a.z), a.z, calm ? 0 : shake) }
     color.set(angry ? '#ff2a12' : near.current ? '#5dff8a' : '#ffd23f'); glass.color.lerp(color, ease(6, dt)); glow.current?.color.copy(glass.color)
   })
-  return <><Dust at={dust} /><group ref={all} scale={SIZE} onClick={say('The caretaker. The glass does not clean itself.')} onPointerOver={() => { near.current = true }} onPointerOut={() => { near.current = false }}>
+  return <><Dust at={dust} /><Steps at={prints} /><group ref={all} scale={SIZE} onClick={say('The caretaker. The glass does not clean itself.')} onPointerOver={() => { near.current = true }} onPointerOut={() => { near.current = false }}>
     {[1, -1].map((x, i) => <group key={x} ref={(g) => { legs.current[i] = g }} position={[x * joints.hip[0], hip, joints.hip[2]]}><Piece swap={swap} part="leg" skins={skins}><mesh geometry={diver.leg()} material={rocky} /></Piece></group>)}
     <group ref={trunk}>
       <Piece swap={swap} part="body" skins={skins}><mesh geometry={diver.body()} material={rocky} /><mesh geometry={lamps()} material={glass} raycast={nothing} /></Piece>
