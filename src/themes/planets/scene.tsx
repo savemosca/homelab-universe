@@ -1,13 +1,13 @@
 import { Billboard } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { Status } from '../../../shared/universe.ts'
 import type { Board, Tile } from '../../../shared/rules/arrange.ts'
 import { aside, bytes, cores, cpuLevel, expiring, fullness, holed, headline, needsAttention, percent } from '../../../shared/rules/format.ts'
 import { drawn } from '../../core/drawn.ts'
-import { spaceRoom, panelSize } from '../../core/layout.ts'
+import { spaceRoom, panelSize, type Layout } from '../../core/layout.ts'
 import { detail } from '../../core/detail.ts'
 import { hash, seeded } from '../../../shared/rules/random.ts'
 import { flow, layoutSpace, TILT, whereAt, type Place, type Space } from '../../core/space.ts'
@@ -21,7 +21,7 @@ import { Effects } from '../crt/Effects.tsx'
 import { BodyPicture } from '../../ui/Icon.tsx'
 import type { ThemeScene } from '../types.ts'
 import { airMaterial, cloudTexture, daylight, glowTexture, planetMaterial, starMaterial } from './materials.ts'
-import { buildPlanet, dye, light, survey, tintOf, type Country, type Land, type Mover, type Road } from './planet.ts'
+import { buildPlanet, chart, claimsOf, dye, light, people, tintOf, type Chart, type Claims, type Country, type Land, type Mover, type Road } from './planet.ts'
 import { Flares, Heavens } from './Heavens.tsx'
 import { Act, Carts, Sails } from './Life.tsx'
 import { Crack, Curtain, Shield, Visitors, Volcano, Waiting, type Whereabouts } from './Visitors.tsx'
@@ -255,20 +255,64 @@ const where: Whereabouts = {
   site: (bodyId) => anchors.get(`${bodyId}@${homeOf(bodyId)}`),
 }
 
-/** Drawing a new map takes a moment. When a reading changes several, they take turns instead of stopping the picture together. */
-function useTurn(newest: Land, order: number): Land {
-  const [land, setLand] = useState(newest)
+/** Milliseconds without another reading before a map is drawn anew: soon when somebody came or went, later when only sizes changed. */
+const SOON = 500, LATER = 3000
+let read = 0
+/** No reading has just come, and nobody is on the way from one planet to another. */
+const resting = () => performance.now() - read > SOON && !useStore.getState().moving
+/**
+ * The ground of every planet. To share it out takes a moment, and readings may come many a second when somebody goes
+ * through the past. So states and colours follow at once, on the ground as it is, and the ground follows when it is
+ * quiet: one planet at a time, never on the way from one to another.
+ */
+function useLands(boards: Board[], layout: Layout | undefined): Map<string, Land> {
+  const wanted = useMemo(() => new Map(layout ? boards.map((b) => [b.id, claimsOf(b, layout)]) : []), [boards, layout])
+  useEffect(() => { read = performance.now() }, [wanted])
+  const drawn = useRef(new Map<string, Chart>()), [turn, next] = useReducer((n: number) => n + 1, 0)
+  const lands = useMemo(() => {
+    const now = new Map<string, Chart>()
+    // A planet that is new has no earlier ground to show.
+    for (const [id, claims] of wanted) now.set(id, drawn.current.get(id) ?? chart(claims))
+    drawn.current = now
+    return new Map(layout ? boards.map((b) => [b.id, people(now.get(b.id)!, b, layout, b.machine?.status === 'down')]) : [])
+  }, [wanted, turn]) // eslint-disable-line react-hooks/exhaustive-deps
+  const latest = useRef(wanted)
+  latest.current = wanted
+  const ids = [...wanted.values()].map((c) => c.id).join()
   useEffect(() => {
-    if (land.id === newest.id) return
-    // Nor on the way from one planet to another, where it would be seen most.
-    const id = setInterval(() => { if (!useStore.getState().moving) setLand(newest) }, 120 * (order + 1))
-    return () => clearInterval(id)
-  }, [newest, land.id, order])
-  return land.id === newest.id ? newest : land
+    const since = performance.now()
+    const behind = () => {
+      const quiet = performance.now() - since, late = [...latest.current].filter(([id, c]) => drawn.current.get(id)?.id !== c.id && (quiet >= LATER || drawn.current.get(id)?.keys !== c.keys))
+      // Who arrives comes first: the app is on its old planet until the new one has a place for it.
+      const gains = ([id, c]: [string, Claims]) => { const had = new Set(drawn.current.get(id)?.countries.map((x) => x.key)); return [...c.claims, ...c.late].some((x) => !had.has(x.key)) }
+      return late.find(gains) ?? late[0]
+    }
+    if ([...latest.current].every(([id, c]) => drawn.current.get(id)?.id === c.id)) return
+    const every = setInterval(() => {
+      if (!resting()) return
+      const one = behind()
+      if (one) { drawn.current = new Map(drawn.current).set(one[0], chart(one[1])); next() }
+      else if (performance.now() - since >= LATER) clearInterval(every)
+    }, 120)
+    return () => clearInterval(every)
+  }, [ids])
+  return lands
 }
 
-function Planet({ sunny, board, at, land: newest, world, order }: { /** A star shines on it. */ sunny: boolean; board: Board; at: Place; land: Land; world: Kind; order: number }) {
-  const land = useTurn(newest, order), list = land.countries
+/** What stands on a planet changes when it is quiet, one planet at a time. New ground is built at once, as its countries are counted anew. */
+function useCalm(shape: string, land: string, order: number): string {
+  const [held, hold] = useState({ shape, land }), now = held.land === land ? held : { shape, land }
+  if (now !== held) hold(now)
+  useEffect(() => {
+    if (now.shape === shape) return
+    const id = setInterval(() => { if (resting()) hold({ shape, land }) }, SOON + 90 * order)
+    return () => clearInterval(id)
+  }, [now.shape, shape, land, order])
+  return now.shape
+}
+
+function Planet({ sunny, board, at, land, world, order }: { /** A star shines on it. */ sunny: boolean; board: Board; at: Place; land: Land; world: Kind; order: number }) {
+  const list = land.countries
   const { travel } = useStore.getState()
   const focused = useStore((s) => s.focus.boardId === board.id)
   const elsewhere = useStore((s) => (boardInFocus(s) ?? board.id) !== board.id)
@@ -295,7 +339,7 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
       return [[a, b]]
     })
   }, [links, list])
-  const shape = `${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${elders(board.tiles).map((t) => t.key).join()}/${dead}/${land.id}/${list.map((c) => Number(c.tile?.body.status === 'dormant')).join('')}`
+  const shape = useCalm(`${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${elders(board.tiles).map((t) => t.key).join()}/${dead}/${land.id}/${list.map((c) => Number(c.tile?.body.status === 'dormant')).join('')}`, land.id, order)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const geometry = useDispose(useMemo(() => buildPlanet(board, land, dead ? worlds.dead : world, dead, roads), [board.id, shape, world]))
   // In a photo there are no plates, and so no lines to them.
@@ -796,7 +840,15 @@ function World() {
   const indoors = useIndoors()
   const { width, height } = useThree((s) => s.size)
   const space = useMemo(() => { const r = spaceRoom(width, height); return layoutSpace(view, r.aspect, r) }, [view, width, height, room]) // eslint-disable-line react-hooks/exhaustive-deps
-  const maps = useMemo(() => new Map(layout ? view.boards.map((b) => [b.id, survey(b, layout, b.machine?.status === 'down')]) : []), [view, layout])
+  const maps = useLands(view.boards, layout)
+  const sites = useMemo(() => {
+    if (!layout) return []
+    const out = view.boards.flatMap((b) => maps.get(b.id)!.countries.flatMap((c) => (c.tile ? [{ tile: c.tile, country: c, board: b.id }] : []))), placed = new Set(out.map((x) => x.tile.key))
+    // On its way to a planet that has no ground for it yet: it waits where it was, and flies from there.
+    const waiting = new Map(view.boards.flatMap((b) => b.tiles.filter((t) => !placed.has(t.key)).map((t) => [t.key, t] as const)))
+    if (waiting.size) for (const b of view.boards) for (const c of maps.get(b.id)!.countries) { const tile = waiting.get(c.key); if (tile) { out.push({ tile, country: c, board: b.id }); waiting.delete(c.key) } }
+    return out
+  }, [view, layout, maps])
   const names = view.boards.map((b) => b.id).join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const kinds = useMemo(() => worldsFor(view.boards), [names])
@@ -819,7 +871,7 @@ function World() {
       {space.border && <Ellipse away={near} {...space.border} dashed color={view.host?.status === 'down' ? RED : LIME} opacity={0.6} />}
       {view.host && space.sun > 0 && <Sun space={space} />}
       {view.boards.map((b, i) => <Planet key={b.id} board={b} at={space.planets.get(b.id)!} land={maps.get(b.id)!} world={kinds.get(b.id)!} sunny={!!view.host && space.sun > 0} order={i} />)}
-      {view.boards.flatMap((b) => maps.get(b.id)!.countries.flatMap((c) => (c.tile ? [<Site key={c.key} tile={c.tile} country={c} board={b.id} />] : [])))}
+      {sites.map((x) => <Site key={x.tile.key} {...x} />)}
       <Cables color={LIME} />
       <Effects bloom={0.7} threshold={0.85} />
     </>

@@ -91,6 +91,7 @@ function continents(claims: Claim[]): Claim[][] {
   })
 }
 
+let along = new Float64Array(0)
 /** Cuts land among countries: in two, across its length, again and again. The cuts wander. */
 function divide(land: number[], list: { index: number; share: number }[], owner: Int16Array, seed: number) {
   if (!land.length) return
@@ -109,8 +110,10 @@ function divide(land: number[], list: { index: number; share: number }[], owner:
     for (const f of land) spread += middle[f].dot(a) ** 2
     if (spread > widest) { widest = spread; axis = a }
   }
-  const at = new Map(land.map((f) => { const d = middle[f]; return [f, d.dot(axis) + (fbm(d.x * 4 + 7, d.y * 4, d.z * 4, seed) - 0.5) * 0.34] }))
-  const sorted = [...land].sort((a, b) => at.get(a)! - at.get(b)!), room = land.reduce((n, f) => n + size[f], 0) * (sum / total)
+  // One value for each face of the grid, which is sorted by before the next cut writes its own.
+  const at = (along = along.length === middle.length ? along : new Float64Array(middle.length))
+  for (const f of land) { const d = middle[f]; at[f] = d.dot(axis) + (fbm(d.x * 4 + 7, d.y * 4, d.z * 4, seed) - 0.5) * 0.34 }
+  const sorted = [...land].sort((a, b) => at[a] - at[b]), room = land.reduce((n, f) => n + size[f], 0) * (sum / total)
   let k = 0
   for (let got = 0; k < sorted.length - 1 && (got += size[sorted[k]]) < room; k++);
   divide(sorted.slice(0, k + 1), list.slice(0, cut), owner, seed + 1)

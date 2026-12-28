@@ -33,20 +33,30 @@ export function call({ kind, text }: Visit) { out.set(kind, { text, at: performa
 const since = (kind: Visitor) => { const v = out.get(kind), p = v ? (performance.now() - v.at) / 1000 / STAY[kind] : 2; return p < 1 && !reducedMotion() ? p : undefined }
 const texts: Record<Visitor, string> = { moray: 'Something has just broken', serpent: 'A machine has stopped', squid: 'The images were looked at for holes', crab: 'A backup is done', dolphins: 'All is well again' }
 
+/** Somebody looks out of the dark every `every` seconds for `stay`, first after `first`, and blinks. `nth` counts the times, `p` goes from 0 to 1. */
+export function peek(t: number, every: number, stay: number, first: number) {
+  if (reducedMotion()) return { on: true, nth: 0, p: 0.5 }
+  const at = t - first, nth = Math.floor(at / every), q = at - nth * every
+  return { on: at >= 0 && q < stay && !(q > 1 && (q + nth) % 3.1 < 0.17), nth: Math.max(0, nth), p: Math.min(1, Math.max(0, q / stay)) }
+}
 /** Lives in the gash of the hull, in whose measures it is drawn. Comes far out when something breaks, and keeps an eye on it as long as anything is down. */
 export function Moray({ long }: { long: number }) {
-  const all = useRef<THREE.Group>(null), reach = useRef(0), broken = useStore((s) => (s.impact ? 0 : s.universe?.systems.flatMap((x) => x.bodies).filter((b) => b.status === 'down').length ?? 0)), N = 24
+  const all = useRef<THREE.Group>(null), eyes = useRef<THREE.Group>(null), open = useRef(0), reach = useRef(0), broken = useStore((s) => (s.impact ? 0 : s.universe?.systems.flatMap((x) => x.bodies).filter((b) => b.status === 'down').length ?? 0)), N = 24
   useFrame(({ clock }, dt) => {
     const g = all.current, p = since('moray'), t = reducedMotion() ? 0 : clock.elapsedTime
     if (!g) return
     const want = p === undefined ? (broken ? 0.24 + Math.sin(t * 0.4) * 0.05 : 0) : 0.24 + 0.76 * smooth(p, 0, 0.12) * (1 - smooth(p, 0.8, 1))
     reach.current += (want - reach.current) * Math.min(1, dt * 2.6); g.visible = reach.current > 0.02
+    // At home it only looks out, and nothing of it is seen but two eyes.
+    const look = peek(clock.elapsedTime, 31, 7, 12), awake = look.on && !g.visible
+    open.current += (Number(awake) - open.current) * Math.min(1, dt * (awake ? 3 : 14))
+    if (eyes.current) { eyes.current.visible = open.current > 0.08; eyes.current.scale.set(1, Math.max(0.001, open.current), 1); eyes.current.position.set(-0.05, Math.sin(look.p * 7) * 0.06, [-0.12, 0.2, 0.02][look.nth % 3] + Math.sin(look.p * 5) * 0.08); eyes.current.rotation.y = Math.PI / 2 + Math.sin(look.p * 8) * 0.25 }
     // Straight out of the hole first, and only then along the ship; what is not out yet lies behind the planks.
     const at = (k: number): [number, number, number] => { const q = reach.current * 7.6 - k * 0.33, free = Math.max(0, q), w = 1 - Math.exp(-free / 1.8); return [q < 0 ? q : 2.3 * w, free * 0.13 + Math.sin(free * 0.9 + t * 0.8) * 0.3 * w, -(free - 1.8 * w) * 0.95 + Math.cos(free * 0.8 + t * 0.6) * 0.25 * w] }
     g.children.forEach((m, i) => { const here = at(i), next = at(i + 1); m.visible = reach.current * 7.6 - i * 0.33 > -0.35; m.position.set(...here); dummy.position.set(...here); dummy.lookAt(here[0] * 2 - next[0], here[1] * 2 - next[1], here[2] * 2 - next[2]); m.quaternion.copy(dummy.quaternion) })
     dummy.rotation.set(0, 0, 0)
   })
-  return <group ref={all} position={GASH} scale={1.5 / long} visible={false} onClick={(e) => say(broken ? `${broken} ${broken === 1 ? 'thing is' : 'things are'} down, and it knows` : 'It was here before the ship was.')(e)} {...hand}>{Array.from({ length: N }, (_, i) => <mesh key={i} geometry={i ? ball : morayHead()} material={i ? undefined : rocky} scale={i ? [0.25 * (1 - i / 60), 0.3 * (1 - i / 60), 0.3] : 1.2}>{i > 0 && <meshStandardMaterial color={i % 2 ? '#b8902f' : '#7d5a1e'} flatShading />}</mesh>)}</group>
+  return <><group position={GASH} scale={1.5 / long}><group ref={eyes} visible={false}>{[-1, 1].map((q) => <group key={q} position={[q * 0.2, 0, 0]} rotation={[0, 0, q * -0.25]}><mesh geometry={ball} scale={[0.105, 0.085, 0.06]} raycast={nothing}><meshBasicMaterial color="#e8ff7a" fog={false} toneMapped={false} /></mesh><mesh geometry={ball} position={[0, 0, 0.045]} scale={[0.026, 0.07, 0.03]} raycast={nothing}><meshBasicMaterial color="#0a1204" fog={false} /></mesh><sprite scale={0.6} raycast={nothing}><spriteMaterial map={glowTexture()} color="#d2ff5a" opacity={0.3} fog={false} {...additive} /></sprite></group>)}</group></group><group ref={all} position={GASH} scale={1.5 / long} visible={false} onClick={(e) => say(broken ? `${broken} ${broken === 1 ? 'thing is' : 'things are'} down, and it knows` : 'It was here before the ship was.')(e)} {...hand}>{Array.from({ length: N }, (_, i) => <mesh key={i} geometry={i ? ball : morayHead()} material={i ? undefined : rocky} scale={i ? [0.25 * (1 - i / 60), 0.3 * (1 - i / 60), 0.3] : 1.2}>{i > 0 && <meshStandardMaterial color={i % 2 ? '#b8902f' : '#7d5a1e'} flatShading />}</mesh>)}</group></>
 }
 
 /** The UPS: as much of it shines as there is charge. It lies on the sand, and is up and sparks while it carries everything. */

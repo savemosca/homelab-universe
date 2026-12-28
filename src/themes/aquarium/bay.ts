@@ -92,3 +92,6 @@ export function speciesOf({ key, body }: Tile, database: boolean): Species {
 }
 /** Who leads a shoal: none of them could live in a tank, and some have not lived anywhere for a long time. Neighbours differ. The plesiosaur leads nobody: it is the rare one that passes far off. */
 export const leaderOf = (nth: number, control: boolean): Species => (control ? 'narwhal' : leaders[nth % leaders.length])
+
+/** What sand, rocks and city are made from. As long as it is the same they stay, however many apps a shoal wins or loses. */
+export const groundOf = ({ half, high, wreck, tank, routes, shoals }: Bay) => JSON.stringify([half, high, wreck, tank, [...routes.keys()].sort(), [...shoals].filter(([, s]) => s.still).map(([id, s]) => [id, s.x, s.z, s.r])])

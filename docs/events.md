@@ -98,6 +98,7 @@ What is so now, for as long as it is so.
 | Two apps that need each other | Road, with Carts | Small blue fish, round the chosen app | – |
 | What the chosen app needs, and what needs it | Arcs of light | Lines of light | Cables |
 | All the apps that run | – | City far off, a row of windows for each | – |
+| Groups of apps | – | Neon signs in the city, in their colours | – |
 
 ## For the look
 

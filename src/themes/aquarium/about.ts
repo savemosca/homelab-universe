@@ -18,7 +18,7 @@ export default {
       { name: 'Light organs', text: 'A row of blue lights on the leader of a machine with a GPU. They burn as the GPU works.', art: [['M4 13q9-10 22-5q6 2 8-4 3 5 0 8-5 9-17 8-10 0-13-7z', '#5d757b'], [[12, 17, 22, 27].map((x) => disc(x, 14, 1.7)).join(''), '#58f0ff']] },
       { name: 'Pearl', text: 'A graphics card. The small ones round it are the shares that an app can hold, and those that are taken shine.', art: [[disc(20, 12, 5), white], [disc(10, 12, 2), '#8fe4ff'], [disc(30, 12, 2), '#8fe4ff'], [disc(20, 2.5, 2), '#8fe4ff'], [disc(20, 21.5, 2), grey]] },
       { name: 'Pilot fish', text: 'Tiny white ones under the leader: the agents that every node carries, up to twelve. Choose the shoal to see them.', art: [[[8, 16, 24, 32].map((x, i) => fish(x + 2, i % 2 ? 9 : 15, 0.35)).join(''), white]] },
-      { name: 'City far off', text: 'A row of windows is lit for every app that runs. The city itself cannot be there.', art: [['M3 22V12h4V8h3V3h2v5h3v14zM18 22V9h3V5h3V1h1v4h3v4h3v13z', '#3f7280'], ['M6 15h2v3H6zM11 11h2v3h-2zM22 12h2v3h-2zM26 16h2v3h-2z', gold]] },
+      { name: 'City far off', text: 'A row of windows is lit for every app that runs, and signs carry the names of your groups. The city itself cannot be there.', art: [['M3 22V12h4V8h3V3h2v5h3v14zM18 22V9h3V5h3V1h1v4h3v4h3v13z', '#3f7280'], ['M6 15h2v3H6zM11 11h2v3h-2zM22 12h2v3h-2zM26 16h2v3h-2z', gold]] },
     ] },
     { title: 'Animals', signs: [
       { name: 'Fish, seahorse', text: 'An app, larger with more memory. Its kind only sets one apart from another. Its colour is its group in the list on the main page.', art: [[fish(21, 12, 1.2), gold]] },

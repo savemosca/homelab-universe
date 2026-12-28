@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { useStore } from '../../core/store.ts'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { waterGlsl, wavesGlsl } from '../world.ts'
 import { Afloat } from './afloat.ts'
@@ -103,7 +104,7 @@ export class Live {
 
   constructor(kind: Kind, photo = false) {
     this.photo = photo
-    this.heap = kind === 'afloat' ? new Afloat() : new Traced(false, kind === 'ink')
+    this.heap = kind === 'afloat' ? new Afloat(photo ? undefined : () => !useStore.getState().moving) : new Traced(false, kind === 'ink')
     const afloat = kind === 'afloat', far = afloat ? 'uOpen' : '1.'
     this.ask = shader(`${afloat ? afloatGlsl : castGlsl}${chanceGlsl}
     layout(location=0) out vec4 oLight; layout(location=1) out vec4 oGlow;

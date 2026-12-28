@@ -5,7 +5,9 @@ import { useStore } from '../core/store.ts'
 import { Path } from './bits.tsx'
 
 const DAY = 864e5, HOUR = 36e5
-const hour = (at: number) => new Date(at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+/** Made once: a browser takes far longer to make one than to use it. */
+const clockFace = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+const hour = (at: number) => clockFace.format(at)
 const date = (at: number, form: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Date(at).toLocaleDateString('en-GB', form)
 export const day = (at: number) => {
   const that = new Date(at).toDateString()

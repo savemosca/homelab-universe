@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { demo } from '../../../server/demo.ts'
 import { arrange } from '../../../shared/rules/arrange.ts'
-import { bottom, freePlaces, layoutBay, leaderOf, lengthOf, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
+import { bottom, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
 import { Box3, Vector3 } from 'three'
 import { afloat, ahead, clear, grotto, inWater, starts, within } from './course.ts'
 import { buildCity, EYE, lineTo, ROW } from './props.ts'
@@ -19,6 +19,11 @@ it('gives everybody a place inside the glass', () => {
     expect(shoals.size).toBe(view.boards.length); expect(wreck).toBeDefined(); expect(all.length - rest.length).toBeGreaterThan(4)
     rest.forEach((a, i) => { expect(Math.abs(a.x) + a.r).toBeLessThan(tank.x); for (const b of rest.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(a.r + b.r) })
   }
+})
+it('keeps sand and city when a shoal wins or loses an app, and not when a shoal goes', () => {
+  const of = (boards: typeof view.boards) => groundOf(layoutBay(boards, true, 1.4)), riders = view.boards.filter((b) => layoutBay(view.boards, true, 1.4).routes.has(b.id)), one = riders.find((b) => b.tiles.length > 2)!
+  expect(of(view.boards.map((b) => (b === one ? { ...b, tiles: b.tiles.slice(1) } : b)))).toBe(of(view.boards))
+  expect(of(view.boards.filter((b) => b !== one))).not.toBe(of(view.boards))
 })
 it('copes with one machine, or none, and no host', () => {
   expect(layoutBay([], false, 1.4).shoals.size).toBe(0)
