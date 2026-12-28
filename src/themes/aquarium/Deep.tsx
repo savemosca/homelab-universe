@@ -17,9 +17,11 @@ import { Model, Piece, useSwap } from '../../scene/swap.tsx'
 import { bronzes, temple } from './bronzes.ts'
 import { choreAt } from './stroll.ts'
 import { girl } from './girl.ts'
-import { BRIM, bathysphere, buildCity, buildRocks, buildFloor, buildWreck, crate, onHull, radio, ROW, starfish, submarine } from './props.ts'
+import { BRIM, bathysphere, buildCity, buildSigns, buildWashes, picturesOf, signsOf, type Front, type Stack, type Wash, buildRocks, buildFloor, buildWreck, crate, onHull, radio, ROW, starfish, submarine } from './props.ts'
 import { standing } from './solids.ts'
-import { Moray, serpentOut } from './Residents.tsx'
+import { Moray, peek, serpentOut } from './Residents.tsx'
+import { extent } from './neon.ts'
+import type { P } from './solid.ts'
 import { glassMaterial, glowMaterial, sea, shaftMaterial, surfaceMaterial } from './water.ts'
 import { additive, air, bodies, bubble, cliff, cliffs, ease, hiding, leafy, metal, nothing, places, plane, reef, reefs, rocky, useDispose } from './shared.ts'
 import { Stone } from './Stone.tsx'
@@ -40,11 +42,14 @@ export function Water({ bay }: { bay: Bay }) {
     vertexShader: 'uniform float uTime,uScale,uTop;varying float vA;void main(){vec3 p=position;p.y=mod(p.y-uTime*(.12+fract(p.x*7.)*.2),uTop);p.x+=sin(uTime*.3+p.z)*.8;vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;vA=smoothstep(2.,12.,-m.z)*(1.-smoothstep(50.,110.,-m.z));gl_PointSize=uScale*min(5.,70./-m.z)*(.6+fract(p.z*13.));}',
     fragmentShader: 'varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.5,.85,.85)*vA*.4*(1.-smoothstep(.3,1.,r)),1.);\n#include <colorspace_fragment>\n}' }), []))
   flakes.uniforms.uTop.value = tank.top
+  // From below one sees the lighthouse through the waves. On a table one looks from above, and must not see what is under them.
+  // Nor from the room, on the way in: there the glass hides what stands behind the tank.
+  glass.depthWrite = top.depthWrite = !!place || !on
   useFrame(({ gl }) => { flakes.uniforms.uScale.value = dotScale(gl) })
   const shafts = useMemo(() => { const r = seeded(11); const span = tank.x > bay.half.x + 20 ? bay.half.x * 2.6 : tank.x * 2 - 46; return Array.from({ length: detail.light ? 4 : 9 }, (_, i) => ({ x: (i / 8 - 0.5) * span + r() * 6, z: -bay.half.z - 8 + r() * (bay.half.z * 2 + 14), w: 14 + r() * 16, lean: 0.25 + r() * 0.12 })) }, [bay])
   return (
     <>
-      <mesh material={glass} position={[0, (tank.top + tank.floor) / 2, mid + on / 2]} scale={[tank.x * 2, high, deep + on]} raycast={nothing}><boxGeometry /></mesh>
+      <mesh material={glass} renderOrder={-1} position={[0, (tank.top + tank.floor) / 2, mid + on / 2]} scale={[tank.x * 2, high, deep + on]} raycast={nothing}><boxGeometry /></mesh>
       <mesh material={top} position={[0, tank.top - BRIM, mid + on / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[tank.x * 2, deep + on, 1]} geometry={plane} raycast={nothing} />
       <Stone geometry={parts.floor} material={rocky} raycast={nothing} /><mesh geometry={parts.cut} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} fog={false} color="#8fa3a0" /></mesh><mesh geometry={parts.stones} material={rocky} raycast={nothing} /><Stone geometry={parts.garden} material={reef} halves={reefs} raycast={nothing} /><mesh geometry={parts.weeds} material={leafy} raycast={nothing} frustumCulled={false} />
       {shafts.map((s, i) => <mesh key={i} geometry={plane} material={shaft} position={[s.x, tank.top * 0.44, s.z]} rotation={[0, 0.15, s.lean]} scale={[s.w, tank.top * 1.2, 1]} raycast={nothing} renderOrder={3} />)}
@@ -221,18 +226,91 @@ function Guardian({ bay }: { bay: Bay }) {
   </group></>
 }
 
-/** What lives in the grotto shows its eyes once in a while, looks, and is gone. */
+/** What lives in the grotto comes almost to its mouth once in a while, now on one side and now on the other, shows its eyes, looks, and is gone. */
 function Dweller({ x, y, z, way }: { x: number; y: number; z: number; way: THREE.Vector3 }) {
   const eyes = useRef<THREE.Group>(null), open = useRef(0)
   useFrame(({ clock }, dt) => {
-    const t = (reducedMotion() ? 36 : clock.elapsedTime) % 53, awake = !serpentOut() && t > 34 && t < 40 && (t - 34) % 2.6 > 0.18
-    open.current += (Number(awake) - open.current) * ease(awake ? 1.6 : 14, dt); if (eyes.current) { eyes.current.scale.y = Math.max(0.001, open.current); eyes.current.visible = open.current > 0.08 }
+    const { on, nth, p } = peek(clock.elapsedTime, 37, 9, 21), awake = on && !serpentOut(), side = [-0.9, 1.3, 0.2, -1.6][nth % 4], out = 5.6 + smooth(p, 0, 0.5) * 0.9
+    open.current += (Number(awake) - open.current) * ease(awake ? 2.4 : 14, dt)
+    if (!eyes.current) return
+    eyes.current.visible = open.current > 0.08
+    eyes.current.scale.set(1, Math.max(0.001, open.current), 1)
+    eyes.current.position.set(x + way.x * out + way.z * side, y - 0.7 + (nth % 3) * 0.5 + Math.sin(p * 9) * 0.1, z + way.z * out - way.x * side)
+    eyes.current.rotation.y = Math.atan2(way.x, way.z) + Math.sin(p * 6) * 0.22
   })
-  return <group ref={eyes} visible={false} position={[x - way.x * 3, y + 0.4, z - way.z * 3]} rotation={[0, Math.atan2(way.x, way.z), 0]}>{[-1, 1].map((q) => <mesh key={q} position={[q * 1.24, 0, 0]} rotation={[0, 0, q * 0.35]} scale={[0.42, 0.31, 0.24]} geometry={bubble} raycast={nothing}><meshBasicMaterial color="#c8892e" fog={false} toneMapped={false} /></mesh>)}</group>
+  return <group ref={eyes} visible={false}>{[-1, 1].map((q) => <group key={q} position={[q * 0.95, 0, 0]} rotation={[0, 0, q * 0.35]}><mesh scale={[0.46, 0.3, 0.2]} geometry={bubble} raycast={nothing}><meshBasicMaterial color="#ffb03a" fog={false} toneMapped={false} /></mesh><mesh position={[0, 0, 0.14]} scale={[0.09, 0.25, 0.1]} geometry={bubble} raycast={nothing}><meshBasicMaterial color="#120802" fog={false} /></mesh><sprite scale={2.4} raycast={nothing}><spriteMaterial map={glowTexture()} color="#ff9a2a" opacity={0.28} fog={false} {...additive} /></sprite></group>)}</group>
+}
+
+/** Its beam goes round, and into the water. */
+/** It sweeps over the waves, a little downwards, and is seen from below through the surface. */
+const BEAM = { long: 74, wide: 5.2, down: 0.05, turn: 15 }
+const beam = (() => {
+  // A flat fan, bright along its middle, and gone at its edges and at its end; two of them crossed, so that it is seen from every side.
+  const p: number[] = [], k: number[] = [], N = 8
+  const corner = (flat: boolean, t: number, q: number) => { const w = (0.35 + t * BEAM.wide) * q, light = q ? 0 : (1 - t) ** 1.4; p.push(flat ? w : 0, flat ? 0 : w, t * BEAM.long); k.push(light, light, light) }
+  for (const flat of [true, false]) for (let i = 0; i < N; i++) for (const side of [-1, 1]) for (const [t, q] of [[i, 0], [i, side], [i + 1, side], [i, 0], [i + 1, side], [i + 1, 0]]) corner(flat, t / N, q)
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(k, 3))
+})()
+/** Where the waves break on it: angle, distance and size. */
+const foam = Array.from({ length: 11 }, (_, i) => [(i / 11) * Math.PI * 2, 0.87 + ((i * 7) % 5) * 0.03, 0.36 + ((i * 5) % 4) * 0.1] as const)
+/** What shines on the tower that goes through the surface, the foam around it, and its beam. Dark when the host has stopped. */
+function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: Bay['tank']; beacon: ReturnType<typeof buildCity>['beacon'] }) {
+  const top = tank.top
+  useDispose(beacon.stone); useDispose(beacon.glow)
+  const turn = useRef<THREE.Group>(null), pool = useRef<THREE.SpriteMaterial>(null), rays = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, toneMapped: false, ...additive }), []))
+  useFrame(({ clock }) => {
+    const t = reducedMotion() ? 2.2 : clock.elapsedTime, night = sea.lit.value
+    const way = (t / BEAM.turn) * Math.PI * 2
+    // No further than the glass: seen from the room or on a table, no light sticks out of the tank.
+    turn.current?.children.forEach((ray, i) => {
+      const a = way + i * Math.PI, dx = Math.sin(a), dz = Math.cos(a), free = Math.min((tank.x - x * Math.sign(dx)) / Math.max(1e-3, Math.abs(dx)), (dz > 0 ? tank.front - z : z - tank.back) / Math.max(1e-3, Math.abs(dz)))
+      ray.rotation.y = a; ray.scale.z = Math.min(1, free / BEAM.long)
+    })
+    rays.color.set('#8dffd0').multiplyScalar(0.3 + night * 0.3)
+    if (pool.current) pool.current.opacity = 0.6 + night * 0.3
+  })
+  return <>
+    <mesh geometry={beacon.stone} raycast={nothing} renderOrder={1}><meshBasicMaterial vertexColors transparent opacity={0.86} color="#a9d6d6" fog={false} /></mesh><mesh geometry={beacon.glow} raycast={nothing} renderOrder={2}><meshBasicMaterial vertexColors transparent fog={false} toneMapped={false} /></mesh>
+    <mesh renderOrder={2} position={[x, lamp, z]} scale={0.72} geometry={bubble} raycast={nothing}><meshBasicMaterial transparent color="#e6fff4" fog={false} toneMapped={false} /></mesh>
+    <sprite renderOrder={3} position={[x, lamp, z]} scale={11} raycast={nothing}><spriteMaterial map={glowTexture()} color="#58ffb4" opacity={0.75} fog={false} {...additive} /></sprite>
+    {foam.map(([a, far, k], i) => <mesh key={i} position={[x + Math.cos(a) * r * far, top - BRIM + 0.1, z + Math.sin(a) * r * far]} scale={[k, k * 0.55, k]} rotation={[0, a, 0]} renderOrder={2} geometry={bubble} raycast={nothing}><meshBasicMaterial transparent opacity={0.8} color="#dff6f2" fog={false} /></mesh>)}
+    {/* Its light on the water, seen from below. */}
+    <sprite position={[x, top - 1.8, z + r + 0.4]} scale={[24, 10, 1]} raycast={nothing}><spriteMaterial fog={false} ref={pool} map={glowTexture()} color="#9dffd8" {...additive} /></sprite>
+    <group ref={turn} position={[x, lamp, z]}>{[0, Math.PI].map((a) => <mesh key={a} geometry={beam} material={rays} rotation={[BEAM.down, a, 0, 'YXZ']} raycast={nothing} frustumCulled={false} renderOrder={4} />)}</group>
+  </>
+}
+
+/** Light that climbs the towers from their ledges, and searchlights from the roofs, which lean slowly from side to side. */
+function Floods({ washes, roofs }: { washes: Wash[]; roofs: P[] }) {
+  const glow = useMemo(() => buildWashes(washes), [washes]), all = useRef<THREE.Group>(null)
+  const make = () => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, toneMapped: false, ...additive }), wall = useDispose(useMemo(make, [])), rays = useDispose(useMemo(make, []))
+  useDispose(glow)
+  useFrame(({ clock }) => {
+    const t = reducedMotion() ? 0 : clock.elapsedTime, k = 0.55 + sea.lit.value * 0.75
+    wall.color.setScalar(k); rays.color.set('#6fe0b8').multiplyScalar(k * 0.32)
+    all.current?.children.forEach((g, i) => { g.rotation.set(-Math.PI / 2 + 0.1 + Math.sin(t * 0.11 + i * 2) * 0.12, 0, 0); g.rotation.y = Math.sin(t * 0.17 + i * 1.7) * 0.42 })
+  })
+  return <><mesh geometry={glow} material={wall} raycast={nothing} renderOrder={1} /><group ref={all}>{roofs.slice(0, 4).map((at, i) => <group key={i} position={at}><mesh geometry={beam} material={rays} scale={[0.5, 0.5, 0.42]} raycast={nothing} renderOrder={4} /></group>)}</group></>
+}
+
+/** The names of the groups of apps, in light. One tube flickers, as one always does. */
+function Signs({ fronts }: { fronts: Front[] }) {
+  const groups = useStore((s) => s.view.purposes), key = groups.map((g) => `${g.name}${g.color}`).join('|')
+  const signs = useMemo(() => signsOf(fronts, groups), [fronts, key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const steady = useMemo(() => buildSigns(signs.slice(0, -1), picturesOf(fronts, signs)), [signs, fronts]), loose = useMemo(() => buildSigns(signs.slice(-1)), [signs])
+  useDispose(steady.back); useDispose(steady.glow); useDispose(loose.back); useDispose(loose.glow)
+  const lit = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])), weak = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), [])), halos = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const k = 1.15 + sea.lit.value * 0.7, t = reducedMotion() ? 0 : clock.elapsedTime % 11, off = t > 7 && (t < 7.09 || (t > 7.2 && t < 7.26) || (t > 7.9 && t < 8.02))
+    lit.color.setScalar(k); weak.color.setScalar(off ? 0.22 : k)
+    halos.current?.children.forEach((h, i) => { (h as THREE.Sprite).material.opacity = (i === signs.length - 1 && off ? 0.03 : 0.2) + sea.lit.value * 0.12 })
+  })
+  return <>{[steady.back, loose.back].map((g, i) => <mesh key={i} geometry={g} material={rocky} raycast={nothing} />)}<mesh geometry={steady.glow} material={lit} raycast={nothing} /><mesh geometry={loose.glow} material={weak} raycast={nothing} />
+    <group ref={halos}>{signs.map((s) => { const { w, h } = extent(s.text.length, s.size, s.upright); return <sprite key={s.text + s.x} position={[s.x, s.y, s.z + 0.4]} scale={[w * 2.6 + 1, h * 1.7 + 1, 1]} raycast={nothing}><spriteMaterial map={glowTexture()} color={s.color} {...additive} /></sprite> })}</group></>
 }
 
 /** Far off in the haze, a city that cannot be there. A window is lit for every app that runs. */
-export function City({ bay, city: { towers, lights, windows } }: { bay: Bay; city: ReturnType<typeof buildCity> }) {
+export function City({ bay, city: { towers, lights, windows, fronts, tower, beacon, washes, roofs } }: { bay: Bay; city: ReturnType<typeof buildCity> }) {
   const on = useStore((s) => s.view.host?.status !== 'down'), mesh = useRef<THREE.InstancedMesh>(null), stone = useMemo(() => buildRocks(bay), [bay])
   useDispose(towers); useDispose(lights); useDispose(stone.rocks); useDispose(stone.hill); useDispose(stone.weeds); useDispose(stone.den); useDispose(stone.shade)
   const lit = useStore((s) => { const on = new Set<string>(); if (s.view.host?.status !== 'down') for (const b of s.view.boards) if (b.kind !== 'stranded' && b.machine?.status !== 'down') for (const t of b.tiles) if (t.body.kind === 'app' && t.body.status !== 'down' && t.body.status !== 'dormant') on.add(t.body.id); return Math.min(windows.length, on.size * ROW) })
@@ -240,7 +318,7 @@ export function City({ bay, city: { towers, lights, windows } }: { bay: Bay; cit
   const strips = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), []))
   // The same windows at every hour, as they count the apps; at night they are brighter.
   useFrame(() => { const k = 1 + sea.lit.value * 0.9; strips.color.setScalar(k); if (mesh.current) { mesh.current.count = lit; (mesh.current.material as THREE.MeshBasicMaterial).color.set('#ffc56a').multiplyScalar(k) } })
-  return <><Stone geometry={towers} material={cliff} halves={cliffs} raycast={nothing} />{on && <Stone geometry={lights} material={strips} raycast={nothing} />}<instancedMesh ref={mesh} args={[undefined, undefined, windows.length]} frustumCulled={false} raycast={nothing}><boxGeometry /><meshBasicMaterial color="#ffc56a" toneMapped={false} /></instancedMesh>
+  return <><Stone geometry={towers} material={cliff} halves={cliffs} raycast={nothing} />{on && <><Stone geometry={lights} material={strips} raycast={nothing} /><Signs fronts={fronts} /><Floods washes={washes} roofs={roofs} /><Lighthouse at={tower} tank={bay.tank} beacon={beacon} /></>}<instancedMesh ref={mesh} args={[undefined, undefined, windows.length]} frustumCulled={false} raycast={nothing}><boxGeometry /><meshBasicMaterial color="#ffc56a" toneMapped={false} /></instancedMesh>
     <Stone geometry={stone.rocks} material={cliff} halves={cliffs} raycast={nothing} />{/* The rock of the grotto never dissolves, or one would look into it. */}<Stone geometry={stone.hill} material={rocky} raycast={nothing} /><mesh geometry={stone.den} raycast={nothing}><meshBasicMaterial vertexColors fog={false} /></mesh><mesh geometry={stone.shade} raycast={nothing}><meshBasicMaterial vertexColors transparent depthWrite={false} fog={false} side={THREE.DoubleSide} /></mesh><mesh geometry={stone.weeds} material={hiding} raycast={nothing} /><Dweller x={stone.grotto.x} y={stone.grotto.y} z={stone.grotto.z} way={stone.grotto.way} /></>
 }
 

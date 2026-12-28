@@ -28,12 +28,19 @@ export interface Land { countries: Country[]; owner: Int16Array; id: string }
 
 /** Without a limit there is no free memory to show: a part stays empty so that it looks like a planet. */
 const SETTLED = 0.62
-const surveyed = new Map<string, Land>()
+/** Who asks for ground on a board. `id` changes with any share, `keys` only when somebody comes or goes. */
+export interface Claims { id: string; keys: string; board: string; claims: Claim[]; late: Claim[] }
+/** Where everybody settled, whoever they are just now. */
+export interface Chart { id: string; keys: string; owner: Int16Array; countries: { key: string; share: number; at: THREE.Vector3 }[] }
+/** Of every board the charts used last: going back and forth in time meets the same ones again. */
+const charts = new Map<string, Chart>(), CHARTS = 60
 
-/** The apps of a board as countries, with areas in proportion to their memory. Empty ground is free memory. */
-export function survey(board: Board, layout: Layout, dead: boolean): Land {
+const ownTiles = (board: Board, layout: Layout) => board.tiles.filter((t) => layout.tiles.get(t.key)?.board === board.id)
+
+/** Cheap: only asks. Areas are in proportion to memory; empty ground is free memory. */
+export function claimsOf(board: Board, layout: Layout): Claims {
   const size = (r?: Rect) => (r ? r.w * r.d : 0)
-  const own = board.tiles.filter((t) => layout.tiles.get(t.key)?.board === board.id)
+  const own = ownTiles(board, layout)
   const system = size(layout.overhead.get(board.id)), taken = system + own.reduce((n, t) => n + size(layout.tiles.get(t.key)), 0)
   const total = board.capacity ? taken + size(layout.free.get(board.id)) : taken / SETTLED
   // In small steps, so that coasts stay put while readings waver.
@@ -42,24 +49,40 @@ export function survey(board: Board, layout: Layout, dead: boolean): Land {
   // Continents are purposes, whatever the colours stand for just now: nobody moves when another view is chosen.
   // What a simulation brings lands on empty ground, and moves nobody.
   const guests = board.capacity ? own.filter((t) => t.guest) : [], residents = own.filter((t) => !guests.includes(t))
-  const claims = [...(system ? [{ key: 'system', group: 'system', share: share(system) }] : []), ...residents.map(claim)], late = guests.map(claim)
-  const all = [...claims, ...late], id = [claims, late].map((l) => l.map((c) => `${c.key}:${c.group}:${c.share.toFixed(4)}`).sort().join('|')).join('/') + (detail.light ? '/light' : '')
-  let known = surveyed.get(board.id)
-  if (known?.id !== id) {
-    const order = (l: Claim[]) => [...l].sort((a, b) => (a.key < b.key ? -1 : 1))
-    const sorted = [...order(claims), ...order(late)], owner = settle(order(claims), order(late), hash(board.id) % 9973)
-    known = { id, owner, countries: middles(owner, sorted.length).map((at, i) => ({ key: sorted[i].key, share: sorted[i].share, at, color: '' })) }
-    surveyed.set(board.id, known)
+  const order = (l: Claim[]) => l.sort((a, b) => (a.key < b.key ? -1 : 1))
+  const claims = order([...(system ? [{ key: 'system', group: 'system', share: share(system) }] : []), ...residents.map(claim)]), late = order(guests.map(claim))
+  const say = (what: (c: Claim) => string) => [claims, late].map((l) => l.map(what).join('|')).join('/') + (detail.light ? '/light' : '')
+  return { board: board.id, claims, late, id: say((c) => `${c.key}:${c.group}:${c.share.toFixed(4)}`), keys: say((c) => c.key) }
+}
+
+/** Takes a moment, unless it is known: shares out the ground. */
+export function chart({ board, claims, late, id, keys }: Claims): Chart {
+  const name = `${board}/${id}`
+  let known = charts.get(name)
+  if (known) charts.delete(name)
+  else {
+    const sorted = [...claims, ...late], owner = settle(claims, late, hash(board) % 9973)
+    known = { id, keys, owner, countries: middles(owner, sorted.length).map((at, i) => ({ key: sorted[i].key, share: sorted[i].share, at })) }
+    if (charts.size >= CHARTS) charts.delete(charts.keys().next().value!)
   }
-  const tiles = new Map(own.map((t) => [t.key, t]))
+  charts.set(name, known)
+  return known
+}
+
+/** The apps as they are now, on ground that was shared out now or a little earlier. */
+export function people({ id, owner, countries }: Chart, board: Board, layout: Layout, dead: boolean): Land {
+  const tiles = new Map(ownTiles(board, layout).map((t) => [t.key, t]))
   return {
-    ...known,
-    countries: all.length ? known.countries.map((c) => {
+    id, owner,
+    countries: countries.map((c) => {
       const tile = tiles.get(c.key), s = tile?.body.status
       return { ...c, tile, color: !tile ? (dead ? '#241d20' : '#77839c') : dead ? '#2a2022' : s === 'down' || board.kind === 'stranded' ? '#8a2015' : s === 'dormant' ? '#c4dcec' : tile.color }
-    }) : [],
+    }),
   }
 }
+
+/** The apps of a board as countries, at once. */
+export const survey = (board: Board, layout: Layout, dead: boolean): Land => people(chart(claimsOf(board, layout)), board, layout, dead)
 
 /** For each country the face closest to its centre. */
 function middles(owner: Int16Array, count: number): THREE.Vector3[] {
@@ -77,7 +100,7 @@ function paint(g: THREE.BufferGeometry, color: THREE.ColorRepresentation) {
   flat.deleteAttribute('uv')
   flat.computeVertexNormals()
   const c = new THREE.Color(color), n = flat.getAttribute('position').count, colors = new Float32Array(n * 3)
-  for (let i = 0; i < n; i++) c.toArray(colors, i * 3)
+  for (let i = 0; i < n * 3; i += 3) { colors[i] = c.r; colors[i + 1] = c.g; colors[i + 2] = c.b }
   flat.setAttribute('color', new THREE.BufferAttribute(colors, 3))
   // Only roofs come as a colour of their own: they follow that of their country.
   flat.userData.roof = color instanceof THREE.Color

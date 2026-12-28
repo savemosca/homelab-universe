@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { facade } from '../world.ts'
 import { Afloat } from './afloat.ts'
 import { Traced } from './traced.ts'
@@ -90,4 +90,23 @@ test('what never moves shares one tree, and stands where it is drawn', () => {
   expect(afloat.uniforms.uCount.value).toBe(2)
   expect(afloat.meshes).toHaveLength(3)
   expect([-20, 0, 20].map((x) => afloat.cast(new THREE.Vector3(x, 30, 0), down)?.distance)).toEqual([20, 29.5, 20])
+})
+
+test('while the camera travels no tree is built, and whoever changes its size keeps the one it had', () => {
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
+  let rests = false
+  const scene = new THREE.Scene(), afloat = new Afloat(() => rests), a = solid(), late = solid(5)
+  const look = (at: number) => { clock.mockReturnValue(at); afloat.update(scene); return [0, 5].map((x) => !!afloat.cast(above(x), down)) }
+  const tree = () => (afloat.uniforms.uBvh.value as unknown as { bvhBounds: THREE.DataTexture }).bvhBounds.image.data
+  scene.add(a)
+  expect(look(1000)).toEqual([true, false])
+  const first = tree()
+  scene.add(late); a.geometry.setDrawRange(0, 30)
+  expect(look(1100)).toEqual([true, false]); expect(look(9000)).toEqual([true, false])
+  expect(tree()).toBe(first)
+  rests = true
+  for (let i = 1; i < 6; i++) look(9000 + i * 16)
+  expect(look(9200)).toEqual([true, true])
+  expect(tree()).not.toBe(first)
+  clock.mockRestore()
 })

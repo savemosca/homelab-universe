@@ -2,6 +2,25 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.46.0
+
+### Added
+
+- The city in the aquarium has a lighthouse: its tallest tower, in the middle of the last row, comes out of the water, and its beam goes round.
+- Neon signs on the towers carry the names of your groups of apps, in their colours. With them come pictures in light, lamps that shine up the walls, and searchlights on the roofs. When the host has stopped they are dark.
+- Now and then two eyes look out of the hole in the wreck.
+
+### Changed
+
+- The eyes in the grotto come close to its mouth, so that one sees them.
+- A tablet keeps its screen on for as long as it shows the page, not only during a tour.
+
+### Fixed
+
+- The timeline is smoother, both dragged and played: planets no longer work out all their land again at every moment, and the aquarium keeps its sand and its city.
+- With rays on, going from planet to planet no longer stops the picture on the way.
+- The screen of an iPad went to sleep during a tour. Safari allows a page to keep it on only after a touch, so the page now asks again at every touch.
+
 ## 0.45.1
 
 ### Fixed

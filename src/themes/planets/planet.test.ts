@@ -6,7 +6,7 @@ import { elders } from '../../../shared/rules/landmarks.ts'
 import { layoutBoards, Settled } from '../../core/layout.ts'
 import { bridge, bridgeFor, type Bridge } from './bridges.ts'
 import { monument, type Monument } from './monuments.ts'
-import { buildPlanet, dye, survey, type Land, type Road } from './planet.ts'
+import { buildPlanet, chart, claimsOf, dye, people, survey, type Land, type Road } from './planet.ts'
 import { grid, route } from './territory.ts'
 import { afloat, airborne, worlds, worldsFor } from './worlds.ts'
 
@@ -125,4 +125,17 @@ it('gives new colours to a planet that stands, the same as if it were built with
     if ((g.userData.base as Float32Array).some((x, i) => x !== old[i])) changed++
   }
   expect(changed).toBeGreaterThan(3)
+})
+
+it('shares out ground once for the same claims, and shows apps as they are now on ground of before', () => {
+  const view = arrange(demo()), layout = layoutBoards(view, new Settled(), 1.4), board = view.boards.find((b) => b.kind === 'node' && b.tiles.length > 2)!
+  const ground = chart(claimsOf(board, layout)), ill = { ...board, tiles: board.tiles.map((t, i) => (i ? t : { ...t, body: { ...t.body, status: 'down' as const } })) }
+  expect(chart(claimsOf(ill, layout))).toBe(ground)
+  const land = people(ground, ill, layout, false), at = (key: string) => land.countries.find((c) => c.key === key)!
+  expect(land.owner).toBe(ground.owner)
+  expect(at(board.tiles[0].key).color).toBe('#8a2015')
+  // Somebody who has left leaves plain ground until it is shared out again.
+  const gone = people(ground, { ...board, tiles: board.tiles.slice(1) }, layout, false)
+  expect(gone.countries).toHaveLength(ground.countries.length)
+  expect(gone.countries.find((c) => c.key === board.tiles[0].key)!.tile).toBeUndefined()
 })

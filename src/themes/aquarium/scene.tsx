@@ -12,7 +12,7 @@ import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
 import { Animal } from './Animals.tsx'
 import { isControlPlane } from '../../../shared/rules/impact.ts'
-import { bottom, crowded, freePlaces, layoutBay, leaderOf, lengthOf, shoalOf, type Bay } from './bay.ts'
+import { bottom, crowded, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, shoalOf, type Bay } from './bay.ts'
 import { City, Water, Wonders, Wreck } from './Deep.tsx'
 import { dive } from './dive.ts'
 import { LID, SAND } from './course.ts'
@@ -198,9 +198,10 @@ function World() {
   // Whether one is at home changes the tank, and nothing else of it.
   const home = useMemo(() => (place ? onTable(wild) : undefined), [wild, !!place]), bay = home ?? wild // eslint-disable-line react-hooks/exhaustive-deps
   const shoals = useMemo(() => new Map(view.boards.flatMap((b) => { const spot = bay.shoals.get(b.id); return spot ? [[b.id, shoalOf(b.tiles.map(lengthOf), freePlaces(b), spot.r)] as const] : [] })), [view, bay])
-  const city = useMemo(() => buildCity(bay), [bay]), posts = useMemo(() => { const { rocks, hill, weeds, den, shade, posts } = buildRocks(bay); for (const g of [rocks, hill, weeds, den, shade]) g.dispose(); return [...city.posts, ...posts] }, [bay, city])
-  const solid = useMemo(() => [...city.posts, ...hull(bay)], [city, bay])
-  const around = useMemo(() => [...posts, ...hull(bay)], [posts, bay])
+  const ground = useMemo(() => bay, [groundOf(bay)]) // eslint-disable-line react-hooks/exhaustive-deps
+  const city = useMemo(() => buildCity(ground), [ground]), posts = useMemo(() => { const { rocks, hill, weeds, den, shade, posts } = buildRocks(ground); for (const g of [rocks, hill, weeds, den, shade]) g.dispose(); return [...city.posts, ...posts] }, [ground, city])
+  const solid = useMemo(() => [...city.posts, ...hull(ground)], [city, ground])
+  const around = useMemo(() => [...posts, ...hull(ground)], [posts, ground])
   // Each keeps its leader, whatever else comes and goes.
   const nodes = view.boards.filter((b) => b.kind === 'node').map((b) => b.id).sort()
   // In a real room there is no water and no city, unless they are in the tank: the shoals swim through the room.
@@ -211,16 +212,16 @@ function World() {
   return (
     <>
       <color attach="background" args={['#030506']} />{!indoors && <fogExp2 attach="fog" args={[HAZE, FOG]} />}
-      <Swim bay={bay} posts={solid} /><Rig bay={bay} home={home} /><Cruise bay={bay} posts={posts} />{!home && <><Walls bay={bay} /><Look bay={bay} posts={around} /></>}<Eye bay={bay} />{home && place ? <Home bay={bay} metre={home.metre} ground={home.ground} place={place} /> : <Room bay={bay} />}<Fry bay={bay} /><Fingers bay={bay} />
-      <Night bay={bay} indoors={indoors} /><group userData={{ rays }} />
-      {!indoors && <><Water bay={bay} /><Lanternfish bay={bay} posts={solid} /><City bay={bay} city={city} /></>}
+      <Swim bay={bay} posts={solid} /><Rig bay={bay} home={home} /><Cruise bay={bay} posts={posts} />{!home && <><Walls bay={bay} /><Look bay={bay} posts={around} /></>}<Eye bay={bay} />{home && place ? <Home bay={bay} metre={home.metre} ground={home.ground} place={place} /> : <Room bay={ground} />}<Fry bay={ground} /><Fingers bay={ground} />
+      <Night bay={ground} indoors={indoors} /><group userData={{ rays }} />
+      {!indoors && <><Water bay={ground} /><Lanternfish bay={ground} posts={solid} /><City bay={ground} city={city} /></>}
       {view.host && bay.wreck && <Wreck spot={bay.wreck} />}
       {view.boards.map((b) => { const spot = bay.shoals.get(b.id); return spot && <Shoal key={b.id} ground={(p) => bottom(p.x, p.z, bay.wreck)} board={b} spot={spot} free={shoals.get(b.id)!.free} leader={b.kind === 'node' ? leaderOf(nodes.indexOf(b.id), !!b.machine && isControlPlane(b.machine)) : undefined} away={!!focus && focus !== b.id && focus !== view.host?.id} /> })}
       {/* In one list, so that an animal that moves to another shoal stays the same one. */}
       {view.boards.flatMap((b) => { const spot = bay.shoals.get(b.id); return spot ? b.tiles.map((t, i) => <Animal key={t.key} tile={t} nth={i} of={b.tiles.length} small={small} bay={bay} posts={solid} slot={shoals.get(b.id)!.taken[i]} spot={spot} board={b.id} dead={b.machine?.status === 'down'} />) : [] })}
       {batched && <Herd />}
-      <Residents bay={bay} />
-      <Wonders bay={bay} />
+      <Residents bay={ground} />
+      <Wonders bay={ground} />
       <Cables color={CORAL} />
       <Names />
       <Effects bloom={0.55} threshold={0.82} />

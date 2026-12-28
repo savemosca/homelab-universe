@@ -21,11 +21,17 @@ type Solid = THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
 interface Part { bvh: MeshBVH; position: Float32Array; color: Float32Array; index: Uint32Array; bounds: Float32Array; contents: Uint32Array; ball: THREE.Sphere; root: number }
 /** What a ray may meet: a thing where it is now, or all that never moves. */
 interface Body { key: string; matrix: THREE.Matrix4; mesh?: Solid }
+/** A shape that needs a tree. */
+interface Shape { geometry: THREE.BufferGeometry; count: number }
 
 /** More would cost every ray too much; the largest go first. */
 const MOST = 128, TEXELS = 5, STUFF = 5
 const one = new THREE.Matrix4(), inverse = new THREE.Matrix4(), ball = new THREE.Sphere(), at = new THREE.Vector3()
-const keyOf = (g: THREE.BufferGeometry) => `${g.uuid}/${g.drawRange.count}`
+const keyOf = (g: THREE.BufferGeometry, count = g.drawRange.count) => `${g.uuid}/${count}`
+/** How much of a shape is drawn from near and from afar, if that differs. Both get a tree: to make one on the way would stop the picture. */
+const sizesOf = (g: THREE.BufferGeometry): number[] => (typeof g.userData.bare === 'number' ? [Infinity, g.userData.bare] : [g.drawRange.count])
+/** Milliseconds without news before new shapes are taken in. Until then a thing keeps the tree it had, and one without a tree throws no shadow. */
+const QUIET = 500
 const data = (type: THREE.TextureDataType, format: THREE.AnyPixelFormat, inside: THREE.PixelFormatGPU) => Object.assign(new THREE.DataTexture(), { type, format, internalFormat: inside, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false })
 /** New contents; a new size needs a new texture on the chip. */
 function fill(t: THREE.DataTexture, a: Float32Array | Uint32Array, width: number, height: number) {
@@ -45,8 +51,8 @@ function together(meshes: Solid[]) {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(position, 3)).setAttribute('color', new THREE.Float32BufferAttribute(color, 3)).setIndex(index)
 }
 
-function partOf(g: THREE.BufferGeometry): Part {
-  const from = g.getAttribute('position'), paint = g.getAttribute('color') as THREE.BufferAttribute | undefined, count = Math.min(g.index?.count ?? from.count, g.drawRange.count)
+function partOf(g: THREE.BufferGeometry, drawn = g.drawRange.count): Part {
+  const from = g.getAttribute('position'), paint = g.getAttribute('color') as THREE.BufferAttribute | undefined, count = Math.min(g.index?.count ?? from.count, drawn)
   const position = new Float32Array(from.count * 3), color = new Float32Array(from.count * 4).fill(1), index = Uint32Array.from({ length: count - (count % 3) }, (_, i) => g.index?.getX(i) ?? i)
   for (let i = 0; i < from.count; i++) { position.set([from.getX(i), from.getY(i), from.getZ(i)], i * 3); if (paint) color.set([paint.getX(i), paint.getY(i), paint.getZ(i)], i * 4) }
   const own = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(position, 3)).setIndex(new THREE.BufferAttribute(index, 1))
@@ -77,6 +83,16 @@ export class Afloat {
   private was = new WeakMap<THREE.Object3D, THREE.Matrix4>()
   private seen = ''
   private bodies: Body[] = []
+  /** Shapes that say when they are gone, and those that did. */
+  private watched = new WeakSet<THREE.BufferGeometry>()
+  private gone = new Set<string>()
+  /** The tree each thing used last. */
+  private last = new WeakMap<THREE.Object3D, string>()
+  private wanting = ''
+  private since = 0
+  /** Whether now is a good moment for work that takes one. Without it everything is done at once and exactly, as for a photo. */
+  private rests?: () => boolean
+  constructor(rests?: () => boolean) { this.rests = rests }
 
   update(scene: THREE.Object3D) {
     scene.updateMatrixWorld()
@@ -107,17 +123,49 @@ export class Afloat {
     const rocks = this.meshes.filter((_, i) => found[i].r > still)
     this.bodies = this.meshes.slice(rocks.length).map((mesh) => ({ key: keyOf(mesh.geometry), matrix: mesh.matrixWorld, mesh }))
     if (rocks.length) this.bodies.unshift({ key: rocks.map((m) => `${keyOf(m.geometry)}@${m.matrixWorld.elements.slice(12, 15).map((n) => n.toFixed(2)).join()}`).join(), matrix: one })
-    const keys = new Set(this.bodies.map((b) => b.key))
-    if ([...keys].some((k) => !this.parts.has(k))) this.gather(keys, rocks)
+    this.take(rocks)
     const now = this.meshes.map((m) => m.id).sort((a, b) => a - b).join()
     if (now !== this.seen) { this.seen = now; this.version++ }
     this.place()
   }
 
-  /** All trees behind each other in the same textures. */
-  private gather(keys: Set<string>, rocks: Solid[]) {
-    for (const k of this.parts.keys()) if (!keys.has(k)) this.parts.delete(k)
-    for (const { key, mesh } of this.bodies) if (!this.parts.has(key)) this.parts.set(key, partOf(mesh?.geometry ?? together(rocks)))
+  /** Sees to it that everything has a tree, now or soon. */
+  private take(rocks: Solid[]) {
+    const wanted = new Map<string, Shape | undefined>()
+    for (const { key, mesh } of this.bodies) {
+      wanted.set(key, mesh && { geometry: mesh.geometry, count: mesh.geometry.drawRange.count })
+      if (mesh && this.rests) for (const count of sizesOf(mesh.geometry)) wanted.set(keyOf(mesh.geometry, count), { geometry: mesh.geometry, count })
+    }
+    const missing = [...wanted.keys()].filter((k) => !this.parts.has(k)), news = missing.join()
+    if (news !== this.wanting) { this.wanting = news; this.since = performance.now() }
+    if (missing.length) {
+      const first = !this.parts.size, calm = performance.now() - this.since > QUIET && !!this.rests?.()
+      if (!this.rests || first) { for (const k of missing) this.parts.set(k, this.make(wanted.get(k), rocks)); this.gather(wanted) }
+      // One in a picture, and all of them to the chip together.
+      else if (calm) {
+        const next = missing.find((k) => !this.made.has(k))
+        if (next) this.made.set(next, this.make(wanted.get(next), rocks))
+        else { for (const k of missing) this.parts.set(k, this.made.get(k)!); this.made.clear(); this.gather(wanted) }
+      }
+    }
+    if (this.rests) this.bodies = this.bodies.flatMap((b) => {
+      if (this.parts.has(b.key)) { if (b.mesh) this.last.set(b.mesh, b.key); return [b] }
+      const old = b.mesh && this.last.get(b.mesh)
+      return old && this.parts.has(old) ? [{ ...b, key: old }] : []
+    })
+  }
+  /** Trees that are not on the chip yet. */
+  private made = new Map<string, Part>()
+  private make(shape: Shape | undefined, rocks: Solid[]) { return shape ? partOf(shape.geometry, shape.count) : partOf(together(rocks)) }
+
+  /** All trees behind each other in the same textures. What is out of sight just now comes back, so its tree stays until its shape is gone. */
+  private gather(wanted: Map<string, Shape | undefined>) {
+    for (const shape of wanted.values()) if (shape && !this.watched.has(shape.geometry)) {
+      this.watched.add(shape.geometry)
+      shape.geometry.addEventListener('dispose', () => { this.gone.add(shape.geometry.uuid) })
+    }
+    for (const k of this.parts.keys()) if (!wanted.has(k) && (!this.rests || k.includes('@') || this.gone.has(k.slice(0, k.indexOf('/'))))) this.parts.delete(k)
+    this.gone.clear()
     const parts = [...this.parts.values()], sum = (n: (p: Part) => number) => parts.reduce((all, p) => all + n(p), 0)
     const nodes = sum((p) => p.contents.length / 2), corners = sum((p) => p.position.length / 3), wide = 2048, high = (texels: number) => Math.max(1, Math.ceil(texels / wide))
     const bounds = new Float32Array(high(nodes * 2) * wide * 4), contents = new Uint32Array(high(nodes) * wide * 2), position = new Float32Array(corners * 3), color = new Float32Array(corners * 4), index = new Uint32Array(sum((p) => p.index.length))
@@ -181,7 +229,7 @@ export class Afloat {
     const u = this.uniforms
     u.uBvh.value.dispose(); u.uPaint.value.dispose(); u.uStuff.value.dispose(); u.uBodies.value.dispose()
     u.uReady.value = u.uCount.value = 0
-    this.parts.clear()
+    this.parts.clear(); this.made.clear()
     this.meshes = []; this.films = []; this.bodies = []
   }
 }

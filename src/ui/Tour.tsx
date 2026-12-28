@@ -75,15 +75,6 @@ export function TourBar() {
     addEventListener('pointerdown', hold, true)
     return () => removeEventListener('pointerdown', hold, true)
   }, [pauseTour])
-  // On a wall the screen stays on.
-  useEffect(() => {
-    if (tour.paused || !('wakeLock' in navigator)) return
-    let lock: WakeLockSentinel | undefined, over = false
-    const take = () => { if (!document.hidden) void navigator.wakeLock.request('screen').then((l) => { if (over) void l.release(); else lock = l }, () => {}) }
-    take()
-    document.addEventListener('visibilitychange', take)
-    return () => { over = true; document.removeEventListener('visibilitychange', take); void lock?.release() }
-  }, [tour.paused])
   return (
     <section className="tour" aria-label="Tour" data-paused={tour.paused}>
       <button aria-label="Previous stop" onClick={() => tourStep(-1)}><Path d={back} /></button>
