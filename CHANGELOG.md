@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.46.3
+
+### Fixed
+
+- On the way into the aquarium the lighthouse is whole. Its upper part was missing until the dive was over.
+- Rings and bubbles that pass before the lighthouse are drawn before it, and its light lies flat on the water, right from every side.
+- From under water the lighthouse sways with the waves one looks through, and pales with distance.
+
 ## 0.46.2
 
 ### Changed

@@ -42,15 +42,19 @@ export function Water({ bay }: { bay: Bay }) {
     vertexShader: 'uniform float uTime,uScale,uTop;varying float vA;void main(){vec3 p=position;p.y=mod(p.y-uTime*(.12+fract(p.x*7.)*.2),uTop);p.x+=sin(uTime*.3+p.z)*.8;vec4 m=modelViewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;vA=smoothstep(2.,12.,-m.z)*(1.-smoothstep(50.,110.,-m.z));gl_PointSize=uScale*min(5.,70./-m.z)*(.6+fract(p.z*13.));}',
     fragmentShader: 'varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.5,.85,.85)*vA*.4*(1.-smoothstep(.3,1.,r)),1.);\n#include <colorspace_fragment>\n}' }), []))
   flakes.uniforms.uTop.value = tank.top
-  // From below one sees the lighthouse through the waves. On a table one looks from above, and must not see what is under them.
-  // Nor from the room, on the way in: there the glass hides what stands behind the tank.
-  glass.depthWrite = top.depthWrite = !!place || !on
-  useFrame(({ gl }) => { flakes.uniforms.uScale.value = dotScale(gl) })
+  // The ceiling of the water hides the room behind it, but not the lighthouse, which is drawn after it: so it leaves no depth. The walls do, on the way in, because the room is behind them.
+  const cap = useDispose(useMemo(() => { const m = glassMaterial(tank.floor, tank.top); m.transparent = true; m.depthWrite = false; return m }, [tank.floor, tank.top])), waves = useRef<THREE.Mesh>(null)
+  glass.depthWrite = !!place || !on
+  useFrame(({ gl, camera }) => {
+    flakes.uniforms.uScale.value = dotScale(gl)
+    // From above, as on a table, the waves cover what is under them. From below one looks through them.
+    if (waves.current?.parent) top.depthWrite = waves.current.parent.worldToLocal(camera.getWorldPosition(b)).y > tank.top - BRIM
+  })
   const shafts = useMemo(() => { const r = seeded(11); const span = tank.x > bay.half.x + 20 ? bay.half.x * 2.6 : tank.x * 2 - 46; return Array.from({ length: detail.light ? 4 : 9 }, (_, i) => ({ x: (i / 8 - 0.5) * span + r() * 6, z: -bay.half.z - 8 + r() * (bay.half.z * 2 + 14), w: 14 + r() * 16, lean: 0.25 + r() * 0.12 })) }, [bay])
   return (
     <>
-      <mesh material={glass} renderOrder={-1} position={[0, (tank.top + tank.floor) / 2, mid + on / 2]} scale={[tank.x * 2, high, deep + on]} raycast={nothing}><boxGeometry /></mesh>
-      <mesh material={top} position={[0, tank.top - BRIM, mid + on / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[tank.x * 2, deep + on, 1]} geometry={plane} raycast={nothing} />
+      <mesh material={[glass, glass, cap, glass, glass, glass]} renderOrder={-3} position={[0, (tank.top + tank.floor) / 2, mid + on / 2]} scale={[tank.x * 2, high, deep + on]} raycast={nothing}><boxGeometry /></mesh>
+      <mesh ref={waves} material={top} renderOrder={-2} position={[0, tank.top - BRIM, mid + on / 2]} rotation={[Math.PI / 2, 0, 0]} scale={[tank.x * 2, deep + on, 1]} geometry={plane} raycast={nothing} />
       <Stone geometry={parts.floor} material={rocky} raycast={nothing} /><mesh geometry={parts.cut} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} fog={false} color="#8fa3a0" /></mesh><mesh geometry={parts.stones} material={rocky} raycast={nothing} /><Stone geometry={parts.garden} material={reef} halves={reefs} raycast={nothing} /><mesh geometry={parts.weeds} material={leafy} raycast={nothing} frustumCulled={false} />
       {shafts.map((s, i) => <mesh key={i} geometry={plane} material={shaft} position={[s.x, tank.top * 0.44, s.z]} rotation={[0, 0.15, s.lean]} scale={[s.w, tank.top * 1.2, 1]} raycast={nothing} renderOrder={3} />)}
       <points geometry={snow} material={flakes} raycast={nothing} frustumCulled={false} />
@@ -258,14 +262,31 @@ const waterline = (() => {
   for (let i = 0; i < N; i++) { put(i, 0.72, 0.7); put(i + 1, 0.72, 0.7); put(i, wide(i), 0); put(i + 1, 0.72, 0.7); put(i + 1, wide(i + 1), 0); put(i, wide(i), 0) }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(k, 3))
 })()
-/** Seen through the surface, and lit by no lamp of the sea: its light and shade are in its colours. */
-const skins = { theme: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, color: '#b4d8da', fog: false }), lamp: new THREE.MeshBasicMaterial({ transparent: true, color: '#c4fbf6', fog: false, toneMapped: false }) }, slits = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, toneMapped: false })
+/**
+ * What is above the waves, for an eye that is under them: it sways with the water one looks through, and pales into it far away.
+ * In a real sea one would not see it at all from so far off, since the surface is a mirror there. Here it may always be seen.
+ */
+const throughWaves = <T extends THREE.Material>(m: T, pale: number): T => {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uTime = sea.time; s.uniforms.uLight = sea.light
+    s.vertexShader = `uniform float uTime;varying float vPale;\n${s.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec3 foot=(modelMatrix*vec4(0.,-${BRIM.toFixed(2)},0.,1.)).xyz;float under=step(cameraPosition.y,foot.y),high=under*smoothstep(0.,2.5,transformed.y);
+      transformed.x+=high*(sin(transformed.y*1.7+uTime*1.3)*.07+sin(transformed.y*3.3-uTime*.9)*.035);transformed.z+=high*sin(transformed.y*2.1+uTime*1.1)*.05;
+      vPale=under*smoothstep(15.,150.,distance(cameraPosition.xz,foot.xz))*${pale.toFixed(2)};`)
+    s.fragmentShader = `uniform float uLight;varying float vPale;\n${s.fragmentShader}`.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.02,.33,.42)*(.25+.75*uLight),vPale);')
+  }
+  m.customProgramCacheKey = () => `waves${pale}`
+  return m
+}
+/** Drawn right after the surface, so that it is seen through it and yet behind rings and bubbles, and lit by no lamp of the sea: its light and shade are in its colours. */
+const skins = { theme: throughWaves(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, color: '#b4d8da', fog: false }), 0.24), lamp: throughWaves(new THREE.MeshBasicMaterial({ transparent: true, color: '#c4fbf6', fog: false, toneMapped: false }), 0.1) }
+const slits = throughWaves(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, toneMapped: false }), 0.3)
 /** What shines on the tower that goes through the surface, the water around it, and its globe. Dark when the host has stopped. */
 function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: Bay['tank']; beacon: ReturnType<typeof buildCity>['beacon'] }) {
   const top = tank.top
   useDispose(beacon.stone); useDispose(beacon.glow)
-  const found = useSwap('lighthouse'), swap = useMemo(() => { found?.whole.traverse((o) => { o.renderOrder = o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'lamp' ? 2 : 1; o.raycast = nothing }); return found }, [found])
-  const line = useRef<THREE.Mesh>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.SpriteMaterial>(null)
+  const found = useSwap('lighthouse'), swap = useMemo(() => { found?.whole.traverse((o) => { if (o instanceof THREE.Mesh) o.renderOrder = -1; o.raycast = nothing }); return found }, [found])
+  const line = useRef<THREE.Mesh>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.MeshBasicMaterial>(null)
   useFrame(({ clock }) => {
     const t = reducedMotion() ? 2.2 : clock.elapsedTime, night = sea.lit.value
     if (line.current) { const swell = r * (1 + Math.sin(t * 0.7) * 0.012); line.current.rotation.y = t * 0.03; line.current.scale.set(swell, 1, swell) }
@@ -275,8 +296,8 @@ function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: 
   return <>
     <group position={[x, top, z]}>
       <Piece swap={swap} skins={skins}>
-        <mesh geometry={beacon.stone} material={skins.theme} raycast={nothing} renderOrder={1} /><mesh geometry={beacon.glow} material={slits} raycast={nothing} renderOrder={2} />
-        <mesh renderOrder={2} position={[0, lamp - top, 0]} scale={0.5} geometry={bubble} material={skins.lamp} raycast={nothing} />
+        <mesh geometry={beacon.stone} material={skins.theme} raycast={nothing} renderOrder={-1} /><mesh geometry={beacon.glow} material={slits} raycast={nothing} renderOrder={-1} />
+        <mesh renderOrder={-1} position={[0, lamp - top, 0]} scale={0.5} geometry={bubble} material={skins.lamp} raycast={nothing} />
       </Piece>
       {/* A globe like a moon: bright close to it, and a wide soft haze. */}
       <group position={swap?.at.glow ?? [0, lamp - top, 0]}>
@@ -285,8 +306,8 @@ function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: 
       </group>
     </group>
     <mesh ref={line} geometry={waterline} position={[x, top - BRIM + 0.05, z]} scale={[r, 1, r]} renderOrder={2} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} color="#bfeee6" fog={false} {...additive} /></mesh>
-    {/* Its light on the water, seen from below. */}
-    <sprite position={[x, top - 1.8, z + r + 0.4]} scale={[24, 10, 1]} raycast={nothing}><spriteMaterial fog={false} ref={pool} map={glowTexture()} color="#9dffd8" {...additive} /></sprite>
+    {/* Its light, spread out on the water: flat, so that it is right from every side. */}
+    <mesh position={[x, top - BRIM - 0.06, z]} rotation={[Math.PI / 2, 0, 0]} scale={26} geometry={plane} renderOrder={-1} raycast={nothing}><meshBasicMaterial ref={pool} map={glowTexture()} color="#9dffd8" side={THREE.DoubleSide} fog={false} {...additive} /></mesh>
   </>
 }
 
