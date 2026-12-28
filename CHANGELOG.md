@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Fixed
+
+- Opened from the home screen of an iPhone, the picture reaches the lower edge of the screen. A band as high as the status bar was left empty.
+
 ## 0.39.1
 
 ### Fixed

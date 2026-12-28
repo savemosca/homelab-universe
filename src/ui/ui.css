@@ -1,5 +1,7 @@
 * { box-sizing: border-box; min-width: 0; }
 html, body, #root { height: 100%; }
+/* From the home screen of an iPhone the window opens too short by the height of the status bar, and nothing is drawn below it (WebKit 313800). It grows to the whole screen when the page is as high as that, which 100% is not. */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
 body { margin: 0; background: var(--bg, #020304); color: var(--ink, #f4f6f2); font: 16px/1.5 var(--display, system-ui, sans-serif); overflow: hidden; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
