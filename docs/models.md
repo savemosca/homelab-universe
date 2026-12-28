@@ -10,6 +10,7 @@ Some models can be replaced without a build: put a file with the right name into
 | `radio.glb` | the old radio | |
 | `bronzes.glb` | the two bronzes in the sand | |
 | `temple.glb` | the fallen column and the jars | |
+| `lighthouse.glb` | what of the lighthouse is above the water | |
 
 Where there is no file, the model of the project is shown. A file that cannot be used changes nothing either, and the reason is in the log of the server or in the console of the browser.
 The list is in [`shared/models.ts`](../shared/models.ts). The animals are not in it: their colours and strokes say how an app is doing.
@@ -35,12 +36,15 @@ On Kubernetes mount a volume there, read only. A ConfigMap holds 1 MB at most, w
   - `bathysphere`: feet at 0, 3.4 high, with the window at a height of 1.55.
   - `radio`: foot at 0, 1.6 high.
   - `bronzes` and `temple`: the sand is at 0. They share an origin and lie up to 5 away from it.
+  - `lighthouse`: the surface is at 0. About 4 wide at its foot and up to 10 high. It should reach a little below 0. An empty object called `glow` says where the shine of its lamp is.
 - A few hundred flat faces look best beside the rest.
 
 Two names of materials mean something:
 
 - `theme`: lit as everything around it, with the net of light and the night. It takes its colours from the corners (`COLOR_0`).
 - `lamp`: shines in the colour of the moment, for the lamps of the diver.
+
+For `lighthouse`, `theme` takes only the colours of the corners, without light and shade, and `lamp` is its globe.
 
 Any other material stays as it is in the file.
 

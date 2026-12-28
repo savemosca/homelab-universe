@@ -6,7 +6,8 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ### Changed
 
-- The lamp of the lighthouse is a pale globe on a thin mast, with a soft glow, and has no beam.
+- The lighthouse is of stone, with dark panels and two storeys that step back. Its lamp is a globe on a thin mast that glows softly, and has no beam.
+- `lighthouse.glb` replaces it with a model of your own. See [Models](docs/models.md).
 
 ## 0.46.1
 

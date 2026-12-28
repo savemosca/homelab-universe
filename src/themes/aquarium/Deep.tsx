@@ -255,13 +255,16 @@ const beam = (() => {
 const waterline = (() => {
   const p: number[] = [], k: number[] = [], N = 48, wide = (i: number) => 0.93 + 0.05 * Math.sin((i / N) * Math.PI * 6) + 0.04 * Math.sin((i / N) * Math.PI * 14 + 1)
   const put = (i: number, r: number, light: number) => { const a = (i / N) * Math.PI * 2; p.push(Math.cos(a) * r, 0, Math.sin(a) * r); k.push(light, light, light) }
-  for (let i = 0; i < N; i++) { put(i, 0.83, 0.7); put(i + 1, 0.83, 0.7); put(i, wide(i), 0); put(i + 1, 0.83, 0.7); put(i + 1, wide(i + 1), 0); put(i, wide(i), 0) }
+  for (let i = 0; i < N; i++) { put(i, 0.72, 0.7); put(i + 1, 0.72, 0.7); put(i, wide(i), 0); put(i + 1, 0.72, 0.7); put(i + 1, wide(i + 1), 0); put(i, wide(i), 0) }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(k, 3))
 })()
+/** Seen through the surface, and lit by no lamp of the sea: its light and shade are in its colours. */
+const skins = { theme: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, color: '#b4d8da', fog: false }), lamp: new THREE.MeshBasicMaterial({ transparent: true, color: '#c4fbf6', fog: false, toneMapped: false }) }, slits = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, toneMapped: false })
 /** What shines on the tower that goes through the surface, the water around it, and its globe. Dark when the host has stopped. */
 function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: Bay['tank']; beacon: ReturnType<typeof buildCity>['beacon'] }) {
   const top = tank.top
   useDispose(beacon.stone); useDispose(beacon.glow)
+  const found = useSwap('lighthouse'), swap = useMemo(() => { found?.whole.traverse((o) => { o.renderOrder = o instanceof THREE.Mesh && (o.material as THREE.Material).name === 'lamp' ? 2 : 1; o.raycast = nothing }); return found }, [found])
   const line = useRef<THREE.Mesh>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.SpriteMaterial>(null)
   useFrame(({ clock }) => {
     const t = reducedMotion() ? 2.2 : clock.elapsedTime, night = sea.lit.value
@@ -270,11 +273,17 @@ function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: 
     if (pool.current) pool.current.opacity = 0.6 + night * 0.3
   })
   return <>
-    <mesh geometry={beacon.stone} raycast={nothing} renderOrder={1}><meshBasicMaterial vertexColors transparent opacity={0.86} color="#a9d6d6" fog={false} /></mesh><mesh geometry={beacon.glow} raycast={nothing} renderOrder={2}><meshBasicMaterial vertexColors transparent fog={false} toneMapped={false} /></mesh>
-    <mesh renderOrder={2} position={[x, lamp, z]} scale={0.72} geometry={bubble} raycast={nothing}><meshBasicMaterial transparent color="#f4fcff" fog={false} toneMapped={false} /></mesh>
-    {/* A globe like a moon: bright close to it, and a wide soft haze. */}
-    <sprite renderOrder={3} position={[x, lamp, z]} scale={4.6} raycast={nothing}><spriteMaterial map={glowTexture()} color="#cfeeff" opacity={0.9} fog={false} {...additive} /></sprite>
-    <sprite renderOrder={3} position={[x, lamp, z]} scale={17} raycast={nothing}><spriteMaterial ref={halo} map={glowTexture()} color="#6fd0e0" fog={false} {...additive} /></sprite>
+    <group position={[x, top, z]}>
+      <Piece swap={swap} skins={skins}>
+        <mesh geometry={beacon.stone} material={skins.theme} raycast={nothing} renderOrder={1} /><mesh geometry={beacon.glow} material={slits} raycast={nothing} renderOrder={2} />
+        <mesh renderOrder={2} position={[0, lamp - top, 0]} scale={0.5} geometry={bubble} material={skins.lamp} raycast={nothing} />
+      </Piece>
+      {/* A globe like a moon: bright close to it, and a wide soft haze. */}
+      <group position={swap?.at.glow ?? [0, lamp - top, 0]}>
+        <sprite renderOrder={3} scale={3.2} raycast={nothing}><spriteMaterial map={glowTexture()} color="#8ff0ea" opacity={0.7} fog={false} {...additive} /></sprite>
+        <sprite renderOrder={3} scale={14} raycast={nothing}><spriteMaterial ref={halo} map={glowTexture()} color="#6fd0e0" fog={false} {...additive} /></sprite>
+      </group>
+    </group>
     <mesh ref={line} geometry={waterline} position={[x, top - BRIM + 0.05, z]} scale={[r, 1, r]} renderOrder={2} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} color="#bfeee6" fog={false} {...additive} /></mesh>
     {/* Its light on the water, seen from below. */}
     <sprite position={[x, top - 1.8, z + r + 0.4]} scale={[24, 10, 1]} raycast={nothing}><spriteMaterial fog={false} ref={pool} map={glowTexture()} color="#9dffd8" {...additive} /></sprite>
