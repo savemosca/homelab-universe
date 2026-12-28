@@ -71,14 +71,15 @@ All of this is in the app as well, behind the **Legend** button or the `L` key. 
 **Moving.** A click goes in, a click on empty space or `Esc` goes one step out, and the arrow keys go to the next app or machine. **Tour** (`T`) moves
 by itself: one tour ends, the others repeat, by machine, by largest app, along the cables, or keeping watch on what needs attention.
 
-**Tablets and older machines.** *Appearance*, *Detail* has three choices. *Full* shows everything and never changes. *Light* shows the same facts
+**Tablets and older machines.** *Settings*, *Appearance* has three choices under *Detail*. *Full* shows everything and never changes. *Light* shows the same facts
 with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
 `?quality=light` or `?quality=full` decides for one page, also together with `?tour=wall`; `?theme=aquarium` does the same for the theme. On an iPad, *Add to Home Screen* opens it without the bars of Safari.
 
-**Sound on a wall.** Most browsers let nothing sound until somebody touches the page. The first touch is for the music alone, and the tour goes on. To have it without a touch, allow sound for this address: in Safari on a Mac
-under *Settings*, *Websites*, *Auto-Play*; in Firefox beside the address; or start Chrome with `--autoplay-policy=no-user-gesture-required`. An iPad always wants one touch after the page has opened.
+**Sound on a wall.** Browsers let nothing sound until somebody touches the page, and no page can change that. A screen that starts at the computer needs nothing more: switching it on is that touch. A tour without the computer
+asks for a touch, which is for the sound alone, and goes on. To have sound without any touch, allow it on the device: in a managed Chrome with the policy `AutoplayAllowlist` and the address of the map; for a kiosk that you start yourself, with
+`--autoplay-policy=no-user-gesture-required`; in Safari on a Mac under *Settings*, *Websites*, *Auto-Play*; in Firefox beside the address. An iPad always wants one touch after the page has opened.
 
-**Ray tracing.** *Appearance* has a switch for it, in every theme and also with the CRT screen: soft shadows, dark corners, and light from what shines. On the night island the islands stand in the water; planets are lit by
+**Ray tracing.** *Settings*, *Appearance* has a switch for it, in every theme and also with the CRT screen: soft shadows, dark corners, and light from what shines. On the night island the islands stand in the water; planets are lit by
 their star; the blueprint gets shadows of thin ink. It wants a fast graphics chip. With *Detail* on *Automatic*, where the picture is not smooth, it first casts fewer rays, then draws a less sharp picture, and only then
 goes off; on *Full* it stays as it is. Not in a headset.
 
@@ -99,7 +100,7 @@ eye next to the controls, the key `H`, or `&clean` in the address. For a tablet 
 
 **A screen that is always on.** Open the page with `?tour=wall`: every machine and every app without end, with what needs attention in between.
 Controls and pointer hide, the screen stays awake, and the page finds its way back after a server restart, an update, or two minutes after somebody
-used it. `?tour=` takes `grand`, `worlds`, `apps`, `links` and `watch` too.
+used it. With `?intro=on&tour=wall&clean` it begins at the computer, and `&night=22-7` makes it dark between these hours. `?tour=` takes `grand`, `worlds`, `apps`, `links` and `watch` too.
 
 **Tours by theme.** `nodes`, `doors` (apps with an address), `data` (largest volumes), `jobs` (what ran last), `busy` (most CPU), `new` (youngest apps),
 and one for every purpose in your configuration, `purpose:<id>`. Each stop says why it is there.
@@ -122,7 +123,7 @@ A bar over the map says which one you see, **Live**, **Past** or **Simulation**,
 stand; *Find*, with a keyboard in the scene; *Speak*, to ask by voice; and *Leave*. The button of the headset ends it too. Another theme or another *Detail*
 also does, as the picture is made anew: put it on again. A tour waits as soon as you take the map.
 
-Two themes have a place of their own, with a switch under *Appearance*. Off, you are in the middle of the map.
+Two themes have a place of their own, with a switch under *Settings*, *Appearance*. Off, you are in the middle of the map.
 
 **Planets, *Control room*.** A table projects the galaxy, in a room as the sixties saw the future: the bar becomes keys that go down when pressed, with a lamp that says which map you see, and the panels are screens in frames.
 
@@ -148,7 +149,7 @@ Three more themes tell the same story. **Night island** is a city at sea: buildi
 CPU, green land is free memory. **Blueprint** is the same city as an engineering drawing.
 **Aquarium** puts you under water. It starts from the same old computer. The host is a wreck, and every machine is a shoal round
 a leader that could live in no tank: a ring of light shows memory in use, and empty bubbles are free places. The shoals swim through the whole tank: a grotto, a city, the wreck, an arch.
-The camera follows the one that you choose. When you touch nothing for a while it goes from one to the next; *Moving camera* under Appearance turns that off.
+The camera follows the one that you choose. When you touch nothing for a while it goes from one to the next; *Moving camera* under *Settings*, *Appearance* turns that off.
 Apps are its fish, larger with more memory. An octopus is a
 database, a pufferfish has scheduled jobs, a jellyfish is a network. Ink means degraded, bones mean down, a hook is a security hole.
 A bottle goes up when a job finishes, a submarine brings a new version, sharks are attacks that were turned away. [What stands for what](events.md) lists it all, and [Aquarium](aquarium.md) tells more. There are rare
@@ -163,7 +164,7 @@ of its own, and more instruments join in when you look at one machine.
 their land: more of it with more CPU. In the aquarium the sun rises and sets when it really does, at every season, in the city after which the time zone of your browser is named, such as Rome; no location is
 asked for. At night lanterns and corals light the bottom. The night island and the blueprint follow the clock: night until 6, sunrise until 8, sunset from 18
 to 20, and while you look back the light of that hour. The island lights its street lamps, except around a machine that has stopped. Nothing is told only at
-night: CPU and state are there at every hour, and colours keep their meaning. *Appearance*, *Day and night* switches it off.
+night: CPU and state are there at every hour, and colours keep their meaning. *Day and night* under *Settings*, *Appearance* switches it off.
 
 ## What you can do
 
@@ -187,7 +188,7 @@ night: CPU and state are there at every hour, and colours keep their meaning. *A
 ## Keys
 
 Click a node, then an app. Click a purpose in the list to highlight its apps. Every visit, and every reload,
-starts at the desk and then shows the whole homelab; `?intro=off` skips the desk. The rack on the desk, with its lights, is there for the look: it says nothing of your homelab.
+starts at the desk and then shows the whole homelab; `?intro=off` skips the desk, and `?intro=on` puts it before a tour too. The rack on the desk, with its lights, is there for the look: it says nothing of your homelab.
 
 Drag to move, drag with the right button (or two fingers) to turn, scroll to zoom where you point. Click the name at the top left
 to return to the whole picture. In the aquarium one is in the middle of it, so there dragging turns the view and the right button (or two fingers) moves it.
@@ -207,7 +208,7 @@ to return to the whole picture. In the aquarium one is in the middle of it, so t
 
 The music is written by the app while it plays (`src/core/music.ts`): wide and slow over the whole picture, busier close to a
 machine, dark during a simulated failure. Eleven pieces
-take turns, starting from a random one at every visit; pick one under Appearance. Browsers let it start at the first click. Volume, CRT and theme are under Appearance.
+take turns, starting from a random one at every visit; pick one under *Settings*, *Sound*, where the volume is too. Browsers let it start at the first click.
 
 ## Limits of the simulation
 

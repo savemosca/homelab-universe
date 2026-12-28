@@ -84,7 +84,7 @@ function continents(claims: Claim[]): Claim[][] {
   const groups = new Map<string, Claim[]>()
   for (const c of claims) groups.set(c.group, [...(groups.get(c.group) ?? []), c])
   return [...groups.values()].flatMap((all) => {
-    const total = all.reduce((n, c) => n + c.share, 0), parts = Math.min(all.length, Math.ceil(total / 0.24))
+    const total = all.reduce((n, c) => n + c.share, 0), parts = Math.max(1, Math.min(all.length, Math.ceil(total / 0.24)) || 1)
     const out = Array.from({ length: parts }, () => ({ total: 0, list: [] as Claim[] }))
     for (const c of [...all].sort((a, b) => b.share - a.share || (a.key < b.key ? -1 : 1))) { const least = out.reduce((a, b) => (b.total < a.total ? b : a)); least.list.push(c); least.total += c.share }
     return out.map((o) => o.list)

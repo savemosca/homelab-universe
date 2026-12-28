@@ -42,7 +42,6 @@ export function Caption() {
   )
 }
 
-
 /** A tour that began by itself has no sound until somebody touches the page. That touch is for the sound alone: it neither stops the tour nor opens anything. */
 export function Hushed() {
   const hushed = useStore((s) => s.hushed), [tried, setTried] = useState(false)

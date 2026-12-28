@@ -30,7 +30,7 @@ And may have:
 - `phrases`: a few turns of phrase in Italian and English for answers that are read out. Two are offered to the model each time.
 - `sound`: how the voice of the assistant sounds when it reads out, such as a radio or a large room. Keep it easy to understand.
 - `sky` and `words` in `about.ts`: with `sky` the theme shows the rare events, and its scene has to end each of them. `words` says what those events and the signs are called there; without it they are named as on the planets.
-- `cruise: true` when the scene moves the camera by itself. It puts a switch under Appearance, and the scene reads `cruise` from the store. The aquarium does it in `Cruise.tsx`.
+- `cruise: true` when the scene moves the camera by itself. It puts a switch under *Settings*, *Appearance*, and the scene reads `cruise` from the store. The aquarium does it in `Cruise.tsx`.
 - `music`: pieces of its own, played instead of the usual ones. `src/themes/aquarium/music.ts` has eleven. They are notes, not recordings, and have to be written for this project.
 - `desk`, `voice`, `Badge` and `Wait`: who answers questions, and what is seen while one waits. Without them there is a plain assistant.
 - A `Screen`, a layer over the whole window. `src/themes/crt/` is an old colour tube: `Effects` bends and scans the scene, `Crt` does the same for the interface. Use both or neither.

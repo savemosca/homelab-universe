@@ -22,6 +22,8 @@ interface Parts {
   watchers(): Watchers
   /** Ends the pages of those who may not look any more. */
   expel(): void
+  /** Tells a screen to open on something else. */
+  show(mark: string, view: string): void
 }
 
 /** What an owner should know, worst first. */
@@ -29,7 +31,7 @@ export function advise({ live, gate, screens, disk, wrong, freeBytes }: { live: 
   if (!live) return []
   const old = screens.filter((s) => { const last = s.seen ?? s.at; return !s.open && last && now - Date.parse(last) > 30 * DAY })
   return [
-    !gate && 'Nobody has to log in: whoever reaches this address sees the whole homelab. Set access in the config, unless this is only for your own computer or behind a proxy that asks.',
+    !gate && 'Nobody has to log in: whoever reaches this address sees the whole homelab. Make a first user under People, unless this is only for your own computer or behind a proxy that asks.',
     gate?.base?.protocol === 'http:' && 'The address in access.publicUrl begins with http: passwords and logins can be read on the way. Use https.',
     gate && !gate.base && 'access.publicUrl is not set, so the map cannot tell whether it is reached over https.',
     wrong >= 8 && `${wrong} wrong passwords in the last day.`,
@@ -40,7 +42,7 @@ export function advise({ live, gate, screens, disk, wrong, freeBytes }: { live: 
   ].filter((x) => typeof x === 'string')
 }
 
-export function manageRoutes(app: FastifyInstance, { live, startedAt, house, history, gate, config, watchers, expel }: Parts) {
+export function manageRoutes(app: FastifyInstance, { live, startedAt, house, history, gate, config, watchers, expel, show }: Parts) {
   app.get('/api/manage', async (_, reply): Promise<Management> => {
     const door = gate(), now = watchers(), size = await history.size(), models = await modelStates()
     const screens: Screen[] = [
@@ -67,6 +69,15 @@ export function manageRoutes(app: FastifyInstance, { live, startedAt, house, his
     if (!await kept(() => house.add({ ...asked.data, id: randomUUID(), token: markOf(token), by: door.sessionOf(request)!.name }))) return reply.code(500).send()
     // The only time that it is told. The hook has seen that the origin is this very page.
     return reply.header('Cache-Control', 'no-store').send({ link: new URL(`/#kiosk=${token}`, door.base ?? request.headers.origin).href })
+  })
+  app.post('/api/manage/screens/change', { bodyLimit: 2048 }, async (request, reply) => {
+    const asked = z.strictObject({ id: z.string().max(80), name: adding.shape.name, view: z.string().regex(VIEW) }).safeParse(request.body)
+    if (!asked.success) return reply.code(400).send()
+    const screen = house.screens.find((s) => s.id === asked.data.id)
+    if (!gate() || !screen) return reply.code(404).send()
+    if (!await kept(() => house.edit(screen.id, asked.data))) return reply.code(500).send()
+    show(screen.token, asked.data.view)
+    return reply.code(204).send()
   })
   app.post('/api/manage/screens/remove', { bodyLimit: 1024 }, async (request, reply) => {
     const door = gate(), asked = removing.safeParse(request.body)

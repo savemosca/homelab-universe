@@ -16,4 +16,5 @@ What is meant to be so: without `access` there is no login, and a map that is op
 - Links for screens, passwords and client secrets are never written down: of a link only its SHA-256 is kept, in a file that only the server's user can read.
 - Orders are taken only from the page itself, by its `Origin`, and only from those who may [manage](docs/access.md#who-may-manage).
 - The last logins, with the names that the provider gives, are kept in `HISTORY_DIR`. Only those who may manage see them.
+- Users made in the app have scrypt hashes instead of passwords. The first one needs a code from the log of the server, so that it is not whoever comes by first. A client secret set in the app is kept as it is in `settings.json`, readable only by the user of the server, and is never shown again.
 - There is no telemetry and no check for updates.

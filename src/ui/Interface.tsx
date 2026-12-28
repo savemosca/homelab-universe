@@ -12,8 +12,8 @@ import { BoardPanel, BodyPanel, HostPanel, Overview } from './Panels.tsx'
 import { PastBar } from './Past.tsx'
 import { PhotoBar } from './Photo.tsx'
 import { Search } from './Search.tsx'
-import { Manage } from './Manage.tsx'
-import { About, Legend, Themes } from './Sheets.tsx'
+import { Settings } from './Settings.tsx'
+import { Legend } from './Sheets.tsx'
 import { Simulation } from './Simulation.tsx'
 import { Keys, WornBar } from './Worn.tsx'
 import { TopBar, toggleFull } from './TopBar.tsx'
@@ -55,6 +55,7 @@ export function Interface({ theme }: { theme: Theme }) {
       else if (typing || s.panel || e.metaKey || e.ctrlKey || e.altKey) return
       else if (e.key === 'l' || e.key === '?') s.set({ panel: 'legend' })
       else if (e.key === 'a' && s.universe?.assistant) { e.preventDefault(); useAsk.getState().show(true) }
+      else if (e.key === ',') s.set({ panel: 'settings' })
       else if (e.key === 'f') toggleFull()
       else if (e.key === 't') s.set({ panel: 'tour' })
       else if (e.key === ' ' && s.tour && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); s.pauseTour(!s.tour.paused) }
@@ -123,9 +124,7 @@ export function Interface({ theme }: { theme: Theme }) {
       {panel === 'search' && <Search />}
       {panel === 'legend' && <Legend groups={theme.legend} />}
       {panel === 'tour' && <TourMenu />}
-      {panel === 'about' && <About />}
-      {panel === 'manage' && <Manage />}
-      {panel === 'themes' && <Themes current={theme.id} />}
+      {panel === 'settings' && <Settings />}
     </div>
   )
 }

@@ -50,7 +50,7 @@ Set `access.publicUrl` to `https://universe.example.com`, and [a login](access.m
 
 ## Watching it
 
-`/api/health` answers when the server runs. `/api/universe` lists the state of each source under `sources`. *Appearance*, *Management* shows the rest: a config that was refused, a history that cannot be written, models that are not used, settings that are not safe. See [who may manage](access.md#who-may-manage).
+`/api/health` answers when the server runs. `/api/universe` lists the state of each source under `sources`. *Settings*, *System status* shows the rest: a config that was refused, a history that cannot be written, models that are not used, settings that are not safe. See [who may manage](access.md#who-may-manage).
 
 ## Updating
 

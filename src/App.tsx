@@ -6,6 +6,7 @@ import { Scene } from './scene/Scene.tsx'
 import { themeById } from './themes/index.ts'
 import type { ThemeScene } from './themes/types.ts'
 import { Interface } from './ui/Interface.tsx'
+import { Night } from './ui/Night.tsx'
 import { Frames } from './ui/Photo.tsx'
 
 /** Without WebGL the homelab is still there: search, captions and details are plain HTML. */
@@ -57,6 +58,14 @@ export function App() {
     return () => { live = false }
   }, [theme])
   const done = useCallback(() => set({ phase: 'explore', through: false }), [set])
+  // A screen on a wall that has lost its power has nobody to switch the computer on: its tour begins without.
+  useEffect(() => {
+    if (!intro || !new URLSearchParams(location.search).has('tour')) return
+    let t = setTimeout(done, 90000)
+    const again = () => { clearTimeout(t); t = setTimeout(done, 90000) }
+    addEventListener('pointerdown', again); addEventListener('keydown', again)
+    return () => { clearTimeout(t); removeEventListener('pointerdown', again); removeEventListener('keydown', again) }
+  }, [intro, done])
 
   return (
     <>
@@ -64,6 +73,7 @@ export function App() {
       {!failed && scene && <SceneBoundary key={scene.id}><Scene theme={scene.parts} look={theme.look} place={theme.place} /></SceneBoundary>}
       {intro ? <Suspense fallback={<div className="curtain" />}><theme.Intro onDone={done} /></Suspense> : <Interface theme={theme} />}
       {fps && !photo && <Frames />}
+      <Night />
       {screen && theme.Screen && <theme.Screen />}
     </>
   )

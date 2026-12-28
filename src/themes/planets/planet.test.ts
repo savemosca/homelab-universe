@@ -94,3 +94,13 @@ it('puts nothing on water or gas that needs ground', () => {
     if (name !== 'dead') expect(stood.length).toBeGreaterThan(5)
   }
 })
+
+it('gives ground to apps whose memory nobody knows', () => {
+  const u = demo(), still = u.systems.map((x) => ({ ...x, bodies: x.bodies.map((b) => ({ ...b, memoryBytes: undefined, moons: b.moons.map((m) => ({ ...m, memoryBytes: undefined })) })) }))
+  const view = arrange({ ...u, systems: still }), layout = layoutBoards({ ...view, boards: view.boards.map((b) => ({ ...b, used: 0, overhead: 0 })) }, new Settled())
+  for (const b of view.boards.filter((x) => x.capacity && x.tiles.length)) {
+    const land = survey(b, layout, false)
+    expect(land.countries.length).toBeGreaterThanOrEqual(b.tiles.length)
+    expect(land.countries.every((c) => c.share > 0)).toBe(true)
+  }
+})

@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { constants, createGzip, type Gzip } from 'node:zlib'
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import fastifyStatic from '@fastify/static'
-import { configFile, loadConfig } from './config.ts'
+import { configFile, fixedIn, loadConfig, withPanel } from './config.ts'
 import type { Config } from './config.ts'
 import { DAY, EVERY, History, KEEP, unpack } from './history.ts'
 import { demo } from './demo.ts'
@@ -21,6 +21,8 @@ import { House } from './house.ts'
 import { manageRoutes } from './manage.ts'
 import { modelFile, replaced } from './models.ts'
 import { openbao } from './openbao.ts'
+import { Settings } from './settings.ts'
+import { settingsRoutes } from './settings-routes.ts'
 import { Trouble } from './trouble.ts'
 
 const policy = [
@@ -47,6 +49,8 @@ declare module 'fastify' {
     replaceConfig(next: Config): Promise<void>
     /** A new config was refused: whoever looks after the map gets to know. */
     refusedConfig(why: string): void
+    /** Somebody has to log in. */
+    locked(): boolean
   }
 }
 
@@ -72,11 +76,15 @@ async function invent(history: History, now = Date.now()) {
   }
 }
 
-export async function buildServer(config?: Config) {
+export async function buildServer(file?: Config) {
   const app = Fastify({ exposeHeadRoutes: false, routerOptions: { maxParamLength: 1024 } })
-  const startedAt = new Date().toISOString(), house = await new House(config && process.env.HISTORY_DIR).load()
+  const startedAt = new Date().toISOString(), dir = file && process.env.HISTORY_DIR, house = await new House(dir).load(), settings = await new Settings(dir).load()
+  /** What the file says, and under it what was set in the app. */
+  const whole = (c: Config, { general, provider, users } = settings.now) => withPanel(c, { general, provider, users: users.length > 0 })
+  settings.check = (next) => { if (file) whole(file, next) }
+  let config = file && whole(file)
   let read: { at: string; trouble?: { at: string; text: string } } = { at: startedAt }
-  const gateOf = (c?: Config) => gate(c?.access, c?.openbao && openbao(c.openbao), house)
+  const gateOf = (c?: Config) => gate(c?.access, c?.openbao && openbao(c.openbao), house, dir ? settings : undefined, !!c?.access?.oidc && !fixedIn(c).includes('oidc'))
   let store = snapshots(config), access: Gate | undefined = await gateOf(config)
   const history = config ? new History(process.env.HISTORY_DIR) : new History(undefined, KEEP)
   const clients = new Map<ServerResponse, Gzip | undefined>(), screens = new Set<ServerResponse>(), asker = new Map<ServerResponse, FastifyRequest>()
@@ -106,7 +114,7 @@ export async function buildServer(config?: Config) {
     if (access?.base?.protocol === 'https:') reply.header('Strict-Transport-Security', 'max-age=31536000')
     if (!knownHost(request.headers.host, [process.env.ALLOWED_HOSTS, access?.host].filter(Boolean).join())) return reply.code(421).send()
     if (access && !access.passes(request)) return reply.code(401).header('Cache-Control', 'no-store').send()
-    const at = request.routeOptions.url ?? '', managing = at.startsWith('/api/manage/')
+    const at = request.routeOptions.url ?? '', managing = ['/api/manage/', '/api/settings/', '/api/setup', '/api/me/'].some((p) => at.startsWith(p))
     if (request.method === 'POST' && (managing || ['/api/ask', '/api/listen', '/api/speak', '/api/login', '/api/logout'].includes(at))) {
       // Only this page may: another site would spend the time of the model, or try passwords.
       const { origin } = request.headers
@@ -116,6 +124,7 @@ export async function buildServer(config?: Config) {
     if (request.method !== 'GET') return reply.code(405).header('Allow', 'GET').send()
   })
   accessRoutes(app, () => access)
+  const expel = () => { for (const [stream, request] of [...asker]) if (access && !access.sessionOf(request)) finish(stream) }
   manageRoutes(app, {
     live: !!config, startedAt, house, history, gate: () => access, config: () => read,
     watchers: () => {
@@ -123,7 +132,18 @@ export async function buildServer(config?: Config) {
       for (const stream of screens) { const mark = access?.sessionOf(asker.get(stream)!)?.kiosk; if (mark) at.set(mark, (at.get(mark) ?? 0) + 1) }
       return { people: clients.size - screens.size, screens: at }
     },
-    expel: () => { for (const [stream, request] of [...asker]) if (access && !access.sessionOf(request)) finish(stream) },
+    expel, show: (mark, view) => { for (const [stream, request] of asker) if (access?.sessionOf(request)?.kiosk === mark) send(stream, clients.get(stream), `event: view\ndata: ${JSON.stringify(view)}\n\n`) },
+  })
+  settingsRoutes(app, {
+    settings, house, gate: () => access, config: () => config,
+    apply: async (all) => {
+      const next = whole(file!)
+      if (all) return void await app.replaceConfig(file!)
+      if (access && !next.access) throw new Error('nobody would have to log in any more')
+      const door = await gateOf(next)
+      config = next; access = door
+      expel()
+    },
   })
   app.get('/api/universe', async (request, reply) => reply.header('Cache-Control', 'no-store').send(access?.isScreen(request) ? forScreens(store.current) : store.current))
   app.get('/api/summary', async (_, reply) => reply.header('Cache-Control', 'no-store').send(summary(store.current)))
@@ -243,14 +263,16 @@ export async function buildServer(config?: Config) {
     return done
   })
   app.decorate('refusedConfig', (why: string) => { read = { ...read, trouble: { at: new Date().toISOString(), text: why.split('\n\n')[0].slice(0, 500) } } })
-  async function replace(next: Config) {
+  app.decorate('locked', () => !!access)
+  async function replace(from: Config) {
+    const next = whole(from)
     // Whoever wants that has to mean it.
     if (access && !next.access) throw new Error('it has no `access` any more, which would let everybody in. Restart the server if that is meant')
     const door = await gateOf(next), fresh = snapshots(next)
     await fresh.start(publish)
     // Whoever is watching has to show the login again: it may not be enough any more.
     if (access || door) for (const stream of [...clients.keys()]) finish(stream)
-    access = door
+    access = door; file = from; config = next
     // Stopped before anything is sent, so that a late reading of the old config is dropped.
     const over = store.stop()
     store = fresh
@@ -262,6 +284,7 @@ export async function buildServer(config?: Config) {
   }
   let heartbeat: NodeJS.Timeout
   app.addHook('onReady', async () => {
+    if (config && settings.canKeep && !settings.users.length && !access?.spare && !access?.fromProvider) console.log(`To make the first user, open Settings in the app and give this code: ${settings.code}`)
     // The past may take a moment to read, and the present does not wait for it.
     if (config) void history.load()
     await store.start(publish)
@@ -289,7 +312,7 @@ if (import.meta.main) {
   try {
     const address = await app.listen({ host: process.env.HOST ?? '127.0.0.1', port: Number(process.env.PORT ?? 8420) })
     console.log(`Listening on ${address}`)
-    if (config && !config.access && !/^(127\.|localhost|::1)/.test(process.env.HOST ?? '127.0.0.1')) console.warn('No login is set: whoever reaches this address sees the whole homelab. Add `access` to the config, or keep a proxy that asks for one in front.')
+    if (config && !app.locked() && !/^(127\.|localhost|::1)/.test(process.env.HOST ?? '127.0.0.1')) console.warn('No login is set: whoever reaches this address sees the whole homelab. Make a first user in the app, add `access` to the config, or keep a proxy that asks for a login in front.')
     const file = configFile()
     // Polled: editors replace files, and that ends other kinds of watching.
     if (file) watchFile(file, { interval: 2000, persistent: false }, () => {

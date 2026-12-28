@@ -67,7 +67,7 @@ export function TopBar({ board, body }: { board?: Board; body?: Body }) {
         <button className="chip" onClick={() => set({ panel: 'search' })} aria-label="Search"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M11 11l4 4M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10z" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Search</span></button>
         <button className="chip roomy" onClick={() => set({ panel: 'tour' })} aria-label="Tour" title="Tour (T)"><Path d="M4 2.500l9 5.500-9 5.500z" /><span className="wide">Tour</span></button>
         <button className="chip" onClick={() => set({ panel: 'legend' })} aria-label="Legend"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.500 3.500h2M1.500 8h2M1.500 12.500h2M6.500 3.500h8M6.500 8h8M6.500 12.500h8" fill="none" stroke="currentColor" strokeWidth="1.7" /></svg><span className="wide">Legend</span></button>
-        <button className="chip" onClick={() => set({ panel: 'themes' })} aria-label="Appearance"><span className="wide">Appearance</span><i className="swatch" aria-hidden="true" /></button>
+        <button className="chip" onClick={() => set({ panel: 'settings' })} aria-label="Settings" title="Settings (,)"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M1.500 4.500h6M11.500 4.500h3M1.500 11.500h3M8.500 11.500h6M9.500 2.500a2 2 0 1 0 .01 0zM6.500 9.500a2 2 0 1 0 .01 0z" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg><span className="wide">Settings</span></button>
         <Headsets />
         <FullScreen />
       </div>

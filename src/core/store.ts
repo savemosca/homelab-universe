@@ -1,3 +1,4 @@
+import { startsAtDesk } from '../../shared/rules/opening.ts'
 import { create } from 'zustand'
 import type { Body, Status, Universe } from '../../shared/universe.ts'
 import type { AccessState } from '../../shared/access.ts'
@@ -40,7 +41,7 @@ interface State {
   focus: Focus
   hovered?: string
   filter?: Filter
-  panel?: 'search' | 'themes' | 'legend' | 'tour' | 'about' | 'manage'
+  panel?: 'search' | 'legend' | 'tour' | 'settings'
   tour?: Tour
   past?: Past
   notices: Notice[]
@@ -230,7 +231,7 @@ export const useStore = create<State>((set, get) => ({
   view: { boards: [], purposes: [], groups: [], groupOf: new Map(), homes: new Map() },
   lens: 'purpose',
   connection: 'connecting',
-  phase: begunBefore() || ['tour', 'sky'].some((k) => query.has(k)) || query.get('intro') === 'off' ? 'explore' : 'intro',
+  phase: begunBefore() || !startsAtDesk(query) ? 'explore' : 'intro',
   through: false,
   focus: {},
   notices: [],
@@ -452,6 +453,8 @@ export function connect(): () => void {
   const open = () => {
     events = new EventSource('/api/events')
     events.addEventListener('universe', (e) => { since = waiting ? since : Date.now(); waiting = JSON.parse((e as MessageEvent<string>).data); take() })
+    // The owner has chosen something else for this screen.
+    events.addEventListener('view', (e) => { sessionStorage.setItem('own-reload', '1'); location.replace(`/?${JSON.parse((e as MessageEvent<string>).data) as string}`) })
     events.onerror = () => {
       lost = true
       useStore.getState().set({ connection: 'lost' })
