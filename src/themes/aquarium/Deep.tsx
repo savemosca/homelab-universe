@@ -186,14 +186,35 @@ function Dust({ at }: { at: THREE.Vector4 }) {
   return <><group ref={puffs}>{born.current.map((_, i) => <sprite key={i} visible={false} raycast={nothing}><spriteMaterial map={i % 2 ? cloudTexture() : glowTexture()} color="#cfc09a" transparent depthWrite={false} opacity={0} /></sprite>)}</group><instancedMesh ref={grains} args={[bubble, undefined, N]} visible={false} frustumCulled={false} raycast={nothing}><meshStandardMaterial color="#a4966f" flatShading /></instancedMesh></>
 }
 
-/** A little sand that a boot throws up where it comes down. It stays low and thin, and hides nobody. `at`: a place for each foot, of which `w` says how hard it has just come down. */
+/**
+ * Sand that a boot throws up where it comes down: a low ring of cloud, and some grains. It stays under the knee and hides nobody.
+ * `at`: a place for each of the two feet, of which `w` says how hard it has just come down. One mesh, moved by the graphics card, and drawn only while there is sand in the water.
+ */
+const RING = 9, GRAINS = 10
+const seats = () => {
+  const g = new THREE.InstancedBufferGeometry(); g.index = plane.index; g.setAttribute('position', plane.getAttribute('position')); g.setAttribute('uv', plane.getAttribute('uv'))
+  g.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: 2 * (RING + GRAINS) }, (_, i) => [Math.floor(i / (RING + GRAINS)), i % (RING + GRAINS)]).flat()), 2))
+  return g
+}
 function Steps({ at }: { at: THREE.Vector4[] }) {
-  const puffs = useRef<THREE.Group>(null), born = useRef(Array.from({ length: 12 }, () => ({ age: 9, k: 0, x: 0, y: 0, z: 0, a: 0 }))), next = useRef(0)
+  const mesh = useRef<THREE.Mesh>(null), shape = useDispose(useMemo(seats, [])), sand = useDispose(useMemo(() => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uMap: { value: cloudTexture() }, uLight: sea.light, /** Where, and since when. */ uFoot: { value: [new THREE.Vector4(0, 0, 0, 9), new THREE.Vector4(0, 0, 0, 9)] }, uHard: { value: [0, 0] } },
+    vertexShader: `attribute vec2 seat;uniform vec4 uFoot[2];uniform float uHard[2];varying vec2 vUv;varying float vA,vGrain;
+      void main(){int f=int(seat.x+.5);float n=seat.y,age=uFoot[f].w,k,size,a,away;vec3 p=uFoot[f].xyz;vUv=uv;vGrain=step(${RING}.-.5,n);
+        if(vGrain<.5){k=age/(1.7+mod(n,3.)*.35);size=.8+k*1.1;a=n/${RING}.*6.2832+mod(n,2.)*.3;away=.4+(1.-(1.-k)*(1.-k))*(.6+mod(n,3.)*.2);p.y+=size*.34;vA=min(1.,k*9.)*(1.-k)*uHard[f];}
+        else{k=age/.8;size=.07+mod(n,3.)*.025;a=n*2.4+seat.x;away=.35+k*(.5+mod(n,4.)*.15);p.y+=sin(k*3.1416)*(.25+mod(n,3.)*.12);vA=1.;}
+        if(k>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        p.xz+=vec2(cos(a),sin(a))*away;vec4 m=modelViewMatrix*vec4(p,1.);m.xy+=position.xy*size*length(modelViewMatrix[0].xyz);gl_Position=projectionMatrix*m;}`,
+    fragmentShader: `uniform sampler2D uMap;uniform float uLight;varying vec2 vUv;varying float vA,vGrain;
+      void main(){float a=vA;vec3 c=vec3(.79,.67,.41);if(vGrain>.5){if(abs(vUv.x-.5)+abs(vUv.y-.5)>.5)discard;c=vec3(.42,.34,.18)*(.7+.6*vUv.y);}else a*=texture2D(uMap,vUv).a;
+        gl_FragColor=vec4(c*(.25+.75*uLight),a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
+  }), []))
   useFrame((_, dt) => {
-    for (const p of at) { if (p.w > 0.3) for (let i = 0; i < 4; i++) Object.assign(born.current[next.current++ % 12], { age: i * -0.05, k: p.w, x: p.x, y: p.y, z: p.z, a: next.current * 1.9 }); p.w = 0 }
-    puffs.current?.children.forEach((m, i) => { const p = born.current[i], s = m as THREE.Sprite, k = p.age / 1.7; p.age += Math.min(dt, 0.1); s.visible = k > 0 && k < 1; if (!s.visible) return; const out = 0.25 + (1 - (1 - k) ** 2) * 0.6; s.position.set(p.x + Math.cos(p.a) * out, p.y + 0.3 + k * 0.45, p.z + Math.sin(p.a) * out); s.scale.setScalar(0.7 + k * 1.1); s.material.opacity = Math.min(1, k * 8) * (1 - k) * 0.7 * p.k })
+    const { uFoot: { value: feet }, uHard: { value: hard } } = sand.uniforms
+    at.forEach((p, f) => { feet[f].w += Math.min(dt, 0.1); if (p.w > 0.3) { feet[f].set(p.x, p.y, p.z, 0); hard[f] = p.w }; p.w = 0 })
+    if (mesh.current) mesh.current.visible = Math.min(feet[0].w, feet[1].w) < 2.4
   })
-  return <group ref={puffs}>{born.current.map((_, i) => <sprite key={i} visible={false} raycast={nothing}><spriteMaterial map={cloudTexture()} color="#cfc09a" transparent depthWrite={false} opacity={0} /></sprite>)}</group>
+  return <mesh ref={mesh} geometry={shape} material={sand} visible={false} frustumCulled={false} raycast={nothing} />
 }
 
 /** Yellow eyes: all is well. Red: somebody is attacking. Green: it has noticed you, and does not mind. */
