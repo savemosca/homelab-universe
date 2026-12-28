@@ -124,7 +124,7 @@ it('opens a link for a screen, which only looks, and closes it when the config d
   const state = await app.inject({ url: '/api/access', headers: { cookie } })
   expect(state.json()).toMatchObject({ name: 'Hall', kiosk: 'tour=wall&clean' })
   expect(String(state.headers['set-cookie'])).toMatch(/Max-Age=34560000/)
-  expect([await get('/api/universe'), await get('/api/history'), await get('/api/history/1'), await get('/api/icon/missing')]).toEqual([200, 401, 401, 404])
+  expect([await get('/api/universe'), await get('/api/history'), await get('/api/history/1'), await get('/api/icon/missing'), await get('/api/models'), await get('/api/models/missing')]).toEqual([200, 401, 401, 404, 200, 404])
   expect((await app.inject({ method: 'POST', url: '/api/ask', headers: { cookie }, payload: { question: 'x', turns: [] } })).statusCode).toBe(401)
   await app.replaceConfig(parseConfig(base + screen('other')))
   expect(await get('/api/universe')).toBe(401)

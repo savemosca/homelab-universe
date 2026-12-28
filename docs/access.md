@@ -55,7 +55,7 @@ It prints a link and a few lines for the config. Open the link once on the scree
       view: tour=wall&clean        # what the screen opens on
 ```
 
-Whoever has the link can look, so do not send it around. Take the lines out of the config, and the screen is shut out at once. A kiosk sees the map and its events. It sees no security holes, no history and no chat.
+Whoever has the link can look, so do not send it around. Take the lines out of the config, and the screen is shut out at once. A kiosk sees the map, its events and [your own models](models.md). It sees no security holes, no history and no chat.
 
 ## More
 
