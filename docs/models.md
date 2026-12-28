@@ -1,6 +1,6 @@
 # Models of your own
 
-Some models can be replaced without a build: put a file with the right name into one folder on the server. Every browser and headset that opens the map gets it from there.
+Some models can be replaced without a build: put a file with the right name into one folder on the server. Every browser and headset that opens the map gets it from there, a [kiosk](access.md#kiosks) too.
 
 | File | What it replaces | Objects it must have |
 |---|---|---|

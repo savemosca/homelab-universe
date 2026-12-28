@@ -25,6 +25,7 @@ rewritten only when it changes, and removed when the image is gone. They live in
 | Variable | | |
 | --- | --- | --- |
 | `NAMESPACE` | needed | where the result goes |
+| `KUBECONFIG` | needed outside a cluster | which cluster to read |
 | `RESULT` | `homelab-universe-findings` | its name |
 | `SCAN_DIR` | `/scan` | the volume |
 | `TRIVY` | `trivy` | the program |

@@ -1,56 +1,19 @@
-# Aquarium: what stands for what
+# Aquarium
 
-Everything that lives or happens in the tank follows a reading of the cluster. The few things that mean nothing are at the end.
+![A demo homelab as shoals over a wreck, by day](aquarium.jpg)
 
-## Events
+Everything that lives or happens in the tank follows a reading of the homelab, except the few things that are there for the look.
+[What stands for what](events.md) lists it all, next to the other themes.
 
-| In the cluster | In the tank |
-| --- | --- |
-| An app, or anything else but a node, has just become degraded or down | The moray shoots out of the hole in the hull |
-| A node has just gone down | The sea serpent comes out of the grotto, its lamp first |
-| A node is back, or the last thing that was broken works again | Dolphins leap over the shoals |
-| An app moves to another node | It swims to the other shoal |
-| An app that was down is healthy | Amber bloom |
-| A new app | Blue bloom, and eggs for a week |
-| An app has a new version | A submarine brings a crate |
-| A scheduled job has finished | A message in a bottle goes up |
-| A job of once a day or less has finished | Dragon of light |
-| An app suddenly uses much more CPU | Burst of bubbles |
-| Attacks were turned away | Sharks, one for each, up to five |
-| A backup of a virtual machine has finished | A crab carries a pearl across the sand |
-| The images were looked at for security holes | A squid passes with its lamps |
-| The mains are out | The eel rises and sparks, the lamps of the wreck are red, and the light is low at any hour |
-| A machine stops | Its leader sinks, its ring goes dark and red |
-
-## States
-
-| In the cluster | In the tank |
-| --- | --- |
-| Physical host | Wreck |
-| Node | Shoal with a leader; a narwhal is a control plane |
-| Memory of a node | Ring of light; empty bubbles are free places |
-| CPU of a node | The breath of its leader |
-| GPU of a node, and its cards | Light organs of the leader, and pearls |
-| App, its memory and its CPU | Fish, its size and the beat of its tail |
-| Database; app with scheduled jobs | Octopus; pufferfish |
-| Virtual machine, network, device | Turtle, jellyfish, nautilus |
-| Backup of a virtual machine | Band round the shell, red and in pieces when the copy is old |
-| Degraded, scaled to zero | Ink, closed shell |
-| Down | Red bones in the garden before the wreck, with a name |
-| Security hole that counts | Hook |
-| Something is down | The moray keeps its head out |
-| Charge of the UPS | How much of the eel shines |
-| Disks of the hypervisor | Crabs with a chest, amber over 85% |
-| Addresses that the guard keeps out | Sea urchins |
-| Sources of the readings | Sea anemones, closed when one does not answer |
-| Days without a break in the readings | Starfish on the wreck |
-| Apps that run | Lit rows of windows in the city |
+![One machine from close by: its leader, the ring of its memory, buoys as it takes no new apps, and its fish](aquarium-near.jpg)
 
 ## Lanternfish
 
 With *Day and night* enabled, five schools of twelve lanternfish appear when it gets dark. Their turquoise
 stripes and rows of lights brighten after sunset and fade at sunrise, in the city of your time zone.
 In *Past* they follow the time of the reading. They are scenery and never signal an alert.
+
+![The same tank at night](aquarium-night.jpg)
 
 ## Places, and how one sees them
 
@@ -77,7 +40,7 @@ With a shoal in focus dragging turns about it, and `Walls` keeps the eye in the 
 
 The legend in the app has the rest. The city, its inhabitants, the diver and what it does, the two bronzes in the sand and the fallen column, the eyes in the grotto, the large shadow and whoever looks in through the glass mean nothing.
 
-
 **The hour.** `Night.tsx` sets `sea.night`, `sea.glow` and `sea.lit` from the height of the sun (`shared/rules/sun.ts`), and every shader in `water.ts` reads them. They are scenery: state is in `sea.light`, which goes down with the host,
 and then the lanterns go out too. Animals lose the least light, as each of them is an app.
 The tank stands in a house, so the light comes from there: the low sun and the moon through the two windows behind it, and at night a lamp on the table before it. `buildRoom` is lit for the same hour.
+At night a dim lamp burns in the bathysphere too, enough to see who looks out.

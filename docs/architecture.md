@@ -15,8 +15,8 @@ Proxmox, and no source knows about planets.
 | `server/sources/` | one folder for each source | `shared`, and the contract beside it |
 | `server/assistant/` | questions: what is looked up, what is checked, what the model may do to the map | `shared`, the `about.ts` of themes |
 | `server/` | config, snapshot, history, icons, access, HTTP | all of the above |
-| `src/core/` | state, layout, flights, sound | `shared` |
-| `src/scene/` | the city, and what every world shares: camera, labels, lines | `shared`, `src/core` |
+| `src/core/` | state, layout, flights, sound | `shared`, the list of themes |
+| `src/scene/` | the city, and what every world shares: camera, labels, lines | `shared`, `src/core`, the list of themes |
 | `src/scene/Headset.tsx` | VR and AR over WebXR, with what belongs to it beside it: see [Headsets](headsets.md) | `shared`, `src/core` |
 | `src/scene/Picture.ts` | how a frame is made: as ever, with rays (`rays/live.ts`), scaled up (`upscale.ts`), or as a photo (`rays/photo.ts`) | `src/core` |
 | `src/ui/` | panels, search, chat; coloured by the theme | `shared`, `src/core` |

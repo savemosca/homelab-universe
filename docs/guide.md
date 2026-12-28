@@ -20,11 +20,13 @@ rivers, plants and things to see: ocean, desert, ice, savanna, reef and more.
 | Rings around Networks | one band for each network |
 | Glowing disc, in a simulation | apps that would fit nowhere |
 | Smoke | down |
-| Shooting star | restarted in the last 24 hours |
+| Meteor on a country | restarted in the last 24 hours |
 | Craft in orbit | more apps, more craft; more CPU, more speed |
 
 Close to a planet the names of the largest apps stand still beside it, each tied to its country by a line that follows as the
 planet turns. Choose one and the planet turns it to the front and stops. Drag the planet to turn it yourself. Point at any country to read the others.
+
+![One machine from close by, with its largest apps](planet-near.jpg)
 
 ## What apps build
 
@@ -39,6 +41,8 @@ Apps build on their land, and what they build tells what they are:
 | Twin towers | runs more than one copy |
 | Crane | younger than a week |
 | Road | joins apps on one planet that need each other or share files |
+
+Roads go round the water, and over a bridge where they cannot. The oldest apps of a planet, a month old or more, have monuments. Which bridge or monument it is means nothing.
 
 What moves is work that was really seen: a **rocket** leaves when a scheduled job finishes, a **geyser** rises when an app suddenly
 uses much more CPU, and **carts** run on the roads, faster when both apps work harder.
@@ -56,7 +60,9 @@ The sky has events of its own. Some mean something:
 | Storm over a country | the app is degraded |
 
 Others are only for those who stay a while: an old probe on its way out, a shooting star, and many of them on the nights of the
-real meteor showers. Add `?sky=comet` (or `nova`, `alignment`, `probe`, `shower`) to the address to see one now.
+real meteor showers. Add `?sky=comet` (or `nova`, `alignment`, `probe`, `shower`, `ward`, `cargo`) to the address to see one now.
+
+[What stands for what](events.md) has every event and sign, in all four themes side by side.
 
 All of this is in the app as well, behind the **Legend** button or the `L` key. `F` is full screen, `M` music, `/` search.
 
@@ -73,9 +79,9 @@ with fewer pixels and polygons and without glow. *Automatic* starts full, and tu
 their star; the blueprint gets shadows of thin ink. It wants a fast graphics chip. With *Detail* on *Automatic*, where the picture is not smooth, it first casts fewer rays, then draws a less sharp picture, and only then
 goes off; on *Full* it stays as it is. Not in a headset.
 
-**A photo.** *Take a photo*, in the same place, hides the interface. Choose the view, then hold still: the picture develops by path tracing, and *Save* keeps it as you see it, the CRT screen included. Planets and fish hold still meanwhile. `Esc` leads back.
+**A photo.** *Take a photo*, in the same place, hides the interface. Choose the view, then hold still: the picture develops by path tracing, and *Save* keeps it as you see it, the CRT screen included. Planets and fish hold still meanwhile. `Esc` leads back. It needs full detail, and is not in a headset.
 
-**Upscaling** draws fewer pixels and sharpens them with AMD FSR 1, which runs on NVIDIA, Intel, Apple and AMD alike. *Quality* draws two thirds of each side, *Performance* half, where small names on roofs blur.
+**Upscaling** draws fewer pixels and sharpens them with AMD FSR 1, which runs on NVIDIA, Intel, Apple and AMD alike. *Quality* draws two thirds of each side, *Performance* half, where small names on roofs blur. It is there with full detail, in every theme but the blueprint.
 DLSS, XeSS and MetalFX are not offered, because browsers give no page access to them. *Frame rate* shows what it brings.
 
 **On an ultrawide screen**, 21:9 or 32:9, the orbits get wider with the window. Nothing has to be set.
@@ -126,7 +132,7 @@ switch while you wear the headset.
   [proxy](deployment.md#behind-a-proxy) with a certificate that the headset trusts. `localhost` works too.
 - **Quest and other headsets with a browser of their own**: open the page in that browser. *Automatic* detail is light there.
 - **Vive and other headsets on a PC**: start SteamVR, then open the page in Chrome or Edge on Windows, with SteamVR as the OpenXR runtime (SteamVR, Settings, OpenXR).
-- **By voice**: *Speak* is there when `assistant.speech` is set, see [Questions to a model](assistant.md#by-voice). The browser asks for the microphone the first time: better allow it before you put the headset on. A Quest uses its own; on a PC it is the
+- **By voice**: *Speak* is there when `assistant.speech.listen` is set, see [Questions to a model](assistant.md#by-voice). The browser asks for the microphone the first time: better allow it before you put the headset on. A Quest uses its own; on a PC it is the
   microphone chosen in Windows or in the browser, so choose that of the headset there.
 - **No buttons?** The page is not on HTTPS, SteamVR was not running, or the browser has no WebXR, as Firefox and Safari on a computer.
 - **Phones** with ARCore show *AR* in Chrome as well.
@@ -142,9 +148,13 @@ a leader that could live in no tank: a ring of light shows memory in use, and em
 The camera follows the one that you choose. When you touch nothing for a while it goes from one to the next; *Moving camera* under Appearance turns that off.
 Apps are its fish, larger with more memory. An octopus is a
 database, a pufferfish has scheduled jobs, a jellyfish is a network. Ink means degraded, bones mean down, a hook is a security hole.
-A bottle goes up when a job finishes, a submarine brings a new version, sharks are attacks that were turned away. [What stands for what](aquarium.md) lists it all. There are rare
+A bottle goes up when a job finishes, a submarine brings a new version, sharks are attacks that were turned away. [What stands for what](events.md) lists it all, and [Aquarium](aquarium.md) tells more. There are rare
 sights as well: add `?sky=comet` (or `nova`, `ward`, `cargo`, `shower`, `probe`, `cat`, `moray`, `serpent`, `dolphins`, `squid`, `crab`) to the address to see one now. It has music
 of its own, and more instruments join in when you look at one machine.
+
+![The aquarium by day](aquarium.jpg)
+![The night island](island.jpg)
+![The blueprint](blueprint.jpg)
 
 **Day and night.** The star lights the side of a planet that faces it. As the planet turns, night passes over its countries, and the apps that run light
 their land: more of it with more CPU. In the aquarium the sun rises and sets when it really does, at every season, in the city after which the time zone of your browser is named, such as Rome; no location is
@@ -170,7 +180,6 @@ night: CPU and state are there at every hour, and colours keep their meaning. *A
 - When a pod really moves, its app flies to the new node.
 
 ![Simulated loss of a node: it is dark, and its apps have moved](simulation.jpg)
-![The same homelab as an island at night](island.jpg)
 
 ## Keys
 
@@ -185,8 +194,13 @@ to return to the whole picture. In the aquarium one is in the middle of it, so t
 | `←` `→` | previous or next node or group, or app inside it |
 | `Esc` | go back one level |
 | `A` | ask about the homelab |
+| `T` | choose a tour |
+| `Space` | pause a tour, or go on |
+| `H` | during a tour, only the scene |
+| `L` or `?` | legend |
+| `F` | full screen |
 | `M` | music on or off |
-| `/` or `⌘K` | search by name, node, share, address or status |
+| `/`, `⌘K` or `Ctrl+K` | search by name, node, share, address or status |
 
 The music is written by the app while it plays (`src/core/music.ts`): wide and slow over the whole picture, busier close to a
 machine, dark during a simulated failure. Eleven pieces

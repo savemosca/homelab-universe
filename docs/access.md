@@ -16,6 +16,38 @@ and a missing one stops the start instead of letting everybody in.
 
 The field `password`, 12 characters or more. After eight wrong tries in a minute the next ones wait. There are no user names: it is one door with one key.
 
+With [Docker](deployment.md#docker), beside `compose.yaml`:
+
+```bash
+mkdir -p secrets/access
+openssl rand -base64 24 > secrets/access/password
+chmod 644 secrets/access/password    # the server runs as user 1000 and has to read it
+cat secrets/access/password          # this is what you type
+```
+
+Take the `#` away before `- ./secrets:/run/secrets:ro` in `compose.yaml`, add this to `universe.yaml`, and run `docker compose up -d --force-recreate universe`:
+
+```yaml
+access:
+  publicUrl: https://universe.example.com
+  password: { credentialsDir: /run/secrets/access }
+```
+
+With Kubernetes, make a Secret and mount it in the Deployment. `access` in the ConfigMap is as above:
+
+```bash
+kubectl -n homelab-universe create secret generic universe-access --from-literal=password="$(openssl rand -base64 24)"
+```
+
+```yaml
+          volumeMounts:
+            - { name: access, mountPath: /run/secrets/access, readOnly: true }
+      volumes:
+        - { name: access, secret: { secretName: universe-access } }
+```
+
+Then restart it: `kubectl -n homelab-universe rollout restart deployment/homelab-universe`.
+
 ## OpenID Connect
 
 For Authentik, Authelia, Keycloak, Pocket ID, Zitadel and others.
