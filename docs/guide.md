@@ -70,7 +70,7 @@ All of this is in the app as well, behind the **Legend** button or the `L` key. 
 
 **Moving.** A click goes in, a click on empty space or `Esc` goes one step out, and the arrow keys go to the next app or machine. **Tour** (`T`) moves
 by itself, by machine, by largest app, along the cables, or keeping watch on what needs attention. *All themes* shows a few machines in your theme, the next ones in another, and so on; when you end it, your theme is back.
-*Repeat*, in the menu and beside the controls of a tour, says whether it begins again at its end. `?repeat=off` decides for one page.
+*Repeat*, in the menu and beside the controls of a tour, says whether it begins again at its end. `?repeat=off` decides for one page. *Pace* is slow, normal or fast, or `?pace=slow` for one page.
 
 **Tablets and older machines.** *Settings*, *Appearance* has three choices under *Detail*. *Full* shows everything and never changes. *Light* shows the same facts
 with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
@@ -97,7 +97,7 @@ window to the scene.
 **Clean view.** During a tour only the scene is left, with a line about each stop; a touch brings back the controls. It is a switch in the *Tour* menu, the
 eye next to the controls, the key `H`, or `&clean` in the address. For a tablet on the wall: `?tour=wall&clean`, added to the home screen from Safari.
 
-**A card on another dashboard.** `/api/summary` answers with `apps`, `status`, `freeMemoryBytes` and `clients`. With a login, set `access.openSummary` to let it in.
+**A card on another dashboard.** `/api/summary` answers with `apps`, `status`, `freeMemoryBytes` and `clients`. `freeMemoryBytes` is left out where no machine tells how much is in use. With a login, set `access.openSummary` to let it in.
 
 **A screen that is always on.** Open the page with `?tour=wall`: every machine and every app without end, with what needs attention in between.
 Controls and pointer hide, the screen stays awake, and the page finds its way back after a server restart, an update, or two minutes after somebody

@@ -7,13 +7,15 @@ import { alone, toggleFull } from './TopBar.tsx'
 import { Icon, Path, Sheet, Switch, back, on } from './bits.tsx'
 
 export function TourMenu() {
-  const clean = useStore((s) => s.clean), repeat = useStore((s) => s.repeat)
+  const clean = useStore((s) => s.clean), repeat = useStore((s) => s.repeat), pace = useStore((s) => s.pace)
   const { startTour, set } = useStore.getState(), tours = toursOf(useStore((s) => s.view.purposes))
   return (
     <Sheet title="Tour">
       <div className="tours">
       <Switch label="Clean view" note="Only the scene, and a line about each stop. A touch brings back the controls." on={clean} set={(on) => set({ clean: on })} />
       <Switch label="Repeat" note="Begins again at the end. Off, the tour goes round once" on={repeat} set={(on) => set({ repeat: on })} />
+      <div className="option"><span className="grow">Pace<small>{`${stay({ bodyId: 'x' }, pace)} seconds at an app, ${Math.round(stay({}, pace))} at a machine`}</small></span>
+        <span className="tracks" role="group" aria-label="Pace">{(['slow', 'normal', 'fast'] as const).map((p) => <button key={p} aria-pressed={pace === p} onClick={() => set({ pace: p })}>{p[0].toUpperCase() + p.slice(1)}</button>)}</span></div>
       {(['all', 'cluster'] as const).map((g) => <section key={g}><h3>{g === 'all' ? 'The whole homelab' : 'The cluster'}</h3>{tours.filter((t) => t.group === g).map((t) => <button key={t.id} className="option" onClick={() => { startTour(t.id); if ((forWalls(t.id) || clean) && !alone && !document.fullscreenElement) toggleFull() }}><span className="grow">{t.name}<small>{t.text}</small></span></button>)}</section>)}
       <section><h3>One purpose</h3><div className="related">{tours.filter((t) => t.group === 'purpose').map((t) => <button key={t.id} className="place" onClick={() => startTour(t.id)}><i className="paint" style={{ background: t.color }} />{t.name}</button>)}</div></section>
       </div>
@@ -54,7 +56,7 @@ export function TourBar() {
   const tour = useStore((s) => s.tour)!, focus = useStore((s) => s.focus), busy = useStore((s) => !!s.panel)
   const clean = useStore((s) => s.clean), repeat = useStore((s) => s.repeat)
   const { tourStep, pauseTour, endTour, set } = useStore.getState()
-  const seconds = stay(focus), still = tour.paused || busy, purposes = useStore((s) => s.view.purposes), { name } = toursOf(purposes).find((t) => t.id === tour.mode) ?? { name: 'Tour' }
+  const seconds = stay(focus, useStore((s) => s.pace)), still = tour.paused || busy, purposes = useStore((s) => s.view.purposes), { name } = toursOf(purposes).find((t) => t.id === tour.mode) ?? { name: 'Tour' }
   useEffect(() => {
     if (still) return
     const t = setTimeout(() => tourStep(1), seconds * 1000)

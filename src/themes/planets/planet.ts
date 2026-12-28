@@ -38,7 +38,8 @@ export function survey(board: Board, layout: Layout, dead: boolean): Land {
   const total = board.capacity ? taken + size(layout.free.get(board.id)) : taken / SETTLED
   // In small steps, so that coasts stay put while readings waver.
   const share = (area: number) => (total ? Math.max(1, Math.round((area / total) * 300)) / 300 : 0)
-  const claim = (t: Tile): Claim => ({ key: t.key, group: t.group, share: share(size(layout.tiles.get(t.key))) })
+  const claim = (t: Tile): Claim => ({ key: t.key, group: t.body.systemId, share: share(size(layout.tiles.get(t.key))) })
+  // Continents are purposes, whatever the colours stand for just now: nobody moves when another view is chosen.
   // What a simulation brings lands on empty ground, and moves nobody.
   const guests = board.capacity ? own.filter((t) => t.guest) : [], residents = own.filter((t) => !guests.includes(t))
   const claims = [...(system ? [{ key: 'system', group: 'system', share: share(system) }] : []), ...residents.map(claim)], late = guests.map(claim)
@@ -78,6 +79,8 @@ function paint(g: THREE.BufferGeometry, color: THREE.ColorRepresentation) {
   const c = new THREE.Color(color), n = flat.getAttribute('position').count, colors = new Float32Array(n * 3)
   for (let i = 0; i < n; i++) c.toArray(colors, i * 3)
   flat.setAttribute('color', new THREE.BufferAttribute(colors, 3))
+  // Only roofs come as a colour of their own: they follow that of their country.
+  flat.userData.roof = color instanceof THREE.Color
   return flat
 }
 
@@ -163,10 +166,10 @@ const v0 = new THREE.Color()
 export function buildPlanet(board: Board, { countries: list, owner }: Land, world: World, dead: boolean, roads: [number, number][] = []): THREE.BufferGeometry {
   const seed = hash(board.id) % 9973, random = seeded(seed), { shape, corner, around, middle, near } = grid()
   const g = shape.clone(), p = g.getAttribute('position'), colors = new Float32Array(p.count * 3)
-  const v = new THREE.Vector3(), c = new THREE.Color(), purposes = list.map((x) => (x.tile || dead ? new THREE.Color(x.color) : new THREE.Color(x.color).lerp(v0.set(world.air), 0.5).offsetHSL(0, 0, -0.1)))
+  const v = new THREE.Vector3(), c = new THREE.Color(), purposes = coloursOf(list, world.air, dead)
   const low = new THREE.Color(world.low), high = new THREE.Color(world.high), bare = world.surface(seed)
   const sea = dead ? undefined : world.sea, beach = new THREE.Color(sea?.beach), bed = new THREE.Color(sea?.color)
-  const purposeOf = (o: number) => list[o].tile?.group
+  const purposeOf = (o: number) => list[o].tile?.body.systemId
   // Steps from the coast: mountains stand inland.
   const inland = new Uint8Array(owner.length)
   let edge = middle.flatMap((_, f) => (owner[f] >= 0 && near[f].some((o) => owner[o] < 0) ? [f] : []))
@@ -202,13 +205,14 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   owner.forEach((o, f) => { if (o >= 0) for (const n of near[f]) if (owner[n] >= 0 && owner[n] !== o) touching[o].add(owner[n]) })
   const tones = [0, 0.17, -0.12, 0.085, -0.06]
   list.forEach((_, i) => { tone[i] = tones.find((t) => ![...touching[i]].some((n) => tone[n] === t)) ?? 0 })
+  const shades = new Float32Array(owner.length), wets = new Uint8Array(owner.length), cuts = new Uint8Array(owner.length), roofs: Roof[] = []
   for (let f = 0; f < owner.length; f++) {
     const o = owner[f], d = middle[f], shade = (hash(`${f}`) % 100) / 100 - 0.5
     if (o >= 0) {
-      c.copy(purposes[o]).offsetHSL(0, 0, tone[o] + shade * 0.045 + peak(d, inland[f] || 9) * 0.07)
-      // A dark line where two countries meet, since neighbours often share a colour.
-      if (wet(f)) c.lerp(bed, 0.75)
-      else if (near[f].some((n) => owner[n] > o)) c.multiplyScalar(0.42)
+      // `dye` gives it its colour.
+      shades[f] = tone[o] + shade * 0.045 + peak(d, inland[f] || 9) * 0.07
+      wets[f] = Number(wet(f))
+      cuts[f] = Number(near[f].some((n) => owner[n] > o))
     } else {
       c.copy(low).lerp(high, THREE.MathUtils.clamp(bare(d)[1], 0, 1))
       // Sand, or whatever grows there, just above the water.
@@ -229,6 +233,8 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   for (const o of owner) owners.push(o, o, o)
   const parts: THREE.BufferGeometry[] = [g]
   const up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), q = new THREE.Quaternion(), spin = new THREE.Quaternion(), roof = new THREE.Color()
+  let shift: Roof['shift'] | undefined, home = 0
+  const roofOf = (country: number, by: Roof['shift']) => { home = country; shift = by; roof.copy(purposes[country]).offsetHSL(...by) }
   const stood: { kind: Prop; low: number; owned: boolean }[] = []
   const stand = (f: number, kind: Prop, green: string, size: number, shape?: THREE.BufferGeometry[]) => {
     stood.push({ kind, low: Math.min(...[0, 1, 2].map((k) => heights[corner[f * 3 + k]])), owned: owner[f] >= 0 })
@@ -238,6 +244,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
     m.compose(middle[f].clone().multiplyScalar(v.x - (wet(f) ? 0 : 0.006)), q, new THREE.Vector3(size, size * 1.15, size))
     for (const s of shape ?? prop(kind, green, roof, random)) {
       parts.push(s.applyMatrix4(m))
+      if (s.userData.roof && shift) roofs.push({ start: owners.length, count: s.getAttribute('position').count, country: home, shift })
       for (let k = s.getAttribute('position').count; k--;) owners.push(owner[f])
     }
   }
@@ -273,7 +280,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   const old = board.kind === 'node' ? elders(board.tiles).slice(0, world.monuments?.length ?? 0).map((t) => t.key) : []
   list.forEach((x, i) => {
     if (!x.tile || dead) return
-    roof.copy(purposes[i]).offsetHSL(0.03, 0.15, -0.08)
+    roofOf(i, [0.03, 0.15, -0.08])
     const room = Math.sqrt(x.share), near0 = [...faces[i]].sort((a, b) => middle[a].angleTo(x.at) - middle[b].angleTo(x.at)), taken = [x.at]
     if (old.includes(x.tile.key)) {
       const s = Math.min(0.13, 0.07 + room * 0.3), f = near0.find((f) => middle[f].angleTo(x.at) > s * 0.8) ?? near0.at(-1) ?? middle.reduce((best, _, f) => (owner[f] === i && (best < 0 || height(f) > height(best)) ? f : best), -1)
@@ -323,9 +330,9 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   }
   const far = parts.reduce((n, x) => n + x.getAttribute('position').count, 0)
   list.forEach((x, i) => {
-    const asleep = x.tile?.body.status === 'dormant', home = homes[hash(x.tile?.body.systemId ?? '') % homes.length]
-    const kinds: [Prop, string][] = dead ? world.plants : !x.tile ? [['tower', '']] : asleep ? [['pine', '#eef8ff'], ['spike', '#eef8ff']] : [...world.plants, ...world.plants, [home, '']]
-    roof.copy(purposes[i]).offsetHSL(0.04, 0.1, -0.14)
+    const asleep = x.tile?.body.status === 'dormant', built = homes[hash(x.tile?.body.systemId ?? '') % homes.length]
+    const kinds: [Prop, string][] = dead ? world.plants : !x.tile ? [['tower', '']] : asleep ? [['pine', '#eef8ff'], ['spike', '#eef8ff']] : [...world.plants, ...world.plants, [built, '']]
+    roofOf(i, [0.04, 0.1, -0.14])
     for (let n = Math.min(x.tile ? 14 : 16, Math.round(x.share * (x.tile ? 170 : 80))); n-- && faces[i].length;) {
       const f = faces[i][Math.floor(random() * faces[i].length)]
       // The middle stays free, for the line to the name.
@@ -335,6 +342,7 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   if (!dead && dry.length) for (let n = Math.round((world.wild * dry.length) / owner.length * 3); n--;) {
     const [kind, color] = world.plants[Math.floor(random() * world.plants.length)]
     roof.set(color)
+    shift = undefined
     stand(dry[Math.floor(random() * dry.length)], kind, color, 0.04 + random() ** 2 * 0.06)
   }
   // Where lamps are lit at night, spread over each country and off its middle, which belongs to the name. Without `random`, which would move the trees.
@@ -349,8 +357,35 @@ export function buildPlanet(board: Board, { countries: list, owner }: Land, worl
   })
   const merged = mergeGeometries(parts)!
   for (const x of parts) x.dispose()
-  merged.userData = { stood, bare: far, beacons, towns, keepers, sails, roads: ways, deep: water.map((f) => middle[f]), owners: Int16Array.from(owners), base: (merged.getAttribute('color').array as Float32Array).slice() }
+  merged.userData = { stood, bare: far, beacons, towns, keepers, sails, roads: ways, deep: water.map((f) => middle[f]), owners: Int16Array.from(owners), base: (merged.getAttribute('color').array as Float32Array).slice(), dyes: { owner, shades, wets, cuts, roofs, bed, air: world.air, dead } }
+  dye(merged, list)
+  ;(merged.getAttribute('color').array as Float32Array).set((merged.userData as { base: Float32Array }).base)
   return merged
+}
+
+/** A roof, or what else has the colour of its country: its corners, and how far it is from that colour. */
+interface Roof { start: number; count: number; country: number; shift: [number, number, number] }
+interface Dyes { owner: Int16Array; shades: Float32Array; wets: Uint8Array; cuts: Uint8Array; roofs: Roof[]; bed: THREE.Color; air: string; dead: boolean }
+const coloursOf = (list: Country[], air: string, dead: boolean) => list.map((x) => (x.tile || dead ? new THREE.Color(x.color) : new THREE.Color(x.color).lerp(v0.set(air), 0.5).offsetHSL(0, 0, -0.1)))
+export const tintOf = (list: Country[]) => list.map((c) => c.color).join()
+
+/** Gives the countries of a planet that stands their colours. To build it anew for that would stop the picture. `light` shows them. */
+export function dye(planet: THREE.BufferGeometry, list: Country[]) {
+  const { owner, shades, wets, cuts, roofs, bed, air, dead } = planet.userData.dyes as Dyes, base = (planet.userData.base as Float32Array).slice()
+  const colours = coloursOf(list, air, dead), c = new THREE.Color()
+  for (let f = 0; f < owner.length; f++) {
+    if (owner[f] < 0) continue
+    c.copy(colours[owner[f]]).offsetHSL(0, 0, shades[f])
+    // A dark line where two countries meet, since neighbours often share a colour.
+    if (wets[f]) c.lerp(bed, 0.75)
+    else if (cuts[f]) c.multiplyScalar(0.42)
+    for (let i = f * 9; i < f * 9 + 9; i += 3) c.toArray(base, i)
+  }
+  for (const { start, count, country, shift } of roofs) {
+    c.copy(colours[country]).offsetHSL(...shift)
+    for (let i = start; i < start + count; i++) c.toArray(base, i * 3)
+  }
+  Object.assign(planet.userData, { base, tint: tintOf(list) })
 }
 
 /** Gives every country its light, 1 being its own colour. The first value is for the sea and free ground. `share` is how far the ground is from the colours it had, `from`, to its own. */

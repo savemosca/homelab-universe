@@ -115,7 +115,8 @@ export function BoardPanel({ board }: { board: Board }) {
       <h1>{machine?.icon && <Icon body={machine} />}{machine?.name ?? board.name}</h1>
       <p>{machine?.status === 'down' ? machine.statusReason : board.tagline}</p>
       {free !== undefined && machine?.status !== 'down' && <Meter label="Memory" ratio={1 - free / board.capacity!} note={`${bytes(free)} free`} />}
-      {machine?.reservedBytes !== undefined && machine.status !== 'down' && <Meter label="Reserved" ratio={machine.reservedBytes / board.capacity!} note={`${bytes(Math.max(0, board.capacity! - machine.reservedBytes))} left to give`} quiet />}
+      {machine?.reservedBytes !== undefined && !!machine.memoryCapacityBytes && machine.status !== 'down' && <Meter label="Reserved" ratio={machine.reservedBytes / machine.memoryCapacityBytes!} note={`${bytes(Math.max(0, machine.memoryCapacityBytes! - machine.reservedBytes))} left to give`} quiet />}
+      {free === undefined && !!machine?.memoryCapacityBytes && machine.status !== 'down' && list.length > 0 && <p className="fine">Has {bytes(machine.memoryCapacityBytes)} of memory. How much is in use is not reported.</p>}
       {machine?.cpuRatio !== undefined && machine.status !== 'down' && <Meter label="CPU" ratio={machine.cpuRatio} />}
       {machine?.gpuRatio !== undefined && machine.status !== 'down' && <Meter label="GPU" ratio={machine.gpuRatio} quiet />}
       {machine?.gpu && holders.length > 0 && <Facts rows={[['On the GPU', <>{holders.map(({ body }) => <Place key={body.id} body={body} />)}<span>{plural(Math.max(0, machine.gpu.cards * machine.gpu.shares - holders.reduce((n, x) => n + x.shares, 0)), 'share')} free</span></>]]} />}

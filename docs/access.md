@@ -149,14 +149,14 @@ A link for a screen on a wall that nobody logs in to. A kiosk sees the map, its 
 2. Give it a name, choose what it shows, and press *Create link*.
 3. Open the link once on the screen, or point its camera at the QR code. It is shown only now.
 
-*Edit* gives it another name or view. The link stays, and a screen that is open follows at once. *Remove screen* shuts it out. Make one link for each screen, so that a lost tablet does not cost you the others.
+*Edit* gives it another name or view. The link stays, and a screen that is open follows at once. *Reload* opens the page anew on a screen that is online. *Remove screen* shuts it out. Make one link for each screen, so that a lost tablet does not cost you the others.
 
 This needs `HISTORY_DIR`, a folder that outlives the container. The file `access.json` there keeps names and marks of the links, never the links. Without the file those screens are shut out, and need new links.
 A damaged file stops the start: remove it to begin without screens.
 
 ### In the config
 
-For those who keep everything in Git. Such screens are shown under *Settings*, but only the config changes them.
+For those who keep everything in Git. Such screens are shown under *Settings*, but only the config changes them. A screen that is open follows a new `view` by itself.
 
 ```bash
 node server/kiosk.ts "Living room" https://universe.example.com
@@ -173,7 +173,7 @@ It prints a link and a few lines for the config. Open the link once on the scree
 
 In a container: `docker compose exec universe node server/kiosk.ts "Living room" https://universe.example.com`, or `kubectl -n homelab-universe exec deploy/homelab-universe -- node server/kiosk.ts …`.
 
-`view` is what stands behind the `?` of an address: `tour=wall` goes round by itself, `tour=themes` does so through all themes, `repeat=off` lets it go round once, `clean` hides everything but the scene, `intro=off` opens on the whole map, `theme=aquarium` and `quality=light` do what they say.
+`view` is what stands behind the `?` of an address: `tour=wall` goes round by itself, `tour=themes` does so through all themes, `repeat=off` lets it go round once, `pace=slow` or `pace=fast` changes how long it stays, `clean` hides everything but the scene, `intro=off` opens on the whole map, `theme=aquarium` and `quality=light` do what they say.
 `intro=on&tour=wall&clean` begins at the computer: a touch switches it on and allows the sound, and then the tour goes round. After a minute and a half without a touch the tour begins by itself, so that a screen comes back after a power cut.
 `night=22-7` makes the screen dark between these hours, by its own clock. A touch lifts that for a minute.
 

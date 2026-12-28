@@ -27,7 +27,7 @@ interface Parts {
 }
 
 /** What an owner should know, worst first. */
-export function advise({ live, gate, screens, disk, wrong, freeBytes }: { live: boolean; gate?: Pick<Gate, 'base' | 'openSummary'>; screens: Pick<Screen, 'name' | 'seen' | 'at' | 'open'>[]; disk: boolean; wrong: number; freeBytes?: number }, now = Date.now()): string[] {
+export function advise({ live, gate, screens, disk, wrong, freeBytes }: { live: boolean; gate?: Pick<Gate, 'base'>; screens: Pick<Screen, 'name' | 'seen' | 'at' | 'open'>[]; disk: boolean; wrong: number; freeBytes?: number }, now = Date.now()): string[] {
   if (!live) return []
   const old = screens.filter((s) => { const last = s.seen ?? s.at; return !s.open && last && now - Date.parse(last) > 30 * DAY })
   return [
@@ -38,7 +38,6 @@ export function advise({ live, gate, screens, disk, wrong, freeBytes }: { live: 
     freeBytes !== undefined && freeBytes < 100 * 2 ** 20 && 'Less than 100 MB are free where the history is kept.',
     !disk && 'Without HISTORY_DIR the history is forgotten at every restart, and no links for screens can be made here.',
     ...old.map((s) => `${s.name} has not been here for ${Math.floor((now - Date.parse(s.seen ?? s.at!)) / DAY)} days. Remove it if it is gone.`),
-    gate?.openSummary && 'The four numbers of /api/summary can be read without a login, as openSummary says.',
   ].filter((x) => typeof x === 'string')
 }
 
@@ -77,6 +76,14 @@ export function manageRoutes(app: FastifyInstance, { live, startedAt, house, his
     if (!gate() || !screen) return reply.code(404).send()
     if (!await kept(() => house.edit(screen.id, asked.data))) return reply.code(500).send()
     show(screen.token, asked.data.view)
+    return reply.code(204).send()
+  })
+  app.post('/api/manage/screens/reload', { bodyLimit: 1024 }, async (request, reply) => {
+    const { id } = (request.body ?? {}) as { id?: unknown }
+    // One from the config goes by its mark.
+    const screen = [...gate()?.fixed ?? []].find((k) => k.token === id) ?? (gate() && house.screens.find((s) => s.id === id))
+    if (!screen) return reply.code(404).send()
+    show(screen.token, screen.view)
     return reply.code(204).send()
   })
   app.post('/api/manage/screens/remove', { bodyLimit: 1024 }, async (request, reply) => {

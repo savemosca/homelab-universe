@@ -10,7 +10,7 @@ import { detail } from './detail.ts'
 import { firstChoice, firstUpscale, wantsLight, type Quality, type Upscale } from './quality.ts'
 import { mend } from '../../shared/rules/mend.ts'
 import { beats, note } from '../../shared/rules/pulse.ts'
-import { sameStop, stopsOf, type TourMode } from '../../shared/rules/tour.ts'
+import { paceOf, sameStop, stopsOf, type Pace, type TourMode } from '../../shared/rules/tour.ts'
 import { themeById, themes } from '../themes/index.ts'
 import { news, useSky } from './sky.ts'
 import { impactOf, type Impact } from '../../shared/rules/impact.ts'
@@ -81,6 +81,7 @@ interface State {
   veiled: boolean
   /** A tour begins again at its end. */
   repeat: boolean
+  pace: Pace
   /** The piece that plays. */
   track: string
   /** 0 to 1. */
@@ -110,7 +111,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'repeat' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'repeat' | 'pace' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -252,6 +253,7 @@ export const useStore = create<State>((set, get) => ({
   music: localStorage.getItem('music') !== 'off',
   hushed: false,
   veiled: false,
+  pace: paceOf(query.get('pace') ?? localStorage.getItem('pace')),
   repeat: repeats(query, localStorage.getItem('repeat')),
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
@@ -420,6 +422,7 @@ export const useStore = create<State>((set, get) => ({
       localStorage.setItem('rays', partial.rays ? 'on' : 'off')
       set({ raysGaveUp: false, spared: 0 })
     }
+    if (partial.pace) localStorage.setItem('pace', partial.pace)
     if (partial.repeat !== undefined) localStorage.setItem('repeat', partial.repeat ? 'on' : 'off')
     if (partial.upscale) localStorage.setItem('upscale', partial.upscale)
     if (partial.fps !== undefined) localStorage.setItem('fps', partial.fps ? 'on' : 'off')
@@ -466,8 +469,24 @@ async function renew() {
   if (page.includes('/assets/') && !page.includes(mine)) reloadMyself()
 }
 
+/** Opens this screen anew on what its owner has chosen, without the desk: nobody may be there to switch it on. */
+function showView(view: string) {
+  localStorage.setItem('shown', view)
+  sessionStorage.setItem('own-reload', '1')
+  if (location.search === `?${view}`) location.reload()
+  else location.replace(`/?${view}`)
+}
+/** A screen that still shows what was chosen for it before goes on to what is chosen now. One that was opened on something of its own stays there. */
+export function follows({ kiosk }: Pick<AccessState, 'kiosk'>) {
+  const before = localStorage.getItem('shown')
+  if (!kiosk || kiosk === before || !before || location.search !== `?${before}`) return false
+  showView(kiosk)
+  return true
+}
+
 /** Whether the server lets this page in, as far as it can be told. */
-const comeIn = () => fetch('/api/access', { cache: 'no-store' }).then((r) => r.json() as Promise<AccessState>).then((a) => !a.needed || a.name !== undefined, () => true)
+const asked = () => fetch('/api/access', { cache: 'no-store' }).then((r) => r.json() as Promise<AccessState>)
+const comeIn = () => asked().then((a) => !a.needed || a.name !== undefined, () => true)
 
 export function connect(): () => void {
   // It always opens on the whole, whatever the address says.
@@ -481,7 +500,7 @@ export function connect(): () => void {
     events = new EventSource('/api/events')
     events.addEventListener('universe', (e) => { since = waiting ? since : Date.now(); waiting = JSON.parse((e as MessageEvent<string>).data); take() })
     // The owner has chosen something else for this screen.
-    events.addEventListener('view', (e) => { sessionStorage.setItem('own-reload', '1'); location.replace(`/?${JSON.parse((e as MessageEvent<string>).data) as string}`) })
+    events.addEventListener('view', (e) => showView(JSON.parse((e as MessageEvent<string>).data) as string))
     events.onerror = () => {
       lost = true
       useStore.getState().set({ connection: 'lost' })
@@ -490,7 +509,8 @@ export function connect(): () => void {
     }
     events.onopen = () => {
       useStore.getState().set({ connection: useStore.getState().universe ? 'open' : 'connecting' })
-      if (lost) void renew()
+      // The config may say something else for this screen since the server was away.
+      if (lost) void asked().then((a) => { if (!follows(a)) void renew() }, () => renew())
       lost = false
     }
   }
