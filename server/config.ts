@@ -65,6 +65,9 @@ const base = z.strictObject({
       /** With a public provider, `everyone` is everyone in the world. */
       allow: z.union([z.literal('everyone'), z.strictObject({ groups: z.array(text).default([]), emails: z.array(text).default([]), subjects: z.array(text).default([]) })
         .refine(a => a.groups.length + a.emails.length + a.subjects.length > 0, 'Expected at least one group, email or subject')]),
+      /** Who of them may also make links for screens and end logins. Nobody, unless it is said. */
+      manage: z.strictObject({ groups: z.array(text).default([]), emails: z.array(text).default([]), subjects: z.array(text).default([]) })
+        .refine(a => a.groups.length + a.emails.length + a.subjects.length > 0, 'Expected at least one group, email or subject').optional(),
     }).refine(v => !(v.secret && v.credentialsDir), 'Expected secret or credentialsDir, not both').refine(v => v.scopes.includes('openid'), 'scopes must have openid').optional(),
     /** Links for screens on a wall, made with `node server/kiosk.ts`. They only look, and see no holes, no past and no chat. */
     kiosks: z.array(z.strictObject({

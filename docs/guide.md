@@ -73,7 +73,7 @@ by itself: one tour ends, the others repeat, by machine, by largest app, along t
 
 **Tablets and older machines.** *Appearance*, *Detail* has three choices. *Full* shows everything and never changes. *Light* shows the same facts
 with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
-`?quality=light` or `?quality=full` decides for one page, also together with `?tour=wall`. On an iPad, *Add to Home Screen* opens it without the bars of Safari.
+`?quality=light` or `?quality=full` decides for one page, also together with `?tour=wall`; `?theme=aquarium` does the same for the theme. On an iPad, *Add to Home Screen* opens it without the bars of Safari.
 
 **Ray tracing.** *Appearance* has a switch for it, in every theme and also with the CRT screen: soft shadows, dark corners, and light from what shines. On the night island the islands stand in the water; planets are lit by
 their star; the blueprint gets shadows of thin ink. It wants a fast graphics chip. With *Detail* on *Automatic*, where the picture is not smooth, it first casts fewer rays, then draws a less sharp picture, and only then

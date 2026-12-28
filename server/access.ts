@@ -12,10 +12,11 @@ import * as oidc from 'openid-client'
 import type { AccessState } from '../shared/access.ts'
 import type { Universe } from '../shared/universe.ts'
 import type { Config } from './config.ts'
+import type { House } from './house.ts'
 import type { SecretStore } from './openbao.ts'
 
 type Settings = NonNullable<Config['access']>
-export interface Session { name: string; until: number; /** The mark of its token, for a screen on a wall. */ kiosk?: string }
+export interface Session { name: string; until: number; /** When it was made. */ at?: number; /** The mark of its token, for a screen on a wall. */ kiosk?: string; /** Why this one may look after the map: the password, or the mark of the rule that said so. */ manage?: string }
 
 const HOUR = 36e5, TRIES = 8, WINDOW = 6e4
 /** Browsers keep a cookie for 400 days at most. It is renewed each time the page opens. */
@@ -39,7 +40,7 @@ export function unseal<T extends { until: number }>(key: Buffer, use: string, te
 
 const list = (value: unknown) => (Array.isArray(value) ? value.filter((x) => typeof x === 'string') : typeof value === 'string' ? [value] : [])
 /** Whether the provider's word about somebody is enough. An address counts only if the provider has checked it. */
-export function allowed(claims: Record<string, unknown>, { allow, groupsClaim }: NonNullable<Settings['oidc']>): boolean {
+export function allowed(claims: Record<string, unknown>, { allow, groupsClaim }: Pick<NonNullable<Settings['oidc']>, 'allow' | 'groupsClaim'>): boolean {
   if (allow === 'everyone') return true
   const email = claims.email_verified === true && typeof claims.email === 'string' ? claims.email.toLowerCase() : undefined
   return allow.subjects.includes(String(claims.sub)) || (!!email && allow.emails.some((e) => e.toLowerCase() === email)) || list(claims[groupsClaim]).some((g) => allow.groups.includes(g))
@@ -55,7 +56,7 @@ async function secretOf({ credentialsDir, secret }: { credentialsDir?: string; s
 }
 
 /** Reads its secrets once: a wrong or missing one must stop the start, not lock everybody out later or let them in. */
-export async function gate(settings: Settings | undefined, store?: SecretStore) {
+export async function gate(settings: Settings | undefined, store?: SecretStore, house?: House) {
   if (!settings) return
   const { password: byPassword, oidc: provider, publicUrl, sessionHours, kiosks } = settings
   const password = byPassword && await secretOf(byPassword, 'password', store)
@@ -70,31 +71,40 @@ export async function gate(settings: Settings | undefined, store?: SecretStore) 
     // Asked again next time.
     .catch((error: unknown) => { found = undefined; throw error }))
   let wrong: number[] = []
+  // A login remembers which rule let it manage. Another rule in the config, and it has to log in again for that.
+  const rule = provider?.manage && createHash('sha256').update(JSON.stringify([provider.issuer, provider.clientId, provider.groupsClaim, provider.manage])).digest('hex')
 
   const secure = (r: FastifyRequest) => (base ? base.protocol === 'https:' : r.headers['x-forwarded-proto'] === 'https')
   const named = (r: FastifyRequest, name: string) => `${secure(r) ? '__Host-' : ''}universe-${name}`
   const put = (r: FastifyRequest, name: string, value: string, seconds: number) => `${named(r, name)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure(r) ? '; Secure' : ''}`
-  const enter = (r: FastifyRequest, reply: FastifyReply, name: string, kiosk?: string, hours = kiosk ? KIOSK_HOURS : sessionHours) => reply.header('Set-Cookie', [put(r, 'session', seal(key, 'session', { name: name.slice(0, 80), until: Date.now() + hours * HOUR, ...(kiosk && { kiosk }) }), hours * 3600), put(r, 'flow', '', 0)])
+  const enter = (r: FastifyRequest, reply: FastifyReply, name: string, kiosk?: string, manage?: string, hours = kiosk ? KIOSK_HOURS : sessionHours) => reply.header('Set-Cookie', [put(r, 'session', seal(key, 'session', { name: name.slice(0, 80), at: Date.now(), until: Date.now() + hours * HOUR, ...(kiosk && { kiosk }), ...(manage && { manage }) }), hours * 3600), put(r, 'flow', '', 0)])
   /** A screen comes in only while the config still has it. */
-  const screenOf = (s?: Session) => kiosks.find((k) => k.token === s?.kiosk)
-  const sessionOf = (r: FastifyRequest) => { const s = unseal<Session>(key, 'session', cookiesOf(r.headers.cookie)[named(r, 'session')]); return s?.kiosk && !screenOf(s) ? undefined : s }
+  const screens = () => [...kiosks, ...(house?.screens ?? [])]
+  const screenOf = (s?: Session) => (s?.kiosk ? screens().find((k) => k.token === s.kiosk) : undefined)
+  const sessionOf = (r: FastifyRequest) => { const s = unseal<Session>(key, 'session', cookiesOf(r.headers.cookie)[named(r, 'session')]); return !s || (s.kiosk ? !screenOf(s) : ended(s)) ? undefined : s }
+  const ended = (s: Session) => !!house?.closedAt && (s.at ?? 0) <= Date.parse(house.closedAt)
+  const manages = (s?: Session) => !!s && !s.kiosk && !!s.manage && (s.manage === 'password' ? !!password : s.manage === rule)
 
   return {
     sessionOf,
     host: base?.hostname,
+    base,
+    fixed: kiosks,
+    openSummary: settings.openSummary,
     /** By the route that will answer, not by the address: `/%61pi` is `/api` too. What nobody answers is only the page. */
-    passes: (r: FastifyRequest) => { const at = r.routeOptions.url; return at === undefined ? !r.url.startsWith('/api') : !at.startsWith('/api') || open.has(at) || (settings.openSummary && at === '/api/summary') || ((s) => !!s && (!s.kiosk || forKiosks.has(at)))(sessionOf(r)) },
+    passes: (r: FastifyRequest) => { const at = r.routeOptions.url; return at === undefined ? !r.url.startsWith('/api') : !at.startsWith('/api') || open.has(at) || (settings.openSummary && at === '/api/summary') || ((s) => !!s && (s.kiosk ? forKiosks.has(at) : !at.startsWith('/api/manage') || manages(s)))(sessionOf(r)) },
     isScreen: (r: FastifyRequest) => !!sessionOf(r)?.kiosk,
-    state: (r: FastifyRequest, reply: FastifyReply): AccessState => { const s = sessionOf(r), screen = screenOf(s); if (screen) enter(r, reply, screen.name, screen.token); return { ...(screen && { kiosk: screen.view }), needed: true, password: !!password, ...(provider && { provider: provider.name }), ...(s && { name: s.name }) } },
+    state: (r: FastifyRequest, reply: FastifyReply): AccessState => { const s = sessionOf(r), screen = screenOf(s); if (screen) { enter(r, reply, screen.name, screen.token); house?.visit(screen.token) } return { ...(screen && { kiosk: screen.view }), needed: true, password: !!password, ...(provider && { provider: provider.name }), ...(s && { name: s.name }), ...(manages(s) && { manage: true }) } },
     async password(r: FastifyRequest, reply: FastifyReply) {
       const now = Date.now(), { password: given, kiosk } = (r.body ?? {}) as { password?: unknown; kiosk?: unknown }
       // Long and random, so it cannot be guessed, and a wrong one takes no try from the password.
-      if (typeof kiosk === 'string') { const mark = markOf(kiosk), screen = kiosks.find((k) => k.token === mark); return screen ? enter(r, reply, screen.name, screen.token).code(204).send() : reply.code(401).send() }
+      if (typeof kiosk === 'string') { const mark = markOf(kiosk), screen = screens().find((k) => k.token === mark); if (screen) house?.visit(mark); return screen ? enter(r, reply, screen.name, screen.token).code(204).send() : reply.code(401).send() }
       wrong = wrong.filter((t) => now - t < WINDOW)
       // Counted for all together: behind a proxy everybody has the same address.
       if (wrong.length >= TRIES) return reply.code(429).header('Retry-After', '60').send()
-      if (!password || typeof given !== 'string' || !same(given, password)) { wrong.push(now); return reply.code(401).send() }
-      return enter(r, reply, 'Owner').code(204).send()
+      if (!password || typeof given !== 'string' || !same(given, password)) { wrong.push(now); house?.note('wrong-password'); return reply.code(401).send() }
+      house?.note('login', 'Owner')
+      return enter(r, reply, 'Owner', undefined, 'password').code(204).send()
     },
     async start(r: FastifyRequest, reply: FastifyReply) {
       if (!provider) return reply.code(404).send()
@@ -114,9 +124,14 @@ export async function gate(settings: Settings | undefined, store?: SecretStore) 
         const claims = tokens.claims() as Record<string, unknown>
         // Some providers tell groups and addresses only when asked.
         // Each answer is judged by itself: the address of one and the check of the other do not make a checked address.
-        const more = !allowed(claims, provider) && config.serverMetadata().userinfo_endpoint ? await oidc.fetchUserInfo(config, tokens.access_token, String(claims.sub)) as Record<string, unknown> : undefined
-        if (!allowed(claims, provider) && !(more && allowed(more, provider))) return failed(reply, 'refused')
-        return enter(r, reply, String(claims.preferred_username ?? more?.preferred_username ?? claims.name ?? more?.name ?? claims.email ?? claims.sub)).redirect('/')
+        const may = (who: Record<string, unknown>) => !!provider.manage && allowed(who, { allow: provider.manage, groupsClaim: provider.groupsClaim }), inside = allowed(claims, provider)
+        const ask = async () => await oidc.fetchUserInfo(config, tokens.access_token, String(claims.sub)) as Record<string, unknown>
+        // Whoever is in already does not stay out because the second answer fails.
+        const more = !config.serverMetadata().userinfo_endpoint ? undefined : !inside ? await ask() : provider.manage && !may(claims) ? await ask().catch(() => undefined) : undefined
+        const name = String(claims.preferred_username ?? more?.preferred_username ?? claims.name ?? more?.name ?? claims.email ?? claims.sub)
+        if (!inside && !(more && allowed(more, provider))) { house?.note('refused', name); return failed(reply, 'refused') }
+        house?.note('login', name)
+        return enter(r, reply, name, undefined, may(claims) || (more && may(more)) ? rule : undefined).redirect('/')
       } catch (error) { return failed(reply, 'failed', error) }
     },
     leave: (r: FastifyRequest, reply: FastifyReply) => reply.header('Set-Cookie', put(r, 'session', '', 0)).code(204).send(),

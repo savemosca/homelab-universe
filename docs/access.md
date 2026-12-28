@@ -70,9 +70,47 @@ access:
 
 Password and provider can be used together.
 
+## Who may manage
+
+Management is under *Appearance*, *Management*. There one makes links for screens, ends logins, and sees how the map itself is doing.
+
+![Management, with a new link for a screen](management.jpg)
+
+- Whoever has the **password** may manage.
+- Of those who come from an **identity provider**, only those whom `manage` names. It takes `groups`, `emails` and `subjects`, as `allow` does, and gives no way in by itself: `allow` has to let them in too.
+- A **kiosk** never may, and does not see it.
+
+```yaml
+access:
+  oidc:
+    # … as above
+    allow: { groups: [homelab] }
+    manage: { groups: [homelab-admins] }
+```
+
+Somebody who may manage can make a link that works until it is removed, even after their own login has ended. Name few. After a change of `manage`, log in again.
+
+*Logins* lists the last 60 events: who came in, who was refused, wrong passwords, and which screens were added or removed. *End all logins* throws everybody out at once, you too; screens stay. Use it when a
+device is lost or somebody has left the group. The same events are in the log of the server, on lines that begin with `Access:`.
+
 ## Kiosks
 
-A link for a screen on a wall that nobody logs in to.
+A link for a screen on a wall that nobody logs in to. A kiosk sees the map, its events and [your own models](models.md). It sees no security holes, no history and no chat.
+
+### In the app
+
+1. Open *Appearance*, *Management*, *Screens on a wall*.
+2. Give it a name, choose a theme and whether it goes round by itself, and press *Make a link*.
+3. Open the link once on the screen, or point its camera at the QR code. It is shown only now.
+
+*Remove* shuts the screen out at once. Make one link for each screen, so that a lost tablet does not cost you the others.
+
+This needs `HISTORY_DIR`, a folder that outlives the container. The file `access.json` there keeps names and marks of the links, never the links. Without the file those screens are shut out, and need new links.
+A damaged file stops the start: remove it to begin without screens.
+
+### In the config
+
+For those who keep everything in Git. Such screens are shown under *Management*, but only the config changes them.
 
 ```bash
 node server/kiosk.ts "Living room" https://universe.example.com
@@ -87,10 +125,16 @@ It prints a link and a few lines for the config. Open the link once on the scree
       view: tour=wall&clean        # what the screen opens on
 ```
 
-Whoever has the link can look, so do not send it around. Take the lines out of the config, and the screen is shut out at once. A kiosk sees the map, its events and [your own models](models.md). It sees no security holes, no history and no chat.
+In a container: `docker compose exec universe node server/kiosk.ts "Living room" https://universe.example.com`, or `kubectl -n homelab-universe exec deploy/homelab-universe -- node server/kiosk.ts …`.
+
+`view` is what stands behind the `?` of an address: `tour=wall` goes round by itself, `clean` hides everything but the scene, `intro=off` opens on the whole map, `theme=aquarium` and `quality=light` do what they say.
+
+### Good to know
+
+Whoever has the link can look, so do not send it around. A screen stays logged in for 400 days after its last visit. A new password or client secret ends its login too: open the link again.
 
 ## More
 
 Taking `access` out of the config needs a restart: while the server runs, such a file is refused.
 
-`sessionHours` (168) is how long a login lasts. A new password or client secret ends all of them. Somebody who leaves a group at the provider can look until then. `openSummary: true` lets another dashboard read the four numbers of `/api/summary` without a login.
+`sessionHours` (168) is how long a login lasts. A new password or client secret ends all of them. Somebody who leaves a group at the provider can look until then, unless you end all logins. `openSummary: true` lets another dashboard read the four numbers of `/api/summary` without a login.

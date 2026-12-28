@@ -78,3 +78,4 @@ What has no logo but a common task, such as a file server, gets a picture of its
 
 The server keeps one of its own readings every five minutes for a day, then one an hour for 30 days, and every one in which something changed: about 35 MB for 150 apps, never more than some
 300 MB. Set `HISTORY_DIR` to a folder that outlives the container. Without it one day is kept in memory, and starts again with the server.
+The links for screens and the last logins are kept there too, in `access.json`: see [Access](access.md#kiosks).

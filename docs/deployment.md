@@ -38,9 +38,19 @@ npm ci && npm run build && npm start
 - Headsets work over HTTPS only: see [In a headset](guide.md#in-a-headset). If the proxy sends a `Permissions-Policy`, it must allow `xr-spatial-tracking`.
 - It has to be at the root of a name, such as `universe.example.com`, not under a path.
 
+With [Caddy](https://caddyserver.com), which also gets the certificate, this is the whole `Caddyfile`:
+
+```
+universe.example.com {
+	reverse_proxy 127.0.0.1:8420
+}
+```
+
+Set `access.publicUrl` to `https://universe.example.com`, and [a login](access.md).
+
 ## Watching it
 
-`/api/health` answers when the server runs. `/api/universe` lists the state of each source under `sources`.
+`/api/health` answers when the server runs. `/api/universe` lists the state of each source under `sources`. *Appearance*, *Management* shows the rest: a config that was refused, a history that cannot be written, models that are not used, settings that are not safe. See [who may manage](access.md#who-may-manage).
 
 ## Updating
 

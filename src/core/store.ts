@@ -40,7 +40,7 @@ interface State {
   focus: Focus
   hovered?: string
   filter?: Filter
-  panel?: 'search' | 'themes' | 'legend' | 'tour' | 'about'
+  panel?: 'search' | 'themes' | 'legend' | 'tour' | 'about' | 'manage'
   tour?: Tour
   past?: Past
   notices: Notice[]
@@ -232,7 +232,7 @@ export const useStore = create<State>((set, get) => ({
   through: false,
   focus: {},
   notices: [],
-  themeId: themeById(localStorage.getItem('look') ?? '').id,
+  themeId: themeById(query.get('theme') ?? localStorage.getItem('look') ?? '').id,
   recentre: 0,
   moving: false,
   music: localStorage.getItem('music') !== 'off',

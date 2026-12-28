@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rename, stat, statfs, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { gunzip, gzip } from 'node:zlib'
@@ -26,11 +26,27 @@ export class History {
   constructor(dir?: string, keep = dir ? KEEP : DAY) { this.dir = dir; this.keep = keep }
 
   get marks(): Mark[] { return this.#marks }
+  /** Why the last reading was not kept. */
+  trouble?: { at: string; text: string }
+  #size?: { at: number; bytes: number; freeBytes: number }
+  /** On disk. Counted once a minute at most: there may be thousands of files. */
+  async size(now = Date.now()): Promise<{ bytes: number; freeBytes: number } | undefined> {
+    if (!this.dir) return
+    if (this.#size && now - this.#size.at < 60000) return this.#size
+    try {
+      const { bavail, bsize } = await statfs(this.dir)
+      let bytes = 0
+      for (const n of await readdir(this.dir)) bytes += (await stat(join(this.dir, n)).catch(() => undefined))?.size ?? 0
+      this.#size = { at: now, bytes, freeBytes: bavail * bsize }
+      return this.#size
+    } catch { return }
+  }
+  #failed(what: string, error: unknown) { const text = (error as NodeJS.ErrnoException).code ?? 'unknown error'; this.trouble = { at: new Date().toISOString(), text }; console.warn(`${what}: ${text}`) }
   #file(at: number) { return join(this.dir!, `${at}.json.gz`) }
 
   /** Takes up what an earlier run left. New readings wait for it. */
   load(now = Date.now()): Promise<void> {
-    const done = this.#turn.then(() => this.#load(now)).catch(error => console.warn(`No history on disk: ${(error as NodeJS.ErrnoException).code ?? 'unknown error'}`))
+    const done = this.#turn.then(() => this.#load(now)).catch(error => this.#failed('No history on disk', error))
     this.#turn = done
     return done
   }
@@ -54,7 +70,7 @@ export class History {
 
   /** In turn, so that readings stay in order. Never fails: the present matters more than the past. */
   add(u: Universe, now = Date.now()): Promise<void> {
-    const done = this.#turn.then(() => this.#add(u, now)).catch(error => console.warn(`A reading was not kept: ${(error as NodeJS.ErrnoException).code ?? 'unknown error'}`))
+    const done = this.#turn.then(() => this.#add(u, now)).catch(error => this.#failed('A reading was not kept', error))
     this.#turn = done
     return done
   }
@@ -65,6 +81,7 @@ export class History {
     if (since < EVERY && !what.changes) return
     const data = await pack(JSON.stringify(u))
     if (this.dir) { const part = join(this.dir, 'part'); await writeFile(part, data); await rename(part, this.#file(now)) } else this.#packed.set(now, data)
+    this.trouble = undefined
     this.#last = u
     this.#marks = [...this.#marks, { at: now, down: downIn(u), ...what }]
     const gone = this.#outdated(now)

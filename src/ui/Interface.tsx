@@ -12,6 +12,7 @@ import { BoardPanel, BodyPanel, HostPanel, Overview } from './Panels.tsx'
 import { PastBar } from './Past.tsx'
 import { PhotoBar } from './Photo.tsx'
 import { Search } from './Search.tsx'
+import { Manage } from './Manage.tsx'
 import { About, Legend, Themes } from './Sheets.tsx'
 import { Simulation } from './Simulation.tsx'
 import { Keys, WornBar } from './Worn.tsx'
@@ -122,6 +123,7 @@ export function Interface({ theme }: { theme: Theme }) {
       {panel === 'legend' && <Legend groups={theme.legend} />}
       {panel === 'tour' && <TourMenu />}
       {panel === 'about' && <About />}
+      {panel === 'manage' && <Manage />}
       {panel === 'themes' && <Themes current={theme.id} />}
     </div>
   )

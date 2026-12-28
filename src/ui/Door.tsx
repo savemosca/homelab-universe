@@ -50,6 +50,9 @@ export function Door({ children }: { children: ReactNode }) {
   )
 }
 
+/** Whether this page may look after the map. Without a login everybody sees everything already. */
+export const mayManage = () => !!current && (current.needed ? !!current.manage : true)
+
 /** Who has come in, and the way out. Nothing when no login is needed. */
 export const Leave = () => (current?.name === undefined ? null
   : <p className="fine">Logged in as {current.name}. <button className="link" onClick={() => void fetch('/api/logout', { method: 'POST' }).then(() => location.reload())}>Log out</button></p>)
