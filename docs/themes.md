@@ -22,7 +22,7 @@ room each app takes, `impact` what a simulation changes. `src/scene/shared.tsx` 
 Both also need:
 
 1. `Intro.tsx`. It must call `onDone`, offer a way to skip, and cope with data that has not arrived yet.
-2. A legend with every sign that the picture uses.
+2. A legend with every sign that the picture uses. Each has to be in [the table of all themes](events.md) too: `src/themes/events.test.ts` fails otherwise.
 3. `preview.webp` for the theme picker, 640 by 400, taken from the demo.
 
 And may have:

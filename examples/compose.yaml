@@ -3,7 +3,7 @@
 name: homelab-universe
 services:
   universe:
-    image: ghcr.io/savemosca/homelab-universe:0.20
+    image: ghcr.io/savemosca/homelab-universe:0.40
     restart: unless-stopped
     # Only this computer. Before you open it to a network, set a login: docs/access.md
     ports: ["127.0.0.1:8420:8420"]

@@ -14,7 +14,7 @@ spec:
       securityContext: { runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: homelab-universe
-          image: ghcr.io/savemosca/homelab-universe:0.20
+          image: ghcr.io/savemosca/homelab-universe:0.40
           env:
             - { name: HISTORY_DIR, value: /history }
             # The names people open it by, separated by commas.

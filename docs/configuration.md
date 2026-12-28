@@ -1,7 +1,7 @@
 # Configuration
 
 One file in YAML. In the container it is `/config/universe.yaml`; otherwise `UNIVERSE_CONFIG`, or `config/universe.local.yaml`, or `config/universe.yaml`.
-Without any of them, or with `DEMO=1`, the demo starts. Changes are picked up while the server runs; a file with a mistake is reported, and the previous one stays.
+Without any of them, or with `DEMO=1`, the demo starts. The container always looks for its file: without one there it needs `DEMO=1`. Changes are picked up while the server runs; a file with a mistake is reported, and the previous one stays.
 
 `npm run check` (in the container `node server/check.ts`) reads the file, asks every source once, and says what is wrong.
 

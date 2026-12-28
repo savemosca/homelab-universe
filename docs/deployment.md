@@ -1,6 +1,6 @@
 # Installing
 
-The image is `ghcr.io/savemosca/homelab-universe`, for amd64 and arm64. Tags are `v0.20.0`, `0.20` and `latest`. It runs as user 1000, needs no rights, writes nowhere but in `HISTORY_DIR`, and uses about 150 MB of memory.
+The image is `ghcr.io/savemosca/homelab-universe`, for amd64 and arm64. Tags are such as `v0.40.1`, `0.40` and `latest`. It runs as user 1000, needs no rights, writes nowhere but in `HISTORY_DIR`, and uses about 150 MB of memory.
 
 ## Docker
 

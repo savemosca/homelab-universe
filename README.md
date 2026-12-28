@@ -10,7 +10,12 @@ A living map of your homelab. It shows where everything runs, how much room it t
 - **Look back** over the last day, week or month, with the whole map as it was.
 - **Ask** in any language, if you connect a language model of your own. It explains what the map has worked out, and can only handle the map. With speech models of your own, also by voice.
 - **For a screen on the wall**: tours that never end, and kiosk links that need no login.
-- **Four themes**: planets, an island at night, an engineering drawing, an aquarium.
+- **Four themes**: planets, an island at night, an engineering drawing, an aquarium. [What stands for what](docs/events.md) compares them.
+
+| | |
+| --- | --- |
+| ![Aquarium](docs/aquarium.jpg) | ![Night island](docs/island.jpg) |
+| ![Blueprint](docs/blueprint.jpg) | ![What if a machine stops?](docs/simulation.jpg) |
 
 It only reads. There is no agent to install and no database.
 
@@ -58,6 +63,8 @@ identity provider before you open it to a network: [docs/access.md](docs/access.
 | | |
 | --- | --- |
 | [Reading the map](docs/guide.md) | signs, keys, tours, simulation, screens on a wall |
+| [What stands for what](docs/events.md) | every event and state, and its sign in each theme |
+| [Aquarium](docs/aquarium.md) | places in the tank, the camera, the hour |
 | [Installing](docs/deployment.md) | Docker, Kubernetes, reverse proxies, updating |
 | [Configuration](docs/configuration.md) | systems, machines and links written by hand, settings |
 | [Sources](docs/sources.md) | each integration, and the least rights it needs |
