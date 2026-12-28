@@ -1,4 +1,5 @@
 import { audio, bed, talk } from './boot.ts'
+import { useRadio } from './radio.ts'
 import { useSky } from './sky.ts'
 import { useStore } from './store.ts'
 import { themeById } from '../themes/index.ts'
@@ -376,7 +377,7 @@ export function playMusic(): () => void {
   const heed = () => { const s = useStore.getState(), hushed = !!ctx && ctx.state !== 'running' && s.music && s.phase !== 'intro'; if (s.hushed !== hushed) useStore.setState({ hushed }) }
   const apply = () => {
     heed()
-    const { music, volume, phase } = useStore.getState(), on = music && !document.hidden && phase !== 'intro'
+    const { music, volume, phase } = useStore.getState(), on = music && !document.hidden && phase !== 'intro' && !useRadio.getState().on
     if (!ctx) return
     if (on) void ctx.resume()
     master!.gain.cancelScheduledValues(ctx.currentTime)
@@ -422,6 +423,7 @@ export function playMusic(): () => void {
     if (ctx && now.track !== before.track) { change(ctx.currentTime - since > 200 ? 10 : 2.5); if (now.music) tick() }
     if (ctx && now.music && now.impact && now.impact.source.id !== before.impact?.source.id) score.fall()
   })
+  const other = useRadio.subscribe((now, before) => { if (now.on !== before.on) apply() })
   const heard = useSky.subscribe((now, before) => { if (ctx && now.event && now.event.id !== before.event?.id && useStore.getState().music) score.shimmer() })
   // On a touch screen Safari counts only the end of a tap. It also stops the sound when the phone is locked or rings.
   addEventListener('pointerdown', begin)
@@ -432,7 +434,7 @@ export function playMusic(): () => void {
   document.addEventListener('visibilitychange', apply)
   begin()
   return () => {
-    off(); heard(); clearInterval(timer)
+    off(); heard(); other(); clearInterval(timer)
     removeEventListener('pointerdown', begin); removeEventListener('pointerup', begin, true); ctx?.removeEventListener('statechange', heed); removeEventListener('click', begin, true); removeEventListener('keydown', begin); document.removeEventListener('visibilitychange', apply)
     master?.disconnect()
   }

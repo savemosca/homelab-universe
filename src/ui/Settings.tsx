@@ -2,14 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Happening, Management } from '../../shared/manage.ts'
 import { ago, bytes, plural } from '../../shared/rules/format.ts'
 import type { General, Person, SettingsState, Who } from '../../shared/settings.ts'
-import { piecesOf } from '../core/music.ts'
 import { useStore } from '../core/store.ts'
 import { About } from './About.tsx'
 import { Appearance } from './Appearance.tsx'
 import { access, leave, mayManage } from './Door.tsx'
-import { Facts, Sheet, StatusDot, Switch } from './bits.tsx'
+import { Facts, Sheet, StatusDot } from './bits.tsx'
 import { DIFFER, Field, FirstUser, Form, NewPassword, Sure, Tick, order, secret, text, twice } from './forms.tsx'
 import { Screens } from './Screens.tsx'
+import { Sound } from './Sound.tsx'
 
 export type Section = 'appearance' | 'sound' | 'account' | 'general' | 'users' | 'sso' | 'screens' | 'activity' | 'status' | 'config' | 'about'
 /** Where one was, for the next time in this visit. */
@@ -41,18 +41,6 @@ function Account() {
     <Facts rows={[['Name', me.name], ['Role', me.manage ? 'Administrator' : 'Viewer'], ...(me.own ? [] : [['Password', 'Managed where you logged in'] as [string, ReactNode]])]} />
     <div className="actions">{me.own && !open && <button className="button ghost" onClick={() => setOpen(true)}>Change password</button>}<button className="button ghost" onClick={() => void leave()}>Log out</button></div>
     {open && <><h3>Change password</h3><Form path="me/password" button="Save" cancel={() => setOpen(false)} done={() => setTimeout(() => setOpen(false), 1500)} ask={(f) => (twice(f) ? { old: secret(f, 'old'), password: secret(f, 'password') } : DIFFER)}><Field label="Current password" name="old" type="password" autoComplete="current-password" required /><i /><NewPassword label="New password" /></Form></>}
-  </>
-}
-
-function Sound() {
-  const { themeId, music, track, volume, set } = useStore()
-  return <>
-    <Lead>These apply to this browser only.</Lead>
-    <div className="options">
-      <Switch label="Music" note="Changes with what you look at" on={music} set={(on) => set({ music: on })} />
-      {music && <div className="option piece"><span className="grow">Piece</span><span className="tracks" role="group" aria-label="Piece">{piecesOf(themeId).map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</span></div>}
-      {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}
-    </div>
   </>
 }
 

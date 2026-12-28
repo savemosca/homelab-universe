@@ -173,7 +173,7 @@ It prints a link and a few lines for the config. Open the link once on the scree
 
 In a container: `docker compose exec universe node server/kiosk.ts "Living room" https://universe.example.com`, or `kubectl -n homelab-universe exec deploy/homelab-universe -- node server/kiosk.ts …`.
 
-`view` is what stands behind the `?` of an address: `tour=wall` goes round by itself, `tour=themes` does so through all themes, `repeat=off` lets it go round once, `pace=slow` or `pace=fast` changes how long it stays, `clean` hides everything but the scene, `intro=off` opens on the whole map, `theme=aquarium` and `quality=light` do what they say.
+`view` is what stands behind the `?` of an address: `tour=wall` goes round by itself, `tour=themes` does so through all themes, `tour=mine` through the [saved views](guide.md), `view=…` opens one of them, `music=theme` plays what goes with the theme ([Music](music.md)), `repeat=off` lets it go round once, `pace=slow` or `pace=fast` changes how long it stays, `clean` hides everything but the scene, `intro=off` opens on the whole map, `theme=aquarium` and `quality=light` do what they say.
 `intro=on&tour=wall&clean` begins at the computer: a touch switches it on and allows the sound, and then the tour goes round. After a minute and a half without a touch the tour begins by itself, so that a screen comes back after a power cut.
 `night=22-7` makes the screen dark between these hours, by its own clock. A touch lifts that for a minute.
 

@@ -50,6 +50,17 @@ const base = z.strictObject({
       }).refine(ownKey, OWN_KEY).optional(),
     }).refine(v => v.listen || v.speak, 'Expected listen, speak or both').optional(),
   }).refine(v => !(v.secret && v.credentialsDir), 'Expected secret or credentialsDir, not both').optional(),
+  /** Music from elsewhere. `themes` says what goes with a theme, by its id: a station, or the name of a playlist. */
+  music: z.strictObject({
+    /** Streams that the browser opens itself. */
+    stations: z.array(z.strictObject({ name: text.max(60), url: z.url({ protocol: /^https$/ }), page: z.url({ protocol: /^https$/ }).optional(), theme: text.optional() })).max(40).default([]),
+    /** Navidrome, or another server that speaks Subsonic: `username` and `password`. */
+    navidrome: z.strictObject({ url: z.url({ protocol: /^https?$/ }), ...credentials, /** Names. Without them all that this user sees. */ playlists: z.array(text).optional(), themes: z.record(text, text).optional() })
+      .refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
+    /** Speakers of the house: `token`. */
+    musicAssistant: z.strictObject({ url: z.url({ protocol: /^https?$/ }), ...credentials, /** Names. Without them all. */ players: z.array(text).optional(), themes: z.record(text, text).optional() })
+      .refine(v => !v.secret !== !v.credentialsDir, 'Expected either secret or credentialsDir').optional(),
+  }).optional(),
   /** Who may look. Without it everybody who reaches the server. */
   access: z.strictObject({
     /** The address that people open. A provider sends them back to it. */
@@ -97,7 +108,7 @@ const base = z.strictObject({
 const schema = z.strictObject({ ...base.shape, ...Object.fromEntries(sources.map(s => [s.id, s.schema.optional()])) }).superRefine((whole, ctx) => {
   const config = whole as Config, { systems, assistant, openbao, access } = config
   const vaulted = (who: string, settings: unknown) => { if ((settings as { secret?: string } | undefined)?.secret && !openbao) ctx.addIssue({ code: 'custom', path: ['openbao'], message: `${who} takes its credentials from openbao` }) }
-  vaulted('access', access?.password); vaulted('access', access?.oidc); vaulted('assistant', assistant); vaulted('assistant.speech.listen', assistant?.speech?.listen); vaulted('assistant.speech.speak', assistant?.speech?.speak)
+  vaulted('access', access?.password); vaulted('access', access?.oidc); vaulted('music.navidrome', config.music?.navidrome); vaulted('music.musicAssistant', config.music?.musicAssistant); vaulted('assistant', assistant); vaulted('assistant.speech.listen', assistant?.speech?.listen); vaulted('assistant.speech.speak', assistant?.speech?.speak)
   for (const s of sources) {
     const settings = settingsOf(config, s)
     if (settings === undefined) continue

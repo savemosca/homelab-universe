@@ -4,6 +4,8 @@ import type { Management, Screen } from '../../shared/manage.ts'
 import { ago } from '../../shared/rules/format.ts'
 import { hoursOf, repeats, startsAtDesk } from '../../shared/rules/opening.ts'
 import { paceOf } from '../../shared/rules/tour.ts'
+import { useRadio } from '../core/radio.ts'
+import { useViews } from '../core/views.ts'
 import { themes } from '../themes/index.ts'
 import { StatusDot } from './bits.tsx'
 import { Sure, order } from './forms.tsx'
@@ -15,16 +17,18 @@ function Code({ text }: { text: string }) {
 }
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
+const shown = (form: FormData) => form.get('shows') as string
 /** What a screen opens on, put together from the form and taken apart for it. */
-const viewOf = (form: FormData) => { const from = String(form.get('from')), to = String(form.get('to')); return [form.get('desk') ? 'intro=on' : 'intro=off', form.get('shows') && `tour=${form.get('shows') as string}&clean`, form.get('shows') && !form.get('repeat') && 'repeat=off', form.get('shows') && form.get('pace') !== 'normal' && `pace=${form.get('pace') as string}`, form.get('theme') && `theme=${form.get('theme') as string}`, form.get('light') && 'quality=light', from && to && from !== to && `night=${from}-${to}`].filter(Boolean).join('&') }
+const viewOf = (form: FormData) => { const from = String(form.get('from')), to = String(form.get('to')); return [form.get('desk') ? 'intro=on' : 'intro=off', shown(form) && (String(shown(form)).startsWith('view=') ? shown(form) : `tour=${shown(form)}&clean`), form.get('shows') && !form.get('repeat') && 'repeat=off', form.get('shows') && form.get('pace') !== 'normal' && `pace=${form.get('pace') as string}`, form.get('theme') && `theme=${form.get('theme') as string}`, form.get('light') && 'quality=light', form.get('music') && `music=${form.get('music') as string}`, from && to && from !== to && `night=${from}-${to}`].filter(Boolean).join('&') }
 function Fields({ name, view }: { name?: string; view?: string }) {
-  const now = new URLSearchParams(view ?? 'intro=on&tour=wall'), [from, to] = now.get('night')?.split('-') ?? ['', '']
+  const { stations, playlists } = useRadio((s) => s.known), views = useViews((s) => s.shared), now = new URLSearchParams(view ?? 'intro=on&tour=wall'), [from, to] = now.get('night')?.split('-') ?? ['', '']
   const hour = (field: string, value: string, none: string) => <select name={field} defaultValue={value} aria-label={field === 'from' ? 'Dark from' : 'Dark until'}><option value="">{none}</option>{HOURS.map((h) => <option key={h} value={h}>{`${h}:00`}</option>)}</select>
   return <>
     <label>Name<input name="name" required maxLength={60} defaultValue={name} placeholder="Kitchen tablet" autoComplete="off" /></label>
     <label>Theme<select name="theme" defaultValue={now.get('theme') ?? ''}><option value="">Chosen on the screen</option>{themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
-    <label>Shows<select name="shows" defaultValue={now.get('tour') ?? ''}><option value="wall">Tour of everything</option><option value="themes">Tour through all themes</option><option value="">The whole map</option></select></label>
+    <label>Shows<select name="shows" defaultValue={now.get('view') ? `view=${now.get('view')}` : now.get('tour') ?? ''}><option value="wall">Tour of everything</option><option value="themes">Tour through all themes</option>{views.length > 0 && <option value="mine">Your tour of saved views</option>}{views.map((v) => <option key={v.id} value={`view=${v.id}`}>{v.name}</option>)}<option value="">The whole map</option></select></label>
     <label>Pace of the tour<select name="pace" defaultValue={paceOf(now.get('pace'))}><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></label>
+    {(stations.length > 0 || playlists.length > 0) && <label>Music<select name="music" defaultValue={now.get('music') ?? ''}><option value="">Chosen on the screen</option><option value="app">Music of the app</option><option value="theme">What goes with the theme</option>{stations.map((s) => <option key={s.id} value={`station:${s.id}`}>{s.name}</option>)}{playlists.map((p) => <option key={p.id} value={`playlist:${p.id}`}>{p.name}</option>)}</select></label>}
     <label className="tick"><input type="checkbox" name="desk" defaultChecked={startsAtDesk(now)} /><span>Start at the computer<small>A touch switches it on and allows sound. Without one, the tour starts after 90 seconds</small></span></label>
     <label className="tick"><input type="checkbox" name="repeat" defaultChecked={repeats(now)} /><span>Repeat the tour<small>Otherwise once, then the whole map</small></span></label>
     <label className="tick"><input type="checkbox" name="light" defaultChecked={now.get('quality') === 'light'} /><span>Light detail<small>For a slow tablet</small></span></label>

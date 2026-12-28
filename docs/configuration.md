@@ -20,6 +20,7 @@ The smallest file names one source. [The example](../config/universe.example.yam
 | `iconBase` | none | where icons written as a path are served, usually your Homepage |
 | `openbao` | none | where secrets are read: see [Sources](sources.md#credentials) |
 | `access` | none | who may look: see [Access](access.md) |
+| `music` | none | live stations, Navidrome and Music Assistant: see [Music](music.md) |
 | `assistant` | none | a language model: see [Questions](assistant.md) |
 | each source | none | see [Sources](sources.md) |
 

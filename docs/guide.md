@@ -101,7 +101,7 @@ eye next to the controls, the key `H`, or `&clean` in the address. For a tablet 
 
 **A screen that is always on.** Open the page with `?tour=wall`: every machine and every app without end, with what needs attention in between.
 Controls and pointer hide, the screen stays awake, and the page finds its way back after a server restart, an update, or two minutes after somebody
-used it. With `?intro=on&tour=wall&clean` it begins at the computer, and `&night=22-7` makes it dark between these hours. `?tour=` takes `themes`, `grand`, `worlds`, `apps`, `links` and `watch` too.
+used it. With `?intro=on&tour=wall&clean` it begins at the computer, and `&night=22-7` makes it dark between these hours. `?tour=` takes `themes`, `mine`, `story`, `grand`, `worlds`, `apps`, `links` and `watch` too.
 
 **Tours by theme.** `nodes`, `doors` (apps with an address), `data` (largest volumes), `jobs` (what ran last), `busy` (most CPU), `new` (youngest apps),
 and one for every purpose in your configuration, `purpose:<id>`. Each stop says why it is there.
@@ -177,8 +177,11 @@ night: CPU and state are there at every hour, and colours keep their meaning. *D
   reserved and never used. Each line says why it matters and how to begin, and lights up on the map what it is about.
 - **Where a fault began**: what is down because something else is down is told as its consequence, not as one more fault.
 - **How to switch it off**: with *What if it stops?*, the steps in order to stop a node, the host or a switch with the least trouble. It only tells; you do.
-- **Look back**: a line to drag, or to play, over the last day, week or month, that brings back the whole map as it was, with a mark at each change. After
-  an hour away, the overview says what changed since your last visit.
+- **Timeline**: at the top, or `P`. It brings back the whole map as it was over the last day, week or month. Bars show how much changed, red when something went down. Drag, play, or go from one change to the next; a month
+  plays in about a minute. *Back to now* or `Esc` returns. After an hour away, the overview says what changed since your last visit.
+- **The story so far**: a tour through the best moments of the last month, each seen as it was: who came, who moved, who got back up. Under *Tour*, or *Tell the story* on the timeline. It needs a few changes to tell. Screens on a wall see no past, so they have no story.
+- **Your views**: *Tour*, *Save what you see* keeps a place with its theme and colours, a name and a line about it. In order they make *Your tour*. What an administrator saves is for everybody, and a wall screen can open one or tour them all
+  (`?view=…`, `?tour=mine`). Without a login, or for a viewer, they stay in the browser.
 - **Ask**: questions in any language about what is on the map, answered by a language model of your choice from facts that the map has worked out. Names in the
   answer are links, and what it speaks of lights up. With speech models, press the microphone to ask, and hear the answer.
 - **Four ways to colour it**: by purpose, by where the data is, by who can open it, and by what happens to each app if its machine stops.
@@ -200,6 +203,7 @@ to return to the whole picture. In the aquarium one is in the middle of it, so t
 | `Esc` | go back one level |
 | `A` | ask about the homelab |
 | `T` | choose a tour |
+| `P` | timeline, or back to now |
 | `Space` | pause a tour, or go on |
 | `H` | during a tour, only the scene |
 | `L` or `?` | legend |

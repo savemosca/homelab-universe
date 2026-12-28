@@ -14,8 +14,8 @@ import { about } from '../core/about.ts'
 import { openSettings } from './Settings.tsx'
 import { asScreen, leave } from './Door.tsx'
 import { SinceVisit, TodoList } from './Todo.tsx'
-import { LookBack } from './TopBar.tsx'
-import { Arrow, Facts, Icon, Meter, Place, StatusDot } from './bits.tsx'
+import { Timeline } from './TopBar.tsx'
+import { Arrow, Facts, Icon, Meter, Path, Place, StatusDot } from './bits.tsx'
 
 export function Overview() {
   const desk = useDesk(), { title, power, streakDays, assistant: asks } = useStore((s) => s.universe)!
@@ -46,6 +46,8 @@ export function Overview() {
       </dl>
       {power?.battery && <p><span data-warn>The mains are out.</span> Running on battery{power.charge !== undefined && `, ${percent(power.charge)} left`}.</p>}
       {asks && <button className="ask-here" onClick={() => useAsk.getState().show(true)}><Beacon />{desk.greeting.split('. ').at(-1)}</button>}
+      {/* A phone has no room for these two at the top. */}
+      <div className="quick"><button className="button ghost" onClick={() => set({ panel: 'tour' })}><Path d="M4 2.500l9 5.500-9 5.500z" />Tour</button><Timeline className="button ghost" /></div>
       <SinceVisit />
       <TodoList />
       <div className="lenses" role="radiogroup" aria-label="Colour by">{lenses.map((l) => <button key={l.id} role="radio" aria-checked={l.id === lens} title={l.text} onClick={() => colourBy(l.id)}>{l.name}</button>)}</div>
@@ -55,7 +57,7 @@ export function Overview() {
         {later > 0 && chip('updates', <><i className="paint hollow" /><span className="grow">Updates waiting</span><small className="n">{later}</small></>)}
         {restarted > 0 && chip('restarted', <><i className="paint hollow" /><span className="grow">Restarted in the last 24 hours</span><small className="n">{restarted}</small></>)}
       </div>
-      <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}<button className="button ghost" onClick={() => set({ panel: 'tour' })}>Take a tour</button><LookBack /></div>
+      <div className="actions">{host && <button className="button" onClick={() => simulate(host.id)}>What if {host.name} stops?</button>}</div>
       {scan && <p className="fine">{plural(scan.images, 'image')} looked at for security holes {ago(scan.at)}{scan.failed > 0 && `, ${scan.failed} could not be read`}{unseen > 0 && `. ${plural(unseen, 'app')} changed since, not looked at yet`}.</p>}
       {!!streakDays && <p className="fine">{plural(streakDays, 'whole day')} without a break in the readings{streakDays >= 100 && ', or more'}.</p>}
       <button className="version" onClick={() => openSettings('about')}>Version {about.version}</button>
