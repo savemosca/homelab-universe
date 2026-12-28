@@ -1,14 +1,18 @@
-import { Vector3 } from 'three'
+import { Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three'
 import { expect, it } from 'vitest'
 import { demo } from '../../../server/demo.ts'
 import { arrange } from '../../../shared/rules/arrange.ts'
 import { layoutBay } from './bay.ts'
-import { buildCity, signsOf } from './props.ts'
-import { extent, hang, wordOf } from './neon.ts'
+import { buildCity, buildFloor, sandAt, signsOf } from './props.ts'
+import { extent, hang, wordOf, wordsOf } from './neon.ts'
 import { Solid } from './solid.ts'
 
 it('takes a word that can be bent from any name', () => {
   expect(['Machine Yard', 'The Lab', 'Médiathèque', 'AI', '…', '日本'].map((n) => wordOf(n))).toEqual(['MACHINE', 'LAB', 'MEDIATHEQ', 'AI', undefined, undefined])
+})
+
+it('tells apart groups whose names begin alike', () => {
+  expect(wordsOf(['Media Server', 'Media Tools', 'Media', 'DNS', '日本'])).toEqual(['SERVER', 'TOOLS', 'MEDIA', 'DNS', undefined])
 })
 
 it('gives every letter and digit a shape of its own', () => {
@@ -35,5 +39,14 @@ it('hangs signs on towers, within their height and clear of each other, and the 
     expect(tower.lamp).toBeGreaterThan(bay.tank.top + 3)
     expect(Math.abs(tower.x)).toBeLessThan(bay.tank.x - tower.r)
     for (const route of bay.routes.values()) for (let q = 0; q < route.length; q += 0.7) { route.at(q, p); expect(Math.hypot(p.x - tower.x, p.z - tower.z)).toBeGreaterThan(tower.r + 0.6) }
+  }
+})
+
+it('knows how high the sand is that one sees', () => {
+  const bay = layoutBay(arrange(demo()).boards, true, 1.6), floor = new Mesh(buildFloor(bay).floor, new MeshBasicMaterial()), ray = new Raycaster()
+  for (let i = 0; i < 60; i++) {
+    const x = Math.sin(i * 7.3) * bay.half.x, z = Math.cos(i * 3.1) * bay.half.z
+    ray.set(new Vector3(x, 60, z), new Vector3(0, -1, 0))
+    expect(sandAt(bay, x, z)).toBeCloseTo(ray.intersectObject(floor)[0].point.y, 3)
   }
 })

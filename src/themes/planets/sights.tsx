@@ -2,6 +2,7 @@ import { Billboard } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { moonAt, orbits } from './moons.ts'
 import { townMaterial, waterMaterial, type Daylight } from './materials.ts'
 import type { Body } from '../../../shared/universe.ts'
 import type { World } from './worlds.ts'
@@ -45,8 +46,6 @@ function moon() {
   return (moonShape = g.setAttribute('color', new THREE.BufferAttribute(colors, 3)))
 }
 
-/** One orbit for each card: no two share a plane, a distance or a speed. */
-const orbits = [{ r: 1.47, tilt: [0.42, 0, -0.18], speed: 0.22 }, { r: 1.58, tilt: [-0.5, 0, 0.5], speed: -0.13 }, { r: 1.53, tilt: [0.95, 0, 0.35], speed: 0.33 }, { r: 1.64, tilt: [-0.12, 0, -0.75], speed: -0.27 }] as const
 const halo = new THREE.RingGeometry(1.2, 1.62, 64)
 /** An arc for each share of the card, as the ring of a planet tells its memory. It faces the reader, so that all can be counted from anywhere. */
 function Shares({ shares, taken }: { shares: number; taken: number }) {
@@ -67,9 +66,9 @@ export function Moons({ id, cards, shares, taken }: { id: string; cards: number;
   useFrame((_, dt) => {
     if (!reducedMotion()) turn.current += Math.min(dt, 0.1)
     all.current?.children.forEach((orbit, i) => {
-      const { r, speed } = orbits[i], a = -turn.current * speed + i * 2.1
+      const a = orbits[i].from - turn.current * orbits[i].speed
       const card = orbit.children[0]
-      card.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.22, Math.sin(a) * r)
+      moonAt(i, turn.current, card.position)
       // As our own moon, it always shows the planet the same side.
       card.children[0].rotation.y = -a
     })

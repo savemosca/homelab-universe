@@ -111,6 +111,8 @@ export const car = mergeGeometries([
   paint(new THREE.BoxGeometry(0.2, 0.12, 0.17).translate(-0.06, 0.08, 0), '#5b6b80'),
   paint(new THREE.BoxGeometry(0.05, 0.08, 0.16).translate(0.1, 0.07, 0), '#fff6cf'),
   paint(new THREE.BoxGeometry(0.03, 0.06, 0.16).translate(-0.18, 0.08, 0), '#ff3a24'),
+  // Wheels, down to the road, which lies a little lower than the car is put.
+  ...[-0.12, 0.04].map((x) => paint(new THREE.CylinderGeometry(0.032, 0.032, 0.18, 6).rotateX(Math.PI / 2).translate(x, 0.024, 0), '#10141c')),
 ])!
 
 /** Low wall around a flat roof. */

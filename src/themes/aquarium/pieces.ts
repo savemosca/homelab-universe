@@ -37,9 +37,11 @@ export function pieces(whole: THREE.BufferGeometry, grow = 1, across = 3): THREE
 /** The same shape with fewer faces, for whoever is too small on the screen to tell: corners that are close together become one. */
 export function coarse(whole: THREE.BufferGeometry, across = 9): THREE.BufferGeometry {
   const g = whole.index ? whole.toNonIndexed() : whole, p = g.getAttribute('position'), size = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute).getSize(new THREE.Vector3()), cell = Math.max(size.x, size.y, size.z) / across
+  // A flat animal, such as the manta, keeps its thickness: along that way the cells are smaller.
+  const [cx, cy, cz] = size.toArray().map((s) => Math.min(cell, s / 3 || cell))
   const groups = new Map<string, number[]>(), of: number[][] = []
   for (let i = 0; i < p.count; i++) {
-    const key = `${Math.round(p.getX(i) / cell)},${Math.round(p.getY(i) / cell)},${Math.round(p.getZ(i) / cell)}`
+    const key = `${Math.round(p.getX(i) / cx)},${Math.round(p.getY(i) / cy)},${Math.round(p.getZ(i) / cz)}`
     let group = groups.get(key)
     if (!group) groups.set(key, (group = [0, 0, 0, 0]))
     group[0] += p.getX(i); group[1] += p.getY(i); group[2] += p.getZ(i); group[3]++
