@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Changed
+
+- Buildings on the night desk and on the blueprint, and the animals of the aquarium, no longer read their colours anew at every picture. That takes work off slow tablets, at every level of detail.
+
 ## 0.40.0
 
 ### Changed

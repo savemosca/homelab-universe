@@ -14,6 +14,7 @@ import type { CityParts, Look, Place, ThemeScene } from '../themes/types.ts'
 import { useAir, anchors, arrival, Cables, CameraRig, Label, labels, passThrough, pointer, Power, slack, useWide } from './shared.tsx'
 import { mattLight } from './cheap.ts'
 import { Crowd, member, members, useBatched } from './Crowd.tsx'
+import { paint } from './paint.ts'
 import { Headset } from './Headset.tsx'
 import { pool, StreetLamps } from './lamps.tsx'
 import { printTop } from './labels.ts'
@@ -246,7 +247,7 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
   const off = dead && body.status === 'down'
   const trouble = rect.board === 'stranded' || (body.status === 'down' && !off)
   const color = off ? look.dead : trouble ? look.down : body.status === 'dormant' ? look.dormant : tile.color
-  const seed = hash(tile.key)
+  const seed = hash(tile.key), tall = useMemo(() => heightOf(tile), [tile]), share = useMemo(() => load(tile.pods), [tile])
   const box = useMemo(() => new THREE.BoxGeometry(w, 1, d).translate(0, 0.5, 0), [w, d])
   const edges = useMemo(() => (look.flat ? new THREE.EdgesGeometry(box) : undefined), [box, look.flat])
   const batched = useBatched()
@@ -283,27 +284,27 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
 
     // The city rises from left to right when it is first shown.
     const rise = arrival(now, 0.3 + (rect.x + 40) * 0.012 + ((seed % 50) / 50) * 0.5, 0.8)
-    height.current += (heightOf(tile) - height.current) * ease(4)
+    height.current += (tall - height.current) * ease(4)
     const h = Math.max(0.02, height.current * rise)
     solid.current.scale.y = h
     roof.current.position.y = h
     g.visible = rise > 0.01
 
     dim.current += (muted - dim.current) * ease(7)
-    tint.set(color)
+    tint.copy(paint(color))
     shade.current.lerp(tint, ease(6))
     // Lights: off in a blackout and in flight, back on at the new address.
     const power = off || trouble || body.status === 'dormant' || p < 1 ? 0 : body.status === 'degraded' && !calm ? (Math.sin(now * 9 + seed) > 0.2 ? 1 : 0.25) : 1
     const delay = off ? 2 + (seed % 7) : 5
     glow.current += (power - glow.current) * ease(delay)
-    other.set(look.faded)
+    other.copy(paint(look.faded))
     if (self) {
       const alarm = trouble || body.status === 'degraded', want = selected ? 1.6 : hovered ? 1.2 : off || body.status === 'dormant' ? 0.03 : alarm ? (calm ? 1 : 0.7 + Math.sin(now * 4) * 0.6) : 0.42
       self.seen = g.visible; self.at.copy(g.position); self.w = w; self.h = h; self.d = d
       self.wall.copy(shade.current); if (!look.flat) self.wall.lerp(NIGHT, 0.45); self.wall.lerp(other, dim.current * (look.flat ? 0.9 : 0.94))
       self.roof.copy(shade.current).lerp(BLACK, 0.42).lerp(other, dim.current * 0.94)
-      self.busy = body.kind === 'app' ? 0.14 + load(tile.pods) * 0.72 : 0.35; self.power = glow.current * rise * (1 - dim.current * 0.85)
-      if (body.status === 'degraded' && !trouble) tint.set(look.degraded)
+      self.busy = body.kind === 'app' ? 0.14 + share * 0.72 : 0.35; self.power = glow.current * rise * (1 - dim.current * 0.85)
+      if (body.status === 'degraded' && !trouble) tint.copy(paint(look.degraded))
       ring.current += (want * (1 - dim.current * 0.97) - ring.current) * ease(8)
       self.rim.copy(tint).lerp(other, dim.current * 0.94); self.glow.copy(tint).multiplyScalar(ring.current)
       self.lid = (off ? 0.35 : 1) * (1 - dim.current * 0.82)
@@ -317,13 +318,13 @@ function Building({ tile, rect, look, dead }: { tile: Tile; rect: Rect & { board
       const u = skin.uniforms
       u.uHeight.value = h
       u.uPower.value = glow.current * rise * (1 - dim.current * 0.85)
-      u.uBusy.value = body.kind === 'app' ? 0.14 + load(tile.pods) * 0.72 : 0.35
+      u.uBusy.value = body.kind === 'app' ? 0.14 + share * 0.72 : 0.35
       u.uRoof.value.copy(shade.current).lerp(BLACK, 0.42).lerp(other, dim.current * 0.94)
       skin.material.color.copy(shade.current).lerp(NIGHT, 0.45).lerp(other, dim.current * 0.94)
     } else (solid.current.material as THREE.MeshBasicMaterial).color.copy(shade.current).lerp(other, dim.current * 0.9)
     if (rim.current) {
       const alarm = trouble || body.status === 'degraded'
-      if (body.status === 'degraded' && !trouble) tint.set(look.degraded)
+      if (body.status === 'degraded' && !trouble) tint.copy(paint(look.degraded))
       rim.current.color.copy(tint).lerp(other, dim.current * 0.94)
       rim.current.emissive.copy(tint)
       const want = selected ? 1.6 : hovered ? 1.2 : off || body.status === 'dormant' ? 0.03 : alarm ? (calm ? 1 : 0.7 + Math.sin(now * 4) * 0.6) : 0.42
