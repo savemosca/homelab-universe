@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react'
 import { ago, headline, needsAttention, plural } from '../../shared/rules/format.ts'
-import { stay, toursOf } from '../../shared/rules/tour.ts'
+import { forWalls, stay, toursOf } from '../../shared/rules/tour.ts'
 import { useStore } from '../core/store.ts'
 import { carried } from './Panels.tsx'
 import { alone, toggleFull } from './TopBar.tsx'
 import { Icon, Path, Sheet, Switch, back, on } from './bits.tsx'
 
 export function TourMenu() {
-  const clean = useStore((s) => s.clean)
+  const clean = useStore((s) => s.clean), repeat = useStore((s) => s.repeat)
   const { startTour, set } = useStore.getState(), tours = toursOf(useStore((s) => s.view.purposes))
   return (
     <Sheet title="Tour">
       <div className="tours">
       <Switch label="Clean view" note="Only the scene, and a line about each stop. A touch brings back the controls." on={clean} set={(on) => set({ clean: on })} />
-      {(['all', 'cluster'] as const).map((g) => <section key={g}><h3>{g === 'all' ? 'The whole homelab' : 'The cluster'}</h3>{tours.filter((t) => t.group === g).map((t) => <button key={t.id} className="option" onClick={() => { startTour(t.id); if ((t.id === 'wall' || clean) && !alone && !document.fullscreenElement) toggleFull() }}><span className="grow">{t.name}<small>{t.text}</small></span><small>{t.loop ? 'repeats' : 'ends'}</small></button>)}</section>)}
+      <Switch label="Repeat" note="Begins again at the end. Off, the tour goes round once" on={repeat} set={(on) => set({ repeat: on })} />
+      {(['all', 'cluster'] as const).map((g) => <section key={g}><h3>{g === 'all' ? 'The whole homelab' : 'The cluster'}</h3>{tours.filter((t) => t.group === g).map((t) => <button key={t.id} className="option" onClick={() => { startTour(t.id); if ((forWalls(t.id) || clean) && !alone && !document.fullscreenElement) toggleFull() }}><span className="grow">{t.name}<small>{t.text}</small></span></button>)}</section>)}
       <section><h3>One purpose</h3><div className="related">{tours.filter((t) => t.group === 'purpose').map((t) => <button key={t.id} className="place" onClick={() => startTour(t.id)}><i className="paint" style={{ background: t.color }} />{t.name}</button>)}</div></section>
       </div>
     </Sheet>
@@ -51,9 +52,9 @@ export function Hushed() {
 
 export function TourBar() {
   const tour = useStore((s) => s.tour)!, focus = useStore((s) => s.focus), busy = useStore((s) => !!s.panel)
-  const clean = useStore((s) => s.clean)
+  const clean = useStore((s) => s.clean), repeat = useStore((s) => s.repeat)
   const { tourStep, pauseTour, endTour, set } = useStore.getState()
-  const seconds = stay(focus), still = tour.paused || busy, purposes = useStore((s) => s.view.purposes), { name, loop } = toursOf(purposes).find((t) => t.id === tour.mode) ?? { name: 'Tour', loop: true }
+  const seconds = stay(focus), still = tour.paused || busy, purposes = useStore((s) => s.view.purposes), { name } = toursOf(purposes).find((t) => t.id === tour.mode) ?? { name: 'Tour' }
   useEffect(() => {
     if (still) return
     const t = setTimeout(() => tourStep(1), seconds * 1000)
@@ -79,7 +80,8 @@ export function TourBar() {
       <button aria-label="Previous stop" onClick={() => tourStep(-1)}><Path d={back} /></button>
       <button aria-label={tour.paused ? 'Go on' : 'Pause'} title="Space" onClick={() => pauseTour(!tour.paused)}><Path d={tour.paused ? 'M5 3l7 5-7 5z' : 'M5.500 3v10M10.500 3v10'} /></button>
       <button aria-label="Next stop" onClick={() => tourStep(1)}><Path d={on} /></button>
-      <span><b>{name}</b><small>{tour.note ?? (loop ? 'Repeats' : 'Ends at the start')}</small><small>{tour.at + 1} of {tour.count}</small></span>
+      <span><b>{name}</b><small>{tour.note ?? (repeat ? 'Repeats' : 'Goes round once')}</small><small>{tour.at + 1} of {tour.count}</small></span>
+      <button aria-label="Repeat" aria-pressed={repeat} title="Repeat" onClick={() => set({ repeat: !repeat })}><Path d="M3 8V6.500a2.500 2.500 0 0 1 2.500-2.500H13M10.500 1.500L13 4l-2.500 2.500M13 8v1.500a2.500 2.500 0 0 1-2.500 2.500H3M5.500 9.500L3 12l2.500 2.500" /></button>
       <button aria-label="Clean view" aria-pressed={clean} title="Clean view (H)" onClick={() => set({ clean: !clean })}><Path d="M1.500 8q6.500-8 13 0-6.500 8-13 0zM8 6a2 2 0 1 0 .01 0z" /></button>
       <button aria-label="End the tour" title="Esc" onClick={endTour}><Path d="M3 3l10 10M13 3L3 13" /></button>
       {!still && <i key={`${tour.turn}/${seconds}`} style={{ animationDuration: `${seconds}s` }} />}

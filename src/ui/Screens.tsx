@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { encode } from 'uqr'
 import type { Management, Screen } from '../../shared/manage.ts'
 import { ago } from '../../shared/rules/format.ts'
-import { hoursOf, startsAtDesk } from '../../shared/rules/opening.ts'
+import { hoursOf, repeats, startsAtDesk } from '../../shared/rules/opening.ts'
 import { themes } from '../themes/index.ts'
 import { StatusDot } from './bits.tsx'
 import { Sure, order } from './forms.tsx'
@@ -15,15 +15,16 @@ function Code({ text }: { text: string }) {
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
 /** What a screen opens on, put together from the form and taken apart for it. */
-const viewOf = (form: FormData) => { const from = String(form.get('from')), to = String(form.get('to')); return [form.get('desk') ? 'intro=on' : 'intro=off', form.get('moves') && 'tour=wall&clean', form.get('theme') && `theme=${form.get('theme') as string}`, form.get('light') && 'quality=light', from && to && from !== to && `night=${from}-${to}`].filter(Boolean).join('&') }
+const viewOf = (form: FormData) => { const from = String(form.get('from')), to = String(form.get('to')); return [form.get('desk') ? 'intro=on' : 'intro=off', form.get('shows') && `tour=${form.get('shows') as string}&clean`, form.get('shows') && !form.get('repeat') && 'repeat=off', form.get('theme') && `theme=${form.get('theme') as string}`, form.get('light') && 'quality=light', from && to && from !== to && `night=${from}-${to}`].filter(Boolean).join('&') }
 function Fields({ name, view }: { name?: string; view?: string }) {
   const now = new URLSearchParams(view ?? 'intro=on&tour=wall'), [from, to] = now.get('night')?.split('-') ?? ['', '']
   const hour = (field: string, value: string, none: string) => <select name={field} defaultValue={value} aria-label={field === 'from' ? 'Dark from' : 'Dark until'}><option value="">{none}</option>{HOURS.map((h) => <option key={h} value={h}>{`${h}:00`}</option>)}</select>
   return <>
     <label>Name<input name="name" required maxLength={60} defaultValue={name} placeholder="Kitchen tablet" autoComplete="off" /></label>
     <label>Theme<select name="theme" defaultValue={now.get('theme') ?? ''}><option value="">Chosen on the screen</option>{themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
+    <label>Shows<select name="shows" defaultValue={now.get('tour') ?? ''}><option value="wall">Tour of everything</option><option value="themes">Tour through all themes</option><option value="">The whole map</option></select></label>
     <label className="tick"><input type="checkbox" name="desk" defaultChecked={startsAtDesk(now)} /><span>Start at the computer<small>A touch switches it on and allows sound. Without one, the tour starts after 90 seconds</small></span></label>
-    <label className="tick"><input type="checkbox" name="moves" defaultChecked={now.has('tour')} /><span>Endless tour<small>Otherwise the whole map</small></span></label>
+    <label className="tick"><input type="checkbox" name="repeat" defaultChecked={repeats(now)} /><span>Repeat the tour<small>Otherwise once, then the whole map</small></span></label>
     <label className="tick"><input type="checkbox" name="light" defaultChecked={now.get('quality') === 'light'} /><span>Light detail<small>For a slow tablet</small></span></label>
     <div className="pair"><span>Dark at night</span>{hour('from', from, 'Never')}{hour('to', to, 'Until')}</div>
   </>
@@ -60,7 +61,7 @@ function NewScreen({ added, close }: { added: () => void; close: () => void }) {
   )
 }
 
-const inWords = (view: string) => { const v = new URLSearchParams(view), night = hoursOf(v.get('night')); return [startsAtDesk(v) && 'starts at the computer', v.has('tour') ? 'endless tour' : 'whole map', themes.find((t) => t.id === v.get('theme'))?.name, v.get('quality') === 'light' && 'light detail', night && `dark ${night[0]}:00 to ${night[1]}:00`].filter(Boolean).join(', ') }
+const inWords = (view: string) => { const v = new URLSearchParams(view), night = hoursOf(v.get('night')); return [startsAtDesk(v) && 'starts at the computer', v.has('tour') ? v.get('tour') === 'themes' ? 'tour through all themes' : 'tour of everything' : 'whole map', v.has('tour') && !repeats(v) && 'once', themes.find((t) => t.id === v.get('theme'))?.name, v.get('quality') === 'light' && 'light detail', night && `dark ${night[0]}:00 to ${night[1]}:00`].filter(Boolean).join(', ') }
 const about = (s: Screen) => [s.open ? 'online' : s.seen ? `last seen ${ago(s.seen)}` : 'never opened', inWords(s.view), s.fixed ? 'configuration file' : s.by && `added by ${s.by}`].filter(Boolean).join(' · ')
 
 function Change({ screen, done }: { screen: Screen; done: () => void }) {

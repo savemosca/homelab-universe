@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { toursOf, type TourMode } from '../../shared/rules/tour.ts'
+import { forWalls, toursOf, type TourMode } from '../../shared/rules/tour.ts'
 import type { Body } from '../../shared/universe.ts'
 import { useAsk } from '../core/ask.ts'
 import { useHeadset } from '../core/headset.ts'
@@ -89,7 +89,8 @@ export function Interface({ theme }: { theme: Theme }) {
         const s = useStore.getState()
         if (s.panel) s.set({ panel: undefined })
         if (s.tour) s.pauseTour(false)
-        else if (toursOf(s.view.purposes).some((t) => t.id === asked)) s.startTour(asked)
+        // One that has gone round once is over.
+        else if (s.repeat && toursOf(s.view.purposes).some((t) => t.id === asked)) s.startTour(asked)
       }, 120000)
     }
     seen()
@@ -102,7 +103,7 @@ export function Interface({ theme }: { theme: Theme }) {
   }
   if (photo !== undefined) return <PhotoBar done={photo} />
   return (
-    <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'} data-bare={bare} data-folded={folded} data-past={past}>
+    <div className="ui" data-tour={!!tour} data-wall={forWalls(tour?.mode)} data-bare={bare} data-folded={folded} data-past={past}>
       {tour && <Hushed />}
       {bare && <Caption />}
       {!bare && <TopBar board={board} body={body} />}

@@ -57,6 +57,13 @@ export function App() {
     })
     return () => { live = false }
   }, [theme])
+  // Light again when the next theme is there and has drawn its first pictures.
+  const veiled = useStore((s) => s.veiled), there = failed || scene?.id === themeId
+  useEffect(() => {
+    if (!veiled) return
+    const t = setTimeout(() => useStore.setState({ veiled: false }), there ? 1600 : 12000)
+    return () => clearTimeout(t)
+  }, [veiled, there, themeId])
   const done = useCallback(() => set({ phase: 'explore', through: false }), [set])
   // A screen on a wall that has lost its power has nobody to switch the computer on: its tour begins without.
   useEffect(() => {
@@ -74,6 +81,7 @@ export function App() {
       {intro ? <Suspense fallback={<div className="curtain" />}><theme.Intro onDone={done} /></Suspense> : <Interface theme={theme} />}
       {fps && !photo && <Frames />}
       <Night />
+      <div className="veiled" data-on={veiled} aria-hidden="true" />
       {screen && theme.Screen && <theme.Screen />}
     </>
   )

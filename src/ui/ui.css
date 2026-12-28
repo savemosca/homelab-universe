@@ -304,3 +304,6 @@ html[data-console] .worn > * { display: grid; place-items: center; width: 108px;
 @media (max-width: 640px) { .settings { display: block; } .settings nav { display: none; } .section-choice { display: grid; gap: 6px; margin-bottom: 20px; color: var(--dim); font-size: 14px; } .section-choice select { height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raise); color: var(--ink); font: inherit; font-size: 17px; } .new-screen > i { display: none; } }
 .settings .themes { grid-template-columns: repeat(2, 1fr); } .section > h3:not(:first-child) { margin-top: 26px; } .section > h3:first-child + h3 { margin-top: 0; }
 @media (max-width: 640px) { .settings .themes { grid-template-columns: 1fr; } }
+/* Between two themes of a tour; under the words of clean view. */
+.veiled { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .65s; } .veiled[data-on='true'] { opacity: 1; }
+@media (max-width: 460px) { .tour { max-width: calc(100vw - 20px); } .tour button { flex: 0 1 40px; min-width: 34px; padding-inline: 0; } .tour span { flex: 1 1 0; min-width: 0; } }
