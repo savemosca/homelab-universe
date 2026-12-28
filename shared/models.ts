@@ -11,6 +11,7 @@ export const MODELS = {
   radio: { what: 'The old radio' },
   bronzes: { what: 'The two bronzes in the sand' },
   temple: { what: 'The fallen column and the jars' },
+  lighthouse: { what: 'What of the lighthouse is above the water' },
 } as const satisfies Record<string, Slot>
 export type ModelName = keyof typeof MODELS
 export const isModel = (name: string): name is ModelName => Object.hasOwn(MODELS, name)

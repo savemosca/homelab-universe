@@ -67,5 +67,11 @@ export class Solid {
     return g
   }
 }
+/** Light and shade of flat faces painted into their colours, for what is drawn without lamps. */
+export function shaded(g: THREE.BufferGeometry) {
+  const n = g.getAttribute('normal'), k = g.getAttribute('color'), v = new THREE.Vector3(), sun = new THREE.Vector3(0.55, 0.6, 0.6).normalize()
+  for (let i = 0; i < k.count; i++) { const b = 0.72 + 0.5 * v.fromBufferAttribute(n, i).dot(sun); k.setXYZ(i, k.getX(i) * b, k.getY(i) * b, k.getZ(i) * b) }
+  return g
+}
 /** Back dark, belly pale, as in every sea. `mark` may paint over it. */
 export const coat = (mark?: (ring: number, around: number) => Coat | undefined): ((ring: number, around: number) => Coat) => (r, a) => mark?.(r, a) ?? (a > 0.55 && a < 0.95 ? ['#f3efe2', 0.3] : a > 0.13 && a < 0.37 ? ['#a9a9a9', 1] : ['#eeeeee', 1])

@@ -4,7 +4,7 @@ import { detail } from '../../core/detail.ts'
 import { bottom, level, type Bay } from './bay.ts'
 import { archOf, grotto, ROWS, type Post } from './course.ts'
 import { ARCH, CAVE, caveWide, grounds, standing } from './solids.ts'
-import { Solid, type Coat, type P } from './solid.ts'
+import { shaded, Solid, type Coat, type P } from './solid.ts'
 import { extent, hang, picture, PICTURED, wordOf, type Sign } from './neon.ts'
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), tube = (a: number, b: number, h: number, n = 7) => new THREE.CylinderGeometry(a, b, h, n), rock = (r: number, n = 0) => new THREE.IcosahedronGeometry(r, n)
@@ -263,8 +263,10 @@ export function buildSigns(signs: Sign[], pictures: ReturnType<typeof picturesOf
 
 /** The tower that reaches above the surface. `lamp`: how high its light is. */
 export interface Stack { x: number; z: number; r: number; lamp: number }
+/** How high over the water its lamp is. */
+const LAMP = 8.9
 /** In the middle of the last row, so that the whole city stands before it. No street goes there. */
-const stackOf = (top: number): Stack => ({ x: 0, z: ROWS[5], r: 3.4, lamp: top + 8.1 })
+const stackOf = (top: number): Stack => ({ x: 0, z: ROWS[5], r: 2.5, lamp: top + LAMP })
 function buildStack(city: Solid, streets: Solid, { x, z, r }: Stack, top: number) {
   let s = city, lights = streets
   const A = 8, put = (g: THREE.BufferGeometry, y: number, hex: string) => s.add(g.translate(x, y, z), c(hex)), shaft = (y0: number, y1: number, a: number, b: number, hex: string) => put(tube(b, a, y1 - y0, A).rotateY(Math.PI / A), (y0 + y1) / 2, hex)
@@ -273,17 +275,20 @@ function buildStack(city: Solid, streets: Solid, { x, z, r }: Stack, top: number
   const ring = (y: number, wide: number, high = 0.34) => put(tube(wide, wide, high, A).rotateY(Math.PI / A), y, '#2f6169'), first = top * 0.4, second = top * 0.7
   shaft(-4, first, r, r * 0.95, '#17414b'); ribs(-4, first + 0.9, r * 0.92, 0.42, '#1f535e'); ring(first, r * 1.02)
   shaft(first, second, r * 0.88, r * 0.83, '#1b4a53'); ribs(first, second + 0.9, r * 0.8, 0.4, '#245762'); ring(second, r * 0.9)
-  shaft(second, top, r * 0.77, r * 0.72, '#1b4a53'); ribs(second, top, r * 0.7, 0.38, '#245762')
+  shaft(second, top, r * 0.77, r * 0.72, '#1b4a53'); ribs(second, top - 0.9, r * 0.7, 0.38, '#245762')
   // Between the ribs a line of light, as on its neighbours.
   for (let k = 0; k < A; k++) for (let y = second + 1.6; y < top - 1.5; y += 2.1) if ((k + Math.round(y)) % 3) lights.add(box(0.16, 1.35, 0.1).translate(0, y, r * 0.725).rotateY(((k + 0.5) / A) * Math.PI * 2).translate(x, 0, z), c('#2fae8b'))
-  // Out of the waves: a heavy foot, a shaft that leans inwards with tall slits, three steps, and a lamp like a moon on a thin mast.
-  const head = s = new Solid(), lamps = lights = new Solid(), u = top + 4.4
-  shaft(top - 0.6, top + 0.5, r * 0.86, r * 0.84, '#15404c'); ring(top + 0.6, r * 0.8, 0.24)
-  shaft(top + 0.5, u, r * 0.7, r * 0.55, '#1b4a53')
-  for (let k = 0; k < A; k++) { const turn = (k / A) * Math.PI * 2; s.add(box(0.42, u - top + 0.2, 0.5).rotateX(-0.12).translate(0, (top + u) / 2 + 0.3, r * 0.6).rotateY(turn).translate(x, 0, z), c('#2f6169')); lights.add(box(0.2, 2.3, 0.08).rotateX(-0.12).translate(0, (top + u) / 2 + 0.5, r * 0.6).rotateY(turn + Math.PI / A).translate(x, 0, z), c('#5fe0b0')) }
-  ;[[0.5, 0.8], [0.37, 0.7], [0.24, 0.6]].reduce((y, [wide, high]) => { shaft(y, y + high, r * wide, r * wide * 0.94, '#1d4850'); ring(y + high, r * wide + 0.08, 0.14); return y + high }, u)
-  put(tube(0.05, 0.12, 1.3, 5), u + 2.7, '#b07a3a')
-  return { stone: head.build(), glow: lamps.build() }
+  // Out of the waves: a heavy foot, a shaft of stone with a tall dark panel on each side, two storeys that step back, and a globe on a thin mast. It stands on the surface, at 0, so that another model can take its place.
+  const head = s = new Solid(), lamps = lights = new Solid(), turned = Math.PI / A, side = Math.cos(turned); x = z = 0
+  const each = (g: () => THREE.BufferGeometry, y: number, out: number, hex: string, by = 0, into = s) => { for (let k = 0; k < A; k++) into.add(g().translate(0, y, out).rotateY((k / A) * Math.PI * 2 + by), c(hex)) }
+  shaft(-0.8, 1.2, 2.05, 1.95, '#1f4d58'); ring(1.25, 2.02, 0.2)
+  shaft(1.2, 5.2, 1.78, 1.56, '#2a616c'); each(() => box(0.26, 4.1, 0.26).rotateX(-0.055), 3.25, 1.67, '#3a7882', turned)
+  each(() => box(0.6, 3.1, 0.1).rotateX(-0.05), 3.2, 1.67 * side, '#10303a'); each(() => box(0.06, 2.5, 0.06).rotateX(-0.05), 3.2, 1.67 * side + 0.06, '#3fae96', 0, lights)
+  ring(5.25, 1.62, 0.18); shaft(5.2, 6.5, 1.28, 1.24, '#255863'); each(() => box(0.18, 1.4, 0.18), 5.9, 1.26, '#3a7882', turned)
+  ring(6.52, 1.3, 0.14); shaft(6.5, 7.3, 0.98, 0.96, '#2a616c'); each(() => box(0.46, 0.34, 0.08), 6.95, 0.97 * side, '#0a2027'); ring(7.36, 1, 0.14)
+  put(tube(0.07, 0.15, 1.1, 5), 7.95, '#8a7a4c')
+  for (let k = 0; k < 3; k++) s.add(new THREE.TorusGeometry(0.56, 0.05, 4, 6, Math.PI * 0.42).rotateZ(-Math.PI / 2).translate(0, LAMP, 0).rotateY((k / 3) * Math.PI * 2), c('#8a7a4c'))
+  return { stone: shaded(head.build()), glow: lamps.build() }
 }
 /** Windows in one row, on both faces of a tower. An app that runs lights one row. */
 export const ROW = 8

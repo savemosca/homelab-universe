@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.46.2
+
+### Changed
+
+- The lighthouse is of stone, with dark panels and two storeys that step back. Its lamp is a globe on a thin mast that glows softly, and has no beam.
+- `lighthouse.glb` replaces it with a model of your own. See [Models](docs/models.md).
+
 ## 0.46.1
 
 ### Fixed
