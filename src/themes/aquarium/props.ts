@@ -277,12 +277,14 @@ function buildStack(city: Solid, streets: Solid, { x, z, r }: Stack, top: number
   // Between the ribs a line of light, as on its neighbours.
   for (let k = 0; k < A; k++) for (let y = second + 1.6; y < top - 1.5; y += 2.1) if ((k + Math.round(y)) % 3) lights.add(box(0.16, 1.35, 0.1).translate(0, y, r * 0.725).rotateY(((k + 0.5) / A) * Math.PI * 2).translate(x, 0, z), c('#2fae8b'))
   // Out of the waves: a heavy foot, a shaft that leans inwards with tall slits, three steps, and a lamp like a moon on a thin mast.
-  const head = s = new Solid(), lamps = lights = new Solid(), u = top + 4.4
+  const head = s = new Solid(), lamps = lights = new Solid(), u = top + 3.4
   shaft(top - 0.6, top + 0.5, r * 0.86, r * 0.84, '#15404c'); ring(top + 0.6, r * 0.8, 0.24)
   shaft(top + 0.5, u, r * 0.7, r * 0.55, '#1b4a53')
   for (let k = 0; k < A; k++) { const turn = (k / A) * Math.PI * 2; s.add(box(0.42, u - top + 0.2, 0.5).rotateX(-0.12).translate(0, (top + u) / 2 + 0.3, r * 0.6).rotateY(turn).translate(x, 0, z), c('#2f6169')); lights.add(box(0.2, 2.3, 0.08).rotateX(-0.12).translate(0, (top + u) / 2 + 0.5, r * 0.6).rotateY(turn + Math.PI / A).translate(x, 0, z), c('#5fe0b0')) }
   ;[[0.5, 0.8], [0.37, 0.7], [0.24, 0.6]].reduce((y, [wide, high]) => { shaft(y, y + high, r * wide, r * wide * 0.94, '#1d4850'); ring(y + high, r * wide + 0.08, 0.14); return y + high }, u)
-  put(tube(0.05, 0.12, 1.3, 5), u + 2.7, '#b07a3a')
+  // The mast, and at its end a claw of three that holds the globe.
+  put(tube(0.06, 0.14, 1.7, 5), u + 2.9, '#8a6a3c')
+  for (let k = 0; k < 3; k++) s.add(new THREE.TorusGeometry(0.8, 0.05, 4, 6, Math.PI * 0.42).rotateZ(-Math.PI / 2).translate(0, u + 4.7, 0).rotateY((k / 3) * Math.PI * 2).translate(x, 0, z), c('#8a6a3c'))
   return { stone: head.build(), glow: lamps.build() }
 }
 /** Windows in one row, on both faces of a tower. An app that runs lights one row. */

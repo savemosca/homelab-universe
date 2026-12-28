@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.46.2
+
+### Changed
+
+- The lamp of the lighthouse is a pale globe on a thin mast, with a soft glow, and has no beam.
+
 ## 0.46.1
 
 ### Fixed

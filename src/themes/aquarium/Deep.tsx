@@ -242,8 +242,8 @@ function Dweller({ x, y, z, way }: { x: number; y: number; z: number; way: THREE
 }
 
 /** Its beam goes round, and into the water. */
-/** It sweeps over the waves, a little downwards, and is seen from below through the surface. */
-const BEAM = { long: 74, wide: 5.2, down: 0.05, turn: 15 }
+/** A searchlight. */
+const BEAM = { long: 74, wide: 5.2 }
 const beam = (() => {
   // A flat fan, bright along its middle, and gone at its edges and at its end; two of them crossed, so that it is seen from every side.
   const p: number[] = [], k: number[] = [], N = 8
@@ -258,31 +258,26 @@ const waterline = (() => {
   for (let i = 0; i < N; i++) { put(i, 0.83, 0.7); put(i + 1, 0.83, 0.7); put(i, wide(i), 0); put(i + 1, 0.83, 0.7); put(i + 1, wide(i + 1), 0); put(i, wide(i), 0) }
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(k, 3))
 })()
-/** What shines on the tower that goes through the surface, the water around it, and its beam. Dark when the host has stopped. */
+/** What shines on the tower that goes through the surface, the water around it, and its globe. Dark when the host has stopped. */
 function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: Bay['tank']; beacon: ReturnType<typeof buildCity>['beacon'] }) {
   const top = tank.top
   useDispose(beacon.stone); useDispose(beacon.glow)
-  const line = useRef<THREE.Mesh>(null), turn = useRef<THREE.Group>(null), pool = useRef<THREE.SpriteMaterial>(null), rays = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, toneMapped: false, ...additive }), []))
+  const line = useRef<THREE.Mesh>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.SpriteMaterial>(null)
   useFrame(({ clock }) => {
     const t = reducedMotion() ? 2.2 : clock.elapsedTime, night = sea.lit.value
     if (line.current) { const swell = r * (1 + Math.sin(t * 0.7) * 0.012); line.current.rotation.y = t * 0.03; line.current.scale.set(swell, 1, swell) }
-    const way = (t / BEAM.turn) * Math.PI * 2
-    // No further than the glass: seen from the room or on a table, no light sticks out of the tank.
-    turn.current?.children.forEach((ray, i) => {
-      const a = way + i * Math.PI, dx = Math.sin(a), dz = Math.cos(a), free = Math.min((tank.x - x * Math.sign(dx)) / Math.max(1e-3, Math.abs(dx)), (dz > 0 ? tank.front - z : z - tank.back) / Math.max(1e-3, Math.abs(dz)))
-      ray.rotation.y = a; ray.scale.z = Math.min(1, free / BEAM.long)
-    })
-    rays.color.set('#8dffd0').multiplyScalar(0.3 + night * 0.3)
+    if (halo.current) halo.current.opacity = 0.3 + night * 0.15 + Math.sin(t * 0.5) * 0.05
     if (pool.current) pool.current.opacity = 0.6 + night * 0.3
   })
   return <>
     <mesh geometry={beacon.stone} raycast={nothing} renderOrder={1}><meshBasicMaterial vertexColors transparent opacity={0.86} color="#a9d6d6" fog={false} /></mesh><mesh geometry={beacon.glow} raycast={nothing} renderOrder={2}><meshBasicMaterial vertexColors transparent fog={false} toneMapped={false} /></mesh>
-    <mesh renderOrder={2} position={[x, lamp, z]} scale={0.72} geometry={bubble} raycast={nothing}><meshBasicMaterial transparent color="#e6fff4" fog={false} toneMapped={false} /></mesh>
-    <sprite renderOrder={3} position={[x, lamp, z]} scale={11} raycast={nothing}><spriteMaterial map={glowTexture()} color="#58ffb4" opacity={0.75} fog={false} {...additive} /></sprite>
+    <mesh renderOrder={2} position={[x, lamp, z]} scale={0.72} geometry={bubble} raycast={nothing}><meshBasicMaterial transparent color="#f4fcff" fog={false} toneMapped={false} /></mesh>
+    {/* A globe like a moon: bright close to it, and a wide soft haze. */}
+    <sprite renderOrder={3} position={[x, lamp, z]} scale={4.6} raycast={nothing}><spriteMaterial map={glowTexture()} color="#cfeeff" opacity={0.9} fog={false} {...additive} /></sprite>
+    <sprite renderOrder={3} position={[x, lamp, z]} scale={17} raycast={nothing}><spriteMaterial ref={halo} map={glowTexture()} color="#6fd0e0" fog={false} {...additive} /></sprite>
     <mesh ref={line} geometry={waterline} position={[x, top - BRIM + 0.05, z]} scale={[r, 1, r]} renderOrder={2} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} color="#bfeee6" fog={false} {...additive} /></mesh>
     {/* Its light on the water, seen from below. */}
     <sprite position={[x, top - 1.8, z + r + 0.4]} scale={[24, 10, 1]} raycast={nothing}><spriteMaterial fog={false} ref={pool} map={glowTexture()} color="#9dffd8" {...additive} /></sprite>
-    <group ref={turn} position={[x, lamp, z]}>{[0, Math.PI].map((a) => <mesh key={a} geometry={beam} material={rays} rotation={[BEAM.down, a, 0, 'YXZ']} raycast={nothing} frustumCulled={false} renderOrder={4} />)}</group>
   </>
 }
 
