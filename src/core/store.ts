@@ -10,17 +10,20 @@ import { detail } from './detail.ts'
 import { firstChoice, firstUpscale, wantsLight, type Quality, type Upscale } from './quality.ts'
 import { mend } from '../../shared/rules/mend.ts'
 import { beats, note } from '../../shared/rules/pulse.ts'
-import { paceOf, sameStop, stopsOf, type Pace, type TourMode } from '../../shared/rules/tour.ts'
+import { storyOf, type Moment } from '../../shared/rules/story.ts'
+import { allViews } from './views.ts'
+import { paceOf, sameStop, stopsOf, type Pace, type Stop, type TourMode } from '../../shared/rules/tour.ts'
 import { themeById, themes } from '../themes/index.ts'
 import { news, useSky } from './sky.ts'
 import { impactOf, type Impact } from '../../shared/rules/impact.ts'
-import type { LensId } from '../../shared/rules/lens.ts'
+import { lenses, type LensId } from '../../shared/rules/lens.ts'
+import type { View } from '../../shared/views.ts'
 import { groundAspect, layoutBoards, Settled, type Layout } from './layout.ts'
 
 export interface Focus { boardId?: string; bodyId?: string }
 export interface Notice { id: number; bodyId: string; status: Status; text: string }
 /** A tour under way. `turn` counts its steps. */
-export interface Tour { /** Rounds done, for the tour through all themes. */ lap?: number; mode: TourMode; at: number; count: number; turn: number; paused: boolean; /** Why it is here. */ note?: string }
+export interface Tour { /** Rounds done, for the tour through all themes. */ lap?: number; mode: TourMode; at: number; count: number; turn: number; paused: boolean; /** Why it is here. */ note?: string; /** Of a saved view. */ title?: string; /** The scenes of the story, which go through the past. */ story?: Moment[] }
 /** Looking back. `index` is the reading asked for; `busy` until it is on screen. */
 export interface Past { marks: Mark[]; index: number; busy: boolean; failed: boolean }
 /** A group of the chosen lens, or one of the fixed questions. */
@@ -84,6 +87,8 @@ interface State {
   pace: Pace
   /** The piece that plays. */
   track: string
+  /** Where the music comes from: `app`, `theme`, `station:…` or `playlist:…`. */
+  source: string
   /** 0 to 1. */
   volume: number
   /** Counts requests to go somewhere: asking for the current place again brings the view back to it. */
@@ -111,7 +116,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'repeat' | 'pace' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'repeat' | 'pace' | 'source' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -187,14 +192,62 @@ export function beside({ view: { boards }, focus }: { view: Arrangement; focus: 
 
 /** The theme of a part: the chosen one first, then the others in turn. */
 const lookOf = (n: number) => { const first = themes.findIndex((t) => t.id === own), k = themes.length; return themes[(((first + n) % k) + k) % k] }
+/** The colours before a tour of saved views, and those of one of them. */
+let ownLens: LensId = 'purpose'
+const dress = ({ lens = 'purpose' }: { lens?: string }) => { const s = useStore.getState(), to = lenses.find((l) => l.id === lens)?.id ?? 'purpose'; if (s.lens !== to) s.colourBy(to) }
+/** Opens a saved view, and stays there. */
+export function openView({ theme, lens, boardId, bodyId }: View) {
+  const s = useStore.getState()
+  s.toPresent(); if (s.tour) s.endTour(); if (s.impact) s.simulate()
+  if (theme && themes.some((t) => t.id === theme) && !worn()) s.set({ themeId: theme })
+  dress({ lens })
+  useStore.getState().travel({ boardId, bodyId })
+}
 const worn = () => document.documentElement.hasAttribute('data-headset')
+/** Saved views as a tour: each in its own theme and colours. */
+const viewStops = (): Stop[] => allViews().filter((v) => !v.apart).map(({ name, note, theme, lens, boardId, bodyId }) => ({ title: name, note, theme, lens, boardId, bodyId }))
 const stopsNow = ({ view, universe, bodies }: State, mode: TourMode) =>
+  mode === 'mine' ? viewStops() :
   universe ? stopsOf(mode, view, universe, (id) => { const b = bodies.get(id); return !!b && restartedToday(b) }) : []
 
 /** The latest reading, while the past is on screen. */
 let present: Universe | undefined
 const readings = new Map<number, Universe>()
 let loading = false
+async function readingOf(at: number): Promise<Universe | undefined> {
+  const u = readings.get(at) ?? await fetch(`/api/history/${at}`).then((r) => (r.ok ? r.json() as Promise<Universe> : undefined), () => undefined)
+  if (u) { readings.set(at, u); if (readings.size > 60) readings.delete(readings.keys().next().value!) }
+  return u
+}
+function showReading(u: Universe, at: number) {
+  clock.past = at
+  const { lens, focus } = useStore.getState()
+  frozen = undefined
+  const next = derive(u, undefined, lens)
+  useStore.setState({ universe: u, ...next, focus: valid(focus, next.view) })
+}
+const marksKept = () => fetch('/api/history', { cache: 'no-store' }).then((r) => (r.ok ? r.json() as Promise<Mark[]> : []), () => [])
+/** What the story would tell, from what was kept. Nothing on the screen of a wall, which has no past. */
+export const storyKept = async () => { const marks = await marksKept(); return { marks, story: storyOf(marks.filter((m) => m.at > (marks.at(-1)?.at ?? 0) - 30 * 864e5)) } }
+/** Goes to the scene that the story has come to: the map as it was, then whoever it is about. */
+async function tell() {
+  const { tour } = useStore.getState(), moment = tour?.story?.[tour.at]
+  if (!moment) return
+  const u = await readingOf(moment.at), now = useStore.getState()
+  if (now.tour?.turn !== tour.turn || !now.tour.story || !now.past) return
+  if (u) showReading(u, moment.at)
+  const { view, bodies, past, travel, themeId } = useStore.getState(), same = moment.name ? [...bodies.values()].filter((b) => b.name === moment.name) : [], body = same.find((b) => b.kind === 'app') ?? same[0]
+  useStore.setState({ past: { ...past!, index: past!.marks.findIndex((m) => m.at === moment.at), busy: false, failed: !u } })
+  travel(body ? { boardId: view.homes.get(body.id)?.[0], bodyId: body.id } : {}, true)
+  const next = tour.story![tour.at + 1]
+  if (next) void readingOf(next.at)
+  // What it meant then is seen again in the sky.
+  if (body && themeById(themeId).sky && (moment.kind === 'new' || moment.kind === 'back' || moment.kind === 'version')) {
+    useSky.setState({ event: undefined, queue: [] })
+    useSky.getState().add({ kind: moment.kind === 'version' ? 'cargo' : 'nova', color: moment.kind === 'new' ? '#9fd0ff' : '#ffd9a0', bodyId: body.id, text: `${body.name}: ${moment.text}` })
+  }
+}
+
 /** Loads one reading at a time; when it arrives, goes on with the one asked for last. */
 async function showPast() {
   if (loading) return
@@ -204,18 +257,9 @@ async function showPast() {
       const past = useStore.getState().past
       if (!past) return
       const { at } = past.marks[past.index]
-      const u = readings.get(at) ?? await fetch(`/api/history/${at}`).then((r) => (r.ok ? r.json() as Promise<Universe> : undefined), () => undefined)
-      const now = useStore.getState().past
+      const u = await readingOf(at), now = useStore.getState().past
       if (!now) return
-      if (u) {
-        readings.set(at, u)
-        if (readings.size > 60) readings.delete(readings.keys().next().value!)
-        clock.past = at
-        const { lens, focus } = useStore.getState()
-        frozen = undefined
-        const next = derive(u, undefined, lens)
-        useStore.setState({ universe: u, ...next, focus: valid(focus, next.view) })
-      }
+      if (u) showReading(u, at)
       if (now.marks[now.index].at === at) return useStore.setState({ past: { ...now, busy: false, failed: !u } })
     }
   } finally { loading = false }
@@ -256,6 +300,7 @@ export const useStore = create<State>((set, get) => ({
   pace: paceOf(query.get('pace') ?? localStorage.getItem('pace')),
   repeat: repeats(query, localStorage.getItem('repeat')),
   track: localStorage.getItem('track') ?? 'drift',
+  source: query.get('music') ?? localStorage.getItem('source') ?? 'app',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
   cruise: localStorage.getItem('cruise') !== 'off',
@@ -319,7 +364,7 @@ export const useStore = create<State>((set, get) => ({
     set({ lens, filter: undefined, ...(universe && derive(universe, impact?.source.id, lens)) })
   },
   async lookBack(from) {
-    const marks = await fetch('/api/history', { cache: 'no-store' }).then((r) => (r.ok ? r.json() as Promise<Mark[]> : []), () => [])
+    const marks = await marksKept()
     const { universe, impact, simulate, past } = get()
     if (past || !universe || marks.length < 2) return !!past
     if (impact) simulate()
@@ -374,6 +419,16 @@ export const useStore = create<State>((set, get) => ({
   },
   startTour(mode) {
     get().toPresent()
+    if (mode === 'story') return void storyKept().then(({ marks, story }) => {
+      const { universe, impact, simulate, focus, past } = get()
+      if (!story.length || !universe || past) return
+      if (impact) simulate()
+      if (location.hash !== toHash(focus)) history.replaceState(null, '', toHash(focus))
+      history.pushState(null, '', toHash({}))
+      present = get().universe
+      set({ past: { marks, index: 0, busy: true, failed: false }, tour: { mode, story, at: 0, count: story.length, turn: 0, paused: false, note: story[0].text }, panel: undefined, notices: [] })
+      void tell()
+    })
     const { impact, simulate, travel, focus } = get()
     if (impact) simulate()
     // The place it left from stays in the history.
@@ -382,32 +437,42 @@ export const useStore = create<State>((set, get) => ({
     const stops = stopsNow(get(), mode)
     if (!stops.length) return
     if (mode === 'themes' && !worn()) set({ themeId: own })
-    set({ tour: { mode, at: 0, count: stops.length, turn: 0, paused: false, note: stops[0].note } })
+    if (mode === 'mine') { ownLens = get().lens; if (!worn()) set({ themeId: themeById(stops[0].theme ?? own).id }); dress(stops[0]) }
+    set({ tour: { mode, at: 0, count: stops.length, turn: 0, paused: false, note: stops[0].note, title: stops[0].title } })
     travel(stops[0], true)
   },
-  endTour: () => set({ tour: undefined, ...(get().tour?.mode === 'themes' && !worn() && { themeId: own }) }),
+  endTour: () => { const { tour, toPresent } = get(); set({ tour: undefined, ...((tour?.mode === 'themes' || tour?.mode === 'mine') && !worn() && { themeId: own }) }); if (tour?.mode === 'mine') dress({ lens: ownLens }); if (tour?.story) toPresent() },
   pauseTour: (paused) => { const { tour } = get(); if (tour && tour.paused !== paused) set({ tour: { ...tour, paused } }) },
   tourStep(by) {
     const { tour, focus, travel } = get()
     if (!tour) return
+    if (tour.story) {
+      const { story } = tour, to = tour.at + by
+      if (!get().repeat && to >= story.length) { get().endTour(); return travel({}, true) }
+      const at = get().repeat ? (to + story.length) % story.length : Math.max(0, to)
+      set({ tour: { ...tour, at, turn: tour.turn + 1, note: story[at].text } })
+      return void tell()
+    }
     const stops = stopsNow(get(), tour.mode), loop = get().repeat
     // The homelab may have changed since the last stop.
     // Some stops come more than once: take the nearest.
     const here = stops.reduce((best, s, i) => (sameStop(s, focus) && (best < 0 || Math.abs(i - tour.at) < Math.abs(best - tour.at)) ? i : best), -1)
-    const to = here < 0 ? Math.min(tour.at, stops.length - 1) : here + by
+    const to = tour.mode === 'mine' ? tour.at + by : here < 0 ? Math.min(tour.at, stops.length - 1) : here + by
     if (!stops.length || (!loop && to >= stops.length)) { get().endTour(); return travel({}, true) }
     const at = loop ? (to + stops.length) % stops.length : Math.max(0, to)
-    const lap = (tour.lap ?? 0) + (loop && to >= stops.length ? 1 : loop && to < 0 ? -1 : 0), step = { ...tour, at, lap, count: stops.length, turn: tour.turn + 1, note: stops[at].note }
-    const { part } = stops[at], look = part === undefined ? undefined : lookOf(part + lap), next = stops[(at + 1) % stops.length].part
+    const lap = (tour.lap ?? 0) + (loop && to >= stops.length ? 1 : loop && to < 0 ? -1 : 0), step = { ...tour, at, lap, count: stops.length, turn: tour.turn + 1, note: stops[at].note, title: stops[at].title }
+    const { part } = stops[at], look = tour.mode === 'mine' ? themeById(stops[at].theme ?? own) : part === undefined ? undefined : lookOf(part + lap), after = stops[(at + 1) % stops.length], next = after.part
+    if (tour.mode === 'mine' && after.theme) void themeById(after.theme).scene().catch(() => {})
     set({ tour: step })
     // Fetched one stop before it is needed.
     if (next !== undefined && next !== part) void lookOf(next + lap + (at + 1 === stops.length ? 1 : 0)).scene().catch(() => {})
     // Another theme takes one out of the headset.
-    if (!look || look.id === get().themeId || worn()) return travel(stops[at], true)
+    if (!look || look.id === get().themeId || worn()) { dress(stops[at]); return travel(stops[at], true) }
     set({ veiled: true })
     setTimeout(() => {
       // Whoever ended it or went on in the meantime stays where they are.
       if (get().tour?.turn !== step.turn) return
+      dress(stops[at])
       travel(stops[at], true)
       set({ themeId: look.id, moving: false })
     }, DARK)
@@ -435,6 +500,7 @@ export const useStore = create<State>((set, get) => ({
     }
     if (partial.music !== undefined) localStorage.setItem('music', partial.music ? 'on' : 'off')
     if (partial.track) localStorage.setItem('track', partial.track)
+    if (partial.source) localStorage.setItem('source', partial.source)
     if (partial.volume !== undefined) localStorage.setItem('volume', String(partial.volume))
     if (partial.themeId) { localStorage.setItem('look', partial.themeId); own = partial.themeId }
     set(partial)
@@ -446,7 +512,7 @@ window.addEventListener('popstate', () => useStore.setState({ recentre: useStore
 /** Rays need a city with light in it: not the ink of the blueprint, and not a world with shaders of its own. */
 export const castsRays = (s: { rays: boolean; light: boolean }) => s.rays && !s.light
 /** The interface is out of the way: a tour runs in clean view. */
-export const isBare = (s: { clean: boolean; tour?: Tour }) => s.clean && !!s.tour
+export const isBare = (s: { clean: boolean; tour?: Tour }) => !!s.tour && (s.clean || !!s.tour.story)
 /** Changes whenever the scene gets more or less of the window. */
 export const roomLeft = (s: { clean: boolean; tour?: Tour; folded: boolean; past?: Past }) => (isBare(s) ? 'all' : s.past ? 'less' : s.folded ? 'most' : 'some')
 // First of all subscribers, so that whatever is drawn next already has the new room.

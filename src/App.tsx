@@ -1,6 +1,7 @@
 import { Component, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { useHeadset, watchHeadsets } from './core/headset.ts'
 import { playMusic } from './core/music.ts'
+import { playRadio } from './core/radio.ts'
 import { connect, reloadMyself, useStore } from './core/store.ts'
 import { Scene } from './scene/Scene.tsx'
 import { themeById } from './themes/index.ts'
@@ -39,6 +40,7 @@ export function App() {
 
   useEffect(connect, [])
   useEffect(playMusic, [])
+  useEffect(playRadio, [])
   useEffect(watchHeadsets, [])
   useEffect(() => {
     const root = document.documentElement

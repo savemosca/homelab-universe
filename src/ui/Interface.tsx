@@ -4,11 +4,13 @@ import type { Body } from '../../shared/universe.ts'
 import { useAsk } from '../core/ask.ts'
 import { useHeadset } from '../core/headset.ts'
 import { useSky } from '../core/sky.ts'
-import { beside, isBare, useStore } from '../core/store.ts'
+import { allViews, useViews } from '../core/views.ts'
+import { beside, isBare, openView, useStore } from '../core/store.ts'
 import { themeById } from '../themes/index.ts'
 import type { Theme } from '../themes/types.ts'
 import { Ask } from './Ask.tsx'
 import { BoardPanel, BodyPanel, HostPanel, Overview } from './Panels.tsx'
+import { asScreen, mayManage } from './Door.tsx'
 import { PastBar } from './Past.tsx'
 import { PhotoBar } from './Photo.tsx'
 import { Search } from './Search.tsx'
@@ -58,6 +60,7 @@ export function Interface({ theme }: { theme: Theme }) {
       else if (e.key === ',') s.set({ panel: 'settings' })
       else if (e.key === 'f') toggleFull()
       else if (e.key === 't') s.set({ panel: 'tour' })
+      else if (e.key === 'p' && !s.tour && !asScreen()) { if (s.past) s.toPresent(); else void s.lookBack() }
       else if (e.key === ' ' && s.tour && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); s.pauseTour(!s.tour.paused) }
       else if (e.key === 'h' && s.tour) s.set({ clean: !s.clean })
       else if (e.key === 'm') s.set({ music: !s.music })
@@ -74,7 +77,12 @@ export function Interface({ theme }: { theme: Theme }) {
   useEffect(() => {
     if (!universe || begun) return
     begun = true
-    if (asked && toursOf(useStore.getState().view.purposes).some((t) => t.id === asked)) useStore.getState().startTour(asked)
+    void useViews.getState().load(mayManage()).then(() => {
+      const named = new URLSearchParams(location.search).get('view'), view = named && allViews().find((v) => v.id === named)
+      if (view) openView(view)
+      else if (asked === 'mine') useStore.getState().startTour('mine')
+    })
+    if (asked && asked !== 'mine' && toursOf(useStore.getState().view.purposes).some((t) => t.id === asked)) useStore.getState().startTour(asked)
   }, [universe])
   // Controls and pointer hide while nobody is there. A page opened for a tour goes back to it after two minutes.
   useEffect(() => {

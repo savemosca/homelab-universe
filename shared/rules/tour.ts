@@ -5,11 +5,13 @@ import { ago, bytes, cores, needsAttention, plural } from './format.ts'
 import { isControlPlane } from './impact.ts'
 
 /** The same shape as Focus in store.ts, which imports this file. */
-export interface Stop { boardId?: string; bodyId?: string; /** Why the tour stops here. */ note?: string; /** Which part of the tour through all themes this belongs to. Each part has another theme. */ part?: number }
-export type TourMode = 'grand' | 'worlds' | 'apps' | 'links' | 'watch' | 'wall' | 'themes' | 'nodes' | 'doors' | 'data' | 'jobs' | 'busy' | 'new' | `purpose:${string}`
+export interface Stop { boardId?: string; bodyId?: string; /** Why the tour stops here. */ note?: string; /** What it is called, in a tour that somebody made. */ title?: string; theme?: string; lens?: string; /** Which part of the tour through all themes this belongs to. Each part has another theme. */ part?: number }
+export type TourMode = 'grand' | 'worlds' | 'apps' | 'links' | 'watch' | 'wall' | 'themes' | 'story' | 'mine' | 'nodes' | 'doors' | 'data' | 'jobs' | 'busy' | 'new' | `purpose:${string}`
 export interface TourKind { id: TourMode; name: string; text: string; group: 'all' | 'cluster' | 'purpose'; color?: string }
 
 const general: Omit<TourKind, 'group'>[] = [
+  { id: 'story', name: 'The story so far', text: 'The best moments of the last month, each seen as it was: who came, who moved, who got back up.' },
+  { id: 'mine', name: 'Your tour', text: 'The views that you saved, in your order.' },
   { id: 'grand', name: 'Grand tour', text: 'Every machine and its largest app, then back to the start.' },
   { id: 'worlds', name: 'Machines', text: 'From one machine or group to the next.' },
   { id: 'apps', name: 'Largest apps', text: 'The three largest apps of every machine.' },
@@ -40,7 +42,7 @@ export const PARTS = 4
 export const forWalls = (mode?: TourMode) => mode === 'wall' || mode === 'themes'
 
 /** Seconds at a stop: longer where there is more to see. */
-export const stay = (s: Stop, pace: Pace = 'normal') => (s.bodyId ? 10 : 14) * PACES[pace]
+export const stay = (s: Stop, pace: Pace = 'normal', mode?: TourMode) => (mode === 'story' ? 6 : s.bodyId ? 10 : 14) * PACES[pace]
 const PACES = { slow: 2, normal: 1, fast: 0.6 }
 export type Pace = keyof typeof PACES
 export const paceOf = (text?: string | null): Pace => (text === 'slow' || text === 'fast' ? text : 'normal')

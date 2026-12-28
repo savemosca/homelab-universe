@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import type { Sound } from '../../shared/theme.ts'
 import { aloud } from '../../shared/rules/aloud.ts'
 import { audio, bed, speaker, talk } from './boot.ts'
+import { lower } from './radio.ts'
 import { useStore } from './store.ts'
 
 interface Speaking {
@@ -50,6 +51,7 @@ const session = (type: 'playback' | 'play-and-record') => { const s = (navigator
 function room() {
   const { ear, reading } = get(), ctx = audio()
   talk.on = ear !== 'off' || reading !== undefined
+  lower(ear === 'opening' || ear === 'on' ? 0 : talk.on ? 0.2 : 1)
   bed().gain.setTargetAtTime(ear === 'opening' || ear === 'on' ? 0 : talk.on ? 0.2 : 1, ctx.currentTime, ear === 'opening' || ear === 'on' ? 0.03 : 0.12)
   if (!talk.on && !useStore.getState().music) setTimeout(() => { if (!talk.on && !useStore.getState().music) void ctx.suspend() }, 600)
 }

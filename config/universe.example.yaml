@@ -67,6 +67,11 @@ links:
   - { from: archive, to: router, kind: depends-on, label: Network }
   # - { from: media/player, to: archive, kind: depends-on }
 
+# Music from elsewhere, besides what the app writes itself. See docs/music.md.
+# music:
+#   stations:
+#     - { name: Drone Zone, url: https://ice4.somafm.com/dronezone-128-aac, page: https://somafm.com/dronezone/, theme: aquarium }
+
 # Questions in any language, for a model behind an OpenAI-compatible address. See docs/assistant.md.
 # assistant:
 #   url: http://localhost:11434/v1

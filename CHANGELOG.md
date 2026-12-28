@@ -2,6 +2,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.45.0
+
+### Added
+
+- **The story so far**, a tour through the best moments of the last month. The camera goes to each app at the time when it came, moved, was updated or got back up.
+- **Your views**: save what you see, with its theme and colours, a name and a line about it. In your order they make a tour of your own. What an administrator saves is shared, and wall screens can open one view or tour them all.
+- **Music from elsewhere**: live stations, one for each theme if you like, and playlists of a Navidrome. If a stream fails the app plays its own music. See [Music](docs/music.md).
+- **Speakers of the house**, through Music Assistant: somebody who has logged in can choose what plays, pause and set the volume.
+
+### Changed
+
+- **Timeline** is the new *Look back*. It has a button at the top and the key `P`, bars that show how much changed, days along the line, buttons for the change before and after, and what a moment holds under the pointer. A month plays in about a minute, however much has happened.
+- On a phone *Tour* and *Timeline* are at the top of the panel.
+- The demo has a month with more to tell.
+
 ## 0.44.0
 
 ### Added

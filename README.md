@@ -7,7 +7,7 @@ A living map of your homelab. It shows where everything runs, how much room it t
 - **One picture of everything**: machines, virtual machines, containers, networks and devices, with what runs on what and what needs what.
 - **What if it stops?** Choose a machine and see what stops, what restarts elsewhere, and what loses its data or its address. Nothing is touched.
 - **A to-do list, worst first**: faults and where they began, old backups, disks that fill up, known security holes, certificates that run out.
-- **Look back** over the last day, week or month, with the whole map as it was.
+- **Look back** over the last day, week or month, with the whole map as it was, or let the map tell the story of the month.
 - **Ask** in any language, if you connect a language model of your own. It explains what the map has worked out, and can only handle the map. With speech models of your own, also by voice.
 - **For a screen on the wall**: tours that never end, and kiosk links that need no login.
 - **Four themes**: planets, an island at night, an engineering drawing, an aquarium. [What stands for what](docs/events.md) compares them.
@@ -70,6 +70,7 @@ identity provider before you open it to a network: [docs/access.md](docs/access.
 | [Sources](docs/sources.md) | each integration, and the least rights it needs |
 | [Models of your own](docs/models.md) | other 3D models in place of ours |
 | [Access](docs/access.md) | users, password, OpenID Connect, screens on a wall, and the Settings in the app |
+| [Music](docs/music.md) | live stations, playlists of a Navidrome, speakers of the house |
 | [Questions to a model](docs/assistant.md) | which models, and what they are sent |
 | [Security holes](docs/scan.md) | the nightly scan |
 | [Architecture](docs/architecture.md) | how it is built, and where things go |

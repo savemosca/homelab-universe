@@ -21,7 +21,7 @@ export const moves = matchMedia('(hover: none)').matches ? [
   ['F and M', 'Full screen; music.'],
   [',', 'Settings.'],
   ['To do', 'In the overview. Opens why and how, and lights up on the map what it is about.'],
-  ['Look back', 'In the overview. Goes back over the last day, week or month; marks on the line are changes, red when something went down.'],
+  ['Timeline', 'At the top, or P. Goes back over the last day, week or month; bars on the line are changes, red when something went down.'],
 ]
 
 /** For whoever wears a headset. */

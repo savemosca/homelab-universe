@@ -23,7 +23,7 @@ const HOUR = 36e5, TRIES = 8, WINDOW = 6e4
 /** Browsers keep a cookie for 400 days at most. It is renewed each time the page opens. */
 const KIOSK_HOURS = 24 * 400
 /** All that a screen on a wall may ask for. */
-const forKiosks = new Set(['/api/universe', '/api/events', '/api/summary', '/api/icon/:id', '/api/models', '/api/models/:name'])
+const forKiosks = new Set(['/api/universe', '/api/views', '/api/music', '/api/music/playlist/:id', '/api/music/song/:id', '/api/events', '/api/summary', '/api/icon/:id', '/api/models', '/api/models/:name'])
 /** Asked for by the page before anybody has come in, and by whatever watches the server. */
 const open = new Set(['/api/health', '/api/access', '/api/login', '/api/logout', '/api/oidc/start', '/api/oidc/callback', '/api/setup'])
 const managing = (at: string) => at.startsWith('/api/manage') || at.startsWith('/api/settings')

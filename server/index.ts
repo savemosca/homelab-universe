@@ -23,12 +23,14 @@ import { modelFile, replaced } from './models.ts'
 import { openbao } from './openbao.ts'
 import { Settings } from './settings.ts'
 import { settingsRoutes } from './settings-routes.ts'
+import { musicOf, musicRoutes, soundFrom } from './music.ts'
 import { Trouble } from './trouble.ts'
+import { viewRoutes, Views } from './views.ts'
 
-const policy = [
+const policyWith = (sound: string) => [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:", "font-src 'self' data:", "worker-src 'self' blob:", "frame-ancestors 'self'",
-  "object-src 'none'", "base-uri 'self'", "form-action 'self'",
+  `media-src ${sound}`, "object-src 'none'", "base-uri 'self'", "form-action 'self'",
 ].join('; ')
 
 /** Each watcher costs memory, and nobody has this many windows open. */
@@ -68,24 +70,40 @@ export function summary({ systems, sources }: Universe) {
   }
 }
 
+/** What was different then: who had not come yet, who lived elsewhere, and what was older. */
+function past(u: Universe, before: (days: number) => boolean) {
+  const absent = new Set(Object.entries({ 'home/water-meter': 26, 'media/reading-room': 21, 'tools/sketchpad': 12, 'ops/trace-desk': 5 }).flatMap(([id, days]) => before(days) ? [id] : []))
+  for (const s of u.systems) s.bodies = s.bodies.filter(b => !absent.has(b.id))
+  u.links = u.links.filter(l => !absent.has(l.from) && !absent.has(l.to))
+  const move = (id: string, days: number, nodeId: string) => { if (before(days)) for (const b of u.systems.flatMap(s => s.bodies)) if (b.id === id) for (const m of b.moons) m.nodeId = nodeId }
+  move('media/soundstage', 24, 'node/elm'); move('tools/timekeeper', 9, 'node/juniper')
+  for (const [id, days, version] of [['media/lightbox', 18, '0.9'], ['tools/forge', 7, '1.4']] as const) if (before(days)) for (const b of u.systems.flatMap(s => s.bodies)) if (b.id === id) b.version = version
+}
+
 /** A month for the demo, with a bad moment in it now and then. */
 async function invent(history: History, now = Date.now()) {
+  const before = (t: number, days: number) => t < now - days * DAY
   for (let t = now - 29 * DAY; t <= now; t += now - t > DAY ? EVERY * 12 : EVERY) {
     const u = demo(t), hours = (now - t) / 3600000
     if (hours % 100 > 9 && hours % 100 < 10.2) for (const b of u.systems.flatMap(s => s.bodies)) if (b.id === 'home/room-sensors') { b.status = 'down'; b.statusReason = '0 of 1 replicas ready' }
+    past(u, (days) => before(t, days))
+    // One power cut in the month. The one that comes every ten minutes is for whoever watches now.
+    const { power } = u
+    if (power) { power.battery = hours > 130 && hours < 131.1; power.charge = power.battery ? 0.86 : 1 }
     await history.add(u, t)
   }
 }
 
 export async function buildServer(file?: Config) {
   const app = Fastify({ exposeHeadRoutes: false, routerOptions: { maxParamLength: 1024 } })
-  const startedAt = new Date().toISOString(), dir = file && process.env.HISTORY_DIR, house = await new House(dir).load(), settings = await new Settings(dir).load()
+  const startedAt = new Date().toISOString(), dir = file && process.env.HISTORY_DIR, house = await new House(dir).load(), settings = await new Settings(dir).load(), views = await new Views(dir).load()
   /** What the file says, and under it what was set in the app. */
   const whole = (c: Config, { general, provider, users } = settings.now) => withPanel(c, { general, provider, users: users.length > 0 })
   settings.check = (next) => { if (file) whole(file, next) }
   let config = file && whole(file)
   let read: { at: string; trouble?: { at: string; text: string } } = { at: startedAt }
   const gateOf = (c?: Config) => gate(c?.access, c?.openbao && openbao(c.openbao), house, dir ? settings : undefined, !!c?.access?.oidc && !fixedIn(c).includes('oidc'))
+  let music = musicOf(config), policy = policyWith(soundFrom(config?.music))
   let store = snapshots(config), access: Gate | undefined = await gateOf(config)
   const history = config ? new History(process.env.HISTORY_DIR) : new History(undefined, KEEP)
   const clients = new Map<ServerResponse, Gzip | undefined>(), screens = new Set<ServerResponse>(), asker = new Map<ServerResponse, FastifyRequest>()
@@ -115,7 +133,7 @@ export async function buildServer(file?: Config) {
     if (access?.base?.protocol === 'https:') reply.header('Strict-Transport-Security', 'max-age=31536000')
     if (!knownHost(request.headers.host, [process.env.ALLOWED_HOSTS, access?.host].filter(Boolean).join())) return reply.code(421).send()
     if (access && !access.passes(request)) return reply.code(401).header('Cache-Control', 'no-store').send()
-    const at = request.routeOptions.url ?? '', managing = ['/api/manage/', '/api/settings/', '/api/setup', '/api/me/'].some((p) => at.startsWith(p))
+    const at = request.routeOptions.url ?? '', managing = ['/api/manage/', '/api/settings/', '/api/setup', '/api/me/', '/api/music/'].some((p) => at.startsWith(p))
     if (request.method === 'POST' && (managing || ['/api/ask', '/api/listen', '/api/speak', '/api/login', '/api/logout'].includes(at))) {
       // Only this page may: another site would spend the time of the model, or try passwords.
       const { origin } = request.headers
@@ -135,6 +153,8 @@ export async function buildServer(file?: Config) {
     },
     expel, show: (mark, view) => { for (const [stream, request] of asker) if (access?.sessionOf(request)?.kiosk === mark) send(stream, clients.get(stream), `event: view\ndata: ${JSON.stringify(view)}\n\n`) },
   })
+  musicRoutes(app, { music: () => music, mayOrder: (r) => !!access && !access.isScreen(r) })
+  viewRoutes(app, { views, gate: () => access })
   settingsRoutes(app, {
     settings, house, gate: () => access, config: () => config,
     apply: async (all) => {
@@ -148,8 +168,10 @@ export async function buildServer(file?: Config) {
   })
   app.get('/api/universe', async (request, reply) => reply.header('Cache-Control', 'no-store').send(access?.isScreen(request) ? forScreens(store.current) : store.current))
   app.get('/api/summary', async (_, reply) => reply.header('Cache-Control', 'no-store').send(summary(store.current)))
+  let invented: Promise<void> | undefined
   app.get('/api/history', async (_, reply) => {
-    if (!config && !history.marks.length) await invent(history)
+    // Once, also for those who ask while it is being made.
+    if (!config) await (invented ??= invent(history))
     return reply.header('Cache-Control', 'no-store').send(history.marks)
   })
   app.get<{ Params: { at: string } }>('/api/history/:at', async (request, reply) => {
@@ -279,6 +301,7 @@ export async function buildServer(file?: Config) {
     store = fresh
     answer = answering(next)
     voice = voiceOf(next)
+    music = musicOf(next); policy = policyWith(soundFrom(next.music))
     read = { at: new Date().toISOString() }
     publish(fresh.current)
     await over
