@@ -36,7 +36,8 @@ export function bridge(kind: Bridge, line: THREE.Vector3[]): [geometry: THREE.Bu
   /** A block that stands on the deck: its size along, up and across. */
   const block = (t: number, across: number, from: number, to: number, long: number, wide: number, color: string, shape?: THREE.BufferGeometry) => {
     const p = at(t, across, (from + to) / 2), g = shape ?? new THREE.BoxGeometry(1, 1, 1)
-    turn.makeBasis(along, up, side)
+    // `side` points the other way round: with it as it is the block would be mirrored, and seen from inside.
+    turn.makeBasis(along, up, side.clone().negate())
     out.push([g.scale(long, to - from, wide).applyMatrix4(turn).translate(p.x, p.y, p.z), color])
   }
   const beam = (a: THREE.Vector3, b: THREE.Vector3, thick: number, color: string) => {

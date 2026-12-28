@@ -45,12 +45,20 @@ export function coarse(whole: THREE.BufferGeometry, across = 9): THREE.BufferGeo
     group[0] += p.getX(i); group[1] += p.getY(i); group[2] += p.getZ(i); group[3]++
     of.push(group)
   }
-  const keep: number[] = []
-  for (let f = 0; f < p.count; f += 3) if (of[f] !== of[f + 1] && of[f + 1] !== of[f + 2] && of[f] !== of[f + 2]) keep.push(f, f + 1, f + 2)
+  // What is thinner than a cell, such as a tusk or a bill, would shrink to a line and vanish. It stays as it was.
+  const keep: number[] = [], solid = new Set<number[]>(), line = new Set<number[]>(), thin = new Set<number>()
+  const kinds = Array.from({ length: p.count / 3 }, (_, f) => new Set(of.slice(f * 3, f * 3 + 3)))
+  for (const k of kinds) if (k.size > 1) for (const group of k) (k.size === 3 ? solid : line).add(group)
+  kinds.forEach((k, n) => {
+    const f = n * 3, fine = k.size < 3 && [...k].some((group) => line.has(group) && !solid.has(group))
+    // Where it meets the rest it takes the corner of the rest, so that no gap opens.
+    if (fine) for (let i = f; i < f + 3; i++) if (!solid.has(of[i])) thin.add(i)
+    if (fine || k.size === 3) keep.push(f, f + 1, f + 2)
+  })
   const out = new THREE.BufferGeometry()
   for (const name of Object.keys(g.attributes)) {
     const from = g.getAttribute(name), n = from.itemSize, to = new Float32Array(keep.length * n)
-    keep.forEach((i, at) => { for (let k = 0; k < n; k++) to[at * n + k] = name === 'position' ? of[i][k] / of[i][3] : from.array[i * n + k] })
+    keep.forEach((i, at) => { for (let k = 0; k < n; k++) to[at * n + k] = name === 'position' && !thin.has(i) ? of[i][k] / of[i][3] : from.array[i * n + k] })
     out.setAttribute(name, new THREE.BufferAttribute(to, n))
   }
   if (g !== whole) g.dispose()
