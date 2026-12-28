@@ -7,6 +7,7 @@ import { useStore } from '../core/store.ts'
 import type { Look } from '../themes/types.ts'
 import { shelves } from './shelves.ts'
 import { clockUniform, windowsGlsl } from './world.ts'
+import { paint } from './paint.ts'
 
 /**
  * With light detail, what there are hundreds of is drawn all at once: for an old tablet each call to draw costs more than
@@ -124,14 +125,13 @@ class Sheet {
   }
 }
 
-const tint = new THREE.Color()
 /** Draws all members. Stands after them, so that they have said where they are. */
 export function Crowd({ look, count }: { look: Look; count: number }) {
   const n = Math.ceil((count + 8) / 64) * 64, parts = useMemo(() => build(look, n), [look, n]), sheet = useMemo(() => new Sheet(), [parts]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => parts.dispose(), [parts])
   useFrame(() => {
     sheet.update(parts.prints)
-    const { aPlace, aSize, aWall, aRoof, aLife, aRim, aGlow, aPrint } = parts.each, { small, dots } = parts, stem = look.flat ?? '#8f9bbd'
+    const { aPlace, aSize, aWall, aRoof, aLife, aRim, aGlow, aPrint } = parts.each, { small, dots } = parts, stem = paint(look.flat ?? '#8f9bbd')
     let i = 0, k = 0, q = 0
     for (const m of members) {
       if (!m.seen || i >= n) continue
@@ -141,9 +141,9 @@ export function Crowd({ look, count }: { look: Look; count: number }) {
       i++
       for (let j = 0; j < Math.min(MASTS, m.masts.length); j++) {
         const x = m.at.x + m.w / 2 - 0.1 - j * 0.17, y = m.at.y + m.h, z = m.at.z - m.d / 2 + 0.08
-        small.aPlace.setXYZ(k, x, y, z); small.aSize.setXYZ(k, 1, 1, 1); tint.set(stem); small.aWall.setXYZ(k, tint.r, tint.g, tint.b); k++
+        small.aPlace.setXYZ(k, x, y, z); small.aSize.setXYZ(k, 1, 1, 1); small.aWall.setXYZ(k, stem.r, stem.g, stem.b); k++
         if (!m.masts[j].on) continue
-        dots.aPlace.setXYZ(q, x, y, z); dots.aSize.setXYZ(q, 1, 1, 1); tint.set(m.masts[j].color); dots.aWall.setXYZ(q, tint.r, tint.g, tint.b); q++
+        dots.aPlace.setXYZ(q, x, y, z); dots.aSize.setXYZ(q, 1, 1, 1); const lamp = paint(m.masts[j].color); dots.aWall.setXYZ(q, lamp.r, lamp.g, lamp.b); q++
       }
     }
     for (const [set, used] of [[parts.each, i], [small, k], [dots, q]] as const) for (const a of Object.values(set)) { a.clearUpdateRanges(); a.addUpdateRange(0, used * a.itemSize); a.needsUpdate = used > 0 }

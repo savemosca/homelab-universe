@@ -22,8 +22,9 @@ import { follow, herd, swimmer } from './swimmer.ts'
 import { Near } from './near.ts'
 import { skin } from './water.ts'
 import { additive, air, AMBER, bodies, bubble, CORAL, ease, gathered, heads, nothing, RED, rocky, turned, useDispose } from './shared.ts'
+import { paint } from '../../scene/paint.ts'
 
-const touch = new THREE.IcosahedronGeometry(0.6, 1), goal = new THREE.Vector3(), ahead = new THREE.Vector3(), fallen = new THREE.Vector3(), from = new THREE.Vector3(), wish = new THREE.Vector3(), shove = new THREE.Vector3(), dummy = new THREE.Object3D(), tint = new THREE.Color(), sideways = new THREE.Vector2(), CROSSING = 3.4, /** What animals keep between them in open water. */ APART = 8
+const touch = new THREE.IcosahedronGeometry(0.6, 1), goal = new THREE.Vector3(), ahead = new THREE.Vector3(), fallen = new THREE.Vector3(), from = new THREE.Vector3(), wish = new THREE.Vector3(), shove = new THREE.Vector3(), dummy = new THREE.Object3D(), sideways = new THREE.Vector2(), CROSSING = 3.4, /** What animals keep between them in open water. */ APART = 8
 const near = new Near<{ at: THREE.Vector3; r: number }>()
 /** The one under the pointer, for its plate and its ground. */
 export const hot = { key: undefined as string | undefined, tell: new Set<() => void>() }
@@ -216,7 +217,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     if (cord.current) cord.current.scale.y = lineTo(bay.tank.top - BRIM, g.position.y, g.scale.y)
     figure.current?.scale.setScalar(s.puff)
     ground.current?.position.set(g.position.x, g.position.y - s.size * 0.72, g.position.z)
-    material.color.lerp(tint.set(color), ease(5, dt))
+    material.color.lerp(paint(color), ease(5, dt))
     const alarm = body.status === 'degraded' || down
     material.emissive.setScalar(chosen || pointed ? 0.75 : alarm ? (calm ? 0.5 : 0.45 + Math.sin(now * 4) * 0.25) : species === 'jelly' ? 0.55 : 0.2)
     uniforms.uDim.value = s.dim
