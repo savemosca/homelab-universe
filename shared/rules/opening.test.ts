@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { hoursOf, isNight, startsAtDesk } from './opening.ts'
+import { hoursOf, isNight, repeats, startsAtDesk } from './opening.ts'
 
 it('is dark between its hours, past midnight too', () => {
   expect([hoursOf('22-7'), hoursOf('7-7'), hoursOf('22-25'), hoursOf('x'), hoursOf(null)]).toEqual([[22, 7], undefined, undefined, undefined, undefined])
@@ -8,4 +8,8 @@ it('is dark between its hours, past midnight too', () => {
 })
 it('begins at the desk before a tour only when asked to', () => {
   expect(['', 'intro=off', 'tour=wall&clean', 'intro=on&tour=wall&clean', 'intro=on', 'intro=off&tour=wall'].map((q) => startsAtDesk(new URLSearchParams(q)))).toEqual([true, false, false, true, true, false])
+})
+it('repeats a tour unless told otherwise, the address first', () => {
+  const q = (t: string) => new URLSearchParams(t)
+  expect([repeats(q('')), repeats(q(''), 'off'), repeats(q('repeat=on'), 'off'), repeats(q('repeat=off'), 'on')]).toEqual([true, false, true, false])
 })

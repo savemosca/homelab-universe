@@ -1,4 +1,4 @@
-import { startsAtDesk } from '../../shared/rules/opening.ts'
+import { repeats, startsAtDesk } from '../../shared/rules/opening.ts'
 import { create } from 'zustand'
 import type { Body, Status, Universe } from '../../shared/universe.ts'
 import type { AccessState } from '../../shared/access.ts'
@@ -10,8 +10,8 @@ import { detail } from './detail.ts'
 import { firstChoice, firstUpscale, wantsLight, type Quality, type Upscale } from './quality.ts'
 import { mend } from '../../shared/rules/mend.ts'
 import { beats, note } from '../../shared/rules/pulse.ts'
-import { sameStop, stopsOf, toursOf, type TourMode } from '../../shared/rules/tour.ts'
-import { themeById } from '../themes/index.ts'
+import { sameStop, stopsOf, type TourMode } from '../../shared/rules/tour.ts'
+import { themeById, themes } from '../themes/index.ts'
 import { news, useSky } from './sky.ts'
 import { impactOf, type Impact } from '../../shared/rules/impact.ts'
 import type { LensId } from '../../shared/rules/lens.ts'
@@ -20,7 +20,7 @@ import { groundAspect, layoutBoards, Settled, type Layout } from './layout.ts'
 export interface Focus { boardId?: string; bodyId?: string }
 export interface Notice { id: number; bodyId: string; status: Status; text: string }
 /** A tour under way. `turn` counts its steps. */
-export interface Tour { mode: TourMode; at: number; count: number; turn: number; paused: boolean; /** Why it is here. */ note?: string }
+export interface Tour { /** Rounds done, for the tour through all themes. */ lap?: number; mode: TourMode; at: number; count: number; turn: number; paused: boolean; /** Why it is here. */ note?: string }
 /** Looking back. `index` is the reading asked for; `busy` until it is on screen. */
 export interface Past { marks: Mark[]; index: number; busy: boolean; failed: boolean }
 /** A group of the chosen lens, or one of the fixed questions. */
@@ -77,6 +77,10 @@ interface State {
   music: boolean
   /** Music is on, but the browser lets nothing sound until somebody touches the page. */
   hushed: boolean
+  /** The picture is dark while a tour goes from one theme to the next. */
+  veiled: boolean
+  /** A tour begins again at its end. */
+  repeat: boolean
   /** The piece that plays. */
   track: string
   /** 0 to 1. */
@@ -106,7 +110,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'repeat' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -180,6 +184,9 @@ export function beside({ view: { boards }, focus }: { view: Arrangement; focus: 
   return t && { name: t.body.name, focus: { boardId: boards[i].id, bodyId: t.body.id } }
 }
 
+/** The theme of a part: the chosen one first, then the others in turn. */
+const lookOf = (n: number) => { const first = themes.findIndex((t) => t.id === own), k = themes.length; return themes[(((first + n) % k) + k) % k] }
+const worn = () => document.documentElement.hasAttribute('data-headset')
 const stopsNow = ({ view, universe, bodies }: State, mode: TourMode) =>
   universe ? stopsOf(mode, view, universe, (id) => { const b = bodies.get(id); return !!b && restartedToday(b) }) : []
 
@@ -215,6 +222,10 @@ async function showPast() {
 
 let noticeId = 0
 const query = new URLSearchParams(location.search)
+/** The theme that was chosen. A tour may show others for a while. */
+let own = themeById(query.get('theme') ?? localStorage.getItem('look') ?? '').id
+/** How long the picture takes to go dark, as `.veiled` in ui.css. */
+const DARK = 700
 /** Every visit begins at the desk, also after a reload; but not when the page has reloaded itself. */
 function begunBefore() {
   const own = sessionStorage.getItem('own-reload')
@@ -235,11 +246,13 @@ export const useStore = create<State>((set, get) => ({
   through: false,
   focus: {},
   notices: [],
-  themeId: themeById(query.get('theme') ?? localStorage.getItem('look') ?? '').id,
+  themeId: own,
   recentre: 0,
   moving: false,
   music: localStorage.getItem('music') !== 'off',
   hushed: false,
+  veiled: false,
+  repeat: repeats(query, localStorage.getItem('repeat')),
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',
@@ -335,7 +348,7 @@ export const useStore = create<State>((set, get) => ({
   },
   up() {
     const { focus, travel, panel, impact, simulate, filter, tour, past, toPresent } = get()
-    if (tour && !panel) set({ tour: undefined })
+    if (tour && !panel) get().endTour()
     else if (panel) set({ panel: undefined })
     else if (filter) set({ filter: undefined })
     else if (!focus.boardId && impact) simulate()
@@ -366,23 +379,36 @@ export const useStore = create<State>((set, get) => ({
     history.pushState(null, '', toHash({}))
     const stops = stopsNow(get(), mode)
     if (!stops.length) return
+    if (mode === 'themes' && !worn()) set({ themeId: own })
     set({ tour: { mode, at: 0, count: stops.length, turn: 0, paused: false, note: stops[0].note } })
     travel(stops[0], true)
   },
-  endTour: () => set({ tour: undefined }),
+  endTour: () => set({ tour: undefined, ...(get().tour?.mode === 'themes' && !worn() && { themeId: own }) }),
   pauseTour: (paused) => { const { tour } = get(); if (tour && tour.paused !== paused) set({ tour: { ...tour, paused } }) },
   tourStep(by) {
     const { tour, focus, travel } = get()
     if (!tour) return
-    const stops = stopsNow(get(), tour.mode), loop = toursOf(get().view.purposes).find((t) => t.id === tour.mode)?.loop ?? true
+    const stops = stopsNow(get(), tour.mode), loop = get().repeat
     // The homelab may have changed since the last stop.
     // Some stops come more than once: take the nearest.
     const here = stops.reduce((best, s, i) => (sameStop(s, focus) && (best < 0 || Math.abs(i - tour.at) < Math.abs(best - tour.at)) ? i : best), -1)
     const to = here < 0 ? Math.min(tour.at, stops.length - 1) : here + by
-    if (!stops.length || (!loop && to >= stops.length)) return set({ tour: undefined })
+    if (!stops.length || (!loop && to >= stops.length)) { get().endTour(); return travel({}, true) }
     const at = loop ? (to + stops.length) % stops.length : Math.max(0, to)
-    set({ tour: { ...tour, at, count: stops.length, turn: tour.turn + 1, note: stops[at].note } })
-    travel(stops[at], true)
+    const lap = (tour.lap ?? 0) + (loop && to >= stops.length ? 1 : loop && to < 0 ? -1 : 0), step = { ...tour, at, lap, count: stops.length, turn: tour.turn + 1, note: stops[at].note }
+    const { part } = stops[at], look = part === undefined ? undefined : lookOf(part + lap), next = stops[(at + 1) % stops.length].part
+    set({ tour: step })
+    // Fetched one stop before it is needed.
+    if (next !== undefined && next !== part) void lookOf(next + lap + (at + 1 === stops.length ? 1 : 0)).scene().catch(() => {})
+    // Another theme takes one out of the headset.
+    if (!look || look.id === get().themeId || worn()) return travel(stops[at], true)
+    set({ veiled: true })
+    setTimeout(() => {
+      // Whoever ended it or went on in the meantime stays where they are.
+      if (get().tour?.turn !== step.turn) return
+      travel(stops[at], true)
+      set({ themeId: look.id, moving: false })
+    }, DARK)
   },
   set(partial) {
     if (partial.cruise !== undefined) localStorage.setItem('cruise', partial.cruise ? 'on' : 'off')
@@ -394,6 +420,7 @@ export const useStore = create<State>((set, get) => ({
       localStorage.setItem('rays', partial.rays ? 'on' : 'off')
       set({ raysGaveUp: false, spared: 0 })
     }
+    if (partial.repeat !== undefined) localStorage.setItem('repeat', partial.repeat ? 'on' : 'off')
     if (partial.upscale) localStorage.setItem('upscale', partial.upscale)
     if (partial.fps !== undefined) localStorage.setItem('fps', partial.fps ? 'on' : 'off')
     if (partial.quality) {
@@ -406,7 +433,7 @@ export const useStore = create<State>((set, get) => ({
     if (partial.music !== undefined) localStorage.setItem('music', partial.music ? 'on' : 'off')
     if (partial.track) localStorage.setItem('track', partial.track)
     if (partial.volume !== undefined) localStorage.setItem('volume', String(partial.volume))
-    if (partial.themeId) localStorage.setItem('look', partial.themeId)
+    if (partial.themeId) { localStorage.setItem('look', partial.themeId); own = partial.themeId }
     set(partial)
   },
   dismiss: (id) => set({ notices: get().notices.filter((n) => n.id !== id) }),

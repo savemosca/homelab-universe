@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.43.0
+
+### Added
+
+- **All themes**, a tour that shows a few machines in your theme, the next ones in another, and so on. Whatever needs attention comes first in each. When you end it, your theme is back. For a screen on a wall it is `?tour=themes`, or a choice under *Wall screens*. In a headset it stays in one theme.
+- **Repeat**, a switch in the *Tour* menu and beside the controls of a tour: whether a tour begins again at its end. Each wall screen has its own choice, and `?repeat=off` decides for one page.
+
+### Changed
+
+- The grand tour repeats too, unless *Repeat* is off.
+
 ## 0.42.0
 
 ### Added

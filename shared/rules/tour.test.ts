@@ -28,6 +28,13 @@ it('visits what each tour promises', () => {
   expect(go('watch')).toBe('* n2 n1')
   expect(go('watch', true, ['a'])).toBe('* d a')
 })
+it('gives every theme as many turns, each with other machines', () => {
+  expect(go('themes')).toBe(Array(4).fill('* n1 a n2 d').join(' '))
+  const stops = stopsOf('themes', make(true), { links: [] } as unknown as Universe, () => false)
+  expect([...new Set(stops.map((s) => s.part))]).toEqual([0, 1, 2, 3])
+  // What needs attention comes first, in every one.
+  expect(stops.slice(0, 2).map((s) => s.bodyId)).toEqual([undefined, 'd'])
+})
 it('survives an empty homelab', () => {
   for (const { id } of toursOf([])) expect(stopsOf(id, { boards: [], homes: new Map(), purposes: [] } as unknown as Arrangement, { links: [] } as unknown as Universe, () => false).length).toBeGreaterThanOrEqual(0)
 })

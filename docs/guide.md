@@ -69,7 +69,8 @@ All of this is in the app as well, behind the **Legend** button or the `L` key. 
 ## Moving around
 
 **Moving.** A click goes in, a click on empty space or `Esc` goes one step out, and the arrow keys go to the next app or machine. **Tour** (`T`) moves
-by itself: one tour ends, the others repeat, by machine, by largest app, along the cables, or keeping watch on what needs attention.
+by itself, by machine, by largest app, along the cables, or keeping watch on what needs attention. *All themes* shows a few machines in your theme, the next ones in another, and so on; when you end it, your theme is back.
+*Repeat*, in the menu and beside the controls of a tour, says whether it begins again at its end. `?repeat=off` decides for one page.
 
 **Tablets and older machines.** *Settings*, *Appearance* has three choices under *Detail*. *Full* shows everything and never changes. *Light* shows the same facts
 with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
@@ -100,7 +101,7 @@ eye next to the controls, the key `H`, or `&clean` in the address. For a tablet 
 
 **A screen that is always on.** Open the page with `?tour=wall`: every machine and every app without end, with what needs attention in between.
 Controls and pointer hide, the screen stays awake, and the page finds its way back after a server restart, an update, or two minutes after somebody
-used it. With `?intro=on&tour=wall&clean` it begins at the computer, and `&night=22-7` makes it dark between these hours. `?tour=` takes `grand`, `worlds`, `apps`, `links` and `watch` too.
+used it. With `?intro=on&tour=wall&clean` it begins at the computer, and `&night=22-7` makes it dark between these hours. `?tour=` takes `themes`, `grand`, `worlds`, `apps`, `links` and `watch` too.
 
 **Tours by theme.** `nodes`, `doors` (apps with an address), `data` (largest volumes), `jobs` (what ran last), `busy` (most CPU), `new` (youngest apps),
 and one for every purpose in your configuration, `purpose:<id>`. Each stop says why it is there.

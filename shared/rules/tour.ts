@@ -5,33 +5,39 @@ import { ago, bytes, cores, needsAttention, plural } from './format.ts'
 import { isControlPlane } from './impact.ts'
 
 /** The same shape as Focus in store.ts, which imports this file. */
-export interface Stop { boardId?: string; bodyId?: string; /** Why the tour stops here. */ note?: string }
-export type TourMode = 'grand' | 'worlds' | 'apps' | 'links' | 'watch' | 'wall' | 'nodes' | 'doors' | 'data' | 'jobs' | 'busy' | 'new' | `purpose:${string}`
-export interface TourKind { id: TourMode; name: string; text: string; loop: boolean; group: 'all' | 'cluster' | 'purpose'; color?: string }
+export interface Stop { boardId?: string; bodyId?: string; /** Why the tour stops here. */ note?: string; /** Which part of the tour through all themes this belongs to. Each part has another theme. */ part?: number }
+export type TourMode = 'grand' | 'worlds' | 'apps' | 'links' | 'watch' | 'wall' | 'themes' | 'nodes' | 'doors' | 'data' | 'jobs' | 'busy' | 'new' | `purpose:${string}`
+export interface TourKind { id: TourMode; name: string; text: string; group: 'all' | 'cluster' | 'purpose'; color?: string }
 
 const general: Omit<TourKind, 'group'>[] = [
-  { id: 'grand', name: 'Grand tour', text: 'Every machine and its largest app, then back to the start.', loop: false },
-  { id: 'worlds', name: 'Machines', text: 'From one machine or group to the next.', loop: true },
-  { id: 'apps', name: 'Largest apps', text: 'The three largest apps of every machine.', loop: true },
-  { id: 'links', name: 'Follow the cables', text: 'From an app to one that it needs, or that needs it.', loop: true },
-  { id: 'watch', name: 'On watch', text: 'What needs attention or restarted today. If nothing did, the fullest machines.', loop: true },
-  { id: 'wall', name: 'Always on', text: 'Everything, machine by machine and app by app, without end. For a screen on the wall: full screen, awake, and only the controls hide.', loop: true },
+  { id: 'grand', name: 'Grand tour', text: 'Every machine and its largest app, then back to the start.' },
+  { id: 'worlds', name: 'Machines', text: 'From one machine or group to the next.' },
+  { id: 'apps', name: 'Largest apps', text: 'The three largest apps of every machine.' },
+  { id: 'links', name: 'Follow the cables', text: 'From an app to one that it needs, or that needs it.' },
+  { id: 'watch', name: 'On watch', text: 'What needs attention or restarted today. If nothing did, the fullest machines.' },
+  { id: 'wall', name: 'Always on', text: 'Everything, machine by machine and app by app. For a screen on the wall: full screen, awake, and only the controls hide.' },
+  { id: 'themes', name: 'All themes', text: 'A few machines in one theme, the next ones in another.' },
 ]
 const cluster: Omit<TourKind, 'group'>[] = [
-  { id: 'nodes', name: 'Nodes', text: 'The control plane, then the workers, the fullest first.', loop: true },
-  { id: 'doors', name: 'Front doors', text: 'Every app with an address to open.', loop: true },
-  { id: 'data', name: 'Where the data is', text: 'The apps with the largest volumes.', loop: true },
-  { id: 'jobs', name: 'Clockwork', text: 'Scheduled jobs, the one that ran last first.', loop: true },
-  { id: 'busy', name: 'Hard at work', text: 'The apps that use the most CPU now.', loop: true },
-  { id: 'new', name: 'New arrivals', text: 'The youngest apps.', loop: true },
+  { id: 'nodes', name: 'Nodes', text: 'The control plane, then the workers, the fullest first.' },
+  { id: 'doors', name: 'Front doors', text: 'Every app with an address to open.' },
+  { id: 'data', name: 'Where the data is', text: 'The apps with the largest volumes.' },
+  { id: 'jobs', name: 'Clockwork', text: 'Scheduled jobs, the one that ran last first.' },
+  { id: 'busy', name: 'Hard at work', text: 'The apps that use the most CPU now.' },
+  { id: 'new', name: 'New arrivals', text: 'The youngest apps.' },
 ]
 
 /** Every tour there is; those by purpose come from the configuration. */
 export const toursOf = (purposes: Purpose[]): TourKind[] => [
   ...general.map((t) => ({ ...t, group: 'all' as const })),
   ...cluster.map((t) => ({ ...t, group: 'cluster' as const })),
-  ...purposes.filter((p) => p.count > 0).map((p) => ({ id: `purpose:${p.id}` as const, name: p.name, text: '', loop: true, group: 'purpose' as const, color: p.color })),
+  ...purposes.filter((p) => p.count > 0).map((p) => ({ id: `purpose:${p.id}` as const, name: p.name, text: '', group: 'purpose' as const, color: p.color })),
 ]
+
+/** There are four themes. With each round the first one moves on, so that a machine is not always seen in the same. */
+export const PARTS = 4
+/** Tours for a screen that nobody touches. */
+export const forWalls = (mode?: TourMode) => mode === 'wall' || mode === 'themes'
 
 /** Seconds at a stop: longer where there is more to see. */
 export const stay = (s: Stop) => (s.bodyId ? 10 : 14)
@@ -65,6 +71,12 @@ export function stopsOf(mode: TourMode, { boards, host, homes }: Arrangement, un
     // Between machines the whole, and first whatever needs attention.
     const sick = [...new Set(boards.flatMap((b) => b.tiles.map((t) => t.body)).filter(needsAttention).map((b) => b.id))].map(home)
     return [all, ...(host ? [{ boardId: host.id }] : []), ...boards.flatMap((b, i) => [...(i ? [...sick, all] : []), { boardId: b.id }, ...largest(b, Infinity)])]
+  }
+  if (mode === 'themes') {
+    // Every theme has as many turns as the others, and each shows something else.
+    const each = Math.min(2, boards.length), parts = PARTS * Math.max(1, Math.ceil(boards.length / (2 * PARTS)))
+    const sick = [...new Set(boards.flatMap((b) => b.tiles.map((t) => t.body)).filter(needsAttention).map((b) => b.id))].slice(0, 2).map(home)
+    return Array.from({ length: parts }, (_, part) => [all, ...sick, ...Array.from({ length: each }, (_, k) => boards[(part * each + k) % boards.length]).flatMap((b) => [{ boardId: b.id }, ...largest(b, 1)])].map((s) => ({ ...s, part }))).flat()
   }
   if (mode === 'apps') return boards.flatMap((b) => largest(b, 3))
   if (mode === 'watch') {
