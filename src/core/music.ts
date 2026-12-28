@@ -361,7 +361,7 @@ export class Score {
   }
 }
 
-/** Browsers allow sound only after the first click or key, so that is when it begins. */
+/** Most browsers allow sound only after the first touch or key. It is tried at once all the same: some allow it, and a screen on a wall may be set to. */
 export function playMusic(): () => void {
   const list = () => piecesOf(useStore.getState().themeId)
   // Every visit begins with a piece at random, but not the one heard last. So does every theme with music of its own.
@@ -372,7 +372,10 @@ export function playMusic(): () => void {
   pick()
   let ctx: AudioContext | undefined, master: GainNode | undefined, score: Score, timer: ReturnType<typeof setInterval> | undefined
   const moodOf = (s: ReturnType<typeof useStore.getState>): Mood => (s.impact ? 'dark' : s.focus.boardId ? 'near' : 'calm')
+  /** The interface asks for a touch while this is so. */
+  const heed = () => { const s = useStore.getState(), hushed = !!ctx && ctx.state !== 'running' && s.music && s.phase !== 'intro'; if (s.hushed !== hushed) useStore.setState({ hushed }) }
   const apply = () => {
+    heed()
     const { music, volume, phase } = useStore.getState(), on = music && !document.hidden && phase !== 'intro'
     if (!ctx) return
     if (on) void ctx.resume()
@@ -404,6 +407,7 @@ export function playMusic(): () => void {
     if (!useStore.getState().music || useStore.getState().phase === 'intro') return
     if (!ctx) {
       ctx = audio()
+      ctx.addEventListener('statechange', heed)
       master = new GainNode(ctx, { gain: 0 })
       master.connect(bed())
       change(0)
@@ -413,8 +417,7 @@ export function playMusic(): () => void {
   }
   const off = useStore.subscribe((now, before) => {
     if (now.themeId !== before.themeId && !list().some((p) => p.id === now.track)) return pick()
-    // Only if something was pressed: without that a browser stays silent, and the first press begins.
-    if (now.phase !== before.phase && navigator.userActivation?.hasBeenActive !== false) { begin(); apply() }
+    if (now.phase !== before.phase) { begin(); apply() }
     if (now.music !== before.music || now.volume !== before.volume) { begin(); apply() }
     if (ctx && now.track !== before.track) { change(ctx.currentTime - since > 200 ? 10 : 2.5); if (now.music) tick() }
     if (ctx && now.music && now.impact && now.impact.source.id !== before.impact?.source.id) score.fall()
@@ -422,12 +425,15 @@ export function playMusic(): () => void {
   const heard = useSky.subscribe((now, before) => { if (ctx && now.event && now.event.id !== before.event?.id && useStore.getState().music) score.shimmer() })
   // On a touch screen Safari counts only the end of a tap. It also stops the sound when the phone is locked or rings.
   addEventListener('pointerdown', begin)
+  // A finger that slides makes no click.
+  addEventListener('pointerup', begin, true)
   addEventListener('click', begin, true)
   addEventListener('keydown', begin)
   document.addEventListener('visibilitychange', apply)
+  begin()
   return () => {
     off(); heard(); clearInterval(timer)
-    removeEventListener('pointerdown', begin); removeEventListener('click', begin, true); removeEventListener('keydown', begin); document.removeEventListener('visibilitychange', apply)
+    removeEventListener('pointerdown', begin); removeEventListener('pointerup', begin, true); ctx?.removeEventListener('statechange', heed); removeEventListener('click', begin, true); removeEventListener('keydown', begin); document.removeEventListener('visibilitychange', apply)
     master?.disconnect()
   }
 }

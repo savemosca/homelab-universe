@@ -4,7 +4,7 @@ import { piecesOf } from '../core/music.ts'
 import { reducedMotion, useStore } from '../core/store.ts'
 import { useHeadset } from '../core/headset.ts'
 import { themeById, themes } from '../themes/index.ts'
-import { Leave } from './Door.tsx'
+import { Leave, mayManage } from './Door.tsx'
 import { Arrow, Facts, Out, Sheet, StatusDot, Switch } from './bits.tsx'
 
 export const moves = matchMedia('(hover: none)').matches ? [
@@ -131,6 +131,7 @@ export function Themes({ current }: { current: string }) {
         {music && <div className="option tracks" role="group" aria-label="Piece">{piecesOf(themeId).map((p) => <button key={p.id} aria-pressed={p.id === track} onClick={() => set({ track: p.id })}>{p.name}</button>)}</div>}
         {music && <label className="option"><span className="grow">Volume</span><input type="range" min="0" max="1" step="0.05" value={volume} style={{ '--at': `${volume * 100}%` } as React.CSSProperties} onChange={(e) => set({ volume: Number(e.target.value) })} /></label>}
         <button className="option" onClick={() => { openAbout('themes') }}><span className="grow">About<small>Version {about.version}</small></span><Arrow /></button>
+        {mayManage() && <button className="option" onClick={() => set({ panel: 'manage' })}><span className="grow">Management<small>Screens on a wall, logins, and how the map itself is doing</small></span><Arrow /></button>}
         <button className="option" onClick={() => set({ panel: undefined, phase: 'intro' })}><span className="grow">Replay the intro</span><Arrow /></button>
       </div>
     </Sheet>

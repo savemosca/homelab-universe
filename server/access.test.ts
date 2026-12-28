@@ -91,7 +91,7 @@ it('lets in those whom an OpenID Connect provider knows, and only in answer to i
     })
   })
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r)); ends.push(() => server.close())
-  const app = await serve(`access: { publicUrl: 'https://u.example', oidc: { issuer: 'http://127.0.0.1:${(server.address() as AddressInfo).port}', clientId: universe, name: Lab ID, credentialsDir: ${dir({ client_secret: 's3cret' })}, allow: { groups: [lab] } } }`)
+  const app = await serve(`access: { publicUrl: 'https://u.example', oidc: { issuer: 'http://127.0.0.1:${(server.address() as AddressInfo).port}', clientId: universe, name: Lab ID, credentialsDir: ${dir({ client_secret: 's3cret' })}, allow: { groups: [lab] }, manage: { groups: [boss] } } }`)
   const headers = { host: 'u.example' }
   const go = async () => {
     const start = await app.inject({ url: '/api/oidc/start', headers }), to = new URL(start.headers.location!)
@@ -105,7 +105,12 @@ it('lets in those whom an OpenID Connect provider knows, and only in answer to i
   expect(fine.headers.location).toBe('/')
   expect(String(fine.headers['set-cookie'])).toMatch(/__Host-universe-session=.*Secure/)
   expect(asked.get('code_verifier')).toMatch(/.{43}/)
-  expect((await app.inject({ url: '/api/access', headers: { ...headers, cookie: cookieOf(fine) } })).json().name).toBe('ada')
+  expect((await app.inject({ url: '/api/access', headers: { ...headers, cookie: cookieOf(fine) } })).json()).toEqual({ needed: true, password: false, provider: 'Lab ID', name: 'ada' })
+  expect((await app.inject({ url: '/api/manage', headers: { ...headers, cookie: cookieOf(fine) } })).statusCode).toBe(401)
+  groups = ['lab', 'boss']
+  const chief = await go(), let_in = await back(chief.cookie, chief.state)
+  expect((await app.inject({ url: '/api/access', headers: { ...headers, cookie: cookieOf(let_in) } })).json().manage).toBe(true)
+  expect((await app.inject({ url: '/api/manage', headers: { ...headers, cookie: cookieOf(let_in) } })).statusCode).toBe(200)
   // Without its cookie, with the state of another, with the nonce of another, and in no group that counts.
   const two = await go()
   expect((await back('', two.state)).headers.location).toBe('/?login=expired')

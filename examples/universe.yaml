@@ -6,6 +6,11 @@ docker:
 
 # proxmox: { url: "https://pve.example.lan:8006", credentialsDir: /run/secrets/proxmox }
 
+# Who may look. Set this before you open the map to a network: docs/access.md says how to make the password.
+# access:
+#   publicUrl: https://universe.example.com
+#   password: { credentialsDir: /run/secrets/access }
+
 # Groups of your own, with Compose projects by name:
 # systems:
 #   - { id: home, name: Home, tagline: "", color: "#7db8ff" }

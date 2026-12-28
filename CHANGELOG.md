@@ -2,6 +2,29 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.41.0
+
+### Added
+
+- **Management**, under *Appearance*, for whoever looks after the map. It makes links for screens on a wall, each with a name, a theme and a QR code, shows when a screen was last here, and shuts it out. It lists the last logins and refusals, and can end all logins. It tells what the map itself is short of: a config that was refused, a history that cannot be written, models that are not used, and settings that are not safe. Until now most of that was only in the log.
+- `access.oidc.manage` says who of the people from an identity provider may do that. Without it nobody from there may. Whoever has the password may.
+- `?theme=aquarium` opens the map in a theme.
+
+### Security
+
+- Logins can be ended before their time. Until now a stolen one worked until it ran out.
+- Logins, refusals and changes of screens are written to the log of the server.
+- With an `https` address in `access.publicUrl`, browsers are told to use nothing else for that name (HSTS). Forms and windows of other sites are kept away.
+
+### Changed
+
+- Everybody who manages has to log in once more after this update.
+- With `HISTORY_DIR`, the file `access.json` there holds the screens and the last logins. Back it up, or make the links anew when it is lost.
+
+### Fixed
+
+- A tour that starts by itself, such as on a kiosk, stayed silent, and the touch that brought the music ended the tour. The music now starts at once where the browser allows it. Elsewhere the first touch is for the sound alone, and the tour goes on.
+
 ## 0.40.2
 
 ### Fixed

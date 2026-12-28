@@ -8,9 +8,12 @@ const MOST = 32 * 1024 * 1024
 const folder = () => process.env.MODELS_DIR || 'config/models'
 const fileOf = (name: ModelName) => join(folder(), `${name}.glb`)
 
+/** Files that are there and were refused, and why. */
+const unusable = new Map<ModelName, string>(), told = new Map<ModelName, string>()
 /** Which version there is of a model, or nothing if it cannot be used. */
 async function version(name: ModelName) {
   const path = fileOf(name)
+  unusable.delete(name)
   try {
     const { size, mtimeMs } = await stat(path)
     if (size > MOST) throw new Error(`larger than ${MOST / 1024 / 1024} MB`)
@@ -21,7 +24,11 @@ async function version(name: ModelName) {
     } finally { await file.close() }
     return `${size.toString(36)}-${Math.round(mtimeMs).toString(36)}`
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.warn(`Model ${path} is not used: ${error instanceof Error ? error.message : error}`)
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+    const why = (error as NodeJS.ErrnoException).code ?? (error as Error).message
+    // Asked for again and again, told once.
+    if (told.get(name) !== why) console.warn(`Model ${path} is not used: ${why}`)
+    told.set(name, why); unusable.set(name, why)
   }
 }
 
@@ -32,3 +39,5 @@ export async function replaced(): Promise<Partial<Record<ModelName, string>>> {
 }
 /** Only names of the catalogue become a path. */
 export const modelFile = async (name: string) => (isModel(name) && (await version(name)) ? readFile(fileOf(name)) : undefined)
+/** Every model that can be replaced, and what became of the file for it. */
+export async function modelStates() { const mine = await replaced(); return (Object.keys(MODELS) as ModelName[]).map((name) => ({ name, what: MODELS[name].what, replaced: !!mine[name], ...(unusable.has(name) && { trouble: unusable.get(name) }) })) }

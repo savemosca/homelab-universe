@@ -40,7 +40,7 @@ interface State {
   focus: Focus
   hovered?: string
   filter?: Filter
-  panel?: 'search' | 'themes' | 'legend' | 'tour' | 'about'
+  panel?: 'search' | 'themes' | 'legend' | 'tour' | 'about' | 'manage'
   tour?: Tour
   past?: Past
   notices: Notice[]
@@ -74,6 +74,8 @@ interface State {
   /** What `quality` comes to on this device. */
   light: boolean
   music: boolean
+  /** Music is on, but the browser lets nothing sound until somebody touches the page. */
+  hushed: boolean
   /** The piece that plays. */
   track: string
   /** 0 to 1. */
@@ -232,10 +234,11 @@ export const useStore = create<State>((set, get) => ({
   through: false,
   focus: {},
   notices: [],
-  themeId: themeById(localStorage.getItem('look') ?? '').id,
+  themeId: themeById(query.get('theme') ?? localStorage.getItem('look') ?? '').id,
   recentre: 0,
   moving: false,
   music: localStorage.getItem('music') !== 'off',
+  hushed: false,
   track: localStorage.getItem('track') ?? 'drift',
   volume: Number(localStorage.getItem('volume') ?? 0.5),
   crt: localStorage.getItem('crt') !== 'off',

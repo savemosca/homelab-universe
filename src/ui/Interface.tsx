@@ -12,11 +12,12 @@ import { BoardPanel, BodyPanel, HostPanel, Overview } from './Panels.tsx'
 import { PastBar } from './Past.tsx'
 import { PhotoBar } from './Photo.tsx'
 import { Search } from './Search.tsx'
+import { Manage } from './Manage.tsx'
 import { About, Legend, Themes } from './Sheets.tsx'
 import { Simulation } from './Simulation.tsx'
 import { Keys, WornBar } from './Worn.tsx'
 import { TopBar, toggleFull } from './TopBar.tsx'
-import { Caption, TourBar, TourMenu } from './Tour.tsx'
+import { Caption, Hushed, TourBar, TourMenu } from './Tour.tsx'
 import { Path, StatusDot, back, on } from './bits.tsx'
 import { steadyTaps } from './taps.ts'
 
@@ -101,6 +102,7 @@ export function Interface({ theme }: { theme: Theme }) {
   if (photo !== undefined) return <PhotoBar done={photo} />
   return (
     <div className="ui" data-tour={!!tour} data-wall={tour?.mode === 'wall'} data-bare={bare} data-folded={folded} data-past={past}>
+      {tour && <Hushed />}
       {bare && <Caption />}
       {!bare && <TopBar board={board} body={body} />}
       {!bare && <main className="panel" data-asking={asking}>
@@ -122,6 +124,7 @@ export function Interface({ theme }: { theme: Theme }) {
       {panel === 'legend' && <Legend groups={theme.legend} />}
       {panel === 'tour' && <TourMenu />}
       {panel === 'about' && <About />}
+      {panel === 'manage' && <Manage />}
       {panel === 'themes' && <Themes current={theme.id} />}
     </div>
   )
