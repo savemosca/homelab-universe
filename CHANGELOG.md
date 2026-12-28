@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Changed
+
+- With light detail the animals of the aquarium cost less work: those out of view move at every third picture and small ones at every second, and swim on evenly in between. The red bands round machines without a good backup are drawn in one piece, at every level of detail.
+
 ## 0.39.2
 
 ### Fixed

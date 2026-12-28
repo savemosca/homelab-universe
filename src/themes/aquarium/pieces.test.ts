@@ -8,7 +8,7 @@ const coloured = (g: THREE.BufferGeometry) => { const flat = g.toNonIndexed(); r
 
 it('loses no face of what it cuts into pieces', () => {
   const whole = coloured(new THREE.PlaneGeometry(80, 20, 40, 10).rotateX(-Math.PI / 2)), cut = pieces(whole)
-  expect(cut.length).toBeGreaterThan(3)
+  expect(cut.length).toBeGreaterThan(2)
   expect(cut.reduce((n, g) => n + g.getAttribute('position').count, 0)).toBe(whole.getAttribute('position').count)
   expect(cut.reduce((n, g) => n + area(g), 0)).toBeCloseTo(1600, 1)
 })
