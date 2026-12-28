@@ -2,6 +2,23 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.46.5
+
+### Fixed
+
+- When the host stops, the lighthouse goes dark and stays where it is. Its part above the water used to vanish.
+- The globe of the lighthouse sways with its mast, and none of the lights under water is buried in the stone.
+- The moons of a planet never pass through each other.
+- The caretaker of the aquarium stands with both feet on the sand.
+- Manta rays keep their thickness far away.
+- Groups whose names begin alike, as Media Server and Media Tools, have different neon signs.
+- With light detail, the rays of light in the aquarium reach across the whole of it.
+- Baobabs have branches, balloons have ropes, the panel of the rover and the dish of the probe are held by something, and cars have wheels on the road.
+
+### Changed
+
+- Pearls, and the lights along the serpent, have fewer and flatter faces.
+
 ## 0.46.4
 
 ### Fixed

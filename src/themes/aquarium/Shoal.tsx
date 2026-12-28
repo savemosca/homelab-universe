@@ -46,8 +46,8 @@ function Glow({ heat, size }: { heat: number; size: number }) {
 const Pearls = ({ cards, shares, taken }: { cards: number; shares: number; taken: number }) => <>{Array.from({ length: Math.min(4, cards) }, (_, i) => {
   const t = 1.05 + i * 0.4, n = Math.min(16, shares)
   return <group key={i} position={[Math.cos(t) * 1.36, 0, Math.sin(t) * 1.36]} scale={0.3}>
-    <mesh raycast={nothing}><sphereGeometry args={[0.26, 18, 12]} /><meshStandardMaterial color="#fff6ff" emissive="#c9b6ff" emissiveIntensity={0.35} roughness={0.15} /></mesh>
-    {Array.from({ length: n }, (_, k) => { const u = (k / n) * Math.PI * 2, on = k + i * shares < taken; return <mesh key={k} position={[Math.sin(u) * 0.5, 0, Math.cos(u) * 0.5]} raycast={nothing}><sphereGeometry args={[Math.min(0.1, 0.9 / shares), 8, 6]} /><meshStandardMaterial color={on ? '#d9f6ff' : '#3a4452'} emissive={on ? '#8fe4ff' : '#000'} emissiveIntensity={on ? 1.6 : 0} /></mesh> })}
+    <mesh raycast={nothing}><icosahedronGeometry args={[0.26, 1]} /><meshStandardMaterial flatShading color="#fff6ff" emissive="#c9b6ff" emissiveIntensity={0.35} roughness={0.15} /></mesh>
+    {Array.from({ length: n }, (_, k) => { const u = (k / n) * Math.PI * 2, on = k + i * shares < taken; return <mesh key={k} position={[Math.sin(u) * 0.5, 0, Math.cos(u) * 0.5]} raycast={nothing}><octahedronGeometry args={[Math.min(0.1, 0.9 / shares), 0]} /><meshStandardMaterial flatShading color={on ? '#d9f6ff' : '#3a4452'} emissive={on ? '#8fe4ff' : '#000'} emissiveIntensity={on ? 1.6 : 0} /></mesh> })}
   </group>
 })}</>
 
@@ -86,7 +86,7 @@ function Pilots({ count, load }: { count: number; load: number }) {
 function Closed() {
   const mesh = useRef<THREE.InstancedMesh>(null)
   useFrame(({ clock }) => { const t = reducedMotion() ? 0 : clock.elapsedTime; for (let i = 0; i < 12; i++) { const q = (i / 12) * Math.PI * 2; dummy.position.set(Math.cos(q) * 1.4, Math.sin(t + i * 0.9) * 0.02, Math.sin(q) * 1.4); dummy.scale.setScalar(1); dummy.updateMatrix(); mesh.current?.setMatrixAt(i, dummy.matrix) } if (mesh.current) mesh.current.instanceMatrix.needsUpdate = true })
-  return <><instancedMesh ref={mesh} args={[buoy(), rocky, 12]} frustumCulled={false} raycast={nothing} /><mesh rotation={[Math.PI / 2, 0, 0]} raycast={nothing}><torusGeometry args={[1.4, 0.008, 4, 60]} /><meshBasicMaterial color="#ffb3a0" /></mesh></>
+  return <><instancedMesh ref={mesh} args={[buoy(), rocky, 12]} frustumCulled={false} raycast={nothing} /><mesh rotation={[Math.PI / 2, 0, 0]} raycast={nothing}><torusGeometry args={[1.4, 0.008, 3, 36]} /><meshBasicMaterial color="#ffb3a0" /></mesh></>
 }
 
 /** An update waits for an app here: one boat circles, however many there are. */

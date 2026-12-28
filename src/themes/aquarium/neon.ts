@@ -13,10 +13,16 @@ const GLYPHS: Record<string, string> = {
 export const WIDE = 1.02, TALL = 1.24, LETTER = { w: 0.62, h: 0.94 }
 
 /** What fits on a sign: the first word that says something, in letters that can be bent. */
-export function wordOf(name: string, most = 9): string | undefined {
-  const words = name.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
-  const word = words.find((w) => w.length > 2 && w !== 'THE' && w !== 'AND') ?? words[0]
-  return word && word.length <= most ? word : word?.slice(0, most)
+export const wordOf = (name: string) => wordsIn(name)[0]
+/** All words of a name that could be on its sign, the best one first. */
+function wordsIn(name: string, most = 9): string[] {
+  const words = name.normalize('NFD').replace(/\p{M}/gu, '').toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean), good = words.filter((w) => w.length > 2 && w !== 'THE' && w !== 'AND')
+  return (good.length ? good : words.slice(0, 1)).map((w) => w.slice(0, most))
+}
+/** A word for each name. Names that begin alike, as Media Server and Media Tools, are told apart by a word that only one of them has. */
+export function wordsOf(names: string[]): (string | undefined)[] {
+  const all = names.map((n) => wordsIn(n)), has = (word: string) => all.filter((words) => words.includes(word)).length
+  return all.map((words) => (all.filter(([first]) => first === words[0]).length > 1 ? words.find((w) => has(w) === 1) : undefined) ?? words[0])
 }
 
 export interface Sign { text: string; color: string; x: number; /** Of the middle. */ y: number; z: number; /** Of a letter. */ size: number; upright: boolean }

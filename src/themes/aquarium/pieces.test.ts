@@ -35,3 +35,8 @@ it('makes an animal lighter, and about as large', () => {
     expect(Object.keys(light.attributes).sort()).toEqual(Object.keys(fine.attributes).sort())
   }
 })
+
+it('leaves the manta as thick as it is', () => {
+  const thick = (g: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute).getSize(new THREE.Vector3()).y, fine = shapeOf('manta')
+  expect(thick(coarse(fine)) / thick(fine)).toBeGreaterThan(0.75)
+})

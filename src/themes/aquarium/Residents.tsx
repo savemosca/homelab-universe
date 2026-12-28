@@ -17,7 +17,7 @@ import { additive, bodies, nothing, rocky, useDispose } from './shared.ts'
 import { isPink, tides, type Visit, type Visitor } from './tides.ts'
 import { skin } from './water.ts'
 
-const smooth = THREE.MathUtils.smoothstep, dummy = new THREE.Object3D(), tint = new THREE.Color(), ball = new THREE.IcosahedronGeometry(1, 1)
+const smooth = THREE.MathUtils.smoothstep, dummy = new THREE.Object3D(), tint = new THREE.Color(), ball = new THREE.IcosahedronGeometry(1, 1), fleck = new THREE.OctahedronGeometry(1)
 /** How long each stays, in seconds. */
 const STAY: Record<Visitor, number> = { moray: 14, serpent: 27, squid: 15, crab: 20, dolphins: 15 }
 const say = (text: string) => (e: { stopPropagation(): void; delta: number }) => { if (e.delta < slack()) { e.stopPropagation(); useSky.getState().say(text) } }
@@ -187,7 +187,7 @@ function Serpent({ bay }: { bay: Bay }) {
     dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1)
   })
   return <group ref={all} visible={false} position={[x, y, z]} rotation={[0, Math.atan2(way.x, way.z), 0]} onClick={say(texts.serpent)}>
-    <instancedMesh ref={body} args={[joint(), rocky, JOINTS]} frustumCulled={false} /><instancedMesh ref={spots} args={[ball, undefined, JOINTS * 2]} frustumCulled={false} raycast={nothing}><meshBasicMaterial color="#5ff0d8" toneMapped={false} /></instancedMesh>
+    <instancedMesh ref={body} args={[joint(), rocky, JOINTS]} frustumCulled={false} /><instancedMesh ref={spots} args={[fleck, undefined, JOINTS * 2]} frustumCulled={false} raycast={nothing}><meshBasicMaterial color="#5ff0d8" toneMapped={false} /></instancedMesh>
     <group ref={head} scale={1.55}><mesh geometry={skull()} material={rocky} frustumCulled={false} /><mesh ref={mouth} geometry={jaw()} material={rocky} position={[0, -0.12, -0.2]} frustumCulled={false} />
       {[-1, 1].map((s) => <mesh key={s} geometry={ball} position={[s * 0.82, 0.72, 0.745]} scale={[0.17, 0.2, 0.255]} raycast={nothing}><meshBasicMaterial color="#ffb52e" fog={false} toneMapped={false} /></mesh>)}
       <mesh geometry={ball} position={[0, 1.8, 3.05]} scale={0.2} raycast={nothing}><meshBasicMaterial color="#d6fff4" fog={false} toneMapped={false} /></mesh><sprite position={[0, 1.8, 3.05]} scale={5} raycast={nothing}><spriteMaterial ref={glow} map={glowTexture()} color="#7dffe2" fog={false} {...additive} /></sprite></group>

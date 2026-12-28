@@ -17,7 +17,7 @@ import { Model, Piece, useSwap } from '../../scene/swap.tsx'
 import { bronzes, temple } from './bronzes.ts'
 import { choreAt } from './stroll.ts'
 import { girl } from './girl.ts'
-import { BRIM, bathysphere, buildCity, buildSigns, buildWashes, picturesOf, signsOf, type Front, type Stack, type Wash, buildRocks, buildFloor, buildWreck, crate, onHull, radio, ROW, starfish, submarine } from './props.ts'
+import { BRIM, LAMP, bathysphere, buildCity, buildSigns, buildWashes, picturesOf, signsOf, type Front, type Stack, type Wash, buildRocks, buildFloor, buildWreck, crate, onHull, radio, ROW, sandAt, starfish, submarine } from './props.ts'
 import { standing } from './solids.ts'
 import { Moray, peek, serpentOut } from './Residents.tsx'
 import { extent } from './neon.ts'
@@ -50,7 +50,7 @@ export function Water({ bay }: { bay: Bay }) {
     // From above, as on a table, the waves cover what is under them. From below one looks through them.
     if (waves.current?.parent) top.depthWrite = waves.current.parent.worldToLocal(camera.getWorldPosition(b)).y > tank.top - BRIM
   })
-  const shafts = useMemo(() => { const r = seeded(11); const span = tank.x > bay.half.x + 20 ? bay.half.x * 2.6 : tank.x * 2 - 46; return Array.from({ length: detail.light ? 4 : 9 }, (_, i) => ({ x: (i / 8 - 0.5) * span + r() * 6, z: -bay.half.z - 8 + r() * (bay.half.z * 2 + 14), w: 14 + r() * 16, lean: 0.25 + r() * 0.12 })) }, [bay])
+  const shafts = useMemo(() => { const r = seeded(11); const span = tank.x > bay.half.x + 20 ? bay.half.x * 2.6 : tank.x * 2 - 46; const n = detail.light ? 4 : 9; return Array.from({ length: n }, (_, i) => ({ x: (i / (n - 1) - 0.5) * span + r() * 6, z: -bay.half.z - 8 + r() * (bay.half.z * 2 + 14), w: 14 + r() * 16, lean: 0.25 + r() * 0.12 })) }, [bay])
   return (
     <>
       <mesh material={[glass, glass, cap, glass, glass, glass]} renderOrder={-3} position={[0, (tank.top + tank.floor) / 2, mid + on / 2]} scale={[tank.x * 2, high, deep + on]} raycast={nothing}><boxGeometry /></mesh>
@@ -208,15 +208,17 @@ function Guardian({ bay }: { bay: Bay }) {
     s.yaw += turn * ease(0.9, dt)
     // It turns only once the point is on the sand, and stutters where the ground is hard.
     s.bore += (Number(angry || (s.dig > 0.85 && does === 'drill') || (s.check > 0.8 && since % 2.2 < 0.7)) - s.bore) * ease(3, dt); s.spin += d * s.bore * (angry ? 26 : 17 + Math.sin(t * 5) * 4)
-    const w = Math.sin(s.step), k = s.pace
-    g.position.set(x, bottom(x, z, bay.wreck) + 0.06, z); g.rotation.y = s.yaw; shape.at.set(x, g.position.y + 2, z)
-    legs.current.forEach((l, i) => { if (!l) return; const q = i ? -w : w, up = Math.max(0, i ? -Math.cos(s.step) : Math.cos(s.step)); l.rotation.x = -q * 0.5 * k; l.position.y = hip + up * 0.13 * k })
+    const w = Math.sin(s.step), k = s.pace, SIN = Math.sin(s.yaw), COS = Math.cos(s.yaw), sand = (q: number, p: number) => sandAt(bay, x + (q * COS + p * SIN) * SIZE, z + (p * COS - q * SIN) * SIZE)
+    // Each foot stands on the sand that is under it. One that swings out from the hip would leave the ground, so the hip comes down.
+    const feet = [0, 1].map((i) => { const q = (i ? w : -w) * 0.5 * k; return { x: (i ? -1 : 1) * joints.hip[0], z: joints.hip[2] - Math.sin(q) * hip + 0.2, low: hip * (1 - Math.cos(q)) } }), under = feet.map((f) => sand(f.x, f.z)), mean = (under[0] + under[1]) / 2
+    g.position.set(x, mean, z); g.rotation.y = s.yaw; shape.at.set(x, g.position.y + 2, z)
+    legs.current.forEach((l, i) => { if (!l) return; const q = i ? -w : w, up = Math.max(0, i ? -Math.cos(s.step) : Math.cos(s.step)); l.rotation.x = -q * 0.5 * k; l.position.y = hip + up * 0.13 * k - feet[i].low + (under[i] - mean) / SIZE })
     // It rolls from one foot to the other, and breathes.
     trunk.current?.position.set(0, Math.abs(w) * -0.05 * k + Math.sin(t * 1.3) * 0.012, 0); const shake = s.dig * s.bore
     trunk.current?.rotation.set(0.1 + (angry ? 0.12 : 0) + s.dig * 0.27 + shake * (Math.sin(t * 31) * 0.006 + Math.sin(t * 1.7) * 0.025), w * 0.09 * k + s.check * 0.22, Math.cos(s.step) * 0.055 * k + shake * Math.sin(t * 27) * 0.006)
     if (arm.current) arm.current.rotation.set(w * 0.4 * k - s.dig * 0.5 - s.check * 1.0, 0, 0.16 - s.check * 0.3)
     if (sleeve.current) sleeve.current.rotation.set((angry ? -0.75 : -0.12) * (1 - s.dig) - w * 0.22 * k + s.dig * 0.8 - s.check * 0.75, s.check * 0.35, -0.14)
-    if (drill.current) { drill.current.rotation.z = s.spin; a.set(0, 0, 1.25); drill.current.localToWorld(a); dust.set(a.x, bottom(a.x, a.z, bay.wreck), a.z, calm ? 0 : shake) }
+    if (drill.current) { drill.current.rotation.z = s.spin; a.set(0, 0, 1.25); drill.current.localToWorld(a); dust.set(a.x, sandAt(bay, a.x, a.z), a.z, calm ? 0 : shake) }
     color.set(angry ? '#ff2a12' : near.current ? '#5dff8a' : '#ffd23f'); glass.color.lerp(color, ease(6, dt)); glow.current?.color.copy(glass.color)
   })
   return <><Dust at={dust} /><group ref={all} scale={SIZE} onClick={say('The caretaker. The glass does not clean itself.')} onPointerOver={() => { near.current = true }} onPointerOut={() => { near.current = false }}>
@@ -266,6 +268,10 @@ const waterline = (() => {
  * What is above the waves, for an eye that is under them: it sways with the water one looks through, and pales into it far away.
  * In a real sea one would not see it at all from so far off, since the surface is a mirror there. Here it may always be seen.
  */
+/** Its height is in its corners, so that it sways with the mast it sits on. */
+const globe = bubble.clone().scale(0.5, 0.5, 0.5).translate(0, LAMP, 0)
+/** The same as in `throughWaves`. */
+const sway = (y: number, t: number): [number, number] => [Math.sin(y * 1.7 + t * 1.3) * 0.07 + Math.sin(y * 3.3 - t * 0.9) * 0.035, Math.sin(y * 2.1 + t * 1.1) * 0.05]
 const throughWaves = <T extends THREE.Material>(m: T, pale: number): T => {
   m.onBeforeCompile = (s) => {
     s.uniforms.uTime = sea.time; s.uniforms.uLight = sea.light
@@ -281,13 +287,16 @@ const throughWaves = <T extends THREE.Material>(m: T, pale: number): T => {
 /** Drawn right after the surface, so that it is seen through it and yet behind rings and bubbles, and lit by no lamp of the sea: its light and shade are in its colours. */
 const skins = { theme: throughWaves(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, color: '#b4d8da', fog: false }), 0.24), lamp: throughWaves(new THREE.MeshBasicMaterial({ transparent: true, color: '#c4fbf6', fog: false, toneMapped: false }), 0.1) }
 const slits = throughWaves(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, toneMapped: false }), 0.3)
-/** What shines on the tower that goes through the surface, the water around it, and its globe. Dark when the host has stopped. */
-function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: Bay['tank']; beacon: ReturnType<typeof buildCity>['beacon'] }) {
+/** What shines on the tower that goes through the surface, the water around it, and its globe. When the host has stopped it stands there, dark. */
+function Lighthouse({ at: { x, z, r }, tank, beacon, on }: { on: boolean; at: Stack; tank: Bay['tank']; beacon: ReturnType<typeof buildCity>['beacon'] }) {
   const top = tank.top
   useDispose(beacon.stone); useDispose(beacon.glow)
   const found = useSwap('lighthouse'), swap = useMemo(() => { found?.whole.traverse((o) => { if (o instanceof THREE.Mesh) o.renderOrder = -1; o.raycast = nothing }); return found }, [found])
-  const line = useRef<THREE.Mesh>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.MeshBasicMaterial>(null)
-  useFrame(({ clock }) => {
+  const line = useRef<THREE.Mesh>(null), shine = useRef<THREE.Group>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.MeshBasicMaterial>(null)
+  useFrame(({ clock, camera }) => {
+    skins.lamp.color.set(on ? '#c4fbf6' : '#1c363b'); skins.theme.color.set(on ? '#b4d8da' : '#4a6468')
+    // Its shine goes with the globe, which sways for an eye under the water.
+    if (shine.current?.parent) { const [gx, gy, gz] = swap?.at.glow ?? [0, LAMP, 0], under = shine.current.parent.worldToLocal(camera.getWorldPosition(b)).y < -BRIM, [dx, dz] = under ? sway(gy, sea.time.value) : [0, 0]; shine.current.position.set(gx + dx, gy, gz + dz) }
     const t = reducedMotion() ? 2.2 : clock.elapsedTime, night = sea.lit.value
     if (line.current) { const swell = r * (1 + Math.sin(t * 0.7) * 0.012); line.current.rotation.y = t * 0.03; line.current.scale.set(swell, 1, swell) }
     if (halo.current) halo.current.opacity = 0.3 + night * 0.15 + Math.sin(t * 0.5) * 0.05
@@ -296,18 +305,18 @@ function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: 
   return <>
     <group position={[x, top, z]}>
       <Piece swap={swap} skins={skins}>
-        <mesh geometry={beacon.stone} material={skins.theme} raycast={nothing} renderOrder={-1} /><mesh geometry={beacon.glow} material={slits} raycast={nothing} renderOrder={-1} />
-        <mesh renderOrder={-1} position={[0, lamp - top, 0]} scale={0.5} geometry={bubble} material={skins.lamp} raycast={nothing} />
+        <mesh geometry={beacon.stone} material={skins.theme} raycast={nothing} renderOrder={-1} />{on && <mesh geometry={beacon.glow} material={slits} raycast={nothing} renderOrder={-1} />}
+        <mesh renderOrder={-1} geometry={globe} material={skins.lamp} raycast={nothing} />
       </Piece>
       {/* A globe like a moon: bright close to it, and a wide soft haze. */}
-      <group position={swap?.at.glow ?? [0, lamp - top, 0]}>
+      <group ref={shine} visible={on}>
         <sprite renderOrder={3} scale={3.2} raycast={nothing}><spriteMaterial map={glowTexture()} color="#8ff0ea" opacity={0.7} fog={false} {...additive} /></sprite>
         <sprite renderOrder={3} scale={14} raycast={nothing}><spriteMaterial ref={halo} map={glowTexture()} color="#6fd0e0" fog={false} {...additive} /></sprite>
       </group>
     </group>
-    <mesh ref={line} geometry={waterline} position={[x, top - BRIM + 0.05, z]} scale={[r, 1, r]} renderOrder={2} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} color="#bfeee6" fog={false} {...additive} /></mesh>
+    <mesh ref={line} geometry={waterline} position={[x, top - BRIM + 0.05, z]} scale={[r, 1, r]} renderOrder={2} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} color={on ? '#bfeee6' : '#34504f'} fog={false} {...additive} /></mesh>
     {/* Its light, spread out on the water: flat, so that it is right from every side. */}
-    <mesh position={[x, top - BRIM - 0.06, z]} rotation={[Math.PI / 2, 0, 0]} scale={26} geometry={plane} renderOrder={-1} raycast={nothing}><meshBasicMaterial ref={pool} map={glowTexture()} color="#9dffd8" side={THREE.DoubleSide} fog={false} {...additive} /></mesh>
+    <mesh position={[x, top - BRIM - 0.06, z]} rotation={[Math.PI / 2, 0, 0]} scale={26} geometry={plane} visible={on} renderOrder={-1} raycast={nothing}><meshBasicMaterial ref={pool} map={glowTexture()} color="#9dffd8" side={THREE.DoubleSide} fog={false} {...additive} /></mesh>
   </>
 }
 
@@ -349,7 +358,7 @@ export function City({ bay, city: { towers, lights, windows, fronts, tower, beac
   const strips = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), []))
   // The same windows at every hour, as they count the apps; at night they are brighter.
   useFrame(() => { const k = 1 + sea.lit.value * 0.9; strips.color.setScalar(k); if (mesh.current) { mesh.current.count = lit; (mesh.current.material as THREE.MeshBasicMaterial).color.set('#ffc56a').multiplyScalar(k) } })
-  return <><Stone geometry={towers} material={cliff} halves={cliffs} raycast={nothing} />{on && <><Stone geometry={lights} material={strips} raycast={nothing} /><Signs fronts={fronts} /><Floods washes={washes} roofs={roofs} /><Lighthouse at={tower} tank={bay.tank} beacon={beacon} /></>}<instancedMesh ref={mesh} args={[undefined, undefined, windows.length]} frustumCulled={false} raycast={nothing}><boxGeometry /><meshBasicMaterial color="#ffc56a" toneMapped={false} /></instancedMesh>
+  return <><Stone geometry={towers} material={cliff} halves={cliffs} raycast={nothing} />{on && <><Stone geometry={lights} material={strips} raycast={nothing} /><Signs fronts={fronts} /><Floods washes={washes} roofs={roofs} /></>}<Lighthouse at={tower} tank={bay.tank} beacon={beacon} on={on} /><instancedMesh ref={mesh} args={[undefined, undefined, windows.length]} frustumCulled={false} raycast={nothing}><boxGeometry /><meshBasicMaterial color="#ffc56a" toneMapped={false} /></instancedMesh>
     <Stone geometry={stone.rocks} material={cliff} halves={cliffs} raycast={nothing} />{/* The rock of the grotto never dissolves, or one would look into it. */}<Stone geometry={stone.hill} material={rocky} raycast={nothing} /><mesh geometry={stone.den} raycast={nothing}><meshBasicMaterial vertexColors fog={false} /></mesh><mesh geometry={stone.shade} raycast={nothing}><meshBasicMaterial vertexColors transparent depthWrite={false} fog={false} side={THREE.DoubleSide} /></mesh><mesh geometry={stone.weeds} material={hiding} raycast={nothing} /><Dweller x={stone.grotto.x} y={stone.grotto.y} z={stone.grotto.z} way={stone.grotto.way} /></>
 }
 

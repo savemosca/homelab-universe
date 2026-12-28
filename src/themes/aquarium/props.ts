@@ -5,17 +5,37 @@ import { bottom, level, type Bay } from './bay.ts'
 import { archOf, grotto, ROWS, type Post } from './course.ts'
 import { ARCH, CAVE, caveWide, grounds, standing } from './solids.ts'
 import { shaded, Solid, type Coat, type P } from './solid.ts'
-import { extent, hang, picture, PICTURED, wordOf, type Sign } from './neon.ts'
+import { extent, hang, picture, PICTURED, wordsOf, type Sign } from './neon.ts'
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), tube = (a: number, b: number, h: number, n = 7) => new THREE.CylinderGeometry(a, b, h, n), rock = (r: number, n = 0) => new THREE.IcosahedronGeometry(r, n)
 const c = (hex: string): Coat => [hex, 0]
 
+/** The sand as it is drawn, in flat faces, by the bay it lies in. */
+const sands = new WeakMap<Bay, (x: number, z: number) => number | undefined>()
+/** How high the sand is that one sees there. Between two corners of a face it is not where `bottom` says. */
+export const sandAt = (bay: Bay, x: number, z: number) => sands.get(bay)?.(x, z) ?? bottom(x, z, bay.wreck)
+/** `p`: the corners of a plane of `nx` by `nz` cells, each moved by less than half a cell. */
+function faces(p: ArrayLike<number>, nx: number, nz: number, wide: number, deep: number, back: number) {
+  const w = nx + 1, on = (a: number, b: number, c: number, x: number, z: number) => {
+    const ax = p[a * 3], az = p[a * 3 + 2], bx = p[b * 3] - ax, bz = p[b * 3 + 2] - az, cx = p[c * 3] - ax, cz = p[c * 3 + 2] - az, d = bx * cz - cx * bz, u = ((x - ax) * cz - cx * (z - az)) / d, v = (bx * (z - az) - (x - ax) * bz) / d
+    return u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6 ? p[a * 3 + 1] + u * (p[b * 3 + 1] - p[a * 3 + 1]) + v * (p[c * 3 + 1] - p[a * 3 + 1]) : undefined
+  }
+  return (x: number, z: number) => {
+    const i = Math.floor(((x + wide / 2) / wide) * nx), j = Math.floor(((z - back) / deep) * nz)
+    for (let m = Math.max(0, j - 1); m <= Math.min(nz - 1, j + 1); m++) for (let n = Math.max(0, i - 1); n <= Math.min(nx - 1, i + 1); n++) {
+      const a = m * w + n, y = on(a, a + w, a + 1, x, z) ?? on(a + w, a + w + 1, a + 1, x, z)
+      if (y !== undefined) return y
+    }
+  }
+}
+
 /** Sand to the glass, with dunes and stones, and weeds at the sides. */
 export function buildFloor(bay: Bay) {
   const { tank, half, wreck } = bay
-  const deep = tank.front - tank.back, step = detail.light ? 3.4 : 1.7, g = new THREE.PlaneGeometry(tank.x * 2, deep, Math.round((tank.x * 2) / step), Math.round(deep / step)).rotateX(-Math.PI / 2).translate(0, 0, (tank.front + tank.back) / 2)
+  const deep = tank.front - tank.back, step = detail.light ? 3.4 : 1.7, nx = Math.round((tank.x * 2) / step), nz = Math.round(deep / step), g = new THREE.PlaneGeometry(tank.x * 2, deep, nx, nz).rotateX(-Math.PI / 2).translate(0, 0, (tank.front + tank.back) / 2)
   const p = g.getAttribute('position'), r = seeded(77), tint = new THREE.Color(), inner = (x: number, z: number) => Math.abs(x) < tank.x - 0.1 && z < tank.front - 0.1 && z > tank.back + 0.1
   for (let i = 0; i < p.count; i++) { const e = inner(p.getX(i), p.getZ(i)) ? step * 0.5 : 0, x = p.getX(i) + (r() - 0.5) * e, z = p.getZ(i) + (r() - 0.5) * e; p.setXYZ(i, x, bottom(x, z, wreck), z) }
+  sands.set(bay, faces(p.array.slice(), nx, nz, tank.x * 2, deep, tank.back))
   const flat = g.toNonIndexed(), q = flat.getAttribute('position'), colors = new Float32Array(q.count * 3)
   for (let f = 0; f < q.count; f += 3) { tint.set('#8cb0b8').multiplyScalar(0.46 + r() * 0.07 + Math.min(0.12, Math.max(-0.22, (q.getY(f) - level(q.getZ(f))) * 0.07))); for (let k = 0; k < 3; k++) tint.toArray(colors, (f + k) * 3) }
   flat.setAttribute('color', new THREE.BufferAttribute(colors, 3)); flat.computeVertexNormals(); g.dispose()
@@ -223,7 +243,7 @@ export function buildWashes(washes: Wash[]) {
 const FRAMES = ['#ff5a3c', '#35e0d0', '#ffc24a', '#ff6fae']
 /** Every group of apps has its name in the city, in its own colour: large ones stand on ledges, the others hang down along the towers. */
 export function signsOf(fronts: Front[], groups: { name: string; color: string }[]): Sign[] {
-  const words = groups.flatMap(({ name, color }) => { const text = wordOf(name); return text ? [{ text, color: neon(color) }] : [] }), out: Sign[] = [], free = [...fronts]
+  const words = wordsOf(groups.map((g) => g.name)).flatMap((text, i) => (text ? [{ text, color: neon(groups[i].color) }] : [])), out: Sign[] = [], free = [...fronts]
   // Far from each other: of all places that are left, the one with most room around it.
   const seen = (f: Front, s: Sign) => { const { w, h } = extent(s.text.length, s.size, s.upright); return fronts.every((o) => o.row >= f.row || Math.abs(o.x - s.x) > (o.w + w) / 2 + 1.2 || o.top + 0.5 < s.y - h / 2) }
   const fits = (f: Front, text: string): Sign | undefined => {
@@ -264,7 +284,7 @@ export function buildSigns(signs: Sign[], pictures: ReturnType<typeof picturesOf
 /** The tower that reaches above the surface. `lamp`: how high its light is. */
 export interface Stack { x: number; z: number; r: number; lamp: number }
 /** How high over the water its lamp is. */
-const LAMP = 8.9
+export const LAMP = 8.9
 /** In the middle of the last row, so that the whole city stands before it. No street goes there. */
 const stackOf = (top: number): Stack => ({ x: 0, z: ROWS[5], r: 2.5, lamp: top + LAMP })
 function buildStack(city: Solid, streets: Solid, { x, z, r }: Stack, top: number) {
@@ -277,7 +297,8 @@ function buildStack(city: Solid, streets: Solid, { x, z, r }: Stack, top: number
   shaft(first, second, r * 0.88, r * 0.83, '#1b4a53'); ribs(first, second + 0.9, r * 0.8, 0.4, '#245762'); ring(second, r * 0.9)
   shaft(second, top, r * 0.77, r * 0.72, '#1b4a53'); ribs(second, top - 0.42, r * 0.7, 0.38, '#245762')
   // Between the ribs a line of light, as on its neighbours.
-  for (let k = 0; k < A; k++) for (let y = second + 1.6; y < top - 1.5; y += 2.1) if ((k + Math.round(y)) % 3) lights.add(box(0.16, 1.35, 0.1).translate(0, y, r * 0.725).rotateY(((k + 0.5) / A) * Math.PI * 2).translate(x, 0, z), c('#2fae8b'))
+  const wall = (y: number) => r * THREE.MathUtils.mapLinear(y, second, top, 0.77, 0.72)
+  for (let k = 0; k < A; k++) for (let y = second + 1.6; y < top - 1.5; y += 2.1) if ((k + Math.round(y)) % 3) lights.add(box(0.16, 1.35, 0.1).translate(0, y, wall(y)).rotateY(((k + 0.5) / A) * Math.PI * 2).translate(x, 0, z), c('#2fae8b'))
   // Out of the waves: a heavy foot, a shaft of stone with a tall dark panel on each side, two storeys that step back, and a globe on a thin mast. It stands on the surface, at 0, so that another model can take its place.
   const head = s = new Solid(), lamps = lights = new Solid(), turned = Math.PI / A, side = Math.cos(turned); x = z = 0
   const each = (g: () => THREE.BufferGeometry, y: number, out: number, hex: string, by = 0, into = s) => { for (let k = 0; k < A; k++) into.add(g().translate(0, y, out).rotateY((k / A) * Math.PI * 2 + by), c(hex)) }

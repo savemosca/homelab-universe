@@ -175,6 +175,7 @@ function Probe({ space, age }: { space: Space; age: () => number }) {
       <mesh visible={false} onClick={(e) => { e.stopPropagation(); useSky.getState().say('Still sending, after all these years.') }}><sphereGeometry args={[1.6, 8, 6]} /></mesh>
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.3]} raycast={() => null}><cylinderGeometry args={[0.72, 0.12, 0.26, 20, 1, true]} /><meshStandardMaterial color="#f2efe6" roughness={0.6} side={THREE.DoubleSide} /></mesh>
       <mesh rotation={[Math.PI / 2, 0, 0]} raycast={() => null}><cylinderGeometry args={[0.26, 0.26, 0.24, 10]} /><meshStandardMaterial color="#b58a3c" metalness={0.6} roughness={0.35} /></mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.15]} raycast={() => null}><cylinderGeometry args={[0.12, 0.12, 0.1, 6]} /><meshStandardMaterial color="#b58a3c" metalness={0.6} roughness={0.35} /></mesh>
       <mesh position={[1.35, 0, -0.05]} raycast={() => null}><boxGeometry args={[2.3, 0.025, 0.025]} /><meshStandardMaterial color="#cfd3d8" /></mesh>
       <mesh position={[-0.6, 0.12, -0.05]} rotation={[0, 0, -0.2]} raycast={() => null}><boxGeometry args={[0.9, 0.05, 0.05]} /><meshStandardMaterial color="#8c9097" /></mesh>
       <mesh position={[-1.1, 0.22, -0.05]} rotation={[0, 0, Math.PI / 2 - 0.2]} raycast={() => null}><cylinderGeometry args={[0.09, 0.09, 0.42, 8]} /><meshStandardMaterial color="#3c3f45" /></mesh>
