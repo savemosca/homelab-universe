@@ -12,7 +12,7 @@ import { usePlace } from '../../core/headset.ts'
 import { cloudTexture, glowTexture } from '../planets/materials.ts'
 import { shapeOf, shark } from './animals.ts'
 import { bottom, type Bay, type Spot } from './bay.ts'
-import { diver, JOINTS, lamps } from './diver.ts'
+import { diver, JOINTS, lamps, footing } from './diver.ts'
 import { Model, Piece, useSwap } from '../../scene/swap.tsx'
 import { bronzes, temple } from './bronzes.ts'
 import { choreAt } from './stroll.ts'
@@ -191,6 +191,7 @@ function Dust({ at }: { at: THREE.Vector4 }) {
 function Guardian({ bay }: { bay: Bay }) {
   const all = useRef<THREE.Group>(null), trunk = useRef<THREE.Group>(null), legs = useRef<(THREE.Group | null)[]>([]), arm = useRef<THREE.Group>(null), sleeve = useRef<THREE.Group>(null), drill = useRef<THREE.Group>(null), glass = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false }), [])), glow = useRef<THREE.SpriteMaterial>(null)
   const swap = useSwap('diver'), joints = { hip: swap?.at.leg ?? JOINTS.hip, shoulder: swap?.at.arm ?? JOINTS.shoulder, sleeve: swap?.at.sleeve ?? [-JOINTS.shoulder[0], JOINTS.shoulder[1], JOINTS.shoulder[2]] as const, drill: swap?.at.drill ?? JOINTS.drill, glow: swap?.at.glow ?? JOINTS.glow }, hip = joints.hip[1], skins = useMemo(() => ({ theme: rocky, lamp: glass }), [glass])
+  const sole = useMemo(() => { const leg = swap?.parts.leg; return leg ? new THREE.Box3().setFromObject(leg) : new THREE.Box3().setFromBufferAttribute(diver.leg().getAttribute('position') as THREE.BufferAttribute) }, [swap])
   const near = useRef(false), color = useMemo(() => new THREE.Color(), []), go = useRef({ a: 2.2, pace: 1, step: 0, yaw: 0, spin: 0, day: 0, dig: 0, check: 0, bore: 0 }), SIZE = 1.45, dust = useMemo(() => new THREE.Vector4(), [])
   const shape = useMemo(() => ({ at: new THREE.Vector3(), r: 2.1 }), [])
   useEffect(() => { bodies.set('diver', shape); return () => { bodies.delete('diver') } }, [shape, bay])
@@ -209,10 +210,10 @@ function Guardian({ bay }: { bay: Bay }) {
     // It turns only once the point is on the sand, and stutters where the ground is hard.
     s.bore += (Number(angry || (s.dig > 0.85 && does === 'drill') || (s.check > 0.8 && since % 2.2 < 0.7)) - s.bore) * ease(3, dt); s.spin += d * s.bore * (angry ? 26 : 17 + Math.sin(t * 5) * 4)
     const w = Math.sin(s.step), k = s.pace, SIN = Math.sin(s.yaw), COS = Math.cos(s.yaw), sand = (q: number, p: number) => sandAt(bay, x + (q * COS + p * SIN) * SIZE, z + (p * COS - q * SIN) * SIZE)
-    // Each foot stands on the sand that is under it. One that swings out from the hip would leave the ground, so the hip comes down.
-    const feet = [0, 1].map((i) => { const q = (i ? w : -w) * 0.5 * k; return { x: (i ? -1 : 1) * joints.hip[0], z: joints.hip[2] - Math.sin(q) * hip + 0.2, low: hip * (1 - Math.cos(q)) } }), under = feet.map((f) => sand(f.x, f.z)), mean = (under[0] + under[1]) / 2
+    // Each foot stands on the sand that is under it, see `footing`. The end of the boot that reaches lowest looks for the ground.
+    const feet = [0, 1].map((i) => { const q = (i ? w : -w) * 0.5 * k, { up, z: reach } = footing(q, hip, sole.min.z, sole.max.z); return { x: (i ? -1 : 1) * joints.hip[0], z: joints.hip[2] + reach, up } }), under = feet.map((f) => sand(f.x, f.z)), mean = (under[0] + under[1]) / 2
     g.position.set(x, mean, z); g.rotation.y = s.yaw; shape.at.set(x, g.position.y + 2, z)
-    legs.current.forEach((l, i) => { if (!l) return; const q = i ? -w : w, up = Math.max(0, i ? -Math.cos(s.step) : Math.cos(s.step)); l.rotation.x = -q * 0.5 * k; l.position.y = hip + up * 0.13 * k - feet[i].low + (under[i] - mean) / SIZE })
+    legs.current.forEach((l, i) => { if (!l) return; const q = i ? -w : w, up = Math.max(0, i ? -Math.cos(s.step) : Math.cos(s.step)); l.rotation.x = -q * 0.5 * k; l.position.y = feet[i].up + up * 0.13 * k + (under[i] - mean) / SIZE })
     // It rolls from one foot to the other, and breathes.
     trunk.current?.position.set(0, Math.abs(w) * -0.05 * k + Math.sin(t * 1.3) * 0.012, 0); const shake = s.dig * s.bore
     trunk.current?.rotation.set(0.1 + (angry ? 0.12 : 0) + s.dig * 0.27 + shake * (Math.sin(t * 31) * 0.006 + Math.sin(t * 1.7) * 0.025), w * 0.09 * k + s.check * 0.22, Math.cos(s.step) * 0.055 * k + shake * Math.sin(t * 27) * 0.006)
