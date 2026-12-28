@@ -157,7 +157,7 @@ function Lanternfish({ bay, posts }: { bay: Bay; posts: ReturnType<typeof hull> 
   const skin = useRef<THREE.MeshBasicMaterial>(null)
   // They are small and many: with light detail each has fewer faces.
   const shape = useMemo(() => (detail.light ? coarse(lanternfish(), 7) : lanternfish()), [])
-  const schools = 5, count = 12
+  const schools = 5, count = 12, aside = useMemo(() => Array.from({ length: schools * count }, () => new THREE.Vector3()), []), picture = useRef(0)
   useFrame(({ camera }) => {
     const fish = mesh.current
     if (!fish || !skin.current) return
@@ -166,6 +166,7 @@ function Lanternfish({ bay, posts }: { bay: Bay; posts: ReturnType<typeof hull> 
     skin.current.opacity = night
     if (!fish.visible) return
     const t = sea.time.value
+    picture.current++
     for (let i = 0; i < schools * count; i++) {
       const row = Math.floor(i / count), k = i % count, dir = row % 2 ? -1 : 1
       const a = row * 2.4 + dir * (t * 0.115 - k * 0.054)
@@ -173,7 +174,9 @@ function Lanternfish({ bay, posts }: { bay: Bay; posts: ReturnType<typeof hull> 
       fry.position.set(width * Math.cos(a) + 1.2 * Math.sin(i * 3.8),
         high * (0.28 + row * 0.145) + Math.sin(i * 4.2 + t * 0.65) * 1.35,
         10 + depth * Math.sin(a) + Math.cos(i * 2.6) * 2)
-      avoid(bay, posts, fry.position, 0.72, fry.position)
+      // What is in their way stands still, and they are slow: with light detail each looks at every fourth picture.
+      if (!detail.light) avoid(bay, posts, fry.position, 0.72, fry.position)
+      else { if (picture.current < 2 || (i + picture.current) % 4 === 0) avoid(bay, posts, aside[i].copy(fry.position), 0.72, fry.position).sub(fry.position); fry.position.add(aside[i]) }
       const yaw = Math.atan2(-dir * width * Math.sin(a), dir * depth * Math.cos(a))
       fry.rotation.set(0, yaw + Math.sin(t * 5 + i) * 0.12, 0)
       fry.scale.setScalar((0.86 + (i % 4) * 0.12) * THREE.MathUtils.smoothstep(camera.position.distanceTo(fry.position), 3, 10))

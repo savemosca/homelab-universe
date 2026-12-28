@@ -5,7 +5,7 @@ import * as THREE from 'three'
  * corner also gets `mid`: the middle of its face, and how far the face reaches from there in the water, where the shape is
  * `grow` times as large. See `wet` in `water.ts`.
  */
-export function pieces(whole: THREE.BufferGeometry, grow = 1, across = 4): THREE.BufferGeometry[] {
+export function pieces(whole: THREE.BufferGeometry, grow = 1, across = 3): THREE.BufferGeometry[] {
   const g = whole.index ? whole.toNonIndexed() : whole, p = g.getAttribute('position'), v = new THREE.Vector3(), a = new THREE.Vector3(), box = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute), size = box.getSize(new THREE.Vector3())
   const cell = Math.max(size.x, size.z) / across + 1e-6, mids = new Float32Array(p.count * 4), sorted = new Map<number, number[]>()
   for (let f = 0; f < p.count; f += 3) {
