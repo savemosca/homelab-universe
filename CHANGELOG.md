@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
-## Unreleased
+## 0.41.0
 
 ### Added
 
@@ -20,6 +20,10 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - Everybody who manages has to log in once more after this update.
 - With `HISTORY_DIR`, the file `access.json` there holds the screens and the last logins. Back it up, or make the links anew when it is lost.
+
+### Fixed
+
+- A tour that starts by itself, such as on a kiosk, stayed silent, and the touch that brought the music ended the tour. The music now starts at once where the browser allows it. Elsewhere the first touch is for the sound alone, and the tour goes on.
 
 ## 0.40.2
 

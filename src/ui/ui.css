@@ -282,3 +282,7 @@ html[data-console] .worn > * { display: grid; place-items: center; width: 108px;
 .new-link { display: grid; grid-template-columns: 190px 1fr; gap: 20px; align-items: start; margin-top: 14px; } .new-link p { margin: 0 0 12px; line-height: 1.5; } .new-link input { font: 500 13px var(--mono); } .qr { width: 100%; border-radius: var(--radius); }
 .link[data-sure='true'] { color: var(--degraded); } .rows.log { flex: none; max-height: 260px; overflow-y: auto; }
 @media (max-width: 640px) { .new-screen, .new-link { grid-template-columns: 1fr; } .qr { max-width: 220px; } }
+/* The first touch of a tour that began by itself, for the sound. Over the scene, under everything else. */
+.sound { position: fixed; inset: 0; display: grid; place-items: start center; padding: max(24px, env(safe-area-inset-top)) 0 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+.sound span { padding: 10px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); font: 500 14px var(--mono); transition: opacity .6s; }
+.ui:not([data-bare='true']) .sound { place-items: end center; padding: 0 0 max(90px, env(safe-area-inset-bottom)); } html[data-idle] .sound span { opacity: 0; }

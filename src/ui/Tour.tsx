@@ -43,6 +43,12 @@ export function Caption() {
 }
 
 
+/** A tour that began by itself has no sound until somebody touches the page. That touch is for the sound alone: it neither stops the tour nor opens anything. */
+export function Hushed() {
+  const hushed = useStore((s) => s.hushed), [tried, setTried] = useState(false)
+  // Once is enough: where no sound can come, the scene must still be reached.
+  return hushed && !tried ? <button className="sound" onClick={() => setTried(true)}><span>Touch for sound</span></button> : null
+}
 
 export function TourBar() {
   const tour = useStore((s) => s.tour)!, focus = useStore((s) => s.focus), busy = useStore((s) => !!s.panel)

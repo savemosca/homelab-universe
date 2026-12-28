@@ -75,6 +75,9 @@ by itself: one tour ends, the others repeat, by machine, by largest app, along t
 with fewer pixels and polygons and without glow. *Automatic* starts full, and turns light on a small iPad or where the picture is not smooth.
 `?quality=light` or `?quality=full` decides for one page, also together with `?tour=wall`; `?theme=aquarium` does the same for the theme. On an iPad, *Add to Home Screen* opens it without the bars of Safari.
 
+**Sound on a wall.** Most browsers let nothing sound until somebody touches the page. The first touch is for the music alone, and the tour goes on. To have it without a touch, allow sound for this address: in Safari on a Mac
+under *Settings*, *Websites*, *Auto-Play*; in Firefox beside the address; or start Chrome with `--autoplay-policy=no-user-gesture-required`. An iPad always wants one touch after the page has opened.
+
 **Ray tracing.** *Appearance* has a switch for it, in every theme and also with the CRT screen: soft shadows, dark corners, and light from what shines. On the night island the islands stand in the water; planets are lit by
 their star; the blueprint gets shadows of thin ink. It wants a fast graphics chip. With *Detail* on *Automatic*, where the picture is not smooth, it first casts fewer rays, then draws a less sharp picture, and only then
 goes off; on *Full* it stays as it is. Not in a headset.
