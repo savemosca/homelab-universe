@@ -251,15 +251,21 @@ const beam = (() => {
   for (const flat of [true, false]) for (let i = 0; i < N; i++) for (const side of [-1, 1]) for (const [t, q] of [[i, 0], [i, side], [i + 1, side], [i, 0], [i + 1, side], [i + 1, 0]]) corner(flat, t / N, q)
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(k, 3))
 })()
-/** Where the waves break on it: angle, distance and size. */
-const foam = Array.from({ length: 11 }, (_, i) => [(i / 11) * Math.PI * 2, 0.87 + ((i * 7) % 5) * 0.03, 0.36 + ((i * 5) % 4) * 0.1] as const)
-/** What shines on the tower that goes through the surface, the foam around it, and its beam. Dark when the host has stopped. */
+/** Where the water touches it: a thin pale line around the foot, never as wide in one place as in the next. For a tower one wide. */
+const waterline = (() => {
+  const p: number[] = [], k: number[] = [], N = 48, wide = (i: number) => 0.93 + 0.05 * Math.sin((i / N) * Math.PI * 6) + 0.04 * Math.sin((i / N) * Math.PI * 14 + 1)
+  const put = (i: number, r: number, light: number) => { const a = (i / N) * Math.PI * 2; p.push(Math.cos(a) * r, 0, Math.sin(a) * r); k.push(light, light, light) }
+  for (let i = 0; i < N; i++) { put(i, 0.83, 0.7); put(i + 1, 0.83, 0.7); put(i, wide(i), 0); put(i + 1, 0.83, 0.7); put(i + 1, wide(i + 1), 0); put(i, wide(i), 0) }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(k, 3))
+})()
+/** What shines on the tower that goes through the surface, the water around it, and its beam. Dark when the host has stopped. */
 function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: Bay['tank']; beacon: ReturnType<typeof buildCity>['beacon'] }) {
   const top = tank.top
   useDispose(beacon.stone); useDispose(beacon.glow)
-  const turn = useRef<THREE.Group>(null), pool = useRef<THREE.SpriteMaterial>(null), rays = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, toneMapped: false, ...additive }), []))
+  const line = useRef<THREE.Mesh>(null), turn = useRef<THREE.Group>(null), pool = useRef<THREE.SpriteMaterial>(null), rays = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, toneMapped: false, ...additive }), []))
   useFrame(({ clock }) => {
     const t = reducedMotion() ? 2.2 : clock.elapsedTime, night = sea.lit.value
+    if (line.current) { const swell = r * (1 + Math.sin(t * 0.7) * 0.012); line.current.rotation.y = t * 0.03; line.current.scale.set(swell, 1, swell) }
     const way = (t / BEAM.turn) * Math.PI * 2
     // No further than the glass: seen from the room or on a table, no light sticks out of the tank.
     turn.current?.children.forEach((ray, i) => {
@@ -273,7 +279,7 @@ function Lighthouse({ at: { x, z, r, lamp }, tank, beacon }: { at: Stack; tank: 
     <mesh geometry={beacon.stone} raycast={nothing} renderOrder={1}><meshBasicMaterial vertexColors transparent opacity={0.86} color="#a9d6d6" fog={false} /></mesh><mesh geometry={beacon.glow} raycast={nothing} renderOrder={2}><meshBasicMaterial vertexColors transparent fog={false} toneMapped={false} /></mesh>
     <mesh renderOrder={2} position={[x, lamp, z]} scale={0.72} geometry={bubble} raycast={nothing}><meshBasicMaterial transparent color="#e6fff4" fog={false} toneMapped={false} /></mesh>
     <sprite renderOrder={3} position={[x, lamp, z]} scale={11} raycast={nothing}><spriteMaterial map={glowTexture()} color="#58ffb4" opacity={0.75} fog={false} {...additive} /></sprite>
-    {foam.map(([a, far, k], i) => <mesh key={i} position={[x + Math.cos(a) * r * far, top - BRIM + 0.1, z + Math.sin(a) * r * far]} scale={[k, k * 0.55, k]} rotation={[0, a, 0]} renderOrder={2} geometry={bubble} raycast={nothing}><meshBasicMaterial transparent opacity={0.8} color="#dff6f2" fog={false} /></mesh>)}
+    <mesh ref={line} geometry={waterline} position={[x, top - BRIM + 0.05, z]} scale={[r, 1, r]} renderOrder={2} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} color="#bfeee6" fog={false} {...additive} /></mesh>
     {/* Its light on the water, seen from below. */}
     <sprite position={[x, top - 1.8, z + r + 0.4]} scale={[24, 10, 1]} raycast={nothing}><spriteMaterial fog={false} ref={pool} map={glowTexture()} color="#9dffd8" {...additive} /></sprite>
     <group ref={turn} position={[x, lamp, z]}>{[0, Math.PI].map((a) => <mesh key={a} geometry={beam} material={rays} rotation={[BEAM.down, a, 0, 'YXZ']} raycast={nothing} frustumCulled={false} renderOrder={4} />)}</group>

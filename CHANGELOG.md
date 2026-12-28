@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.46.1
+
+### Fixed
+
+- Around the foot of the lighthouse the water draws a thin pale line, instead of a ring of white balls.
+
 ## 0.46.0
 
 ### Added
