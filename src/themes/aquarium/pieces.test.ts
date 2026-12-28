@@ -20,6 +20,13 @@ it('knows for every corner a ball that holds its whole face', () => {
   }
 })
 
+it('leaves the narwhal its tusk and the swordfish its bill', () => {
+  for (const species of ['narwhal', 'sword'] as const) {
+    const front = (g: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute).max.z, fine = shapeOf(species)
+    expect(front(coarse(fine)) / front(fine)).toBeGreaterThan(0.95)
+  }
+})
+
 it('makes an animal lighter, and about as large', () => {
   for (const species of ['puffer', 'jelly'] as const) {
     const fine = shapeOf(species), light = coarse(fine), size = (g: THREE.BufferGeometry) => new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute).getSize(new THREE.Vector3()).length()

@@ -2,6 +2,15 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.45.1
+
+### Fixed
+
+- Bridges on planets are solid. Their towers, houses and piers were built as in a mirror, so one looked into them.
+- With light detail, narwhals keep their tusks, swordfish their bills and plesiosaurs their heads.
+- In the aquarium kelp grows from the sand, also on slopes, corals have their tips on, and the lost cap lies on the ground.
+- The crane holds its load.
+
 ## 0.45.0
 
 ### Added

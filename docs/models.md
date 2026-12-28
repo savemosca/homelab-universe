@@ -31,7 +31,7 @@ On Kubernetes mount a volume there, read only. A ConfigMap holds 1 MB at most, w
 - Binary glTF (`.glb`), 32 MB at most, with its pictures inside. Meshopt compression works, Draco and KTX2 do not.
 - `y` is up, and the front looks along `+z`. Sizes are those of our models:
   - `keeper`: the origin is the middle of the window. About 0.6 wide, from -0.9 to 0.55 high. The window shows a circle with a radius of 0.6.
-  - `diver`: feet at 0, about 2.7 high.
+  - `diver`: feet at 0, about 2.9 high.
   - `bathysphere`: feet at 0, 3.4 high, with the window at a height of 1.55.
   - `radio`: foot at 0, 1.6 high.
   - `bronzes` and `temple`: the sand is at 0. They share an origin and lie up to 5 away from it.

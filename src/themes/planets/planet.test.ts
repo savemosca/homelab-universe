@@ -50,6 +50,12 @@ it('builds every bridge around the road, from bank to bank, and leaves the way f
     expect(parts.length).toBeGreaterThan(3)
     const v = new THREE.Vector3()
     for (const [g] of parts) {
+      // Every face looks outwards: a mirrored block would be seen from inside.
+      const q = g.index ? g.toNonIndexed().getAttribute('position') : g.getAttribute('position'), [a, b, c] = [0, 1, 2].map(() => new THREE.Vector3())
+      let volume = 0
+      const o = new THREE.Vector3().fromBufferAttribute(q, 0)
+      for (let k = 0; k < q.count; k += 3) { a.fromBufferAttribute(q, k).sub(o); b.fromBufferAttribute(q, k + 1).sub(o); c.fromBufferAttribute(q, k + 2).sub(o); volume += a.dot(b.cross(c)) }
+      expect(volume).toBeGreaterThan(0)
       const p = g.getAttribute('position'), across: number[] = [], high: number[] = []
       for (let k = 0; k < p.count; k++) { v.fromBufferAttribute(p, k); across.push(v.z); high.push(Math.hypot(v.x, v.y) - 1.02) }
       expect([...across, ...high].every(Number.isFinite)).toBe(true)
