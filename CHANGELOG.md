@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Fixed
+
+- A kiosk shows the models that you have put in place of ours. It showed ours, because it was not let in to the files.
+
 ## 0.40.1
 
 ### Changed
