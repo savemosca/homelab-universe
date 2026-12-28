@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.46.4
+
+### Fixed
+
+- While Brigid reads, the echoes that come up from the submarine are bent towards the ship.
+
 ## 0.46.3
 
 ### Fixed
