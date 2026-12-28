@@ -125,6 +125,7 @@ it('changes what a screen shows, tells it at once, and leaves its link alone', a
   expect((await s.post('manage/screens/change', ada, { id, name: 'Kitchen', view: 'intro=off&night=22-7' })).statusCode).toBe(204)
   expect(await heard).toContain('event: view\ndata: "intro=off&night=22-7"')
   expect((await s.get('access', screen)).json()).toMatchObject({ name: 'Kitchen', kiosk: 'intro=off&night=22-7' })
+  expect([(await s.post('manage/screens/reload', ada, { id })).statusCode, (await s.post('manage/screens/reload', ada, { id: 'other' })).statusCode, (await s.post('manage/screens/reload', screen, { id })).statusCode]).toEqual([204, 404, 401])
 }, 30000)
 
 it('does not start with settings that it cannot read', async () => {

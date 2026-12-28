@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 import { hoursOf, isNight, repeats, startsAtDesk } from './opening.ts'
+import { paceOf, stay } from './tour.ts'
 
 it('is dark between its hours, past midnight too', () => {
   expect([hoursOf('22-7'), hoursOf('7-7'), hoursOf('22-25'), hoursOf('x'), hoursOf(null)]).toEqual([[22, 7], undefined, undefined, undefined, undefined])
@@ -13,3 +14,4 @@ it('repeats a tour unless told otherwise, the address first', () => {
   const q = (t: string) => new URLSearchParams(t)
   expect([repeats(q('')), repeats(q(''), 'off'), repeats(q('repeat=on'), 'off'), repeats(q('repeat=off'), 'on')]).toEqual([true, false, true, false])
 })
+it('knows three paces', () => { expect(['slow', 'fast', 'odd', null].map((t) => stay({ bodyId: 'a' }, paceOf(t)))).toEqual([20, 6, 10, 10]) })

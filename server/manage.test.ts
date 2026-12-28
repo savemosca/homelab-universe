@@ -101,7 +101,7 @@ it('does not start over a damaged file, which may say that all logins were ended
 
 it('gives advice, worst first', () => {
   const day = 864e5, now = Date.parse('2026-01-31T00:00:00Z'), old = { name: 'Hall', open: 0, seen: new Date(now - 40 * day).toISOString() }
-  const said = advise({ live: true, gate: { base: new URL('http://u.example'), openSummary: true }, screens: [old, { ...old, name: 'Open', open: 1 }, { name: 'Unknown', open: 0 }], disk: true, wrong: 9, freeBytes: 1 }, now)
-  expect(said.map((s) => s.slice(0, 16))).toEqual(['The address in a', '9 wrong password', 'Less than 100 MB', 'Hall has not bee', 'The four numbers'])
+  const said = advise({ live: true, gate: { base: new URL('http://u.example')}, screens: [old, { ...old, name: 'Open', open: 1 }, { name: 'Unknown', open: 0 }], disk: true, wrong: 9, freeBytes: 1 }, now)
+  expect(said.map((s) => s.slice(0, 16))).toEqual(['The address in a', '9 wrong password', 'Less than 100 MB', 'Hall has not bee'])
   expect(advise({ live: false, screens: [], disk: false, wrong: 0 })).toEqual([])
 })

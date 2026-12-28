@@ -2,6 +2,23 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.44.0
+
+### Added
+
+- **Pace** of tours: slow, normal or fast, in the *Tour* menu, for each wall screen, or with `?pace=slow`.
+- **Reload**, under *Wall screens*, opens the page anew on a screen that is online.
+
+### Changed
+
+- A wall screen that is open follows a view that was changed in the config file. A screen that was opened before this version needs its link once more for that.
+- *System status* no longer warns about the public summary: it is a choice, and is shown under *General*.
+
+### Fixed
+
+- On *Planets*, choosing *Purpose*, *Data*, *Reach* or *Spare* stopped the picture for a moment, because every planet was built anew. Now only the colours change, and every country stays where it is.
+- Where a machine does not tell how much memory is in use, the map called all of it free. It now says that this is not reported, and `/api/summary` leaves `freeMemoryBytes` out.
+
 ## 0.43.0
 
 ### Added

@@ -40,7 +40,10 @@ export const PARTS = 4
 export const forWalls = (mode?: TourMode) => mode === 'wall' || mode === 'themes'
 
 /** Seconds at a stop: longer where there is more to see. */
-export const stay = (s: Stop) => (s.bodyId ? 10 : 14)
+export const stay = (s: Stop, pace: Pace = 'normal') => (s.bodyId ? 10 : 14) * PACES[pace]
+const PACES = { slow: 2, normal: 1, fast: 0.6 }
+export type Pace = keyof typeof PACES
+export const paceOf = (text?: string | null): Pace => (text === 'slow' || text === 'fast' ? text : 'normal')
 export const sameStop = (a: Stop | undefined, b: Stop | undefined) => !!a && !!b && a.boardId === b.boardId && a.bodyId === b.bodyId
 
 const largest = (b: Board, n: number): Stop[] => [...b.tiles].sort((x, y) => y.bytes - x.bytes || (y.weight ?? 0) - (x.weight ?? 0) || x.body.name.localeCompare(y.body.name)).slice(0, n).map((t) => ({ boardId: b.id, bodyId: t.body.id }))

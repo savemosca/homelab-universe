@@ -62,7 +62,8 @@ export function summary({ systems, sources }: Universe) {
   return {
     apps: all.filter(b => b.kind === 'app' && !b.perNode && b.moons.length > 0).length,
     status: trouble ? `${trouble} to look at` : unseen === all.length ? 'Nothing is checked' : unseen ? `No trouble, ${unseen} not checked` : 'All healthy',
-    freeMemoryBytes: Math.round(rooms.reduce((n, r) => n + Math.max(0, (r.capacity ?? 0) - (r.used ?? 0)), 0)),
+    // Left out where no machine tells it: nought, or all of it, would be wrong.
+    ...(rooms.some(r => r.capacity) && { freeMemoryBytes: Math.round(rooms.reduce((n, r) => n + Math.max(0, (r.capacity ?? 0) - (r.used ?? 0)), 0)) }),
     clients: all.filter(b => b.kind === 'network').reduce((n, b) => n + (b.traffic?.clients ?? 0), 0),
   }
 }

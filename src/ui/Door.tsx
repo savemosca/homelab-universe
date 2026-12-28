@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { AccessState } from '../../shared/access.ts'
+import { follows } from '../core/store.ts'
 import { FirstUser } from './forms.tsx'
 
 const reasons: Record<string, string> = {
@@ -27,7 +28,8 @@ export function Door({ children }: { children: ReactNode }) {
     // Without a server the map itself says that it is lost.
     .catch((): AccessState => ({ needed: false })).then((s) => {
       // A screen opens on its own view, unless the address asks for another.
-      if (s.kiosk && !location.search) return location.replace(`/?${s.kiosk}`)
+      if (s.kiosk && !location.search) { localStorage.setItem('shown', s.kiosk); return location.replace(`/?${s.kiosk}`) }
+      if (follows(s)) return
       if (s.name !== undefined && !s.kiosk) { const to = sessionStorage.getItem('back'); sessionStorage.removeItem('back'); if (to?.startsWith('?') && !location.search) return location.replace(`/${to}`) }
       if (s.needed && s.name === undefined && s.provider && !s.password && !failed.current && straight()) return toProvider()
       current = s; setState(s)

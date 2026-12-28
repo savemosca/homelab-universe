@@ -21,7 +21,7 @@ import { Effects } from '../crt/Effects.tsx'
 import { BodyPicture } from '../../ui/Icon.tsx'
 import type { ThemeScene } from '../types.ts'
 import { airMaterial, cloudTexture, daylight, glowTexture, planetMaterial, starMaterial } from './materials.ts'
-import { buildPlanet, light, survey, type Country, type Land, type Mover, type Road } from './planet.ts'
+import { buildPlanet, dye, light, survey, tintOf, type Country, type Land, type Mover, type Road } from './planet.ts'
 import { Flares, Heavens } from './Heavens.tsx'
 import { Act, Carts, Sails } from './Life.tsx'
 import { Crack, Curtain, Shield, Visitors, Volcano, Waiting, type Whereabouts } from './Visitors.tsx'
@@ -295,7 +295,7 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
       return [[a, b]]
     })
   }, [links, list])
-  const shape = `${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${elders(board.tiles).map((t) => t.key).join()}/${dead}/${land.id}/${list.map((c) => c.color).join()}`
+  const shape = `${roads.join('/')}/${list.map((c) => c.tile && landmarkKey(c.tile)).join()}/${elders(board.tiles).map((t) => t.key).join()}/${dead}/${land.id}/${list.map((c) => Number(c.tile?.body.status === 'dormant')).join('')}`
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const geometry = useDispose(useMemo(() => buildPlanet(board, land, dead ? worlds.dead : world, dead, roads), [board.id, shape, world]))
   // In a photo there are no plates, and so no lines to them.
@@ -317,6 +317,13 @@ function Planet({ sunny, board, at, land: newest, world, order }: { /** A star s
   // New colours of the same ground, as when another view is chosen, come in slowly.
   const worn = useRef<Float32Array>(undefined)
   useEffect(() => () => { worn.current = (geometry.userData as { base: Float32Array }).base }, [geometry])
+  const tint = tintOf(list)
+  useEffect(() => {
+    if (geometry.userData.tint === tint) return
+    worn.current = (geometry.userData as { base: Float32Array }).base
+    dye(geometry, list)
+    Object.assign(glow, { share: 0, settled: false })
+  }, [geometry, tint]) // eslint-disable-line react-hooks/exhaustive-deps
   const wanted = (n: number) => (n === pointed && n >= 0 ? 1.35 : (all || lit[n] ? 1 : 0.2) * (pointed >= 0 && n >= 0 ? 0.55 : 1))
   const air = useDispose(useMemo(airMaterial, []))
   // From afar trees and houses are only specks.

@@ -3,6 +3,7 @@ import { encode } from 'uqr'
 import type { Management, Screen } from '../../shared/manage.ts'
 import { ago } from '../../shared/rules/format.ts'
 import { hoursOf, repeats, startsAtDesk } from '../../shared/rules/opening.ts'
+import { paceOf } from '../../shared/rules/tour.ts'
 import { themes } from '../themes/index.ts'
 import { StatusDot } from './bits.tsx'
 import { Sure, order } from './forms.tsx'
@@ -15,7 +16,7 @@ function Code({ text }: { text: string }) {
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
 /** What a screen opens on, put together from the form and taken apart for it. */
-const viewOf = (form: FormData) => { const from = String(form.get('from')), to = String(form.get('to')); return [form.get('desk') ? 'intro=on' : 'intro=off', form.get('shows') && `tour=${form.get('shows') as string}&clean`, form.get('shows') && !form.get('repeat') && 'repeat=off', form.get('theme') && `theme=${form.get('theme') as string}`, form.get('light') && 'quality=light', from && to && from !== to && `night=${from}-${to}`].filter(Boolean).join('&') }
+const viewOf = (form: FormData) => { const from = String(form.get('from')), to = String(form.get('to')); return [form.get('desk') ? 'intro=on' : 'intro=off', form.get('shows') && `tour=${form.get('shows') as string}&clean`, form.get('shows') && !form.get('repeat') && 'repeat=off', form.get('shows') && form.get('pace') !== 'normal' && `pace=${form.get('pace') as string}`, form.get('theme') && `theme=${form.get('theme') as string}`, form.get('light') && 'quality=light', from && to && from !== to && `night=${from}-${to}`].filter(Boolean).join('&') }
 function Fields({ name, view }: { name?: string; view?: string }) {
   const now = new URLSearchParams(view ?? 'intro=on&tour=wall'), [from, to] = now.get('night')?.split('-') ?? ['', '']
   const hour = (field: string, value: string, none: string) => <select name={field} defaultValue={value} aria-label={field === 'from' ? 'Dark from' : 'Dark until'}><option value="">{none}</option>{HOURS.map((h) => <option key={h} value={h}>{`${h}:00`}</option>)}</select>
@@ -23,6 +24,7 @@ function Fields({ name, view }: { name?: string; view?: string }) {
     <label>Name<input name="name" required maxLength={60} defaultValue={name} placeholder="Kitchen tablet" autoComplete="off" /></label>
     <label>Theme<select name="theme" defaultValue={now.get('theme') ?? ''}><option value="">Chosen on the screen</option>{themes.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>
     <label>Shows<select name="shows" defaultValue={now.get('tour') ?? ''}><option value="wall">Tour of everything</option><option value="themes">Tour through all themes</option><option value="">The whole map</option></select></label>
+    <label>Pace of the tour<select name="pace" defaultValue={paceOf(now.get('pace'))}><option value="slow">Slow</option><option value="normal">Normal</option><option value="fast">Fast</option></select></label>
     <label className="tick"><input type="checkbox" name="desk" defaultChecked={startsAtDesk(now)} /><span>Start at the computer<small>A touch switches it on and allows sound. Without one, the tour starts after 90 seconds</small></span></label>
     <label className="tick"><input type="checkbox" name="repeat" defaultChecked={repeats(now)} /><span>Repeat the tour<small>Otherwise once, then the whole map</small></span></label>
     <label className="tick"><input type="checkbox" name="light" defaultChecked={now.get('quality') === 'light'} /><span>Light detail<small>For a slow tablet</small></span></label>
@@ -61,7 +63,7 @@ function NewScreen({ added, close }: { added: () => void; close: () => void }) {
   )
 }
 
-const inWords = (view: string) => { const v = new URLSearchParams(view), night = hoursOf(v.get('night')); return [startsAtDesk(v) && 'starts at the computer', v.has('tour') ? v.get('tour') === 'themes' ? 'tour through all themes' : 'tour of everything' : 'whole map', v.has('tour') && !repeats(v) && 'once', themes.find((t) => t.id === v.get('theme'))?.name, v.get('quality') === 'light' && 'light detail', night && `dark ${night[0]}:00 to ${night[1]}:00`].filter(Boolean).join(', ') }
+const inWords = (view: string) => { const v = new URLSearchParams(view), night = hoursOf(v.get('night')); return [startsAtDesk(v) && 'starts at the computer', v.has('tour') ? v.get('tour') === 'themes' ? 'tour through all themes' : 'tour of everything' : 'whole map', v.has('tour') && !repeats(v) && 'once', v.has('tour') && paceOf(v.get('pace')) !== 'normal' && paceOf(v.get('pace')), themes.find((t) => t.id === v.get('theme'))?.name, v.get('quality') === 'light' && 'light detail', night && `dark ${night[0]}:00 to ${night[1]}:00`].filter(Boolean).join(', ') }
 const about = (s: Screen) => [s.open ? 'online' : s.seen ? `last seen ${ago(s.seen)}` : 'never opened', inWords(s.view), s.fixed ? 'configuration file' : s.by && `added by ${s.by}`].filter(Boolean).join(' · ')
 
 function Change({ screen, done }: { screen: Screen; done: () => void }) {
@@ -79,6 +81,7 @@ export function Screens({ access, read, act }: { access: NonNullable<Management[
   return <>
     <p className="fine intro-line">A wall screen opens with a link and needs no login. It sees the map, but no security findings, no history and no assistant.</p>
     {access.screens.length ? <ul className="rows">{access.screens.map((s) => <li key={s.id} data-open={open === s.id}><StatusDot status={s.open ? 'healthy' : 'unknown'} /><span className="grow">{s.name}<small>{about(s)}</small></span>
+      {s.open > 0 && open !== s.id && <button className="link" title="Opens it anew on that screen" onClick={() => act('manage/screens/reload', { id: s.id })}>Reload</button>}
       {!s.fixed && open !== s.id && <button className="link" onClick={() => setOpen(s.id)}>Edit</button>}
       {open === s.id && <div className="change"><Change screen={s} done={() => { setOpen(undefined); read() }} /><div className="actions"><Sure label="Remove screen" ask="Its link stops working. Remove?" act={() => { act('manage/screens/remove', { id: s.id }); setOpen(undefined) }} /></div></div>}</li>)}</ul> : <p className="empty">No screens yet.</p>}
     {!access.canAdd ? <p className="notice">Links need a folder to be kept in. Set <code>HISTORY_DIR</code> to one that outlives the container.</p> : open === 'new' ? <><h3>New screen</h3><NewScreen added={read} close={() => setOpen(undefined)} /></> : !open && <div className="actions"><button className="button" onClick={() => setOpen('new')}>Add screen</button></div>}

@@ -6,7 +6,7 @@ import { elders } from '../../../shared/rules/landmarks.ts'
 import { layoutBoards, Settled } from '../../core/layout.ts'
 import { bridge, bridgeFor, type Bridge } from './bridges.ts'
 import { monument, type Monument } from './monuments.ts'
-import { buildPlanet, survey, type Land, type Road } from './planet.ts'
+import { buildPlanet, dye, survey, type Land, type Road } from './planet.ts'
 import { grid, route } from './territory.ts'
 import { afloat, airborne, worlds, worldsFor } from './worlds.ts'
 
@@ -103,4 +103,20 @@ it('gives ground to apps whose memory nobody knows', () => {
     expect(land.countries.length).toBeGreaterThanOrEqual(b.tiles.length)
     expect(land.countries.every((c) => c.share > 0)).toBe(true)
   }
+})
+
+it('gives new colours to a planet that stands, the same as if it were built with them', () => {
+  const u = demo(), one = arrange(u), two = arrange(u, undefined, 'data'), same = new Settled()
+  let changed = 0
+  for (const b of one.boards.filter((x) => x.tiles.length)) {
+    const other = two.boards.find((x) => x.id === b.id)!, dead = b.machine?.status === 'down', world = dead ? worlds.dead : worldsFor(one.boards).get(b.id)!
+    const before = survey(b, layoutBoards(one, same), dead), after = survey(other, layoutBoards(two, same), dead)
+    // Nobody moves.
+    expect(after.id).toBe(before.id)
+    const g = buildPlanet(b, before, world, dead), fresh = buildPlanet(other, after, world, dead), old = g.userData.base as Float32Array
+    dye(g, after.countries)
+    expect(g.userData.base).toEqual(fresh.userData.base)
+    if ((g.userData.base as Float32Array).some((x, i) => x !== old[i])) changed++
+  }
+  expect(changed).toBeGreaterThan(3)
 })
