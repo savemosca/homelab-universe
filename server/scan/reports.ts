@@ -12,18 +12,20 @@ const MINE = 'app.kubernetes.io/managed-by', ME = 'homelab-universe', HASH = 'ho
 const LEVELS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN']
 /** The reports live in etcd, which the whole cluster depends on: hard limits for one report and for all, and a pause after each write. */
 const MOST = 500_000, ALL = 20_000_000, PAUSE = 200
+/** An unchanged report is written again after this long, so that its date says when it was last looked at: pages call an old one a scan that stopped. */
+const AGAIN = 20 * 3600_000
 /** Counted in the summary, but not listed: many, and of little use. */
 const COUNTED = ['LOW', 'UNKNOWN']
 
-export type Place = { namespace: string; name: string; image: string; digest: string }
+export type Place = { namespace: string; name: string; image: string; digest: string; owner?: { kind: string; name: string; container: string } }
 
 /** What started a pod, without the parts of its name that change at each release or run. */
-function ownerOf(pod: V1Pod) {
+function ownerOf(pod: V1Pod): { kind: string; name: string } {
   const { kind = 'Pod', name = pod.metadata?.name ?? '' } = pod.metadata?.ownerReferences?.find(o => o.controller) ?? {}
-  if (kind === 'ReplicaSet' && pod.metadata?.labels?.['pod-template-hash']) return `deployment-${name.replace(/-[^-]+$/, '')}`
-  if (kind === 'Job' && /-\d{8,}$/.test(name)) return `cronjob-${name.replace(/-\d+$/, '')}`
+  if (kind === 'ReplicaSet' && pod.metadata?.labels?.['pod-template-hash']) return { kind: 'Deployment', name: name.replace(/-[^-]+$/, '') }
+  if (kind === 'Job' && /-\d{8,}$/.test(name)) return { kind: 'CronJob', name: name.replace(/-\d+$/, '') }
   // The pods of the control plane belong to their node.
-  return kind === 'Node' ? `pod-${pod.metadata?.name}` : `${kind.toLowerCase()}-${name}`
+  return kind === 'Node' ? { kind: 'Pod', name: pod.metadata?.name ?? '' } : { kind, name }
 }
 
 /** `x/y:1@sha256:0` without its digest, in parts. */
@@ -43,10 +45,10 @@ export function placesOf(pods: V1Pod[]) {
       const digest = digestOf(p, c.name)?.digest, namespace = p.metadata?.namespace
       if (!digest || !namespace || !c.image) continue
       if (partsOf(c.image).tag) tagged.set(same(c.image, digest), c.image)
-      const full = `${ownerOf(p)}-${c.name}`.toLowerCase().replace(/[^a-z\d.-]+/g, '-'), key = `${namespace} ${digest}`
+      const owner = { ...ownerOf(p), container: c.name }, full = `${owner.kind}-${owner.name}-${c.name}`.toLowerCase().replace(/[^a-z\d.-]+/g, '-'), key = `${namespace} ${digest}`
       const name = full.length < 200 ? full : `${full.slice(0, 180)}-${createHash('sha256').update(full).digest('hex').slice(0, 8)}`
       const rank = `${helpers.includes(c) ? 1 : 0}${name}`, old = found.get(key)
-      if (!old || rank < old.rank) found.set(key, { namespace, name, image: c.image, digest, rank })
+      if (!old || rank < old.rank) found.set(key, { namespace, name, image: c.image, digest, owner, rank })
     }
   }
   // Two images in one container of one app, while it is being updated.
@@ -59,11 +61,15 @@ export function placesOf(pods: V1Pod[]) {
   })
 }
 
+/** The labels of Trivy Operator, by which pages name the app. Kubernetes takes no longer value than this. */
+const labelsOf = ({ namespace, owner }: Place) => Object.fromEntries(Object.entries(owner ? { 'resource.kind': owner.kind, 'resource.name': owner.name, 'resource.namespace': namespace, 'container.name': owner.container } : {}).filter(([, v]) => v && v.length < 64).map(([k, v]) => [`trivy-operator.${k}`, v]))
+
 /**
  * The body of one report: holes that attackers use first, then the worst, and of those the ones with a fix. What does not fit is left out, but still counted.
  * The format has no field for the first kind, so their title says it: pages show it and search in it.
  */
-export function reportOf({ namespace, name, image, digest }: Place, report: Report, trivy: string, known = new Set<string>(), room = MOST) {
+export function reportOf(place: Place, report: Report, trivy: string, known = new Set<string>(), room = MOST) {
+  const { namespace, name, image, digest } = place, labels = { [MINE]: ME, ...labelsOf(place) }
   const holes = new Map<string, ReturnType<typeof one>>()
   const one = (v: NonNullable<NonNullable<Report['Results']>[number]['Vulnerabilities']>[number], target = '') => ({
     vulnerabilityID: v.VulnerabilityID, resource: v.PkgName, installedVersion: v.InstalledVersion ?? '', fixedVersion: v.FixedVersion ?? '',
@@ -86,18 +92,18 @@ export function reportOf({ namespace, name, image, digest }: Place, report: Repo
     scanner: { name: 'Trivy', vendor: 'Aqua Security', version: trivy },
     summary: { criticalCount: count('CRITICAL'), highCount: count('HIGH'), mediumCount: count('MEDIUM'), lowCount: count('LOW'), unknownCount: count('UNKNOWN') }, vulnerabilities,
   }
-  const hash = createHash('sha256').update(JSON.stringify(content)).digest('hex').slice(0, 16)
-  return { apiVersion: `${API.group}/${API.version}`, kind: 'VulnerabilityReport', metadata: { name, namespace, labels: { [MINE]: ME }, annotations: { [HASH]: hash } }, report: { updateTimestamp: new Date().toISOString(), ...content } }
+  const hash = createHash('sha256').update(JSON.stringify([labels, content])).digest('hex').slice(0, 16)
+  return { apiVersion: `${API.group}/${API.version}`, kind: 'VulnerabilityReport', metadata: { name, namespace, labels, annotations: { [HASH]: hash } }, report: { updateTimestamp: new Date().toISOString(), ...content } }
 }
 
 /** Brings the cluster in line. A report whose image could not be read this time stays as it was. */
 export async function publish(kc: KubeConfig, places: Place[], read: (digest: string) => Promise<Report | undefined>, trivy: string, known = new Set<string>(), all = ALL) {
-  const api = kc.makeApiClient(CustomObjectsApi), old = new Map<string, { hash?: string; version?: string }>(), done = { written: 0, same: 0, removed: 0, failed: 0, bytes: 0 }
+  const api = kc.makeApiClient(CustomObjectsApi), old = new Map<string, { hash?: string; version?: string; at?: string }>(), done = { written: 0, same: 0, removed: 0, failed: 0, bytes: 0 }
   // In pages: together they are too much to hold at once.
   let next: string | undefined
   do {
-    const page = await api.listCustomObjectForAllNamespaces({ ...API, resourcePlural: API.plural, labelSelector: `${MINE}=${ME}`, limit: 10, _continue: next }) as { metadata?: { continue?: string }; items: { metadata: { name: string; namespace: string; resourceVersion?: string; annotations?: Record<string, string> } }[] }
-    for (const { metadata: m } of page.items) old.set(`${m.namespace}/${m.name}`, { hash: m.annotations?.[HASH], version: m.resourceVersion })
+    const page = await api.listCustomObjectForAllNamespaces({ ...API, resourcePlural: API.plural, labelSelector: `${MINE}=${ME}`, limit: 10, _continue: next }) as { metadata?: { continue?: string }; items: { metadata: { name: string; namespace: string; resourceVersion?: string; annotations?: Record<string, string> }; report?: { updateTimestamp?: string } }[] }
+    for (const { metadata: m, report } of page.items) old.set(`${m.namespace}/${m.name}`, { hash: m.annotations?.[HASH], version: m.resourceVersion, at: report?.updateTimestamp })
     next = page.metadata?.continue || undefined
   } while (next)
   for (const place of places) {
@@ -108,7 +114,7 @@ export async function publish(kc: KubeConfig, places: Place[], read: (digest: st
       if (!found) { done.failed++; continue }
       const body = reportOf(place, found, trivy, known, all - done.bytes), where = { ...API, namespace: place.namespace }
       done.bytes += Buffer.byteLength(JSON.stringify(body))
-      if (before?.hash === body.metadata.annotations[HASH]) { done.same++; continue }
+      if (before?.hash === body.metadata.annotations[HASH] && Date.now() - Date.parse(before.at ?? '') < AGAIN) { done.same++; continue }
       if (before) await api.replaceNamespacedCustomObject({ ...where, name: place.name, body: { ...body, metadata: { ...body.metadata, resourceVersion: before.version } } })
       else await api.createNamespacedCustomObject({ ...where, body })
       done.written++

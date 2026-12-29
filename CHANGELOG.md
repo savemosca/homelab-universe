@@ -7,10 +7,12 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ### Added
 
 - In the reports of `REPORTS=true`, the title of a hole that attackers use begins with `[Exploited]`. These come first and are always listed, also with a low severity.
+- Reports carry the labels by which Trivy Operator names the app and the container.
 
 ### Changed
 
 - With `REPORTS=true` a report may be 500 KB instead of 250, so that far fewer holes are counted but not listed. Of the same severity, those with a fix come first.
+- A report that did not change is written again about once a day, so that its date says when it was last looked at.
 
 ### Fixed
 

@@ -80,11 +80,16 @@ it('writes one report for each image in a namespace, small, and only when it cha
   // The version comes from another container with the same content, but not from another name for it.
   const versions = placesOf([pod('DaemonSet', 'a', `x/y@${D('1')}`, '1'), pod('DaemonSet', 'b', 'x/y:3', '1'), pod('DaemonSet', 'c', `x/z@${D('2')}`, '2'), pod('DaemonSet', 'd', 'mirror.io/x/z:4', '2')])
   expect(versions.map(p => [p.name, p.image])).toEqual([['daemonset-a-c', 'x/y:3'], ['daemonset-c-c', `x/z@${D('2')}`]])
+  expect(metadata.labels).toMatchObject({ 'trivy-operator.resource.kind': 'CronJob', 'trivy-operator.resource.name': 'scan', 'trivy-operator.container.name': 'c' })
+  let at = new Date().toISOString()
   const calls: string[] = [], call = (what: string, reply = {}) => async (o: { name?: string }) => { calls.push(`${what} ${o.name ?? ''}`.trim()); return reply }
   const kc = { makeApiClient: () => ({
-    listCustomObjectForAllNamespaces: call('list', { items: [{ metadata: { name: 'cronjob-scan-c', namespace: 'n', annotations: metadata.annotations } }, { metadata: { name: 'gone', namespace: 'n' } }] }),
+    listCustomObjectForAllNamespaces: call('list', { items: [{ metadata: { name: 'cronjob-scan-c', namespace: 'n', annotations: metadata.annotations }, report: { updateTimestamp: at } }, { metadata: { name: 'gone', namespace: 'n' } }] }),
     createNamespacedCustomObject: call('create'), replaceNamespacedCustomObject: call('replace'), deleteNamespacedCustomObject: call('delete') }) } as unknown as Parameters<typeof publish>[0]
   expect(await publish(kc, places, async () => many, '1')).toMatchObject({ written: 1, same: 1, removed: 1, failed: 0 })
   expect(calls).toEqual(['list', 'create', 'delete gone'])
+  // A day later the same content is written again, for its date.
+  at = new Date(Date.now() - 86400_000).toISOString()
+  expect(await publish(kc, places, async () => many, '1')).toMatchObject({ written: 2, same: 0 })
   expect((await publish(kc, places, async () => many, '1', undefined, 100_000)).bytes).toBeLessThan(110_000)
 })

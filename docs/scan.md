@@ -18,9 +18,10 @@ The server needs to `get` that one ConfigMap.
 With `REPORTS=true` the scan also writes everything it found as `VulnerabilityReport` objects, the format of [Trivy Operator](https://github.com/aquasecurity/trivy-operator),
 so that a web page made for it, such as [trivy-ui](https://github.com/locustbaby/trivy-ui), can show them without the operator and without a second scan. The cluster needs that
 resource definition, and the scan needs to list, create, update and delete `vulnerabilityreports.aquasecurity.github.io` everywhere. There is one report for each image in a namespace: it is
-rewritten only when it changes, and removed when the image is gone. They live in etcd, so there are limits: 500 KB for each, 20 MB in all, and low and unknown holes are counted but not listed.
+rewritten when it changes and otherwise about once a day, so that its date says when it was last looked at, and removed when the image is gone. They live in etcd, so there are limits: 500 KB for each, 20 MB in all, and low and unknown holes are counted but not listed.
 What does not fit is counted too: holes that attackers use come first, whatever their severity, then the worst, and of those the ones with a fix.
 The title of a hole that attackers use begins with `[Exploited]`, so a search for `exploited` finds them.
+Reports carry the labels of Trivy Operator for the app and the container (`trivy-operator.resource.kind`, `.resource.name`, `.container.name`).
 
 ## Settings
 
