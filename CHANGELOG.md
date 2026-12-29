@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.48.1
+
+### Changed
+
+- The chest and the radio of the aquarium always lie in the corners behind you, between the places to the left and right and the one behind.
+
+### Fixed
+
+- Who scrolled before turning round in the aquarium stayed high above the sand and saw nothing at the sides. The view now comes down then too.
+- The tail of the goldfish at the old computer was missing a piece when it swam to the left.
+
 ## 0.48.0
 
 ### Added

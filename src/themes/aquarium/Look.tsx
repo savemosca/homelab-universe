@@ -74,7 +74,17 @@ export function Look({ bay, posts }: { bay: Bay; posts: Post[] }) {
         f.phi = THREE.MathUtils.clamp(f.phi - turn.y * k, 0.35, 2.75); round.phi = Math.min(2.75, f.phi + down * BOW)
         eye.y = f.y + (Math.min(f.y, LOW) - f.y) * down; // Whoever stood before the glass is inside before they look to the side.
         const inside = Math.min(f.z, bay.behind!), least = Math.min(f.z, z); eye.z = least + (inside - least) * (1 - low) + (f.z - inside) * (1 - low) ** 4
-      } else round.phi = THREE.MathUtils.clamp(round.phi - turn.y * k, 0.35, 2.75)
+      } else {
+        round.phi = THREE.MathUtils.clamp(round.phi - turn.y * k, 0.35, 2.75)
+        // Whoever has swum a little first comes down as well, but stays there: only from as far back as the finds, and never up.
+        const was0 = bowed(round.theta - turn.x * k), more = (bowed(round.theta) - was0) / Math.max(0.05, 1 - was0)
+        if (more > 0 && bay.behind && eye.z > bay.behind - 45 && eye.y > LOW && !reducedMotion()) {
+          const u = Math.min(1, 1 - (1 - more) ** 2), z = bay.behind - 32 / Math.min(1, Math.max(0.6, camera.aspect))
+          eye.y += (LOW - eye.y) * u; if (eye.z > z) eye.z += (z - eye.z) * Math.min(1, more)
+          // Level at least, and a little down: they lie on the sand.
+          round.phi = Math.max(round.phi, round.phi + (Math.PI / 2 + BOW - round.phi) * u)
+        }
+      }
       turn.multiplyScalar(1 - k); way.setFromSpherical(round)
     }
     way.normalize(); if (push.lengthSq() > 1e-6) { from.current = undefined; eye.addScaledVector(push, glide); push.multiplyScalar(1 - glide) }

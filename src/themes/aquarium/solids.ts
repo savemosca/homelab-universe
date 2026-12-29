@@ -25,18 +25,18 @@ export type Relic = 'submarine' | 'chest' | 'computer' | 'temple' | 'statue' | '
 /** How the boat lies to who looks at it, and where along it, from its middle, it is as thick as `r`. */
 export const LIES = { yaw: 1.82, along: [-7, -2.4, 2.4, 7] }
 /**
- * What somebody lost, or what was never here. It tells nothing, and one finds it by turning round: a place to the left, one to the right, one right behind, and a
- * small one. More would make it as full there as it was in front: whatever shares a place takes turns, and `n` counts them. The tank at home has no room behind
+ * What somebody lost, or what was never here. It tells nothing, and one finds it by turning round: a place to the left, one to the right, one right behind, and
+ * a small one in each corner between them. More would make it as full there as it was in front: whatever shares a place takes turns, and `n` counts them. The tank at home has no room behind
  * anybody, so it holds only what is small.
  */
 export function relics(bay: Bay, n = 0): Partial<Record<Relic, Place>> {
   const { half: { x: X }, behind: b } = bay
   if (b === undefined) return { radio: { x: X * 0.8, z: 8.6, r: 0.8, turn: 0 }, computer: { x: -X - 9.5, z: 13, r: 1.6, turn: 0 }, probe: { x: X + 9, z: -7, r: 3, turn: 0 } }
-  const { left, back, right, chest } = places(bay)
+  const { left, back, right, chest, radio } = places(bay)
   return {
-    ...(n % 2 ? { temple: right } : { submarine: { ...right, r: 4 }, chest }),
+    chest, radio, ...(n % 2 ? { temple: right } : { submarine: { ...right, r: 4 } }),
     ...[{ statue: { ...back, r: 1.9 } }, { heads: back }, { computer: { ...back, r: 2.4 } }][n % 3],
-    ...[{ house: { ...left, r: 4.6 } }, { vending: { ...left, z: left.z - 1.8, r: 2 }, radio: { ...left, x: left.x + 2, z: left.z + 2.4, r: 1.5 } }, { probe: { ...left, r: 3.4 } }][n % 3],
+    ...[{ house: { ...left, r: 4.6 } }, { vending: { ...left, r: 2 } }, { probe: { ...left, r: 3.4 } }][n % 3],
   }
 }
 /** After so many turns all of them have been there, in every company. */
@@ -46,7 +46,7 @@ export const beside = ({ behind = 0 }: Bay) => behind - 21
 /** To the left and to the right of whoever looks at the tank, and behind them. All look at the eye. */
 const places = (bay: Bay) => {
   const b = bay.behind!, z = beside(bay)
-  return { right: { x: 40, z, r: 5.2, turn: -Math.PI / 2 }, left: { x: -40, z, r: 4.8, turn: Math.PI / 2 }, back: { x: 1, z: b + 2, r: 4.4, turn: Math.PI }, chest: { x: -14, z: b - 5, r: 2.2, turn: Math.PI } }
+  return { right: { x: 40, z, r: 5.2, turn: -Math.PI / 2 }, left: { x: -40, z, r: 4.8, turn: Math.PI / 2 }, back: { x: 1, z: b + 2, r: 4.4, turn: Math.PI }, chest: { x: -23, z: b - 3, r: 2.2, turn: Math.PI * 0.75 }, radio: { x: 23, z: b - 3, r: 1.5, turn: -Math.PI * 0.75 } }
 }
 /** The lanterns there. */
 export const lampsBehind = (bay: Bay) => (bay.behind === undefined ? [] : [[8, bay.behind - 7], [-8, bay.behind - 3], ...[-1, 1].flatMap((q) => [[q * 29, beside(bay) - 6], [q * 31, beside(bay) + 8.5]])].map(([x, z]) => ({ x, z })))
@@ -56,7 +56,7 @@ export function grounds(bay: Bay): { name: string; x: number; z: number; r: numb
   out.push({ name: 'box', ...s.box })
   if (bay.behind === undefined) for (const [name, at] of Object.entries(relics(bay))) out.push({ name, ...at })
   // A place is kept free for the largest of those that share it.
-  else { const { left, right, back, chest } = places(bay), yaw = right.turn + LIES.yaw; for (const [name, at] of Object.entries({ left, right, back, chest })) out.push({ name, ...at }); for (const d of LIES.along) out.push({ name: 'right', x: right.x + Math.sin(yaw) * d, z: right.z + Math.cos(yaw) * d, r: 4 }) }
+  else { const { left, right, back, chest, radio } = places(bay), yaw = right.turn + LIES.yaw; for (const [name, at] of Object.entries({ left, right, back, chest, radio })) out.push({ name, ...at }); for (const d of LIES.along) out.push({ name: 'right', x: right.x + Math.sin(yaw) * d, z: right.z + Math.cos(yaw) * d, r: 4 }) }
   if (w) { for (const x of [-9, -6, -2.5, 1, 4.5, 8]) out.push({ name: 'wreck', x: w.x + x, z: w.z, r: 3.4 }); for (let i = 0; i <= 6; i++) out.push({ name: 'eel', x: s.eel.x + (i / 6) * s.eel.long, z: s.eel.z, r: 0.8 }); for (let i = 0; i < 5; i++) out.push({ name: 'disk', ...s.disk(i), r: 1.2 }); for (let i = 0; i < 7; i++) out.push({ name: 'urchin', ...s.urchin(i), r: 0.5 }) }
   for (const [id, b] of bay.shoals) if (b.still) out.push({ name: id, x: b.x, z: b.z, r: b.r })
   return out
