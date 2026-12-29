@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.50.2
+
+### Fixed
+
+- At night, seen from above the water, the light of the lighthouse on its own shaft drew hard blue stripes over the surface. The water now covers it.
+
 ## 0.50.1
 
 ### Fixed
