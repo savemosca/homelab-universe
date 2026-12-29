@@ -30,7 +30,7 @@ export function Sheet({ title, wide, back: before, children }: { title: string; 
   useEffect(() => { ref.current?.showModal(); ref.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus() }, [])
   return (
     <dialog ref={ref} aria-label={title} className={wide ? 'sheet broad' : 'sheet'} onClose={() => { if (useStore.getState().panel) set({ panel: undefined }) }} onKeyDown={(e) => { if (e.key !== 'Escape') return; e.stopPropagation(); if (before) { e.preventDefault(); before.go() } }} onClick={(e) => { if (e.target === ref.current) ref.current?.close() }}>
-      <div className="sheet-body"><header>{before && <button className="link before" onClick={before.go}><Path d={back} />{before.name}</button>}<h2>{title}</h2><button className="close" aria-label="Close" onClick={() => ref.current?.close()}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></button></header>{children}</div>
+      <div className="sheet-body"><header>{before && <button className="link before" onClick={before.go}><Path d={back} />{before.name}</button>}<h2>{title}</h2><button className="close" aria-label="Close" onClick={() => ref.current?.close()}><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg></button></header>{wide ? <div className="sheet-page">{children}</div> : children}</div>
     </dialog>
   )
 }
