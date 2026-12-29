@@ -2,6 +2,18 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.52.0
+
+### Added
+
+- In the aquarium a job that waits for its time is a shell with a pearl. It opens now and then, and sometimes lets go of a few bubbles. When the job has run in the last ten minutes it is wide open, and the pearl shines.
+
+### Changed
+
+- Apps that do not run lie on the sand. As soon as one job waited among them, all of them swam in a circle, closed shells too. A job that starts swims off as a pufferfish, and lies down again when it is done.
+- The closed shell is modelled anew: its two halves meet.
+- Octopus and nautilus swim as they do in the sea, by jet and tail end first, and a seahorse stays upright.
+
 ## 0.51.0
 
 ### Added

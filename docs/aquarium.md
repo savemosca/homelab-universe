@@ -23,6 +23,8 @@ is means nothing. What does not depend on the host, such as networks and devices
 
 The tank is wider and deeper than the overview shows, so that there is room to swim: some of it is seen only by whoever goes there, or on a tour.
 In the city the shoals swim along streets between the rows of towers (`ROWS` and `STREETS` in `course.ts`), all in the same direction, because two cannot pass there.
+Whatever does not run lies on the sand as a shell (`lies` in `bay.ts`), each in a bed of its own, so that nobody moves when a job comes or goes. A job leaves the sand as a pufferfish and closes up again when it is back.
+Octopus and nautilus go by jet, tail end first; a seahorse stands upright.
 The grotto has one small mouth behind a curtain of kelp, turned to the middle of the tank, and is black behind it: its inside is a mesh of its own (`den`), which takes neither light nor haze, and its rock never dissolves. Nobody swims in. The arch is the only rock that one can swim through.
 
 Nothing goes through anything else. `solids.ts` gives whatever stands on the sand a place of its own, plants and stones take what is left, and whoever swims
