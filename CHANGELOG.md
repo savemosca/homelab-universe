@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.50.1
+
+### Fixed
+
+- The shaft of the lighthouse was almost black below the water and ended in a hard edge at the surface. Its stone grows paler on its way up, its lamp lights the first metres below the water at night, and a few faint lines of light run down it.
+
 ## 0.50.0
 
 ### Added

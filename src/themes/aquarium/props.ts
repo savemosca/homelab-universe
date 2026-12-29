@@ -427,12 +427,15 @@ function buildStack(city: Solid, streets: Solid, { x, z, r }: Stack, top: number
   const ribs = (y0: number, y1: number, wide: number, thick: number, hex: string) => { for (let k = 0; k < A; k++) { const a = (k / A) * Math.PI * 2; s.add(box(thick, y1 - y0, thick * 1.5).translate(0, (y0 + y1) / 2, wide).rotateY(a).translate(x, 0, z), c(hex)) } }
   // Narrower at every step, all the way up: the first two among the roofs of the city.
   const ring = (y: number, wide: number, high = 0.34) => put(tube(wide, wide, high, A).rotateY(Math.PI / A), y, '#2f6169'), first = top * 0.4, second = top * 0.7
-  shaft(-4, first, r, r * 0.95, '#17414b'); ribs(-4, first + 0.9, r * 0.92, 0.42, '#1f535e'); ring(first, r * 1.02)
-  shaft(first, second, r * 0.88, r * 0.83, '#1b4a53'); ribs(first, second + 0.9, r * 0.8, 0.4, '#245762'); ring(second, r * 0.9)
-  shaft(second, top, r * 0.77, r * 0.72, '#1b4a53'); ribs(second, top - 0.42, r * 0.7, 0.38, '#245762')
-  // Between the ribs a line of light, as on its neighbours.
-  const wall = (y: number) => r * THREE.MathUtils.mapLinear(y, second, top, 0.77, 0.72)
-  for (let k = 0; k < A; k++) for (let y = second + 1.6; y < top - 1.5; y += 2.1) if ((k + Math.round(y)) % 3) lights.add(box(0.16, 1.35, 0.1).translate(0, y, wall(y)).rotateY(((k + 0.5) / A) * Math.PI * 2).translate(x, 0, z), c('#2fae8b'))
+  // The stone grows paler on its way up, and is lit by the lamp on its last metres, so that it meets what stands out of the water in one tone.
+  const tone = (y: number, rib = 0) => `#${new THREE.Color('#17414b').lerp(new THREE.Color('#3f7f86'), THREE.MathUtils.smoothstep(y, first * 0.6, top) * 0.75 + rib).lerp(new THREE.Color('#8fd0cf'), THREE.MathUtils.smoothstep(y, top - 9, top) * 0.6).getHexString()}`
+  const part = (y0: number, y1: number, a: number, b: number, out: number, thick: number, over = 0) => { const n = Math.ceil((y1 - y0) / 1.8), at = (k: number) => y0 + ((y1 - y0) * k) / n; for (let k = 0; k < n; k++) shaft(at(k), at(k + 1), THREE.MathUtils.lerp(a, b, k / n), THREE.MathUtils.lerp(a, b, (k + 1) / n), tone(at(k + 0.5))); const m = Math.ceil((y1 + over - y0) / 3.6), rib = (k: number) => y0 + ((y1 + over - y0) * k) / m; for (let k = 0; k < m; k++) ribs(rib(k), rib(k + 1), out, thick, tone(rib(k + 0.5), 0.12)) }
+  part(-4, first, r, r * 0.95, r * 0.92, 0.42, 0.9); ring(first, r * 1.02)
+  part(first, second, r * 0.88, r * 0.83, r * 0.8, 0.4, 0.9); ring(second, r * 0.9)
+  part(second, top - 0.42, r * 0.77, r * 0.72, r * 0.7, 0.38); shaft(top - 0.42, top, r * 0.72, r * 0.72, tone(top))
+  // Between the ribs a few lines of light, faint and far apart low down: it is no house, and must not shine like its neighbours.
+  const wall = (y: number) => r * (y < first ? THREE.MathUtils.mapLinear(y, -4, first, 1, 0.95) : y < second ? THREE.MathUtils.mapLinear(y, first, second, 0.88, 0.83) : THREE.MathUtils.mapLinear(y, second, top, 0.77, 0.72))
+  for (let k = 0; k < A; k++) for (let i = 0, y = first * 0.55; y < top - 1.5; i++, y += 2.1) { const up = THREE.MathUtils.smoothstep(y, first * 0.5, top), q = (k * 5 + i * 3) % 8; if (q < 2 + up * 3 && Math.abs(y - first) > 1.3 && Math.abs(y - second) > 1.3) lights.add(box(0.16, 1.35, 0.1).translate(0, y, wall(y)).rotateY(((k + 0.5) / A) * Math.PI * 2).translate(x, 0, z), c(`#${new THREE.Color('#17584f').lerp(new THREE.Color('#2fae8b'), up * 0.8).getHexString()}`)) }
   // Out of the waves a lighthouse as they stand on many coasts: a foot of rock, a shaft with bands that grows narrower, a gallery with a rail, and a lantern of glass under a dome. It stands on the surface, at 0, so that another model can take its place.
   const head = s = new Solid(), lamps = lights = new Solid(), turned = Math.PI / A, side = Math.cos(turned); x = z = 0
   const each = (g: () => THREE.BufferGeometry, y: number, out: number, hex: string, by = 0, into = s) => { for (let k = 0; k < A; k++) into.add(g().translate(0, y, out).rotateY((k / A) * Math.PI * 2 + by), c(hex)) }
