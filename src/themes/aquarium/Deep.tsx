@@ -25,7 +25,7 @@ import { heads, probe, sailor, shellHouse, sunken, treasure, vending, type Shape
 import { Moray, peek, grottoOut } from './Residents.tsx'
 import { extent } from './neon.ts'
 import { shaded, type P } from './solid.ts'
-import { CUT, glassMaterial, glowMaterial, sea, shaftMaterial, surfaceMaterial } from './water.ts'
+import { CUT, glassMaterial, glowMaterial, sea, shaftMaterial, surfaceMaterial, surfMaterial } from './water.ts'
 import { additive, air, bodies, bubble, cliff, cliffs, ease, hiding, leafy, metal, nothing, places, plane, reef, reefs, rocky, useDispose } from './shared.ts'
 import { Stone } from './Stone.tsx'
 
@@ -300,13 +300,6 @@ const beam = (() => {
   for (const flat of [true, false]) for (let i = 0; i < N; i++) for (const side of [-1, 1]) for (const [t, q] of [[i, 0], [i, side], [i + 1, side], [i, 0], [i + 1, side], [i + 1, 0]]) corner(flat, t / N, q)
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(k, 3))
 })()
-/** Where the water touches it: a thin pale line around the foot, never as wide in one place as in the next. For a tower one wide. */
-const waterline = (() => {
-  const p: number[] = [], k: number[] = [], N = 48, wide = (i: number) => 0.93 + 0.05 * Math.sin((i / N) * Math.PI * 6) + 0.04 * Math.sin((i / N) * Math.PI * 14 + 1)
-  const put = (i: number, r: number, light: number) => { const a = (i / N) * Math.PI * 2; p.push(Math.cos(a) * r, 0, Math.sin(a) * r); k.push(light, light, light) }
-  for (let i = 0; i < N; i++) { put(i, 0.72, 0.7); put(i + 1, 0.72, 0.7); put(i, wide(i), 0); put(i + 1, 0.72, 0.7); put(i + 1, wide(i + 1), 0); put(i, wide(i), 0) }
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(k, 3))
-})()
 /**
  * What is above the waves, for an eye that is under them: it sways with the water one looks through, and pales into it far away.
  * In a real sea one would not see it at all from so far off, since the surface is a mirror there. Here it may always be seen.
@@ -332,20 +325,44 @@ const skins = { theme: throughWaves(new THREE.MeshBasicMaterial({ vertexColors: 
 const slits = throughWaves(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, toneMapped: false }), 0.3)
 /** What its lamp sheds on the shaft below the water: strongest at the surface, and gone a dozen metres down. As wide as 1, its upper end at 0. */
 const shed = (() => { const g = new THREE.CylinderGeometry(0.82, 0.85, 13, 8, 6, true).rotateY(Math.PI / 8).translate(0, -6.5, 0), p = g.getAttribute('position'), color = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) color.fill((1 + p.getY(i) / 13) ** 2, i * 3, i * 3 + 3); return g.setAttribute('color', new THREE.BufferAttribute(color, 3)) })()
+/** What `surfMaterial` moves: water around the foot, `y` being how far it is from the wall, and a skirt on the wall itself, which has eight sides. For a tower one wide. */
+const surf = (() => {
+  const p: number[] = [], w: number[] = [], N = detail.light ? 48 : 96, rings = detail.light ? [0, 0.5, 1.1, 1.9, 3, 4.6, 8] : [0, 0.35, 0.75, 1.2, 1.7, 2.3, 3, 3.8, 4.8, 6.2, 8], up = [-1, -0.4, 0, 0.35, 0.7, 1]
+  const wall = (a: number) => Math.cos(Math.PI / 8) / Math.cos(((a + Math.PI / 8) % (Math.PI / 4)) - Math.PI / 8)
+  const put = (i: number, out: number, y: number, on: number, h: number) => { const a = (i / N) * Math.PI * 2, r = wall(a) * out; p.push(Math.cos(a) * r, y, Math.sin(a) * r); w.push(on, h) }
+  const two = [[0, 0], [0, 1], [1, 1], [0, 0], [1, 1], [1, 0]]
+  for (let i = 0; i < N; i++) {
+    for (let k = 0; k + 1 < rings.length; k++) for (const [a, b] of two) put(i + a, 0.98, rings[k + b], 0, 0)
+    for (let k = 0; k + 1 < up.length; k++) for (const [a, b] of two) put(i + a, 1.02, 0, 1, up[k + b])
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('wash', new THREE.Float32BufferAttribute(w, 2))
+})()
+/** How wide a tower of someone else's is where the water meets it, at a corner: the middle one of eight looks at its sides, so that a flight of steps does not count. */
+const FOOT = 2.1
+const footOf = (whole: THREE.Object3D) => {
+  const ray = new THREE.Raycaster(), wide: number[] = []; whole.updateMatrixWorld(true); const to = whole.parent?.matrixWorld ?? new THREE.Matrix4()
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2, from = new THREE.Vector3(Math.cos(a) * 9, -BRIM, Math.sin(a) * 9), hits: THREE.Intersection[] = []
+    ray.set(from.clone().applyMatrix4(to), new THREE.Vector3(-Math.cos(a), 0, -Math.sin(a)).transformDirection(to)); whole.traverse((o) => { if (o instanceof THREE.Mesh) THREE.Mesh.prototype.raycast.call(o, ray, hits) })
+    if (hits.length) wide.push(9 - Math.min(...hits.map((h) => h.distance)))
+  }
+  return wide.length < 5 ? FOOT : wide.sort((a, b) => a - b)[wide.length >> 1] / Math.cos(Math.PI / 8)
+}
 /** What shines on the tower that goes through the surface, the water around it, and its globe. When the host has stopped it stands there, dark. */
 function Lighthouse({ at: { x, z, r }, tank, beacon, on }: { on: boolean; at: Stack; tank: Bay['tank']; beacon: ReturnType<typeof buildCity>['beacon'] }) {
   const top = tank.top
   useDispose(beacon.stone); useDispose(beacon.glow)
   const found = useSwap('lighthouse'), swap = useMemo(() => { found?.whole.traverse((o) => { if (o instanceof THREE.Mesh) o.renderOrder = -1; o.raycast = nothing }); return found }, [found])
-  const line = useRef<THREE.Mesh>(null), shine = useRef<THREE.Group>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.MeshBasicMaterial>(null), sheen = useRef<THREE.MeshBasicMaterial>(null)
+  const foam = useDispose(useMemo(surfMaterial, []))
+  foam.uniforms.uFoot.value = useMemo(() => (swap ? footOf(swap.whole) : FOOT), [swap])
+  const shine = useRef<THREE.Group>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.MeshBasicMaterial>(null), sheen = useRef<THREE.MeshBasicMaterial>(null)
   useFrame(({ clock, camera }) => {
     skins.lamp.color.set(on ? '#c4fbf6' : '#1c363b'); skins.theme.color.set(on ? '#b4d8da' : '#4a6468')
     // Its shine goes with the globe, which sways for an eye under the water.
     if (shine.current?.parent) { const [gx, gy, gz] = swap?.at.glow ?? [0, LAMP, 0], under = shine.current.parent.worldToLocal(camera.getWorldPosition(b)).y < -BRIM, [dx, dz] = under ? sway(gy, sea.time.value) : [0, 0]; shine.current.position.set(gx + dx, gy, gz + dz) }
     const t = reducedMotion() ? 2.2 : clock.elapsedTime, night = sea.lit.value
-    if (line.current) { const swell = r * (1 + Math.sin(t * 0.7) * 0.012); line.current.rotation.y = t * 0.03; line.current.scale.set(swell, 1, swell) }
     if (halo.current) halo.current.opacity = 0.3 + night * 0.15 + Math.sin(t * 0.5) * 0.05
-    if (pool.current) pool.current.opacity = 0.6 + night * 0.3
+    if (pool.current) pool.current.opacity = 0.34 + night * 0.3
   })
   // Asked of whichever eye draws the picture: seen from above, the water lies over this light and takes nearly all of it away.
   const shedding: THREE.Object3D['onBeforeRender'] = (_, __, eye) => { if (sheen.current) sheen.current.opacity = (0.05 + sea.lit.value * 0.4) * THREE.MathUtils.mapLinear(THREE.MathUtils.clamp(eye.matrixWorld.elements[13] - (top - BRIM), -1, 1), -1, 1, 1, 0.08) }
@@ -361,7 +378,7 @@ function Lighthouse({ at: { x, z, r }, tank, beacon, on }: { on: boolean; at: St
         <sprite renderOrder={3} scale={14} raycast={nothing}><spriteMaterial ref={halo} map={glowTexture()} color="#6fd0e0" fog={false} {...additive} /></sprite>
       </group>
     </group>
-    <mesh ref={line} geometry={waterline} position={[x, top - BRIM + 0.05, z]} scale={[r, 1, r]} renderOrder={2} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} color={on ? '#bfeee6' : '#34504f'} fog={false} {...additive} /></mesh>
+    <mesh geometry={surf} material={foam} position={[x, top - BRIM, z]} frustumCulled={false} raycast={nothing} />
     <mesh geometry={shed} position={[x, top - BRIM, z]} scale={[r, 1, r]} visible={on} renderOrder={-1} raycast={nothing} onBeforeRender={shedding}><meshBasicMaterial ref={sheen} vertexColors color="#5fb8b0" fog={false} {...additive} /></mesh>
     {/* Its light, spread out on the water: flat, so that it is right from every side. */}
     <mesh position={[x, top - BRIM - 0.06, z]} rotation={[Math.PI / 2, 0, 0]} scale={26} geometry={plane} visible={on} renderOrder={-1} raycast={nothing}><meshBasicMaterial ref={pool} map={glowTexture()} color="#9dffd8" side={THREE.DoubleSide} fog={false} {...additive} /></mesh>
