@@ -4,13 +4,17 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 ## Unreleased
 
+### Added
+
+- In the reports of `REPORTS=true`, the title of a hole that attackers use begins with `[Exploited]`. These come first and are always listed, also with a low severity.
+
 ### Changed
 
 - With `REPORTS=true` a report may be 500 KB instead of 250, so that far fewer holes are counted but not listed. Of the same severity, those with a fix come first.
 
 ### Fixed
 
-- Reports no longer name a file of the scan as the place of a hole, and an image named by digest alone no longer gets an empty tag.
+- Reports no longer name a file of the scan as the place of a hole, and an image named by digest alone no longer gets an empty tag: it takes the one that another container with the same image has, or none.
 
 ## 0.48.1
 

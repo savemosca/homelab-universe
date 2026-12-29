@@ -26,15 +26,23 @@ function ownerOf(pod: V1Pod) {
   return kind === 'Node' ? `pod-${pod.metadata?.name}` : `${kind.toLowerCase()}-${name}`
 }
 
+/** `x/y:1@sha256:0` without its digest, in parts. */
+function partsOf(image: string) {
+  const [, server = 'docker.io', path] = image.replace(/@.*$/, '').match(/^(?:([^/]*[.:][^/]*|localhost)\/)?(.+)$/)!, [, repository, tag] = path.match(/^(.+?)(?::([^:/]+))?$/)!
+  return { server, repository, tag }
+}
+
 /** One place for each image in a namespace. An image that many apps share is named after the first, main containers before helpers. */
 export function placesOf(pods: V1Pod[]) {
-  const found = new Map<string, Place & { rank: string }>()
+  const found = new Map<string, Place & { rank: string }>(), tagged = new Map<string, string>()
+  const same = (image: string, digest: string) => { const { server, repository } = partsOf(image); return `${server}/${repository} ${digest}` }
   for (const p of pods) {
     if (p.status?.phase === 'Succeeded' || p.status?.phase === 'Failed') continue
     const helpers = p.spec?.initContainers ?? []
     for (const c of [...p.spec?.containers ?? [], ...helpers]) {
       const digest = digestOf(p, c.name)?.digest, namespace = p.metadata?.namespace
       if (!digest || !namespace || !c.image) continue
+      if (partsOf(c.image).tag) tagged.set(same(c.image, digest), c.image)
       const full = `${ownerOf(p)}-${c.name}`.toLowerCase().replace(/[^a-z\d.-]+/g, '-'), key = `${namespace} ${digest}`
       const name = full.length < 200 ? full : `${full.slice(0, 180)}-${createHash('sha256').update(full).digest('hex').slice(0, 8)}`
       const rank = `${helpers.includes(c) ? 1 : 0}${name}`, old = found.get(key)
@@ -46,16 +54,20 @@ export function placesOf(pods: V1Pod[]) {
   return [...found.values()].map(({ rank: _, ...place }) => {
     const id = `${place.namespace}/${place.name}`, name = seen.has(id) ? `${place.name}-${place.digest.slice(0, 8)}` : place.name
     seen.add(id)
-    return { ...place, name }
+    // Some name an image by digest alone, while another container says which version that is.
+    return { ...place, name, image: partsOf(place.image).tag ? place.image : tagged.get(same(place.image, place.digest)) ?? place.image }
   })
 }
 
-/** The body of one report, worst holes first and of those the ones with a fix; what does not fit is left out, but still counted. */
-export function reportOf({ namespace, name, image, digest }: Place, report: Report, trivy: string, room = MOST) {
+/**
+ * The body of one report: holes that attackers use first, then the worst, and of those the ones with a fix. What does not fit is left out, but still counted.
+ * The format has no field for the first kind, so their title says it: pages show it and search in it.
+ */
+export function reportOf({ namespace, name, image, digest }: Place, report: Report, trivy: string, known = new Set<string>(), room = MOST) {
   const holes = new Map<string, ReturnType<typeof one>>()
   const one = (v: NonNullable<NonNullable<Report['Results']>[number]['Vulnerabilities']>[number], target = '') => ({
     vulnerabilityID: v.VulnerabilityID, resource: v.PkgName, installedVersion: v.InstalledVersion ?? '', fixedVersion: v.FixedVersion ?? '',
-    severity: LEVELS.includes(v.Severity) ? v.Severity : 'UNKNOWN', title: v.Title?.slice(0, 160) ?? '', primaryLink: v.PrimaryURL ?? '', publishedDate: v.PublishedDate ?? '', lastModifiedDate: '',
+    severity: LEVELS.includes(v.Severity) ? v.Severity : 'UNKNOWN', title: `${known.has(v.VulnerabilityID) ? '[Exploited] ' : ''}${v.Title?.slice(0, 160) ?? ''}`.trim(), primaryLink: v.PrimaryURL ?? '', publishedDate: v.PublishedDate ?? '', lastModifiedDate: '',
     // Trivy reads a contents list, not the image, and names the file: only the system in brackets says something.
     target: target.replace(/^\/\S+\.json \((.+)\)$/, '$1').slice(0, 160),
   })
@@ -63,11 +75,11 @@ export function reportOf({ namespace, name, image, digest }: Place, report: Repo
     if (/^linux-(?:libc-dev|headers)/.test(v.PkgName)) continue
     holes.set(`${v.VulnerabilityID} ${v.PkgName} ${v.InstalledVersion}`, one(v, r.Target))
   }
-  const all = [...holes.values()].sort((a, b) => LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity) || Number(!a.fixedVersion) - Number(!b.fixedVersion) || a.vulnerabilityID.localeCompare(b.vulnerabilityID) || a.resource.localeCompare(b.resource))
+  const all = [...holes.values()].sort((a, b) => Number(known.has(b.vulnerabilityID)) - Number(known.has(a.vulnerabilityID)) || LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity) || Number(!a.fixedVersion) - Number(!b.fixedVersion) || a.vulnerabilityID.localeCompare(b.vulnerabilityID) || a.resource.localeCompare(b.resource))
   const count = (level: string) => all.filter(h => h.severity === level).length
   let size = 0
-  const vulnerabilities = all.filter(h => !COUNTED.includes(h.severity) && (size += Buffer.byteLength(JSON.stringify(h)) + 1) < Math.min(room, MOST))
-  const [, server = 'docker.io', path] = image.replace(/@.*$/, '').match(/^(?:([^/]*[.:][^/]*|localhost)\/)?(.+)$/)!, [, repository, tag] = path.match(/^(.+?)(?::([^:/]+))?$/)!
+  const vulnerabilities = all.filter(h => (!COUNTED.includes(h.severity) || known.has(h.vulnerabilityID)) && (size += Buffer.byteLength(JSON.stringify(h)) + 1) < Math.min(room, MOST))
+  const { server, repository, tag } = partsOf(image)
   const content = {
     // Without a tag when the image is named by digest alone: an empty one shows as `name:`.
     artifact: { repository, ...tag && { tag }, digest: `sha256:${digest}` }, registry: { server }, os: { family: report.Metadata?.OS?.Family ?? '', name: report.Metadata?.OS?.Name ?? '' },
@@ -79,7 +91,7 @@ export function reportOf({ namespace, name, image, digest }: Place, report: Repo
 }
 
 /** Brings the cluster in line. A report whose image could not be read this time stays as it was. */
-export async function publish(kc: KubeConfig, places: Place[], read: (digest: string) => Promise<Report | undefined>, trivy: string, all = ALL) {
+export async function publish(kc: KubeConfig, places: Place[], read: (digest: string) => Promise<Report | undefined>, trivy: string, known = new Set<string>(), all = ALL) {
   const api = kc.makeApiClient(CustomObjectsApi), old = new Map<string, { hash?: string; version?: string }>(), done = { written: 0, same: 0, removed: 0, failed: 0, bytes: 0 }
   // In pages: together they are too much to hold at once.
   let next: string | undefined
@@ -94,7 +106,7 @@ export async function publish(kc: KubeConfig, places: Place[], read: (digest: st
     try {
       const found = await read(place.digest)
       if (!found) { done.failed++; continue }
-      const body = reportOf(place, found, trivy, all - done.bytes), where = { ...API, namespace: place.namespace }
+      const body = reportOf(place, found, trivy, known, all - done.bytes), where = { ...API, namespace: place.namespace }
       done.bytes += Buffer.byteLength(JSON.stringify(body))
       if (before?.hash === body.metadata.annotations[HASH]) { done.same++; continue }
       if (before) await api.replaceNamespacedCustomObject({ ...where, name: place.name, body: { ...body, metadata: { ...body.metadata, resourceVersion: before.version } } })
