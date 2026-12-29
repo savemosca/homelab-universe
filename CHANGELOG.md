@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.48.3
+
+### Fixed
+
+- In the settings a theme that only had the focus of the keyboard looked chosen, beside the one that was. The focus now has a colour of its own there, and on the buttons for music, detail and the like.
+
 ## 0.48.2
 
 ### Changed
