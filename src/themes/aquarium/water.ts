@@ -117,6 +117,50 @@ export const surfaceMaterial = () => new THREE.ShaderMaterial({
       #include <colorspace_fragment>
     }`,
 })
+/**
+ * Small waves that wash against the foot of the lighthouse, all in closed form of the one clock. They come from the front and the left. The wall throws them back, so that the
+ * water heaps up before it; they bend round it and meet, weaker, behind. Foam has a slower clock than water: it runs out from the wall, tears into lace, and the next one finds it there.
+ * `wash.x` is 0 for water and 1 for the wall, where `wash.y` goes from -1, bubbles below the surface, to 1, the edge of what climbs up. `uFoot` is how wide the tower is, at a corner.
+ */
+const SURF = /* glsl */ `uniform float uFoot;const float K=.785,T=2.9;const vec2 D=vec2(.42,-.907);
+  // How far a wave has come when it gets here, by way of the shoulders for what lies behind the tower.
+  float path(vec2 p,float d){vec2 n=normalize(p);float f=dot(n,-D);return mix(dot(p,D)+uFoot,uFoot*acos(clamp(f,-1.,1.))+d,smoothstep(0.,.85,-f)*exp(-.32*d));}
+  float weather(vec2 p){return smoothstep(-.5,.8,dot(normalize(p),-D));}
+  float big(float n){return .55+.45*h21(vec2(mod(n,89.),3.));}
+  float swell(vec2 p,float d){float w=weather(p),t=uTime*6.28318/T,in1=dot(p,D)+uFoot;
+    return .13*(.5+.5*w)*cos(t-K*path(p,d))+.11*w*exp(-.5*d)*cos(t-K*(in1+2.*d))+.035*cos(uTime*3.7-1.1*(p.x*.8+p.y*.6));}`
+export const surfMaterial = () => new THREE.ShaderMaterial({
+  uniforms: { uTime: sea.time, uLight: sea.light, uFoot: { value: 1 }, ...hours }, side: THREE.DoubleSide, forceSinglePass: true, transparent: true, depthWrite: false,
+  vertexShader: `uniform float uTime;attribute vec2 wash;varying vec3 vP;varying vec2 vQ,vW;varying float vD,vH;${NOISE}${SURF}
+    void main(){vec3 p=position;p.xz*=uFoot;float d=wash.x>.5?0.:position.y;vec2 n=normalize(p.xz);p.xz+=n*d;p.y=0.;
+      // The plane of the water covers what is lower than itself, so that a trough is where it lies almost flat.
+      float rim=1.-smoothstep(4.,8.,d),h=.03+rim*max(0.,swell(p.xz,d)+.16);
+      if(wash.x>.5){float q=uTime/T-path(p.xz,0.)*K/6.28318+.06,c=floor(q),t=fract(q)*T,w=weather(p.xz);
+        float run=(.12+.95*w*big(c))*smoothstep(0.,.35,t)*(1.-smoothstep(.35,2.2,t))*(.5+n2(p.xz*1.3+c*3.1));
+        p.y=wash.y>0.?h+wash.y*(.07+run):wash.y*(.35+.7*n2(p.xz*1.9+uTime*.3)*(.4+.6*w));h=run;}
+      vQ=p.xz;vD=d;vW=wash;vH=h;vec4 m=modelMatrix*vec4(p,1.);vP=m.xyz;gl_Position=projectionMatrix*viewMatrix*m;}`,
+  fragmentShader: `uniform float uTime,uLight;varying vec3 vP;varying vec2 vQ,vW;varying float vD,vH;${NOISE}${HOUR}${SURF}
+    // What one wave leaves, b seconds after it struck: whole at first, then threads round holes that grow.
+    float left(float b,float c,float w){vec2 q=vQ*1.7-normalize(vQ)*b*.6+c*3.7;float turn=n2(q*.7+uTime*.06),v=n2(q+1.6*turn),z=n2(q*2.3-1.3*turn+9.),l=min(abs(v-.5),abs(z-.5)*.8+.02),aa=max(fwidth(l),.04),old=smoothstep(.3,2.2,b);
+      float reach=(.8+3.4*w*big(c))*(1.-exp(-b*1.1)),torn=(n2(vQ*1.3+c*5.)-.5)*1.9+(n2(vQ*4.1)-.5)*.5;
+      return (1.-smoothstep(reach-.35,reach+.1,vD+torn))*smoothstep(0.,.15,b)*1.15*exp(-b/3.2)*(1.-smoothstep(3.8,5.8,b))*mix(.95,1.35*(1.-smoothstep(.13-.018*b,.13-.018*b+aa,l)),old);}
+    void main(){float w=weather(vQ),below=step(cameraPosition.y,vP.y+.05),far=smoothstep(30.,170.,distance(vP,cameraPosition)),foam,glass=0.;vec3 deep=vec3(.05,.42,.5);
+      if(vW.x<.5){float q=uTime/T-path(vQ,vD)*K/6.28318*exp(-vD)-.05,c=floor(q),b=fract(q)*T,edge=1.-smoothstep(4.,7.5,vD);
+        foam=(.3+.7*w)*(left(b,c,w)+left(b+T,c-1.,w));
+        foam=max(foam,(1.-smoothstep(.05,.2+.45*n2(vQ*2.6+uTime*.35),vD))*(.45+.4*w))*edge;
+        vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));n*=n.y<0.?-1.:1.;float slope=dot(n.xz,D);glass=min(.6,abs(slope)*2.6)*edge;deep=slope<0.?vec3(.55,.97,.98):vec3(.01,.2,.3);
+      }else if(vW.y>0.){
+        // Its edge is spray, torn finer than the corners of the skirt; under it water runs down in streaks.
+        float y=vW.y+(n2(vQ*5.+vP.y*2.)-.5)*.45+(n2(vQ*13.-uTime*.6)-.5)*.3,streak=smoothstep(.42,.72,n2(vec2((vQ.x+vQ.y*.7)*4.5,vP.y*1.3+uTime*.9)));
+        foam=max(smoothstep(.3,.75,y)*.85,streak*.6)*(1.-smoothstep(.84,.98,y))*smoothstep(.02,.3,vH)+(1.-smoothstep(0.,.45,y))*.7;glass=.62*smoothstep(.02,.2,vH)*(1.-smoothstep(.7,.95,y));deep=vec3(.22,.68,.74);
+      }else foam=pow(max(0.,1.+vW.y),1.5)*(.35+.4*w)*smoothstep(.2,.7,n2(vec2((vQ.x-vQ.y*.7)*4.,vP.y*1.4-uTime*.5))+.45*(1.+vW.y));
+      foam=clamp(foam,0.,1.);
+      // The lamp is right above: by night this foam is the palest thing on the water, but not white.
+      vec3 dusk=vec3(.14,.2,.4),white=mix(vec3(.9,1.,1.),vec3(.62,.93,.93),below)*hour(vec3(.5,.72,.85)),col=mix(deep*hour(dusk),white,foam/max(.001,max(foam,glass)));
+      gl_FragColor=vec4(mix(col,vec3(.02,.33,.42)*hour(dusk),far*below*.4)*(.2+.8*uLight),max(foam*mix(.96,.8,below),glass));
+      #include <colorspace_fragment>
+    }`,
+})
 /** A shaft of light: a sheet that is bright above and gone below. */
 export const shaftMaterial = () => new THREE.ShaderMaterial({
   uniforms: { uTime: sea.time, uLight: sea.light, ...hours }, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: flat,

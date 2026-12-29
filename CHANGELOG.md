@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.51.0
+
+### Added
+
+- Small waves wash against the foot of the lighthouse. They climb the side they come from, run down again, and leave foam that spreads and tears until the next one. It is seen from above and through the surface from below, and stands still with reduced motion. A lighthouse of your own gets them as wide as its foot.
+
+### Changed
+
+- The pale line around the foot of the lighthouse is gone, and the light of its lamp on the water is softer.
+
 ## 0.50.2
 
 ### Fixed
