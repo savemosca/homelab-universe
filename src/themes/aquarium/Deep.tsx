@@ -12,7 +12,7 @@ import { usePlace } from '../../core/headset.ts'
 import { cloudTexture, glowTexture } from '../planets/materials.ts'
 import { shapeOf, shark } from './animals.ts'
 import { bottom, type Bay, type Spot } from './bay.ts'
-import { diver, JOINTS, lamps } from './diver.ts'
+import { diver, JOINTS, lamps, footing } from './diver.ts'
 import { Model, Piece, useSwap } from '../../scene/swap.tsx'
 import { bronzes, temple } from './bronzes.ts'
 import { choreAt } from './stroll.ts'
@@ -186,12 +186,44 @@ function Dust({ at }: { at: THREE.Vector4 }) {
   return <><group ref={puffs}>{born.current.map((_, i) => <sprite key={i} visible={false} raycast={nothing}><spriteMaterial map={i % 2 ? cloudTexture() : glowTexture()} color="#cfc09a" transparent depthWrite={false} opacity={0} /></sprite>)}</group><instancedMesh ref={grains} args={[bubble, undefined, N]} visible={false} frustumCulled={false} raycast={nothing}><meshStandardMaterial color="#a4966f" flatShading /></instancedMesh></>
 }
 
+/**
+ * Sand that a boot throws up where it comes down: a low ring of cloud, and some grains. It stays under the knee and hides nobody.
+ * `at`: a place for each of the two feet, of which `w` says how hard it has just come down. One mesh, moved by the graphics card, and drawn only while there is sand in the water.
+ */
+const RING = 9, GRAINS = 10
+const seats = () => {
+  const g = new THREE.InstancedBufferGeometry(); g.index = plane.index; g.setAttribute('position', plane.getAttribute('position')); g.setAttribute('uv', plane.getAttribute('uv'))
+  g.setAttribute('seat', new THREE.InstancedBufferAttribute(new Float32Array(Array.from({ length: 2 * (RING + GRAINS) }, (_, i) => [Math.floor(i / (RING + GRAINS)), i % (RING + GRAINS)]).flat()), 2))
+  return g
+}
+function Steps({ at }: { at: THREE.Vector4[] }) {
+  const mesh = useRef<THREE.Mesh>(null), shape = useDispose(useMemo(seats, [])), sand = useDispose(useMemo(() => new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { uMap: { value: cloudTexture() }, uLight: sea.light, /** Where, and since when. */ uFoot: { value: [new THREE.Vector4(0, 0, 0, 9), new THREE.Vector4(0, 0, 0, 9)] }, uHard: { value: [0, 0] } },
+    vertexShader: `attribute vec2 seat;uniform vec4 uFoot[2];uniform float uHard[2];varying vec2 vUv;varying float vA,vGrain;
+      void main(){int f=int(seat.x+.5);float n=seat.y,age=uFoot[f].w,k,size,a,away;vec3 p=uFoot[f].xyz;vUv=uv;vGrain=step(${RING}.-.5,n);
+        if(vGrain<.5){k=age/(1.7+mod(n,3.)*.35);size=.8+k*1.1;a=n/${RING}.*6.2832+mod(n,2.)*.3;away=.4+(1.-(1.-k)*(1.-k))*(.6+mod(n,3.)*.2);p.y+=size*.34;vA=min(1.,k*9.)*(1.-k)*uHard[f];}
+        else{k=age/.8;size=.07+mod(n,3.)*.025;a=n*2.4+seat.x;away=.35+k*(.5+mod(n,4.)*.15);p.y+=sin(k*3.1416)*(.25+mod(n,3.)*.12);vA=1.;}
+        if(k>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+        p.xz+=vec2(cos(a),sin(a))*away;vec4 m=modelViewMatrix*vec4(p,1.);m.xy+=position.xy*size*length(modelViewMatrix[0].xyz);gl_Position=projectionMatrix*m;}`,
+    fragmentShader: `uniform sampler2D uMap;uniform float uLight;varying vec2 vUv;varying float vA,vGrain;
+      void main(){float a=vA;vec3 c=vec3(.79,.67,.41);if(vGrain>.5){if(abs(vUv.x-.5)+abs(vUv.y-.5)>.5)discard;c=vec3(.42,.34,.18)*(.7+.6*vUv.y);}else a*=texture2D(uMap,vUv).a;
+        gl_FragColor=vec4(c*(.25+.75*uLight),a);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
+  }), []))
+  useFrame((_, dt) => {
+    const { uFoot: { value: feet }, uHard: { value: hard } } = sand.uniforms
+    at.forEach((p, f) => { feet[f].w += Math.min(dt, 0.1); if (p.w > 0.3) { feet[f].set(p.x, p.y, p.z, 0); hard[f] = p.w }; p.w = 0 })
+    if (mesh.current) mesh.current.visible = Math.min(feet[0].w, feet[1].w) < 2.4
+  })
+  return <mesh ref={mesh} geometry={shape} material={sand} visible={false} frustumCulled={false} raycast={nothing} />
+}
+
 /** Yellow eyes: all is well. Red: somebody is attacking. Green: it has noticed you, and does not mind. */
 /** It has a day of its own, see `CHORES`: some heavy steps along its round, then it bores into the sand, looks about, sees to its drill, or stares back. */
 function Guardian({ bay }: { bay: Bay }) {
   const all = useRef<THREE.Group>(null), trunk = useRef<THREE.Group>(null), legs = useRef<(THREE.Group | null)[]>([]), arm = useRef<THREE.Group>(null), sleeve = useRef<THREE.Group>(null), drill = useRef<THREE.Group>(null), glass = useDispose(useMemo(() => new THREE.MeshBasicMaterial({ color: '#ffd23f', toneMapped: false }), [])), glow = useRef<THREE.SpriteMaterial>(null)
   const swap = useSwap('diver'), joints = { hip: swap?.at.leg ?? JOINTS.hip, shoulder: swap?.at.arm ?? JOINTS.shoulder, sleeve: swap?.at.sleeve ?? [-JOINTS.shoulder[0], JOINTS.shoulder[1], JOINTS.shoulder[2]] as const, drill: swap?.at.drill ?? JOINTS.drill, glow: swap?.at.glow ?? JOINTS.glow }, hip = joints.hip[1], skins = useMemo(() => ({ theme: rocky, lamp: glass }), [glass])
-  const near = useRef(false), color = useMemo(() => new THREE.Color(), []), go = useRef({ a: 2.2, pace: 1, step: 0, yaw: 0, spin: 0, day: 0, dig: 0, check: 0, bore: 0 }), SIZE = 1.45, dust = useMemo(() => new THREE.Vector4(), [])
+  const sole = useMemo(() => { const leg = swap?.parts.leg; return leg ? new THREE.Box3().setFromObject(leg) : new THREE.Box3().setFromBufferAttribute(diver.leg().getAttribute('position') as THREE.BufferAttribute) }, [swap])
+  const near = useRef(false), color = useMemo(() => new THREE.Color(), []), go = useRef({ a: 2.2, pace: 1, step: 0, yaw: 0, spin: 0, day: 0, dig: 0, check: 0, bore: 0 }), SIZE = 1.45, dust = useMemo(() => new THREE.Vector4(), []), prints = useMemo(() => [new THREE.Vector4(), new THREE.Vector4()], []), aloft = useRef([false, false])
   const shape = useMemo(() => ({ at: new THREE.Vector3(), r: 2.1 }), [])
   useEffect(() => { bodies.set('diver', shape); return () => { bodies.delete('diver') } }, [shape, bay])
   useFrame(({ clock, camera }, dt) => {
@@ -209,10 +241,10 @@ function Guardian({ bay }: { bay: Bay }) {
     // It turns only once the point is on the sand, and stutters where the ground is hard.
     s.bore += (Number(angry || (s.dig > 0.85 && does === 'drill') || (s.check > 0.8 && since % 2.2 < 0.7)) - s.bore) * ease(3, dt); s.spin += d * s.bore * (angry ? 26 : 17 + Math.sin(t * 5) * 4)
     const w = Math.sin(s.step), k = s.pace, SIN = Math.sin(s.yaw), COS = Math.cos(s.yaw), sand = (q: number, p: number) => sandAt(bay, x + (q * COS + p * SIN) * SIZE, z + (p * COS - q * SIN) * SIZE)
-    // Each foot stands on the sand that is under it. One that swings out from the hip would leave the ground, so the hip comes down.
-    const feet = [0, 1].map((i) => { const q = (i ? w : -w) * 0.5 * k; return { x: (i ? -1 : 1) * joints.hip[0], z: joints.hip[2] - Math.sin(q) * hip + 0.2, low: hip * (1 - Math.cos(q)) } }), under = feet.map((f) => sand(f.x, f.z)), mean = (under[0] + under[1]) / 2
+    // Each foot stands on the sand that is under it, see `footing`. The end of the boot that reaches lowest looks for the ground.
+    const feet = [0, 1].map((i) => { const q = (i ? w : -w) * 0.5 * k, { up, z: reach } = footing(q, hip, sole.min.z, sole.max.z); return { x: (i ? -1 : 1) * joints.hip[0], z: joints.hip[2] + reach, up } }), under = feet.map((f) => sand(f.x, f.z)), mean = (under[0] + under[1]) / 2
     g.position.set(x, mean, z); g.rotation.y = s.yaw; shape.at.set(x, g.position.y + 2, z)
-    legs.current.forEach((l, i) => { if (!l) return; const q = i ? -w : w, up = Math.max(0, i ? -Math.cos(s.step) : Math.cos(s.step)); l.rotation.x = -q * 0.5 * k; l.position.y = hip + up * 0.13 * k - feet[i].low + (under[i] - mean) / SIZE })
+    legs.current.forEach((l, i) => { if (!l) return; const q = i ? -w : w, up = Math.max(0, i ? -Math.cos(s.step) : Math.cos(s.step)); l.rotation.x = -q * 0.5 * k; if (up > 0) aloft.current[i] = true; else if (aloft.current[i]) { aloft.current[i] = false; const f = feet[i]; prints[i].set(x + (f.x * COS + f.z * SIN) * SIZE, under[i], z + (f.z * COS - f.x * SIN) * SIZE, calm ? 0 : k) }; l.position.y = feet[i].up + up * 0.13 * k + (under[i] - mean) / SIZE })
     // It rolls from one foot to the other, and breathes.
     trunk.current?.position.set(0, Math.abs(w) * -0.05 * k + Math.sin(t * 1.3) * 0.012, 0); const shake = s.dig * s.bore
     trunk.current?.rotation.set(0.1 + (angry ? 0.12 : 0) + s.dig * 0.27 + shake * (Math.sin(t * 31) * 0.006 + Math.sin(t * 1.7) * 0.025), w * 0.09 * k + s.check * 0.22, Math.cos(s.step) * 0.055 * k + shake * Math.sin(t * 27) * 0.006)
@@ -221,7 +253,7 @@ function Guardian({ bay }: { bay: Bay }) {
     if (drill.current) { drill.current.rotation.z = s.spin; a.set(0, 0, 1.25); drill.current.localToWorld(a); dust.set(a.x, sandAt(bay, a.x, a.z), a.z, calm ? 0 : shake) }
     color.set(angry ? '#ff2a12' : near.current ? '#5dff8a' : '#ffd23f'); glass.color.lerp(color, ease(6, dt)); glow.current?.color.copy(glass.color)
   })
-  return <><Dust at={dust} /><group ref={all} scale={SIZE} onClick={say('The caretaker. The glass does not clean itself.')} onPointerOver={() => { near.current = true }} onPointerOut={() => { near.current = false }}>
+  return <><Dust at={dust} /><Steps at={prints} /><group ref={all} scale={SIZE} onClick={say('The caretaker. The glass does not clean itself.')} onPointerOver={() => { near.current = true }} onPointerOut={() => { near.current = false }}>
     {[1, -1].map((x, i) => <group key={x} ref={(g) => { legs.current[i] = g }} position={[x * joints.hip[0], hip, joints.hip[2]]}><Piece swap={swap} part="leg" skins={skins}><mesh geometry={diver.leg()} material={rocky} /></Piece></group>)}
     <group ref={trunk}>
       <Piece swap={swap} part="body" skins={skins}><mesh geometry={diver.body()} material={rocky} /><mesh geometry={lamps()} material={glass} raycast={nothing} /></Piece>

@@ -55,3 +55,11 @@ export const diver = {
 }
 /** Two lamps behind the window, of which one is larger. */
 export const lamps = one(() => new Solid().add(box(0.3, 0.22, 0.05).translate(-0.17, 1.43, 0.69), c('#ffffff')).add(box(0.17, 0.13, 0.05).translate(0.21, 1.43, 0.69), c('#ffffff')).build())
+/**
+ * A stiff leg that swings by `q` from the hip, with a boot that reaches from `back` to `front`: how high the hip has to be for the boot
+ * to touch the ground and not go into it, and how far from the hip it touches.
+ */
+export function footing(q: number, hip: number, back: number, front: number) {
+  const s = Math.sin(q), c = Math.cos(q), mid = (back + front) / 2, end = q > 0 ? front : back
+  return { up: hip * c + Math.max(back * s, front * s), z: (mid + (end - mid) * Math.min(1, Math.abs(q) / 0.2)) * c - hip * s }
+}

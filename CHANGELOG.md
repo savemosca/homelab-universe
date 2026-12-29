@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.46.6
+
+### Added
+
+- The caretaker of the aquarium throws up a little sand at every step.
+
+### Fixed
+
+- The boots of the caretaker of the aquarium touch the sand at every step, and do not go into it.
+
 ## 0.46.5
 
 ### Fixed
