@@ -16,13 +16,13 @@ import { cloudTexture, glowTexture } from '../planets/materials.ts'
 import { Curtain } from '../planets/Visitors.tsx'
 import { bones, HINGE, lid, shapeOf } from './animals.ts'
 import { bedAt, bottom, lengthOf, load, placeAt, shellIn, speciesOf, TIP, type Bay, type Slot, type Species, type Spot } from './bay.ts'
-import type { Post } from './course.ts'
+import { before, type Post } from './course.ts'
 import { avoid, graves } from './solids.ts'
 import { BRIM, chest, EYE, HOOK, hook, line, lineTo, thread } from './props.ts'
 import { follow, herd, swimmer } from './swimmer.ts'
 import { Near } from './near.ts'
 import { skin } from './water.ts'
-import { additive, air, AMBER, bodies, bubble, CORAL, ease, gathered, heads, nothing, RED, rocky, turned, useDispose } from './shared.ts'
+import { additive, air, AMBER, bodies, bubble, CORAL, ease, gathered, heads, nothing, outside, RED, rocky, turned, useDispose } from './shared.ts'
 import { paint } from '../../scene/paint.ts'
 
 const touch = new THREE.IcosahedronGeometry(0.6, 1), goal = new THREE.Vector3(), ahead = new THREE.Vector3(), fallen = new THREE.Vector3(), from = new THREE.Vector3(), wish = new THREE.Vector3(), shove = new THREE.Vector3(), dummy = new THREE.Object3D(), sideways = new THREE.Vector2(), CROSSING = 3.4, /** What animals keep between them in open water. */ APART = 8
@@ -194,7 +194,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
       // In open water everyone has room of its own, however many they are: the more, the larger the cloud. Those that one looks at gather.
       const loose = THREE.MathUtils.smoothstep(s.room, 2.6, 7) * (1 - close)
       const back = 1.4 + (u * 2 - 0.55) * many * (1.35 + loose * 2.1) * (1 + tight * 2) + Math.sin(s.dart + u * 6) * 1.1 + Math.sin(t * 0.09 + v * 6) * 1.4 + tight * 2.5
-      const wide = bay.routes.get(board)?.at((heads.get(board) ?? 0) - back, goal, ahead) ?? 1; fallen.copy(goal); s.room += (wide - s.room) * ease(1.4, dt)
+      const wide = bay.routes.get(board)?.at((heads.get(board) ?? 0) - back, goal, ahead) ?? 1, lane = outside.has(board); if (lane) before(goal, ahead); fallen.copy(goal); s.room += ((lane ? Math.max(wide, 3) : wide) - s.room) * ease(1.4, dt)
       const roomy = THREE.MathUtils.lerp(Math.min(s.room, 5, 1.2 + many * 1.15) * (1 - close * 0.18), 2.4 + many * 3.1, loose), stray = s.room > 3 ? 1 + 1.3 * Math.max(0, Math.sin(t * (0.07 + w * 0.05) + seed)) ** 4 * (1 - close) : 1
       // Not in the ring itself, where the leader is.
       const angle = nth * 2.4 + Math.sin(t * 0.11 + w * 6) * 1.1 + t * 0.02 * (seed % 2 ? 1 : -1), off = Math.max(Math.abs(back) < 3.4 ? Math.min(2.5, s.room) : 0, roomy * (0.25 + 0.75 * Math.sqrt(v)) * stray), flat = Math.max(1e-3, Math.hypot(ahead.x, ahead.z))

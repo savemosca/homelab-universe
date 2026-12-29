@@ -386,7 +386,7 @@ function Lighthouse({ at: { x, z, r }, tank, beacon, on }: { on: boolean; at: St
 }
 
 /**
- * The walls of the city: a grid of small windows, of which some are lit, a few lines of light from top to bottom, and light that climbs up from below.
+ * The walls of the city: a grid of small windows, of which some are lit, a stairwell on one tower in seven, and light that climbs up from below.
  * They mean nothing; the rows of amber ones that count the apps stand before them. Far off, where a window is smaller than a pixel, only their mean is left, or they would flicker.
  */
 const facades = () => new THREE.ShaderMaterial({
@@ -410,8 +410,9 @@ const facades = () => new THREE.ShaderMaterial({
         float in_=smoothstep(-px.x,px.x,min(g.x,n-g.x))*smoothstep(-px.y,px.y,min(g.y,(vSize.y-.25-vUv.y)/cell.y));float far=smoothstep(.35,.9,max(px.x,px.y));
         // Whole floors and corners are dark, others are busy.
         float busy=.05+.55*pow(h2(floor(id/vec2(3.,4.))+17.),1.7),a=h2(id),lit=step(1.-busy,a)*(.45+.55*h2(id+41.));
-        float pane=edge.x*edge.y*lit;
-        float line=step(.86,h2(vec2(id.x,91.)))*ebb(.16-px.x*.5,.16+px.x*.5,q.x)*.5*(1.-up*.6);
+        float pane=edge.x*edge.y*lit,wx=max(fwidth(vUv.x),1e-4),stairs=step(.1,fract(vLook.w));
+        // No window beside it is cut in half.
+        float line=stairs*ebb(.055-wx*.5,.055+wx*.5,abs(vUv.x))*.6*(1.-up*.5);pane*=1.-stairs*ebb(.29,.3,abs((id.x+.5-n*.5)*cell.x));
         float kind=h2(id+7.);vec3 lamp=vLook.w>.5?ember*(1.+.3*a):kind>.88?vec3(.62,.33,.16):kind>.72?pale:green*1.45;
         // Amber belongs to the apps: what is warm here is dull and small.
         c=mix(lamp*pane+(vLook.w>.5?ember:green)*line,(vLook.w>.5?ember:green)*(.05+.07*fract(vLook.x*.37)),far)*in_;

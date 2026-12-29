@@ -258,7 +258,7 @@ export function buildCity({ half, high, routes, tank }: Pick<Bay, 'half' | 'high
       // Buttresses that end above the step, and a ledge.
       if (fine) for (const q of [-0.5, 0.5]) for (const e of [-0.5, 0.5]) s.add(box(0.32, up + 0.8, 0.32).translate(x + q * w * f, y + up / 2 + 0.4, z + e * d), c(tone))
       // Lamps on the ledge below throw their light up the wall: the foot stays dark, the crown is the brightest.
-      const wall: Wall = { x, y: y + 0.05, z, w: w * f, h: up - 0.3, seed: i + f, near: THREE.MathUtils.mapLinear(row, 0, 5, 1, 0.2), glow: (step === 0 ? 0.2 : step === steps.length - 1 ? (main ? 1.6 : 1.1) : main ? 1.05 : 0.6) * (quiet ? 0.22 : 1), tower: towers.length }
+      const wall: Wall = { x, y: y + 0.05, z, w: w * f, h: up - 0.3, seed: i + f, near: THREE.MathUtils.mapLinear(row, 0, 5, 1, 0.2), glow: (step === 0 ? 0.2 : step === steps.length - 1 ? (main ? 1.6 : 1.1) : main ? 1.05 : 0.6) * (quiet ? 0.22 : 1), tower: towers.length, stairs: step === 1 && towers.length % 7 === 3 }
       for (const e of [1, -1]) walls.push({ ...wall, z: z + e * (d / 2 + 0.035) })
       flanks.push({ x, z, out: (w * f) / 2, f, wall })
       s.add(box(w * f + 0.24, 0.22, d + 0.24).translate(x, y + up - 0.11, z), c('#235661'))
@@ -272,7 +272,7 @@ export function buildCity({ half, high, routes, tank }: Pick<Bay, 'half' | 'high
     if (row < 2) fronts.push({ x, z: z + 1.4, w, top: tall, ledge: (tall + 4) * steps[0][1] - 4, last: tall - (tall + 4) * steps[steps.length - 1][1], main, row, blunt: !main && i % 3 === 0 })
   } })
   // The sides of a tower are lit like its front, unless a neighbour stands right before them.
-  for (const { x, z, out, f, wall } of flanks) for (const e of [-1, 1]) if (!towers.some((b) => (b.x - x) * e > 0.1 && Math.abs(b.z - z) < 2.4 && b.y > wall.y + wall.h * 0.4 && Math.abs(b.x - x) - out - b.w * 0.4 < 0.7)) walls.push({ ...wall, x: x + e * (out + 0.035), w: 2.8 * f, seed: wall.seed + e * 0.37, side: true })
+  for (const { x, z, out, f, wall } of flanks) for (const e of [-1, 1]) if (!towers.some((b) => (b.x - x) * e > 0.1 && Math.abs(b.z - z) < 2.4 && b.y > wall.y + wall.h * 0.4 && Math.abs(b.x - x) - out - b.w * 0.4 < 0.7)) walls.push({ ...wall, x: x + e * (out + 0.035), w: 2.8 * f, seed: wall.seed + e * 0.37, side: true, stairs: false })
   // One of the tall ones shines like embers, among all that green.
   const ember = towers.map((t, tower) => ({ tower, far: t.main && t.y > high * 0.6 ? Math.abs(t.x - half.x * 0.38) + t.row * 5 : Infinity })).sort((a, b) => a.far - b.far)[0]
   if (ember && ember.far < Infinity) for (const w of walls) if (w.tower === ember.tower) w.warm = true
@@ -362,13 +362,13 @@ export const garden = one(() => {
 /** The face of a tower towards the reader, where a sign may hang. `ledge`: where its first step ends. */
 export interface Front { x: number; z: number; w: number; top: number; ledge: number; /** Where its last step begins. */ last: number; main: boolean; /** Nobody stands before the first. */ row: number; /** Its roof is taken. */ crowned?: boolean; /** Its last step is wide. */ blunt?: boolean; /** A giant stands before it. */ veiled?: boolean }
 /** One face of one step of a tower, or the air over a street. `near`: less, the further back in the haze. `glow`: how much light climbs up it. */
-export interface Wall { x: number; y: number; z: number; w: number; h: number; seed: number; near: number; glow: number; tower: number; warm?: boolean; street?: boolean; /** It runs away from the reader. */ side?: boolean }
+export interface Wall { x: number; y: number; z: number; w: number; h: number; seed: number; near: number; glow: number; tower: number; warm?: boolean; street?: boolean; /** A stairwell shines through the middle of it, from its foot to its ledge. */ stairs?: boolean; /** It runs away from the reader. */ side?: boolean }
 /** Two triangles for each; its windows are drawn by the material, see `Floods`. */
 export function buildWalls(walls: Wall[]) {
   const p: number[] = [], uv: number[] = [], size: number[] = [], look: number[] = []
-  for (const { x, y, z, w, h, seed, near, glow, warm, street, side } of walls) for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) {
+  for (const { x, y, z, w, h, seed, near, glow, warm, street, side, stairs } of walls) for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) {
     const at = (a * w) / 2
-    p.push(side ? x : x + at, y + b * h, side ? z + at : z); uv.push(at, b * h); size.push(w, h); look.push(seed, near, glow, street ? 2 : warm ? 1 : 0)
+    p.push(side ? x : x + at, y + b * h, side ? z + at : z); uv.push(at, b * h); size.push(w, h); look.push(seed, near, glow, street ? 2 : (warm ? 1 : 0) + (stairs ? 0.25 : 0))
   }
   const g = new THREE.BufferGeometry(); for (const [name, list, n] of [['position', p, 3], ['uv', uv, 2], ['size', size, 2], ['look', look, 4]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, n))
   return g

@@ -7,10 +7,10 @@ import { anchors } from '../../scene/shared.tsx'
 import { voyage } from '../../scene/voyage.ts'
 import { bottom, type Bay } from './bay.ts'
 import { hash } from '../../../shared/rules/random.ts'
-import { clear, grotto, inWater, SAND, starts, type Post } from './course.ts'
+import { allApart, before, BEFORE, clear, grotto, inWater, SAND, starts, type Post } from './course.ts'
 import { hot } from './Animals.tsx'
 import { hands, idle } from './hands.ts'
-import { aimed, bodies, ease, heads, rooms } from './shared.ts'
+import { aimed, bodies, ease, heads, outside, rooms } from './shared.ts'
 import { avoid, CAVE, hull } from './solids.ts'
 import { sea } from './water.ts'
 
@@ -24,15 +24,17 @@ const around = (from: number, to: number) => { const d = (to - from) % (Math.PI 
 
 /** Leads every shoal along its route, now faster and now slower, as animals do. They slow down for a hand that points, and for whoever looks closely. */
 export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
-  const pace = useRef(1), own = useRef(new Map<string, { pace: number; aside: THREE.Vector3 }>())
-  const put = (id: string) => { const s = bay.shoals.get(id)!, o = own.current.get(id); const room = bay.routes.get(id)!.at(heads.get(id)!, place, way); rooms.set(id, room); if (o) { from.copy(place); place.addScaledVector(o.aside, THREE.MathUtils.clamp((room - 1.6) / 2, 0, 1)); place.y = Math.min(place.y, bay.tank.top - 4); place.x = THREE.MathUtils.clamp(place.x, -bay.half.x - 4, bay.half.x + 4); avoid(bay, posts, place, 1.3, from) }
+  const pace = useRef(1), own = useRef(new Map<string, { pace: number; aside: THREE.Vector3; /** Keeps out of the city, for a tour. */ out: boolean }>())
+  const put = (id: string) => { const s = bay.shoals.get(id)!, o = own.current.get(id); const room = bay.routes.get(id)!.at(heads.get(id)!, place, way)
+    if (o) { if (o.out !== !!useStore.getState().tour && allApart(bay.routes.get(id)!, heads.get(id)!)) { o.out = !!useStore.getState().tour; if (o.out) outside.add(id); else outside.delete(id) } if (o.out) before(place, way) }
+    rooms.set(id, room); if (o) { from.copy(place); place.addScaledVector(o.aside, THREE.MathUtils.clamp((room - 1.6) / 2, 0, 1)); place.y = Math.min(place.y, bay.tank.top - 4); place.x = THREE.MathUtils.clamp(place.x, -bay.half.x - 4, bay.half.x + 4); avoid(bay, posts, place, 1.3, from) }
     // Head, trunk and tail.
     if (bay.routes.get(id)) [1.7, 0, -1.7].forEach((d, i) => { const key = `${id}/${i}`, b = bodies.get(key) ?? { at: new THREE.Vector3(), r: 1.35 }; b.at.copy(place).addScaledVector(way, d); bodies.set(key, b) })
     s.x = place.x; s.y = place.y; s.z = place.z; s.yaw = Math.atan2(way.x, way.z); s.pitch = -Math.asin(THREE.MathUtils.clamp(way.y, -1, 1)) * 0.8 }
   useEffect(() => () => bodies.clear(), [bay])
-  useLayoutEffect(() => { for (const [id, at] of starts(bay.routes)) { heads.set(id, at); own.current.set(id, { pace: 1, aside: new THREE.Vector3() }); put(id) } }, [bay]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { const touring = !!useStore.getState().tour; outside.clear(); for (const [id, at] of starts(bay.routes)) { heads.set(id, at); own.current.set(id, { pace: 1, aside: new THREE.Vector3(), out: touring }); if (touring) outside.add(id); put(id) } }, [bay]) // eslint-disable-line react-hooks/exhaustive-deps
   useFrame(({ clock }, dt) => {
-    const { focus, view, phase } = useStore.getState(), near = !!focus.boardId && focus.boardId !== view.host?.id, calm = reducedMotion(), t = clock.elapsedTime
+    const { focus, view, phase, tour } = useStore.getState(), near = !!focus.boardId && focus.boardId !== view.host?.id, calm = reducedMotion(), t = clock.elapsedTime
     pace.current += (((hot.key || aimed.size) && !idle() ? 0.12 : near ? 0.6 : phase === 'intro' ? 1.4 : 1) - pace.current) * ease(1.6, dt)
     const all = [...bay.routes.keys()]
     all.forEach((id, i) => {
@@ -54,6 +56,8 @@ export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
       for (const [other, q] of bay.shoals) { if (bay.routes.has(other)) continue; const dx = s.x - q.x, dy = s.y - q.y, far = Math.hypot(dx, dy * 1.2, (s.z - q.z) * 0.4), reach = q.r + 9; if (far < reach) { const k = 1 - far / reach; step.x += Math.sign(dx) * k * 5; step.y += k * 12 } }
       // Nor near who comes out of the grotto.
       for (const [key, q] of bodies) if (key.startsWith('den/')) { const dx = s.x - q.at.x, dz = s.z - q.at.z, d = Math.hypot(dx, s.y - q.at.y, dz); if (d < 14) { const k = (1 - d / 14) * 4; step.x += (dx / d) * k; step.y += k; step.z += (dz / d) * k } }
+      // A tour has begun while it was in the city: it hurries out.
+      if (tour && !o.out) want = 3.5
       if (!calm && !s.held) { o.pace += (Math.max(0.05, want) - o.pace) * ease(want < 0.3 ? 2 : 0.7, dt); o.aside.lerp(step, ease(0.6, dt)); heads.set(id, (heads.get(id)! + Math.min(dt, 0.1) * PACE * o.pace * pace.current) % route.length) }
       put(id)
     })
@@ -62,7 +66,7 @@ export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
 }
 
 /** The middle of a shoal: a little behind its leader. */
-function middle(bay: Bay, id: string, to: THREE.Vector3) { const s = bay.shoals.get(id)!; bay.routes.get(id)!.at((heads.get(id) ?? 0) - 2.6, to); to.x = (to.x + s.x) / 2; to.y = (to.y + s.y) / 2; to.z = (to.z + s.z) / 2 }
+function middle(bay: Bay, id: string, to: THREE.Vector3) { const s = bay.shoals.get(id)!; bay.routes.get(id)!.at((heads.get(id) ?? 0) - 2.6, to, from); if (outside.has(id)) before(to, from); to.x = (to.x + s.x) / 2; to.y = (to.y + s.y) / 2; to.z = (to.z + s.z) / 2 }
 interface Controls { distance: number; moveTo(x: number, y: number, z: number, move: boolean): Promise<void>; dollyTo(d: number, move: boolean): Promise<void>; rotatePolarTo(a: number, move: boolean): Promise<void>; minDistance: number; maxDistance: number; setBoundary(b?: THREE.Box3): void; getTarget(v: THREE.Vector3, end?: boolean): THREE.Vector3; getPosition(v: THREE.Vector3, end?: boolean): THREE.Vector3; setLookAt(...at: [number, number, number, number, number, number, boolean]): Promise<void>; addEventListener(k: string, f: () => void): void; removeEventListener(k: string, f: () => void): void }
 /** How long the eye stays with each when it goes on by itself. */
 const SHOT = 15, INPUTS = ['pointermove', 'pointerdown', 'wheel', 'keydown', 'touchstart']
@@ -87,9 +91,11 @@ export function Cruise({ bay, posts }: { bay: Bay; posts: Post[] }) {
     if (board) {
       shot.current.on = false
       if (!spot?.roams) return
+      // On a tour nobody comes closer by hand, and one fish must not get lost before the city.
+      const close = !s.focus.bodyId ? 1 : s.tour ? 0.5 : 0.72
       const key = `${board}/${s.focus.bodyId}`, last = want.current, body = s.focus.bodyId && anchors.get(`${s.focus.bodyId}@${board}`)
       if (last.key !== key) { const was = last.key.split('/')[0] === board; last.key = key; last.since = now; last.own = false; last.aside.set(0, 0, 0); c.getTarget(last.set); if (!was) last.d = eye.distanceTo(look) }
-      if (hand < 1) { last.d = eye.distanceTo(look) / (body ? 0.72 : 1); if (now - last.since > 400) last.own = true }
+      if (hand < 1) { last.d = eye.distanceTo(look) / close; if (now - last.since > 400) last.own = true }
       const soft = ease(2.4 * THREE.MathUtils.smoothstep((now - last.since) / 1000, 0, 1.4), dt)
       if (body) toLook.copy(body); else { middle(bay, board, toLook) }
       if (last.own) {
@@ -101,7 +107,7 @@ export function Cruise({ bay, posts }: { bay: Bay; posts: Post[] }) {
       step.subVectors(toLook, look).multiplyScalar(soft); look.add(step); eye.add(step); last.set.copy(look)
       {
         // At its side and a little ahead, so that one sees faces and what they pass.
-        const d = last.d * (body ? 0.72 : 1), side = around(spot.yaw ?? 0, Math.atan2(eye.x - look.x, eye.z - look.z)) < 0 ? -1 : 1, a = (spot.yaw ?? 0) + side * 1.15
+        const d = last.d * close, side = around(spot.yaw ?? 0, Math.atan2(eye.x - look.x, eye.z - look.z)) < 0 ? -1 : 1, a = (spot.yaw ?? 0) + side * 1.15
         toEye.set(look.x + Math.sin(a) * d * 0.97, look.y + d * 0.2, look.z + Math.cos(a) * d * 0.97); toEye.lerpVectors(look, toEye, Math.max(0.4, clear(look, toEye, posts)))
         const q = ease(0.55, dt), flat = Math.hypot(eye.x - look.x, eye.z - look.z), from = Math.atan2(eye.x - look.x, eye.z - look.z), to = from + around(from, Math.atan2(toEye.x - look.x, toEye.z - look.z)) * q, r = flat + (Math.hypot(toEye.x - look.x, toEye.z - look.z) - flat) * q
         eye.set(look.x + Math.sin(to) * r, eye.y + (toEye.y - eye.y) * q, look.z + Math.cos(to) * r)
@@ -111,7 +117,9 @@ export function Cruise({ bay, posts }: { bay: Bay; posts: Post[] }) {
       if (!free) { if (o.on) c.minDistance = 4; o.on = false; return }
       const ids = [...bay.shoals].filter(([, x]) => x.roams && !x.held).map(([id]) => id), event = useSky.getState().event
       if (!ids.length) return
-      const pick = (n: number) => { o.n = n; o.since = now; o.id = n % 3 === 2 ? undefined : ids[(n - Math.floor(n / 3)) % ids.length] }
+      // Not those in the city, nor those that will be there before the picture changes: between the towers one sees windows only.
+      const hidden = (id: string) => !outside.has(id) && [0, 12, 24, 36].some((d) => { bay.routes.get(id)!.at((heads.get(id) ?? 0) + d, place); return place.z < BEFORE - 3 })
+      const pick = (n: number) => { const seen = ids.filter((id) => !hidden(id)); o.n = n; o.since = now; o.id = n % 3 === 2 || !seen.length ? undefined : seen[(n - Math.floor(n / 3)) % seen.length] }
       if (!o.on) { o.on = true; pick(o.n); c.setBoundary(); c.minDistance = 1; c.maxDistance = Infinity }
       else if (event?.bodyId && event.id !== o.seen) { o.seen = event.id; const home = s.view.homes.get(event.bodyId)?.[0]; if (home && ids.includes(home)) { o.id = home; o.since = now } }
       else if ((now - o.since) / 1000 > SHOT) pick(o.n + 1)

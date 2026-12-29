@@ -73,7 +73,9 @@ it('gives every shoal a route of its own through the whole tank, clear of what s
   for (const aspect of [0.6, 1.2, 2.4]) {
     const bay = layoutBay(view.boards, true, aspect), { routes, half, high, wreck, tank } = bay, { posts, windows, walls } = buildCity(bay), at = new Vector3(), way = new Vector3(), lengths = [...routes.values()].map((r) => r.length.toFixed(2)), cave = grotto(half.x)
     expect(new Set(lengths).size).toBe(routes.size); expect(routes.size).toBeGreaterThan(4)
-    expect(windows.length).toBeGreaterThan(60 * ROW); expect(windows.length % ROW).toBe(0); expect(walls.filter((w) => w.side).length).toBeGreaterThan(40);
+    expect(windows.length).toBeGreaterThan(60 * ROW); expect(windows.length % ROW).toBe(0); expect(walls.filter((w) => w.side).length).toBeGreaterThan(40)
+    // Few towers have a stairwell that shines.
+    const lit = new Set(walls.filter((w) => w.stairs).map((w) => w.tower)).size, all = new Set(walls.filter((w) => !w.street).map((w) => w.tower)).size; expect(lit).toBeGreaterThan(0); expect(lit / all).toBeLessThan(0.16);
     // A row goes round its tower: at one height, with windows further out at both sides than any in front.
     for (let i = 0; i < windows.length; i += ROW) { const row = windows.slice(i, i + ROW), across = row.slice(0, FACES).map(([x]) => x), sides = row.slice(FACES).map(([x]) => x); expect(new Set(row.map(([, y]) => y)).size).toBe(1); expect(Math.min(...sides)).toBeLessThan(Math.min(...across)); expect(Math.max(...sides)).toBeGreaterThan(Math.max(...across)) }
     expect(posts.length).toBeGreaterThan(45)
