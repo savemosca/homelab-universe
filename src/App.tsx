@@ -1,4 +1,5 @@
 import { Component, Suspense, useCallback, useEffect, useState, type ReactNode } from 'react'
+import { stayAwake } from './core/awake.ts'
 import { useHeadset, watchHeadsets } from './core/headset.ts'
 import { playMusic } from './core/music.ts'
 import { playRadio } from './core/radio.ts'
@@ -42,6 +43,7 @@ export function App() {
   useEffect(playMusic, [])
   useEffect(playRadio, [])
   useEffect(watchHeadsets, [])
+  useEffect(stayAwake, [])
   useEffect(() => {
     const root = document.documentElement
     root.style.colorScheme = theme.scheme

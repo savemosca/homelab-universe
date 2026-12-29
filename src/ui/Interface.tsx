@@ -1,4 +1,3 @@
-import { stayAwake } from '../core/awake.ts'
 import { useEffect, useRef } from 'react'
 import { forWalls, toursOf, type TourMode } from '../../shared/rules/tour.ts'
 import type { Body } from '../../shared/universe.ts'
@@ -73,7 +72,6 @@ export function Interface({ theme }: { theme: Theme }) {
   }, [])
 
   useEffect(steadyTaps, [])
-  useEffect(stayAwake, [])
 
   // `?tour=worlds` starts one by itself, for a screen on the wall.
   useEffect(() => {

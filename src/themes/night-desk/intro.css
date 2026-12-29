@@ -52,7 +52,8 @@
 .caret { display: inline-block; width: .55em; height: 1.05em; margin-left: .2em; vertical-align: -.18em; background: #c8ff1f; animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 /* The picture covers the window. The upright one keeps the computer in the part that the narrowest phone shows. */
-.intro { --desk: max(100vw, 100dvh * var(--ratio)); }
+/* Measured by the intro itself: from the home screen of an iPhone 100dvh leaves out the status bar, and bands were left above and below. */
+.intro { container-type: size; --desk: max(100cqw, 100cqh * var(--ratio)); }
 .intro[data-tall='true'] .crt { font-size: calc(var(--desk) * var(--glass-width) * .03); }
 [data-tall='true'] .crt-enter { padding: 1.3em 2em; } [data-tall='true'] .crt li { grid-template-columns: 1.4em 12em 1fr; } [data-tall='true'] .crt .track { flex: 1; } [data-tall='true'] .crt .bar { gap: .7em; }
 .intro-skip { position: absolute; top: max(16px, env(safe-area-inset-top)); right: max(16px, env(safe-area-inset-right)); }

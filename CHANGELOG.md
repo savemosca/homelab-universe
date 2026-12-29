@@ -2,6 +2,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.53.0
+
+### Added
+
+- **Keep the screen on**, a switch under *Appearance*, off by default, for the time outside of a tour. `?awake` in the address does the same, and wall screens have it in their settings.
+
+### Changed
+
+- During a tour the screen always stays on, also while the tour is paused. Outside of a tour tablets and phones no longer keep it on by themselves: turn on *Keep the screen on* there.
+
+### Fixed
+
+- Opened from the home screen of an iPhone, the desk of the intro fills the whole screen. A dark band was left above and below it.
+
 ## 0.52.2
 
 ### Fixed

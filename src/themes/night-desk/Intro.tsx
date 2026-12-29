@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import desks from './desk.json'
 import { about } from '../../core/about.ts'
 import { Boot } from '../../core/boot.ts'
@@ -70,10 +70,13 @@ export function DeskIntro({ onDone, Way, call = Way ? 'Enter the universe' : 'En
 
   // An upright window has a picture of its own: the other would leave bands, or lose the computer's sides.
   const [view, setView] = useState({ width: innerWidth, height: innerHeight })
-  useEffect(() => {
-    const resize = () => setView({ width: innerWidth, height: innerHeight })
-    addEventListener('resize', resize)
-    return () => removeEventListener('resize', resize)
+  const root = useRef<HTMLDivElement>(null)
+  // The intro itself, not the window: on an iPhone the window may say that it is lower than what it shows.
+  useLayoutEffect(() => {
+    const el = root.current!, measure = () => setView({ width: el.clientWidth, height: el.clientHeight }), watch = new ResizeObserver(measure)
+    measure()
+    watch.observe(el)
+    return () => watch.disconnect()
   }, [])
   const tall = view.width < view.height, desk = tall ? desks.tall : desks.wide
   const { x, y, w, h } = desk.screen
@@ -85,7 +88,7 @@ export function DeskIntro({ onDone, Way, call = Way ? 'Enter the universe' : 'En
   const cut = (wide / ratio - view.height) / 2, rise = Math.max(0, Math.min(cut, view.height * 0.1 + cut - y * (wide / ratio)))
   const done = lines.length ? Math.min(1, shown / lines.length) : 0
   return (
-    <div className="intro" data-stage={stage} data-tall={tall} style={{ '--ratio': ratio, '--glass-width': w } as React.CSSProperties}>
+    <div ref={root} className="intro" data-stage={stage} data-tall={tall} style={{ '--ratio': ratio, '--glass-width': w } as React.CSSProperties}>
       <div
         className="intro-desk"
         style={{ transformOrigin: `${(x + w / 2) * 100}% ${(y + h / 2) * 100}%`, aspectRatio: ratio, '--rise': `${rise}px`, '--zoom': zoom, '--dx': `${(0.5 - x - w / 2) * 100}%`, // At a low zoom, centring the glass would uncover the wall above the picture.

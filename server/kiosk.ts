@@ -12,5 +12,5 @@ Put this under \`access\` in the config, and remove it to shut the screen out:
   kiosks:
     - name: ${JSON.stringify(name)}
       token: ${markOf(token)}
-      # view: tour=wall&clean
+      # view: tour=wall&clean   (add &awake to keep the screen on outside of the tour too)
 `)

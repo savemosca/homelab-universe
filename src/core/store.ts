@@ -71,6 +71,8 @@ interface State {
   photo?: number
   /** During a tour, show the scene and nothing else. */
   clean: boolean
+  /** The screen of the device stays on outside of a tour too. During one it always does. */
+  awake: boolean
   /** The panel of a phone is down. */
   folded: boolean
   /** Nobody has touched anything for some seconds. */
@@ -116,7 +118,7 @@ interface State {
   lookBack(from?: number): Promise<boolean>
   lookAt(index: number): void
   toPresent(): void
-  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'repeat' | 'pace' | 'source' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
+  set(partial: Partial<Pick<State, 'hovered' | 'panel' | 'phase' | 'through' | 'connection' | 'themeId' | 'crt' | 'cruise' | 'daylight' | 'placed' | 'quality' | 'rays' | 'upscale' | 'fps' | 'photo' | 'clean' | 'awake' | 'repeat' | 'pace' | 'source' | 'folded' | 'idle' | 'music' | 'track' | 'volume' | 'filter'>>): void
   dismiss(id: number): void
 }
 
@@ -307,6 +309,7 @@ export const useStore = create<State>((set, get) => ({
   daylight: localStorage.getItem('daylight') !== 'off',
   placed: localStorage.getItem('placed') === 'on',
   clean: new URLSearchParams(location.search).has('clean') || localStorage.getItem('clean') === 'on',
+  awake: query.has('awake') || localStorage.getItem('awake') === 'on',
   folded: false,
   idle: false,
   quality: firstChoice(),
@@ -483,6 +486,7 @@ export const useStore = create<State>((set, get) => ({
     if (partial.placed !== undefined) localStorage.setItem('placed', partial.placed ? 'on' : 'off')
     if (partial.crt !== undefined) localStorage.setItem('crt', partial.crt ? 'on' : 'off')
     if (partial.clean !== undefined) localStorage.setItem('clean', partial.clean ? 'on' : 'off')
+    if (partial.awake !== undefined) localStorage.setItem('awake', partial.awake ? 'on' : 'off')
     if (partial.rays !== undefined) {
       localStorage.setItem('rays', partial.rays ? 'on' : 'off')
       set({ raysGaveUp: false, spared: 0 })
