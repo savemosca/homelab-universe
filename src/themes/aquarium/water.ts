@@ -23,7 +23,7 @@ const HOUR = /* glsl */ `uniform float uNight,uGlow;vec3 hour(vec3 moon){return 
 const hours = { uNight: sea.night, uGlow: sea.glow }
 
 /** Rock, wood and weeds dissolve where they would hide what the eye follows, and right before the eye. */
-const CUT = /* glsl */ `{vec3 d=uWatch.xyz-cameraPosition,q=vSea-cameraPosition;float l=max(1.,dot(d,d)),t=dot(q,d)/l,off=length(q-d*t),r=1.2+4.6*max(0.,t);
+export const CUT = /* glsl */ `{vec3 d=uWatch.xyz-cameraPosition,q=vSea-cameraPosition;float l=max(1.,dot(d,d)),t=dot(q,d)/l,off=length(q-d*t),r=1.2+4.6*max(0.,t);
  float gone=max(uWatch.w*step(0.,t)*(1.-smoothstep(.8,.92,t))*(1.-smoothstep(r*.7,r,off)),1.-smoothstep(1.5,3.5,length(q)));
  if(gone>.01+.98*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))))discard;}`
 

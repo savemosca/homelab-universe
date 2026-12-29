@@ -3,7 +3,7 @@ import { fbm, seeded } from '../../../shared/rules/random.ts'
 import { detail } from '../../core/detail.ts'
 import { amphora } from './jar.ts'
 import { bottom, level, type Bay } from './bay.ts'
-import { archOf, grotto, ROWS, type Post } from './course.ts'
+import { archOf, grotto, ROWS, STREETS, type Post } from './course.ts'
 import { ARCH, beside, CAVE, caveWide, grounds, lampsBehind, standing } from './solids.ts'
 import { shaded, Solid, type Coat, type P } from './solid.ts'
 import { extent, hang, picture, PICTURED, wordsOf, type Sign } from './neon.ts'
@@ -205,21 +205,21 @@ export const starfish = one(() => { const s = new Solid(); for (let i = 0; i < 5
   for (const q of [-1, 1]) { const hex = q < 0 ? '#ff9d5c' : '#ff7d4a', root = at(0.27, q * 0.196, 0.02), wide = at(0.6, q * 0.15, 0), tip = at(0.94, q * 0.085, 0), nose = at(1.02, 0, 0); for (const f of [[top, mid, wide, root], [mid, end, tip, wide], [end, nose, tip]]) s.fan(q < 0 ? [...f].reverse() : f, c(hex)) } } return s.build() })
 export const buoy = one(() => new Solid().add(rock(0.075, 1), c('#ff5238')).add(tube(0.079, 0.079, 0.03, 12), c('#ffffff')).build())
 
-/** A giant of a hall that no longer stands, who holds up a ring. */
-function titan(s: Solid, x: number, y: number, z: number, k: number, hex: string) {
-  const put = (g: THREE.BufferGeometry) => s.add(g.scale(k, k, k).translate(x, y, z), c(hex))
-  put(box(3.4, 5, 2.4).translate(0, 2.5, 0)); put(tube(1.5, 1, 3.4, 6).scale(1, 1, 0.7).translate(0, 6.6, 0)); put(tube(0.5, 0.42, 1.9, 6).translate(0, 9.15, 0)); put(box(0.9, 0.35, 1).translate(0, 10, 0))
-  for (const q of [-1, 1]) { put(tube(0.34, 0.5, 3, 5).translate(0, 1.5, 0).rotateZ(-q * 0.75).translate(q * 1.15, 7.9, 0)); put(tube(0.24, 0.34, 3, 5).translate(0, 1.5, 0).rotateZ(q * 0.42).translate(q * 3.1, 10, 0)) }
-  for (const side of [-1, 1]) put(rock(0.38).translate(side * 1.86, 12.8, 0))
-  put(new THREE.TorusGeometry(1.9, 0.22, 5, 14).translate(0, 14, 0))
-}
+/** A giant of a hall that no longer stands: he spreads his arms before a fan of stone. */
+export const titan = one(() => {
+  const s = new Solid(), put = (g: THREE.BufferGeometry, hex = '#4f8088') => s.add(g, c(hex))
+  put(box(3.4, 5, 2.4).translate(0, 2.5, 0)); put(tube(1.5, 1, 3.4, 6).scale(1, 1, 0.7).translate(0, 6.6, 0)); put(tube(0.55, 0.45, 1.5, 6).translate(0, 9, 0.2)); put(box(1, 0.3, 1.1).translate(0, 9.7, 0.2))
+  for (let k = -4; k <= 4; k++) s.add(new THREE.CylinderGeometry(1.02, 0.3, 6.6 - Math.abs(k) * 0.3, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.22).translate(0, 3.3 - Math.abs(k) * 0.15, -0.8 - (k % 2 ? 0.08 : 0)).rotateZ(-k * 0.24).translate(0, 6, 0), c(k % 2 ? '#1b3f49' : '#285058'))
+  for (const q of [-1, 1]) { put(tube(0.32, 0.48, 2.6, 5).translate(0, 1.3, 0).rotateZ(-q * 2.1).translate(q * 1.1, 8, 0.1)); put(tube(0.2, 0.32, 1.9, 5).translate(0, 0.95, 0).rotateZ(q * 2.2).translate(q * 3.2, 6.8, 0.1)) }
+  return s.build()
+})
 /**
- * Towers in steps that stand close together, dark in the haze, with two lines of green light down
- * their fronts, giants between them, and tunnels of glass from one to the next. The shoals swim along the streets between the rows: a tower that
+ * Towers in steps that stand close together, dark in the haze, with small windows on every
+ * face and light that climbs up from the streets, giants between them, and tunnels of glass from one to the next. The shoals swim along the streets between the rows: a tower that
  * would stand in their way is not there, or is a little lower. Every row of windows has a place; who lights them is another matter. `lights` shine by themselves.
  */
 export function buildCity({ half, high, routes, tank }: Pick<Bay, 'half' | 'high' | 'routes' | 'tank'>) {
-  const s = new Solid(), lights = new Solid(), washes: Wash[] = [], roofs: P[] = [], r = seeded(1946), rows: P[][] = [], posts: Post[] = [], towers: { x: number; y: number; z: number; w: number }[] = [], width = (half.x + 19) * 2, STEP = 5.6, n = Math.floor(width / STEP)
+  const s = new Solid(), lights = new Solid(), walls: Wall[] = [], roofs: P[] = [], r = seeded(1946), rows: P[][] = [], posts: Post[] = [], towers: { x: number; y: number; z: number; w: number; main: boolean; row: number }[] = [], flanks: { x: number; z: number; out: number; f: number; wall: Wall }[] = [], width = (half.x + 19) * 2, STEP = 5.6, n = Math.floor(width / STEP)
   const way: THREE.Vector3[] = []; for (const route of routes.values()) for (let q = 0; q < route.length; q += 0.9) { const p = new THREE.Vector3(); route.at(q, p); if (p.z < ROWS[0] + 7) way.push(p) }
   const tower = stackOf(tank.top), fronts: Front[] = []
   posts.push({ x: tower.x, z: tower.z, r: tower.r, top: tank.top })
@@ -236,51 +236,103 @@ export function buildCity({ half, high, routes, tank }: Pick<Bay, 'half' | 'high
     // Along a street they stand taller than whoever swims there.
     if (tall === wish) for (const p of way) if (p.y < high * 0.36 && Math.hypot(p.x - x, p.z - z) < 5.5) tall = Math.min(roof, Math.max(tall, p.y + (row ? 5 : 2.5) + (i % 3)))
     edge = x + w / 2
-    const tone = ['#17414b', '#133841', '#1b4a53', '#15404c'][i % 4], fine = row < 4, steps = tall > high * 0.45 ? [[1, 0.36], [0.74, 0.32], [0.5, 0.2], [0.27, 0.12]] : [[1, 0.52], [0.74, 0.3], [0.44, 0.18]]
+    const tone = ['#17414b', '#133841', '#1b4a53', '#15404c'][i % 4], fine = row < 4, steps = tall > high * 0.45 ? [[1, 0.36], [0.74, 0.32], [0.5, 0.2], [main ? 0.27 : [0.42, 0.22, 0.27][i % 3], 0.12]] : [[1, 0.52], [0.74, 0.3], [main ? 0.44 : [0.6, 0.34, 0.44][i % 3], 0.18]]
+    // Four in ten of the ordinary ones stay almost dark, or the skyline would be one band of light.
+    const quiet = !main && (i * 13 + row * 7) % 10 < 4
     for (const f of feet) posts.push({ x: f, z, r: 1.8, top: tall })
     let y = -4
-    for (const [f, h] of steps) {
+    for (const [step, [f, h]] of steps.entries()) {
       const up = (tall + 4) * h, d = 2.8 * f
-      s.add(box(w * f, up, d).translate(x, y + up / 2, z), c(tone))
+      s.add(box(w * f, up - 0.12, d).translate(x, y + up / 2 - 0.06, z), c(tone))
       // Buttresses that end above the step, and a ledge.
       if (fine) for (const q of [-0.5, 0.5]) for (const e of [-0.5, 0.5]) s.add(box(0.32, up + 0.8, 0.32).translate(x + q * w * f, y + up / 2 + 0.4, z + e * d), c(tone))
-      // Lamps on the ledge below throw their light up the wall.
-      if (row < 4 && f < 1 && (f > 0.6 || main || i % 2)) washes.push({ x, y: y + 0.05, z: z + d / 2 + 0.06, w: w * f, h: Math.min(up * 0.85, 4.2) })
+      // Lamps on the ledge below throw their light up the wall: the foot stays dark, the crown is the brightest.
+      const wall: Wall = { x, y: y + 0.05, z, w: w * f, h: up - 0.3, seed: i + f, near: THREE.MathUtils.mapLinear(row, 0, 5, 1, 0.2), glow: (step === 0 ? 0.2 : step === steps.length - 1 ? (main ? 1.6 : 1.1) : main ? 1.05 : 0.6) * (quiet ? 0.22 : 1), tower: towers.length }
+      for (const e of [1, -1]) walls.push({ ...wall, z: z + e * (d / 2 + 0.035) })
+      flanks.push({ x, z, out: (w * f) / 2, f, wall })
       s.add(box(w * f + 0.24, 0.22, d + 0.24).translate(x, y + up - 0.11, z), c('#235661'))
-      if (f < 0.8 && f > 0.4 && i % 3 !== 1) for (const e of [-1, 1]) for (const q of [-1, 1]) for (let m = 0; m < Math.floor(up / 1.7); m++) lights.add(box(0.12, 1.3, 0.08).translate(x + q * 0.24, y + 0.9 + m * 1.7, z + e * (d / 2 + 0.05)), c(i % 7 === 2 ? '#c9603c' : '#2fae8b'))
-      if (f > 0.7) for (let line = 1.2; line < up - 0.8; line += 1.25) if (y + line > 2.5) rows.push([1, -1].flatMap((e) => [-0.3, -0.12, 0.12, 0.3].map((q): P => [x + q * w * f, y + line, z + e * (d / 2 + 0.03)])))
+      if (f > 0.7) for (let line = 1.2; line < up - 0.8; line += 1.25) if (y + line > 2.5) rows.push([...[1, -1].flatMap((e) => [-0.3, -0.12, 0.12, 0.3].map((q): P => [x + q * w * f, y + line, z + e * (d / 2 + 0.03)])), ...[1, -1].flatMap((e) => [-0.17, 0.17].map((q): P => [x + e * ((w * f) / 2 + 0.03), y + line, z + q * d]))])
       y += up
     }
-    s.add(tube(0.03, 0.15, main ? 3.6 : 1.7, 5).translate(x, y + (main ? 1.7 : 0.8), z), c('#2a5a5e'))
+    if (main || i % 3) s.add(tube(0.03, 0.15, main ? 3.6 : 1.7, 5).translate(x, y + (main ? 1.7 : 0.8), z), c('#2a5a5e'))
     if (main) { lights.add(rock(0.16, 1).translate(x, y + 3.6, z), c('#ff8a5c')); for (const q of [0.28, 0.34]) lights.add(box(w * 0.8, 0.1, 0.08).translate(x, (tall + 4) * q - 4, z + 1.45), c('#d8a04e')) }
-    towers.push({ x, y: tall, z, w })
+    towers.push({ x, y: tall, z, w, main, row })
     if (row > 0 && row < 4 && main) roofs.push([x, tall * 0.62, z + 1.5])
-    if (row < 2) fronts.push({ x, z: z + 1.4, w, top: tall, ledge: (tall + 4) * steps[0][1] - 4, main, row })
+    if (row < 2) fronts.push({ x, z: z + 1.4, w, top: tall, ledge: (tall + 4) * steps[0][1] - 4, last: tall - (tall + 4) * steps[steps.length - 1][1], main, row, blunt: !main && i % 3 === 0 })
   } })
-  // Two giants, where there is room between the streets.
-  for (const x of [-0.72, 0.2, 0.86]) { const p = { x: x * half.x, z: ROWS[0] + 4 }; if (way.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 4.5 || q.y > 14)) { titan(s, p.x, -2.4, p.z, 0.72, '#23474a'); posts.push({ ...p, r: 2.6, top: 9.5 }) } }
-  // One of them carries the world, in gold, with two rings around it.
-  const chosen = fronts.filter((f) => !f.main && f.row === 0).sort((a, b) => Math.abs(Math.abs(a.x) - half.x * 0.45) - Math.abs(Math.abs(b.x) - half.x * 0.45))[0]
-  if (chosen) { const { x, z: front, top, w } = chosen, z = front - 1.4, k = Math.min(1.7, w * 0.45), y = top + k + 1.1; chosen.globe = true; s.add(tube(k * 0.5, k * 0.9, 1.5, 8).translate(x, top + 0.4, z), c('#235661')); s.add(rock(k, 1).translate(x, y, z), c('#a8742c')); for (const [turn, lean] of [[0.35, 0.3], [-0.5, 0.15]]) lights.add(new THREE.TorusGeometry(k * 1.32, 0.05, 4, 20).rotateX(Math.PI / 2 + lean).rotateZ(turn).translate(x, y, z), c('#ffb84a')) }
+  // The sides of a tower are lit like its front, unless a neighbour stands right before them.
+  for (const { x, z, out, f, wall } of flanks) for (const e of [-1, 1]) if (!towers.some((b) => (b.x - x) * e > 0.1 && Math.abs(b.z - z) < 2.4 && b.y > wall.y + wall.h * 0.4 && Math.abs(b.x - x) - out - b.w * 0.4 < 0.7)) walls.push({ ...wall, x: x + e * (out + 0.035), w: 2.8 * f, seed: wall.seed + e * 0.37, side: true })
+  // One of the tall ones shines like embers, among all that green.
+  const ember = towers.map((t, tower) => ({ tower, far: t.main && t.y > high * 0.6 ? Math.abs(t.x - half.x * 0.38) + t.row * 5 : Infinity })).sort((a, b) => a.far - b.far)[0]
+  if (ember && ember.far < Infinity) for (const w of walls) if (w.tower === ember.tower) w.warm = true
+  // The streets themselves glow, as if there were traffic down there.
+  STREETS.forEach((z, i) => walls.push({ x: 0, y: -1, z, w: width, h: high * 0.55, seed: i, near: 0.5 - i * 0.1, glow: 1, tower: -1, street: true }))
+  // Giants, where there is room between the streets.
+  const giants: P[] = []
+  for (const x of [-0.72, 0.2, 0.86, -0.36, 0.52, -0.95, 1.08, 0, -0.18, 0.7, -0.55]) for (const off of [4, 3.4, 5]) {
+    const p = { x: x * half.x, z: ROWS[0] + off }
+    if (giants.length < 2 && giants.every(([gx]) => Math.abs(gx - p.x) > 14) && way.every((q) => Math.hypot(q.x - p.x, q.z - p.z) > 3.7 || q.y > 14)) { giants.push([p.x, -2.4, p.z]); for (const f of fronts) if (Math.abs(f.x - p.x) < f.w / 2 + 2) f.veiled = true; posts.push({ ...p, r: 2.6, top: 9.5 }) }
+  }
+  // One of them has a winter garden on its roof. Another model can take its place.
+  const chosen = fronts.filter((f) => !f.main && !f.blunt && f.row === 0 && way.every((p) => Math.hypot(p.x - f.x, p.z - f.z + 1.4) > 3.3 || p.y > f.top + 6.5)).sort((a, b) => Math.abs(Math.abs(a.x) - half.x * 0.45) - Math.abs(Math.abs(b.x) - half.x * 0.45))[0]
+  let rooftop: { at: P; scale: number } | undefined
+  if (chosen) { chosen.crowned = true; rooftop = { at: [chosen.x, chosen.top, chosen.z - 1.4], scale: Math.min(1, chosen.w * 0.265) }; const { x, z, top, last } = chosen, k = rooftop.scale; posts.push({ x, z: z - 1.4, r: 2 * k, top: top + 4.6 * k }); s.add(tube(1.3 * k, 1.42 * k, top - last - k, 10).translate(x, (top + last - k) / 2, z - 1.4), c('#1b4a53')); s.add(tube(1.55 * k, 1.55 * k, 0.24, 10).translate(x, last + 0.12, z - 1.4), c('#235661')) }
   const beacon = buildStack(s, lights, tower, tank.top)
   // Tunnels, low between neighbours and now and then high up, never across a street that is in use.
   towers.forEach((a, i) => { const b = towers[i + 1]; if (!b || Math.hypot(a.x - b.x, a.z - b.z) > 9) return; for (const at of [1.4 + (i % 2) * 1.6, i % 3 === 0 ? Math.min(a.y, b.y) * 0.55 : 0]) {
     if (!at || way.some((p) => Math.abs(p.y - at) < 2.6 && p.x > Math.min(a.x, b.x) - 1 && p.x < Math.max(a.x, b.x) + 1 && Math.abs(p.z - (a.z + b.z) / 2) < 3)) continue
-    const long = Math.hypot(b.x - a.x, b.z - a.z), turn = -Math.atan2(b.z - a.z, b.x - a.x); s.add(tube(0.4, 0.4, long, 8).rotateZ(Math.PI / 2).rotateY(turn).translate((a.x + b.x) / 2, at, (a.z + b.z) / 2), c('#2c6f78')); lights.add(box(long * 0.96, 0.05, 0.05).rotateY(turn).translate((a.x + b.x) / 2, at + 0.41, (a.z + b.z) / 2), c('#3f9c98')) } })
+    const long = Math.hypot(b.x - a.x, b.z - a.z), turn = -Math.atan2(b.z - a.z, b.x - a.x); s.add(tube(0.4, 0.4, long, 8).rotateZ(Math.PI / 2).rotateY(turn).translate((a.x + b.x) / 2, at, (a.z + b.z) / 2), c('#2c6f78')); lights.add(box(long * 0.96, 0.05, 0.05).rotateY(turn).translate((a.x + b.x) / 2, at + 0.41, (a.z + b.z) / 2), c('#3f9c98'))
+    // Arches over it, and small lamps along it.
+    if (a.z > ROWS[3] - 1) for (let q = 0.6; q < long - 0.3; q += 1.3) s.add(new THREE.TorusGeometry(0.5, 0.06, 3, 5, Math.PI).rotateY(Math.PI / 2 + turn).translate(a.x + ((b.x - a.x) * q) / long, at, a.z + ((b.z - a.z) * q) / long), c('#1b4a53'))
+    if (a.z > ROWS[3] - 1) for (let q = 0.9; q < long - 0.5; q += 1.1) lights.add(box(0.16, 0.1, 0.16).translate(a.x + ((b.x - a.x) * q) / long, at + 0.47, a.z + ((b.z - a.z) * q) / long), c('#ffb35a')) } })
+  // Cables that hang between the roofs, and weeds that have grown on the ledges.
+  towers.forEach((a, i) => {
+    const b = towers[i + 1], from = Math.min(a.y, b?.y ?? 0) * 0.82
+    if (b && i % 2 === 0 && a.row < 3 && a.row === b.row && b.x - a.x < 11 && !way.some((p) => Math.abs(p.y - from + 0.6) < 2.4 && p.x > a.x - 1 && p.x < b.x + 1 && Math.abs(p.z - (a.z + b.z) / 2) < 3)) for (const drop of [0.7, 1.3]) {
+      const at = (q: number) => new THREE.Vector3(a.x + (b.x - a.x) * q, from - Math.sin(q * Math.PI) * drop, a.z + (b.z - a.z) * q + 0.5)
+      for (let k = 0; k < 6; k++) { const p = at(k / 6), q = at((k + 1) / 6), step = q.clone().sub(p), m = p.clone().lerp(q, 0.5); s.add(box(step.length() + 0.03, 0.06, 0.06).rotateZ(Math.asin(step.y / step.length())).rotateY(-Math.atan2(step.z, step.x)).translate(m.x, m.y, m.z), c('#0e2a33')) }
+    }
+    if (a.row > 1 || i % 3 === 1) return
+    const ledge = fronts.find((f) => f.x === a.x && f.row === a.row)!.ledge, side = i % 2 ? 1 : -1
+    // Some of it hangs down beside a corner.
+    if (i % 5 === 2) for (let k = 0; k < 4; k++) {
+      const long = Math.min(ledge - 0.6, 2.4 + ((i * 3 + k * 5) % 7) * 0.3), x = a.x - side * (a.w / 2 - 0.12 - k * 0.17), ribbon = (q: number, e: number): P => [x + Math.sin(q * 4 + k * 2) * 0.09 + e * 0.1 * (1 - q * 0.7), ledge - q * long, a.z + 1.53 + Math.sin(q * 5 + k) * 0.05]
+      for (let n = 0; n < 4; n++) for (const e of [1, -1]) s.fan([ribbon(n / 4, -e), ribbon(n / 4, e), ribbon((n + 1) / 4, e), ribbon((n + 1) / 4, -e)], c(k % 2 ? '#1a5147' : '#143d39'))
+    }
+    for (let k = 0; k < 4; k++) {
+      const x = a.x + side * (a.w / 2 - 0.2 - (k % 2) * 0.22), z = a.z + 1.1 - k * 0.24, high = 1.5 + ((i * 5 + k * 3) % 7) * 0.24, blade = (q: number, e: number): P => [x + side * Math.sin(q * 2.4 + k) * 0.16 + e * 0.13 * (1 - q * 0.8), ledge + q * high, z + Math.cos(q * 3 + k) * 0.1]
+      for (let n = 0; n < 4; n++) for (const e of [1, -1]) s.fan([blade(n / 4, -e), blade(n / 4, e), blade((n + 1) / 4, e), blade((n + 1) / 4, -e)], c(k % 2 ? '#24604a' : '#1d5044'))
+    }
+  })
   // Rows light up all over the city, the same ones from one reading to the next. The nearest come first: they are seen best.
   const order = rows.map((row) => ({ row, n: r() + (row[0][2] < ROWS[2] ? 1 : 0) })).sort((a, b) => a.n - b.n)
-  return { towers: s.build(), lights: lights.build(), posts, fronts, tower, /** What of the tower is above the water. */ beacon, washes, roofs, /** Windows, `ROW` at a time. */ windows: order.flatMap(({ row }) => row) }
+  return { giants, towers: s.build(), lights: lights.build(), posts, fronts, tower, /** What of the tower is above the water. */ beacon, rooftop, walls, roofs, /** Windows, `ROW` at a time. */ windows: order.flatMap(({ row }) => row) }
 }
 
+/** A round winter garden of glass and iron: drum, ribs, a dome that is lit from inside, and a spire. Its foot is at 0, and reaches down around the last step of the tower. */
+export const garden = one(() => {
+  const s = new Solid(), glow = new Solid(), N = 10, put = (g: THREE.BufferGeometry, y: number, hex: string, into = s) => into.add(g.translate(0, y, 0), c(hex)), around = (g: () => THREE.BufferGeometry, hex: string) => { for (let k = 0; k < N; k++) s.add(g().rotateY((k / N) * Math.PI * 2), c(hex)) }
+  put(tube(1.5, 1.35, 2, N), -0.9, '#1f535e'); for (const y of [-1.7, -1.1, -0.5]) put(tube(1.56, 1.54, 0.12, N), y, '#2f6169'); put(tube(1.72, 1.72, 0.2, N), 0.15, '#2f6169')
+  put(tube(1.3, 1.3, 0.95, N), 0.7, '#4fd6ae', glow); around(() => box(0.13, 1, 0.13).translate(0, 0.72, 1.33).rotateY(Math.PI / N), '#1f535e'); put(tube(1.55, 1.55, 0.16, N), 1.24, '#2f6169')
+  put(new THREE.SphereGeometry(1.32, N, 3, 0, Math.PI * 2, 0, Math.PI / 2), 1.3, '#38b795', glow)
+  around(() => new THREE.TorusGeometry(1.36, 0.05, 4, 6, Math.PI / 2).rotateY(Math.PI / 2 + Math.PI / N).translate(0, 1.3, 0), '#2a5f68')
+  put(tube(0.34, 0.42, 0.4, 6), 2.75, '#2f6169'); put(tube(0.02, 0.16, 1.5, 5), 3.6, '#2a5a5e'); put(rock(0.12), 4.35, '#ff8a5c', glow)
+  return { stone: s.build(), glow: glow.build() }
+})
+
 /** The face of a tower towards the reader, where a sign may hang. `ledge`: where its first step ends. */
-export interface Front { x: number; z: number; w: number; top: number; ledge: number; main: boolean; /** Nobody stands before the first. */ row: number; /** Its roof is taken. */ globe?: boolean }
-/** Light that climbs a wall from below. */
-export interface Wash { x: number; y: number; z: number; w: number; h: number }
-export function buildWashes(washes: Wash[]) {
-  const p: number[] = [], k: number[] = [], light = new THREE.Color('#3fe0b4'), corner = (x: number, y: number, z: number, b: number) => { p.push(x, y, z); k.push(light.r * b, light.g * b, light.b * b) }
-  // Three lamps on each ledge, brightest at their feet and between nothing and nothing at the sides.
-  for (const { x, y, z, w, h } of washes) for (const q of [-0.32, 0, 0.32]) { const near = THREE.MathUtils.mapLinear(z, ROWS[0], ROWS[3], 0.8, 0.22), at = x + q * w, half = w * 0.2; for (const side of [-1, 1]) { corner(at, y, z, near); corner(at + side * half * 0.6, y, z, near * 0.15); corner(at + side * half, y + h, z, 0); corner(at, y, z, near); corner(at + side * half, y + h, z, 0); corner(at, y + h, z, 0) } }
-  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(p, 3)).setAttribute('color', new THREE.Float32BufferAttribute(k, 3))
+export interface Front { x: number; z: number; w: number; top: number; ledge: number; /** Where its last step begins. */ last: number; main: boolean; /** Nobody stands before the first. */ row: number; /** Its roof is taken. */ crowned?: boolean; /** Its last step is wide. */ blunt?: boolean; /** A giant stands before it. */ veiled?: boolean }
+/** One face of one step of a tower, or the air over a street. `near`: less, the further back in the haze. `glow`: how much light climbs up it. */
+export interface Wall { x: number; y: number; z: number; w: number; h: number; seed: number; near: number; glow: number; tower: number; warm?: boolean; street?: boolean; /** It runs away from the reader. */ side?: boolean }
+/** Two triangles for each; its windows are drawn by the material, see `Floods`. */
+export function buildWalls(walls: Wall[]) {
+  const p: number[] = [], uv: number[] = [], size: number[] = [], look: number[] = []
+  for (const { x, y, z, w, h, seed, near, glow, warm, street, side } of walls) for (const [a, b] of [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]]) {
+    const at = (a * w) / 2
+    p.push(side ? x : x + at, y + b * h, side ? z + at : z); uv.push(at, b * h); size.push(w, h); look.push(seed, near, glow, street ? 2 : warm ? 1 : 0)
+  }
+  const g = new THREE.BufferGeometry(); for (const [name, list, n] of [['position', p, 3], ['uv', uv, 2], ['size', size, 2], ['look', look, 4]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, n))
+  return g
 }
 const FRAMES = ['#ff5a3c', '#35e0d0', '#ffc24a', '#ff6fae']
 /** Every group of apps has its name in the city, in its own colour: large ones stand on ledges, the others hang down along the towers. */
@@ -296,7 +348,7 @@ export function signsOf(fronts: Front[], groups: { name: string; color: string }
   }
   for (const { text, color } of words) {
     let best: { f: Front; sign: Sign; room: number } | undefined
-    for (const f of free) { if (f.globe) continue; const sign = fits(f, text); if (!sign || !seen(f, sign)) continue; const room = Math.min(24, ...out.map((o) => Math.abs(o.x - sign.x))) + sign.size * 5 + (f.main ? 1.5 : 0) - Math.abs(sign.x) * 0.06; if (!best || room > best.room) best = { f, sign, room } }
+    for (const f of free) { if (f.crowned) continue; const sign = fits(f, text); if (!sign || !seen(f, sign)) continue; const room = Math.min(24, ...out.map((o) => Math.abs(o.x - sign.x))) + sign.size * 5 + (f.main ? 1.5 : 0) - Math.abs(sign.x) * 0.06; if (!best || room > best.room) best = { f, sign, room } }
     if (!best || (out.length && Math.min(...out.map((o) => Math.abs(o.x - best.sign.x))) < 2.6)) continue
     free.splice(free.indexOf(best.f), 1)
     out.push({ ...best.sign, color })
@@ -307,9 +359,10 @@ export function signsOf(fronts: Front[], groups: { name: string; color: string }
 export function picturesOf(fronts: Front[], signs: Sign[]) {
   const out: { x: number; y: number; z: number; size: number }[] = []
   for (const f of [...fronts].sort((a, b) => b.top - a.top)) {
-    const size = Math.min(1.25, f.w * 0.34), y = f.ledge - size - 0.7, z = f.z + 0.28
-    if (out.length >= PICTURED || f.globe || y - size < 2 || fronts.some((o) => o.row < f.row && Math.abs(o.x - f.x) < (o.w + size * 2) / 2 + 1 && o.top > y - size)) continue
-    if (signs.some((s) => Math.abs(s.x - f.x) < 4) || out.some((o) => Math.abs(o.x - f.x) < 9)) continue
+    // On its first step, or on the second where the first is too low.
+    const low = f.ledge < 4.4, size = Math.min(1.25, f.w * (low ? 0.29 : 0.34)), y = low ? f.ledge + size + 1 : f.ledge - size - 0.7, z = f.z + (low ? -0.08 : 0.28)
+    if (out.length >= PICTURED || f.crowned || f.veiled || y + size > f.top * 0.8 || fronts.some((o) => o.row < f.row && Math.abs(o.x - f.x) < (o.w + size * 2) / 2 + 1 && o.top > y - size)) continue
+    if (signs.some((s) => Math.abs(s.x - f.x) < 3.2) || out.some((o) => Math.abs(o.x - f.x) < 6)) continue
     out.push({ x: f.x, y, z, size })
   }
   return out
@@ -341,20 +394,24 @@ function buildStack(city: Solid, streets: Solid, { x, z, r }: Stack, top: number
   // Between the ribs a line of light, as on its neighbours.
   const wall = (y: number) => r * THREE.MathUtils.mapLinear(y, second, top, 0.77, 0.72)
   for (let k = 0; k < A; k++) for (let y = second + 1.6; y < top - 1.5; y += 2.1) if ((k + Math.round(y)) % 3) lights.add(box(0.16, 1.35, 0.1).translate(0, y, wall(y)).rotateY(((k + 0.5) / A) * Math.PI * 2).translate(x, 0, z), c('#2fae8b'))
-  // Out of the waves: a heavy foot, a shaft of stone with a tall dark panel on each side, two storeys that step back, and a globe on a thin mast. It stands on the surface, at 0, so that another model can take its place.
+  // Out of the waves a lighthouse as they stand on many coasts: a foot of rock, a shaft with bands that grows narrower, a gallery with a rail, and a lantern of glass under a dome. It stands on the surface, at 0, so that another model can take its place.
   const head = s = new Solid(), lamps = lights = new Solid(), turned = Math.PI / A, side = Math.cos(turned); x = z = 0
   const each = (g: () => THREE.BufferGeometry, y: number, out: number, hex: string, by = 0, into = s) => { for (let k = 0; k < A; k++) into.add(g().translate(0, y, out).rotateY((k / A) * Math.PI * 2 + by), c(hex)) }
-  shaft(-0.45, 1.2, 2.05, 1.95, '#1f4d58'); ring(1.25, 2.02, 0.2)
-  shaft(1.2, 5.2, 1.78, 1.56, '#2a616c'); each(() => box(0.26, 4.1, 0.26).rotateX(-0.055), 3.25, 1.67, '#3a7882', turned)
-  each(() => box(0.6, 3.1, 0.1).rotateX(-0.05), 3.2, 1.67 * side, '#10303a'); each(() => box(0.06, 2.5, 0.06).rotateX(-0.05), 3.2, 1.67 * side + 0.06, '#3fae96', 0, lights)
-  ring(5.25, 1.62, 0.18); shaft(5.2, 6.5, 1.28, 1.24, '#255863'); each(() => box(0.18, 1.4, 0.18), 5.9, 1.26, '#3a7882', turned)
-  ring(6.52, 1.3, 0.14); shaft(6.5, 7.3, 0.98, 0.96, '#2a616c'); each(() => box(0.46, 0.34, 0.08), 6.95, 0.97 * side, '#0a2027'); ring(7.36, 1, 0.14)
-  put(tube(0.07, 0.15, 1.1, 5), 7.95, '#8a7a4c')
-  for (let k = 0; k < 3; k++) s.add(new THREE.TorusGeometry(0.56, 0.05, 4, 6, Math.PI * 0.42).rotateZ(-Math.PI / 2).translate(0, LAMP, 0).rotateY((k / 3) * Math.PI * 2), c('#8a7a4c'))
+  const wide = (y: number) => THREE.MathUtils.mapLinear(y, 0.9, 6.6, 1.72, 1.08), bands = 5, tall = 5.7 / bands
+  shaft(-0.45, 0.75, 2.1, 1.98, '#1f4d58'); ring(0.82, 2.06, 0.16)
+  for (let k = 0; k < bands; k++) shaft(0.9 + k * tall, 0.9 + (k + 1) * tall, wide(0.9 + k * tall), wide(0.9 + (k + 1) * tall), k % 2 ? '#1f4d58' : '#5d959c')
+  s.add(box(0.62, 1.15, 0.16).translate(0, 1.42, wide(1.42) * side), c('#10303a'))
+  // One window above the other, for whoever climbs the stairs.
+  for (let k = 0; k < 4; k++) { const y = 2.7 + k * 1.05, at = wide(y) * side; s.add(box(0.36, 0.56, 0.12).translate(0, y, at), c('#10303a')); lights.add(box(0.2, 0.38, 0.1).translate(0, y, at + 0.04), c('#ffc56a')) }
+  each(() => box(0.16, 0.5, 0.42).rotateX(0.5), 6.5, 1.2, '#2a616c', turned); ring(6.8, 1.62, 0.18)
+  each(() => box(0.06, 0.55, 0.06), 7.15, 1.52, '#3a7882', turned); each(() => box(1.18, 0.06, 0.06), 7.42, 1.52 * side, '#3a7882')
+  shaft(6.85, 7.95, 0.98, 0.94, '#2a616c'); ring(8.02, 1.12, 0.16)
+  each(() => box(0.07, 1.5, 0.07), 8.8, 0.84, '#2a5f68', turned); ring(9.58, 1.02, 0.12)
+  put(tube(0.5, 0.94, 0.36, A).rotateY(turned), 9.82, '#1f4d58'); put(tube(0.1, 0.5, 0.26, A).rotateY(turned), 10.13, '#1f4d58'); put(tube(0.02, 0.05, 0.5, 5), 10.45, '#3a7882')
   return { stone: shaded(head.build()), glow: lamps.build() }
 }
-/** Windows in one row, on both faces of a tower. An app that runs lights one row. */
-export const ROW = 8
+/** Windows in one row, all round a tower: those of its front and its back come first, then `ROW - FACES` at its sides. An app that runs lights one row. */
+export const ROW = 12, FACES = 8
 
 interface Frame { x: number; y: number; z: number; /** Across. */ nx: number; nz: number; /** Out of the mouth at the far end. */ fx: number; fz: number; foot: number }
 interface Vault { long: number; /** Radius of the room in it, and how high that is, as a share. */ inner: number; flat: number; wall: number; roof: number; /** Without a way out at its end. */ blind: boolean; frame: (u: number) => Frame }

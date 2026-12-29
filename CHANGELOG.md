@@ -2,6 +2,23 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.49.1
+
+### Added
+
+- What stands on a roof of the city, the giants and the pictures in neon can be replaced with models of your own: `rooftop.glb`, `giant.glb` and `neon.glb`.
+
+### Changed
+
+- The city in the aquarium has dark walls with many small windows, some lit and some not, lamps on the ledges and light that wells up from the streets, in place of large bright panels. Some towers stay almost dark, their crowns differ, and one shines like embers.
+- The tunnels between the towers have arches and small lamps. Cables hang between the roofs, and weeds grow on the ledges.
+- The tower that reaches out of the sea is a lighthouse as they stand on many coasts, a winter garden stands on a roof in place of the golden globe, and the giants spread their arms before a fan of stone.
+
+### Fixed
+
+- The towers were lit only in front and looked blind from the side. They are lit all round now, except where a neighbour stands right before the wall. One app still lights one row of amber windows.
+- Two faces at the top of every step of a tower lay in one plane, and could flicker from above.
+
 ## 0.49.0
 
 ### Added
