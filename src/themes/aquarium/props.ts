@@ -1,11 +1,13 @@
 import * as THREE from 'three'
+import { arm, beard, cast, drawn, features, hands, head, hips, leg, locks, placed, ring, trunk, turned, worn } from './figure.ts'
+import { Clay } from './sculpt.ts'
 import { fbm, seeded } from '../../../shared/rules/random.ts'
 import { detail } from '../../core/detail.ts'
 import { amphora } from './jar.ts'
 import { bottom, level, type Bay } from './bay.ts'
 import { archOf, grotto, ROWS, STREETS, type Post } from './course.ts'
 import { ARCH, beside, CAVE, caveWide, grounds, lampsBehind, standing } from './solids.ts'
-import { shaded, Solid, type Coat, type P } from './solid.ts'
+import { shaded, Solid, type Coat, type P, type Sway } from './solid.ts'
 import { extent, hang, picture, PICTURED, wordsOf, type Sign } from './neon.ts'
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), tube = (a: number, b: number, h: number, n = 7) => new THREE.CylinderGeometry(a, b, h, n), rock = (r: number, n = 0) => new THREE.IcosahedronGeometry(r, n)
@@ -205,13 +207,22 @@ export const starfish = one(() => { const s = new Solid(); for (let i = 0; i < 5
   for (const q of [-1, 1]) { const hex = q < 0 ? '#ff9d5c' : '#ff7d4a', root = at(0.27, q * 0.196, 0.02), wide = at(0.6, q * 0.15, 0), tip = at(0.94, q * 0.085, 0), nose = at(1.02, 0, 0); for (const f of [[top, mid, wide, root], [mid, end, tip, wide], [end, nose, tip]]) s.fan(q < 0 ? [...f].reverse() : f, c(hex)) } } return s.build() })
 export const buoy = one(() => new Solid().add(rock(0.075, 1), c('#ff5238')).add(tube(0.079, 0.079, 0.03, 12), c('#ffffff')).build())
 
-/** A giant of a hall that no longer stands: he spreads his arms before a fan of stone. */
+/** A giant of a hall that no longer stands: bearded, a cloth round his hips, he spreads his arms before a fan of stone. The lowest 3 of him are in the ground. */
 export const titan = one(() => {
-  const s = new Solid(), put = (g: THREE.BufferGeometry, hex = '#4f8088') => s.add(g, c(hex))
-  put(box(3.4, 5, 2.4).translate(0, 2.5, 0)); put(tube(1.5, 1, 3.4, 6).scale(1, 1, 0.7).translate(0, 6.6, 0)); put(tube(0.55, 0.45, 1.5, 6).translate(0, 9, 0.2)); put(box(1, 0.3, 1.1).translate(0, 9.7, 0.2))
-  for (let k = -4; k <= 4; k++) s.add(new THREE.CylinderGeometry(1.02, 0.3, 6.6 - Math.abs(k) * 0.3, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.22).translate(0, 3.3 - Math.abs(k) * 0.15, -0.8 - (k % 2 ? 0.08 : 0)).rotateZ(-k * 0.24).translate(0, 6, 0), c(k % 2 ? '#1b3f49' : '#285058'))
-  for (const q of [-1, 1]) { put(tube(0.32, 0.48, 2.6, 5).translate(0, 1.3, 0).rotateZ(-q * 2.1).translate(q * 1.1, 8, 0.1)); put(tube(0.2, 0.32, 1.9, 5).translate(0, 0.95, 0).rotateZ(q * 2.2).translate(q * 3.2, 6.8, 0.1)) }
-  return s.build()
+  const s = new Solid(), r = seeded(480), to = placed(4.25, 0, 3.6, 0.35), hue = worn('#86b4b6', '#2f5a63', '#b2d4d2')
+  s.add(box(3.6, 3.3, 2.6).translate(0, 1.65, 0.2), c('#285058')).add(box(4, 0.35, 3).translate(0, 3.45, 0.2), c('#3a6871'))
+  for (let k = -4; k <= 4; k++) s.add(new THREE.CylinderGeometry(1.02, 0.3, 5.7 - Math.abs(k) * 0.3, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.22).translate(0, 2.85 - Math.abs(k) * 0.15, -0.8 - (k % 2 ? 0.08 : 0)).rotateZ(-k * 0.24).translate(0, 7, 0), c(k % 2 ? '#1b3f49' : '#285058'))
+  const body = new Clay(), arms = [-1, 1].map((x): [P, P, P, number] => [[x * 0.215, 1.462, -0.01], [x * 0.475, 1.55, 0.01], [x * 0.66, 1.74, 0.05], x])
+  trunk(body, true); leg(body, [-0.09, 0.95, 0], [-0.115, 0.53, 0.025], [-0.12, 0.1, -0.025], -1, -0.18); leg(body, [0.092, 0.94, 0.005], [0.17, 0.525, 0.12], [0.2, 0.11, 0.045], 1, 0.35); hips(body)
+  for (const [a, b, h, x] of arms) { arm(body, a, b, h, x); body.bone(a, b, 0.058, 0.05, 0.02).bone(b, h, 0.05, 0.036, 0.02) }
+  // The cloth: over both legs, in folds that all come from the roll at his left hip.
+  body.bone([-0.055, 0.96, 0], [-0.1, 0.3, -0.01], 0.125, 0.125, 0.05).bone([0.06, 0.95, 0.01], [0.135, 0.3, 0.05], 0.125, 0.125, 0.05)
+  for (let i = 0; i < 9; i++) { const a = -1.5 + i * 0.375, x = Math.sin(a); body.bone([0.15 + x * 0.02, 1, 0.075], [x * 0.235 + 0.02, 0.26, 0.03 + Math.cos(a) * 0.16], 0.018, 0.034, 0.025) }
+  ring(body, [0, 1.005, 0], 0.17, 0.12, 0.034, 0.015, 0.035); body.bone([0.17, 1.02, 0.07], [0.215, 0.5, 0.12], 0.04, 0.055, 0.02)
+  cast(s, body, [-0.85, -0.02, -0.25], [0.85, 1.9, 0.4], 0.05, hue, to); hands(s, arms, hue, to, true, 0.03)
+  const h = new Clay(), lock = locks(h, r); head(h); features(h); beard(lock)
+  for (let row = 0; row < 4; row++) for (let i = 0; i < 11 - row; i++) { const a = Math.PI + (i / (10 - row) - 0.5) * (row < 2 ? 3.9 : 5.6), t = row * 0.38 - 0.28, w = Math.cos(t), p = (k: number, dy: number): P => [Math.sin(a) * 0.081 * w * k, 1.772 + Math.sin(t) * 0.092 * k + dy, Math.cos(a) * 0.098 * w * k - 0.012]; lock(p(1, 0.012), p(1.12, -0.04), 0.017) }
+  cast(s, h, [-0.17, 1.55, -0.2], [0.17, 2, 0.2], 0.026, drawn(hue, '#4a7780'), turned(to, 0.12, 0.05)); return s.build()
 })
 /**
  * Towers in steps that stand close together, dark in the haze, with small windows on every
@@ -278,10 +289,45 @@ export function buildCity({ half, high, routes, tank }: Pick<Bay, 'half' | 'high
   let rooftop: { at: P; scale: number } | undefined
   if (chosen) { chosen.crowned = true; rooftop = { at: [chosen.x, chosen.top, chosen.z - 1.4], scale: Math.min(1, chosen.w * 0.265) }; const { x, z, top, last } = chosen, k = rooftop.scale; posts.push({ x, z: z - 1.4, r: 2 * k, top: top + 4.6 * k }); s.add(tube(1.3 * k, 1.42 * k, top - last - k, 10).translate(x, (top + last - k) / 2, z - 1.4), c('#1b4a53')); s.add(tube(1.55 * k, 1.55 * k, 0.24, 10).translate(x, last + 0.12, z - 1.4), c('#235661')) }
   const beacon = buildStack(s, lights, tower, tank.top)
+  // What grows here is drawn apart, as it moves with the water. Stems with leaves on both sides: `high` is less than nothing where one hangs.
+  const weeds = new Solid(), g = seeded(1960), greens = ['#2f8f5a', '#3fa564', '#5fae54', '#2a7d5c', '#7fae4a']
+  const stalk = (x: number, y: number, z: number, high: number, wide: number, hex = greens[Math.floor(g() * 5)]) => {
+    const n = Math.max(4, Math.round(Math.abs(high) / (detail.light ? 0.75 : 0.52))), a = (g() - 0.5) * 1.2, phase = g() * 6, up = Math.sign(high), sway: Sway = ([, h]) => [0.5 * Math.min(1, Math.abs(h - y) / 5) ** 1.4, 0, 0], at = (u: number, e: number, rise = 0): P => { const bend = Math.sin(u * 4 + phase) * 0.22 * Math.min(1, u * 3); return [x + bend + Math.cos(a) * e, y + high * u + rise * up, z + Math.sin(a) * e] }
+    for (let k = 0; k < n; k++) {
+      const u = k / n, v = (k + 1) / n, w = wide * (detail.light ? 1.3 : 1.1) * (1 - u * 0.55), e = k % 2 ? 1 : -1; weeds.fan([at(u, -0.045), at(u, 0.045), at(v, 0.035), at(v, -0.035)], c('#1f5f48'), sway).fan([at(u, 0), at(u, e * w * 0.55, w * 0.25), at(u, e * w, w * 0.95), at(u, e * w * 0.35, w * 0.6)], c(hex), sway).fan([at(u + 0.5 / n, 0), at(u + 0.5 / n, -e * w * 0.5, w * 0.3), at(u + 0.5 / n, -e * w * 0.85, w * 0.95)], c(hex), sway)
+    }
+  }
+  const hang = (x: number, y: number, z: number, long: number) => stalk(x, y, z, -long, 0.42, greens[1 + Math.floor(g() * 2)])
+  // Groves along the first streets, in the gaps between the towers.
+  for (const line of [ROWS[0] + 2.5, ROWS[0] - 2.9]) for (let x = -width / 2 + 2; x < width / 2 - 2; x += line > ROWS[0] ? 2.6 : 4) {
+    let px = x + (g() - 0.5) * 1.6; const z = line + (g() - 0.5) * 0.7, wish = 3 + g() * 5.5, front = fronts.find((f) => Math.abs(f.x - px) < f.w / 2 - 0.5 && f.row === (line > ROWS[0] ? 0 : 1))
+    // Low before a tower, as its windows count the apps; tall between two of them.
+    // One near a corner moves out into the gap, or it would stand before a sign.
+    const beside = front ? undefined : fronts.find((f) => Math.abs(f.x - px) < f.w / 2 + 0.35 && f.row === (line > ROWS[0] ? 0 : 1)); if (beside) px = beside.x + Math.sign(px - beside.x) * (beside.w / 2 + 0.35)
+    let tall = front ? 1.6 + g() * 1.2 : wish; for (const p of way) if (Math.hypot(p.x - px, p.z - z) < 1.7) tall = Math.min(tall, p.y - 1.6)
+    if (tall < 1.2 || giants.some(([gx, , gz]) => Math.hypot(gx - px, gz - z) < 3)) continue
+    for (let k = 0; k < 3; k++) stalk(px + (k - 1) * (beside ? 0.22 : 0.5) + (g() - 0.5) * (beside ? 0.1 : 0.3), -0.4, z + (g() - 0.5) * 0.5, tall * (1 - k * 0.2) + 0.4, 0.5)
+  }
+  // Billboards that stick out beside a corner, over the street.
+  fronts.filter((f) => !f.crowned && !f.veiled && f.top > 6).forEach((f, i) => {
+    if (i % 3 !== 1) return; const e = i % 2 ? 1 : -1, x = f.x + e * (f.w / 2 + 0.62), y = Math.min(f.ledge - 0.8, 3.6 + (i % 4) * 0.9), z = f.z - 0.5, hex = ['#7fd84a', '#ffb648', '#4fe0d0', '#ff7a4a'][Math.floor(i / 3) % 4]
+    if (y < 2 || way.some((p) => Math.hypot(p.x - x, p.z - z) < 2.2 && Math.abs(p.y - y) < 2.4)) return
+    s.add(box(1.14, 0.86, 0.1).translate(x, y, z), c('#0e2a33')).add(box(0.3, 0.08, 0.08).translate(x - e * 0.6, y + 0.3, z), c('#0e2a33')); lights.add(box(1, 0.72, 0.02).translate(x, y, z + 0.06), c(hex))
+    const dark = `#${new THREE.Color(hex).multiplyScalar(0.28).getHexString()}`; for (const [w, h, px, py] of [[0.3, 0.44, -0.27, 0], [0.42, 0.07, 0.2, 0.18], [0.42, 0.07, 0.2, 0.02], [0.28, 0.07, 0.13, -0.14]]) lights.add(box(w, h, 0.02).translate(x + px, y + py, z + 0.075), c(dark))
+  })
   // Tunnels, low between neighbours and now and then high up, never across a street that is in use.
   towers.forEach((a, i) => { const b = towers[i + 1]; if (!b || Math.hypot(a.x - b.x, a.z - b.z) > 9) return; for (const at of [1.4 + (i % 2) * 1.6, i % 3 === 0 ? Math.min(a.y, b.y) * 0.55 : 0]) {
     if (!at || way.some((p) => Math.abs(p.y - at) < 2.6 && p.x > Math.min(a.x, b.x) - 1 && p.x < Math.max(a.x, b.x) + 1 && Math.abs(p.z - (a.z + b.z) / 2) < 3)) continue
-    const long = Math.hypot(b.x - a.x, b.z - a.z), turn = -Math.atan2(b.z - a.z, b.x - a.x); s.add(tube(0.4, 0.4, long, 8).rotateZ(Math.PI / 2).rotateY(turn).translate((a.x + b.x) / 2, at, (a.z + b.z) / 2), c('#2c6f78')); lights.add(box(long * 0.96, 0.05, 0.05).rotateY(turn).translate((a.x + b.x) / 2, at + 0.41, (a.z + b.z) / 2), c('#3f9c98'))
+    const long = Math.hypot(b.x - a.x, b.z - a.z), turn = -Math.atan2(b.z - a.z, b.x - a.x)
+    // Weeds hang from most of them, on the side from which one looks.
+    if (a.row < 3) { const n = 2 + (i % 3); for (let k = 0; k < n; k++) { const q = 0.25 + ((k + 0.3 + g() * 0.5) / n) * 0.5; hang(a.x + (b.x - a.x) * q, at - 0.1, a.z + (b.z - a.z) * q + 0.5, Math.min(at + 0.6, 1.8 + g() * 2.6)) } }
+    // Some are open: a deck with railings and a strut at either end.
+    if (a.row < 3 && i % 3 === 1) {
+      const part = (w: number, h: number, d: number, q: number, up: number, out: number, hex: string, into = s) => into.add(box(w, h, d).translate((q - 0.5) * long, up, out).rotateY(turn).translate((a.x + b.x) / 2, at, (a.z + b.z) / 2), c(hex))
+      part(long, 0.2, 1, 0.5, 0, 0, '#1b4a53'); for (const e of [-0.48, 0.48]) { part(long, 0.07, 0.07, 0.5, 0.75, e, '#2c6f78'); part(long, 0.05, 0.05, 0.5, 0.45, e, '#235661'); for (let q = 0.4; q < long; q += 0.8) part(0.07, 0.7, 0.07, q / long, 0.4, e, '#235661') }
+      for (let q = 0.8; q < long - 0.4; q += 1.6) part(0.16, 0.12, 0.05, q / long, 0, 0.53, '#ffb35a', lights); continue
+    }
+    s.add(tube(0.4, 0.4, long, 8).rotateZ(Math.PI / 2).rotateY(turn).translate((a.x + b.x) / 2, at, (a.z + b.z) / 2), c('#2c6f78')); lights.add(box(long * 0.96, 0.05, 0.05).rotateY(turn).translate((a.x + b.x) / 2, at + 0.41, (a.z + b.z) / 2), c('#3f9c98'))
     // Arches over it, and small lamps along it.
     if (a.z > ROWS[3] - 1) for (let q = 0.6; q < long - 0.3; q += 1.3) s.add(new THREE.TorusGeometry(0.5, 0.06, 3, 5, Math.PI).rotateY(Math.PI / 2 + turn).translate(a.x + ((b.x - a.x) * q) / long, at, a.z + ((b.z - a.z) * q) / long), c('#1b4a53'))
     if (a.z > ROWS[3] - 1) for (let q = 0.9; q < long - 0.5; q += 1.1) lights.add(box(0.16, 0.1, 0.16).translate(a.x + ((b.x - a.x) * q) / long, at + 0.47, a.z + ((b.z - a.z) * q) / long), c('#ffb35a')) } })
@@ -294,19 +340,12 @@ export function buildCity({ half, high, routes, tank }: Pick<Bay, 'half' | 'high
     }
     if (a.row > 1 || i % 3 === 1) return
     const ledge = fronts.find((f) => f.x === a.x && f.row === a.row)!.ledge, side = i % 2 ? 1 : -1
-    // Some of it hangs down beside a corner.
-    if (i % 5 === 2) for (let k = 0; k < 4; k++) {
-      const long = Math.min(ledge - 0.6, 2.4 + ((i * 3 + k * 5) % 7) * 0.3), x = a.x - side * (a.w / 2 - 0.12 - k * 0.17), ribbon = (q: number, e: number): P => [x + Math.sin(q * 4 + k * 2) * 0.09 + e * 0.1 * (1 - q * 0.7), ledge - q * long, a.z + 1.53 + Math.sin(q * 5 + k) * 0.05]
-      for (let n = 0; n < 4; n++) for (const e of [1, -1]) s.fan([ribbon(n / 4, -e), ribbon(n / 4, e), ribbon((n + 1) / 4, e), ribbon((n + 1) / 4, -e)], c(k % 2 ? '#1a5147' : '#143d39'))
-    }
-    for (let k = 0; k < 4; k++) {
-      const x = a.x + side * (a.w / 2 - 0.2 - (k % 2) * 0.22), z = a.z + 1.1 - k * 0.24, high = 1.5 + ((i * 5 + k * 3) % 7) * 0.24, blade = (q: number, e: number): P => [x + side * Math.sin(q * 2.4 + k) * 0.16 + e * 0.13 * (1 - q * 0.8), ledge + q * high, z + Math.cos(q * 3 + k) * 0.1]
-      for (let n = 0; n < 4; n++) for (const e of [1, -1]) s.fan([blade(n / 4, -e), blade(n / 4, e), blade((n + 1) / 4, e), blade((n + 1) / 4, -e)], c(k % 2 ? '#24604a' : '#1d5044'))
-    }
+    if (i % 5 === 2) for (let k = 0; k < 3; k++) hang(a.x - side * (a.w / 2 - 0.05 - k * 0.3), ledge + 0.05, a.z + 1.62, Math.min(ledge - 0.6, 2.2 + g() * 2.2))
+    for (let k = 0; k < 4; k++) stalk(a.x + side * (a.w / 2 - 0.15 - (k % 2) * 0.3), ledge, a.z + 1.15 - k * 0.3, 1.4 + g() * 1.6, 0.4)
   })
   // Rows light up all over the city, the same ones from one reading to the next. The nearest come first: they are seen best.
   const order = rows.map((row) => ({ row, n: r() + (row[0][2] < ROWS[2] ? 1 : 0) })).sort((a, b) => a.n - b.n)
-  return { giants, towers: s.build(), lights: lights.build(), posts, fronts, tower, /** What of the tower is above the water. */ beacon, rooftop, walls, roofs, /** Windows, `ROW` at a time. */ windows: order.flatMap(({ row }) => row) }
+  return { giants, weeds: weeds.build(), towers: s.build(), lights: lights.build(), posts, fronts, tower, /** What of the tower is above the water. */ beacon, rooftop, walls, roofs, /** Windows, `ROW` at a time. */ windows: order.flatMap(({ row }) => row) }
 }
 
 /** A round winter garden of glass and iron: drum, ribs, a dome that is lit from inside, and a spire. Its foot is at 0, and reaches down around the last step of the tower. */

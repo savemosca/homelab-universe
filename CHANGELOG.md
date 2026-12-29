@@ -2,6 +2,17 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.50.0
+
+### Added
+
+- Kelp grows between the towers of the city in the aquarium, stands on their ledges, hangs from bridges and tunnels, and moves with the water. The weeds of 0.49.1 were too dark and thin to be seen.
+- Some of the ways between the towers are open bridges with railings, and small billboards shine beside a few corners.
+
+### Changed
+
+- The statues in the aquarium are sculpted like the two bronzes, with muscles, hands and folds of cloth: the giants between the towers, and the sailor at his wheel.
+
 ## 0.49.1
 
 ### Added

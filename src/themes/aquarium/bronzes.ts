@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { fbm, seeded } from '../../../shared/rules/random.ts'
+import { arm, beard, hand, head, hips, leg, locks, plus, trunk, V } from './figure.ts'
 import { amphora } from './jar.ts'
 import { Clay } from './sculpt.ts'
 import { still, Solid, type P } from './solid.ts'
@@ -8,8 +9,7 @@ import { TEMPLE } from './solids.ts'
 
 /** Two warriors of bronze, lying in the sand as two were found off Riace in 1972, and what is left of a temple. Our own shapes, after the pose of the old ones. */
 const one = (make: () => THREE.BufferGeometry) => { let kept: THREE.BufferGeometry | undefined; return () => (kept ??= make()) }
-const V = (p: P) => new THREE.Vector3(...p), mix = new THREE.Color(), n = new THREE.Vector3(), e = new THREE.Vector3()
-const lerp = (a: P, b: P, t: number): P => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], plus = (a: P, x: number, y: number, z: number): P => [a[0] + x, a[1] + y, a[2] + z]
+const mix = new THREE.Color(), n = new THREE.Vector3(), e = new THREE.Vector3()
 
 /** Metal that has lain in the sea: bare where sand rubs it, black in the folds, green wherever something could settle. */
 function patina(clay: Clay, g: THREE.BufferGeometry, up: THREE.Vector3, spots: [at: P, r: number, hex: string][] = []) {
@@ -30,46 +30,27 @@ export function warrior(second: boolean, up: THREE.Vector3) {
   const body = new Clay(), r = seeded(second ? 5 : 9), out: THREE.BufferGeometry[] = [], cell = 0.05, fine = 0.025
   const skin = (clay: Clay, low: P, high: P, size: number, spots?: [P, number, string][]) => { out.push(patina(clay, clay.skin(low, high, size), up, spots)) }
   // Trunk: chest over a narrow waist, and what lies on it.
-  body.egg([0, 1.33, -0.005], [0.172, 0.2, 0.115]).egg([0, 1.12, 0], [0.138, 0.17, 0.095], 0.06).egg([0, 0.97, -0.005], [0.165, 0.115, 0.112], 0.05).bone([-0.17, 1.475, -0.02], [0.17, 1.495, -0.02], 0.055, 0.055, 0.05).bone([0, 1.5, -0.03], [0, 1.6, -0.012], 0.075, 0.056, 0.05)
-  body.eggs([0.082, 1.385, 0.072], [0.092, 0.068, 0.045], 0.018, [0.1, 0.25, 0.12]).eggs([0.128, 1.25, -0.035], [0.05, 0.16, 0.07], 0.03, [0, 0, -0.14]).eggs([0.07, 1.4, -0.085], [0.07, 0.1, 0.035], 0.03).eggs([0.128, 1.045, 0.015], [0.045, 0.055, 0.075], 0.02).eggs([0.082, 0.93, -0.075], [0.085, 0.098, 0.08], 0.02)
-  for (let i = 0; i < 3; i++) body.eggs([0.036, 1.085 + i * 0.066, 0.083 + i * 0.006], [0.033, 0.031, 0.022], 0.012)
-  for (let i = 0; i < 3; i++) body.eggs([0.122 - i * 0.008, 1.235 - i * 0.045, 0.07 - i * 0.004], [0.03, 0.014, 0.03], 0.012, [0, 0.5, 0.35])
-  body.egg([0, 1.25, 0.128], [0.006, 0.17, 0.02], 0.02, [0, 0, 0], true).egg([0, 1.25, -0.128], [0.009, 0.24, 0.03], 0.03, [0, 0, 0], true).egg([0, 1.05, 0.102], [0.009, 0.011, 0.02], 0.01, [0, 0, 0], true)
-  body.bone([0.02, 1.512, 0.045], [0.18, 1.515, 0], 0.013, 0.014, 0.02).bone([-0.02, 1.512, 0.045], [-0.18, 1.495, 0], 0.013, 0.014, 0.02)
+  trunk(body)
   // Legs.
   for (const [hip, knee, foot, x] of [[[-0.09, 0.95, 0], [-0.115, 0.53, 0.025], [-0.12, 0.1, -0.025], -1], [[0.092, 0.94, 0.005], [0.18, 0.525, 0.14], [0.225, 0.11, 0.045], 1]] as [P, P, P, number][]) {
-    body.bone(hip, knee, 0.088, 0.053, 0.04).egg(plus(lerp(hip, knee, 0.42), x * 0.032, 0, 0.035), [0.052, 0.17, 0.05], 0.03).egg(plus(lerp(hip, knee, 0.74), -x * 0.03, 0, 0.028), [0.036, 0.075, 0.036], 0.02).egg(plus(lerp(hip, knee, 0.5), 0, 0, -0.045), [0.055, 0.17, 0.045], 0.03)
-    body.egg(plus(knee, 0, 0.004, 0.036), [0.034, 0.042, 0.026], 0.018).bone(knee, foot, 0.048, 0.035, 0.03).egg(plus(lerp(knee, foot, 0.3), x * 0.013, 0, -0.034), [0.036, 0.1, 0.036], 0.025).egg(plus(lerp(knee, foot, 0.33), -x * 0.02, 0, -0.03), [0.034, 0.105, 0.036], 0.025).bone(plus(lerp(knee, foot, 0.12), 0, 0, 0.03), plus(foot, 0, 0.03, 0.018), 0.016, 0.012, 0.03)
-    const turn = x < 0 ? -0.18 : 0.42, to = (side: number, y: number, far: number): P => [foot[0] + Math.cos(turn) * side + Math.sin(turn) * far, y, foot[2] - Math.sin(turn) * side + Math.cos(turn) * far]
-    body.bone(to(0, 0.09, 0), to(0, 0.04, -0.045), 0.034, 0.034, 0.03).bone(to(0, 0.085, 0.02), to(-x * 0.006, 0.036, 0.15), 0.036, 0.03, 0.03).bone(to(x * 0.024, 0.03, 0.03), to(x * 0.03, 0.026, 0.13), 0.026, 0.024, 0.03).egg(to(-0.036, 0.095, -0.002), [0.013, 0.015, 0.015], 0.012).egg(to(0.036, 0.09, -0.002), [0.013, 0.015, 0.015], 0.012)
-    for (let i = 0; i < 5; i++) body.bone(to(-x * (0.034 - i * 0.018), 0.03, 0.155 - i * 0.007), to(-x * (0.036 - i * 0.02), 0.018, 0.205 - i * 0.012 - (i === 0 ? 0.005 : 0)), i ? 0.0125 : 0.018, i ? 0.011 : 0.016, 0.008)
+    leg(body, hip, knee, foot, x, x < 0 ? -0.18 : 0.42)
   }
   // Arms: the left one held a shield, the right one a spear.
   const arms: [P, P, P, number][] = [[[0.222, 1.462, -0.01], [0.305, 1.17, -0.06], [0.325, 1.235, 0.19], 1], [[-0.215, 1.44, -0.01], [-0.29, 1.125, -0.055], second ? [-0.325, 0.935, 0.12] : [-0.3, 0.87, 0.02], -1]]
   for (const [a, b, h, x] of arms) {
-    body.egg(plus(a, x * 0.008, -0.02, 0), [0.064, 0.088, 0.066], 0.022, [0, 0, x * 0.2]).bone(a, b, 0.05, 0.038, 0.03).egg(plus(lerp(a, b, 0.55), 0, 0, 0.022), [0.036, 0.085, 0.032], 0.015).egg(plus(lerp(a, b, 0.5), x * 0.01, 0, -0.026), [0.036, 0.1, 0.03], 0.018).bone(b, h, 0.041, 0.028, 0.025)
-    const d = V(h).sub(V(b)).normalize(), q = lerp(b, h, 0.28); body.egg(plus(q, x * 0.012, 0.008, 0), [0.036, 0.036, 0.036], 0.04).bone(plus(b, x * 0.012, 0, 0), plus(q, x * 0.015, 0.012, 0), 0.03, 0.03, 0.03)
+    arm(body, a, b, h, x)
     // Hands, half closed round what is no longer there.
-    const f = new Clay(), side = new THREE.Vector3(x, 0, 0).cross(d).normalize(), palm = new THREE.Vector3().crossVectors(d, side).normalize(), on = (far: number, along: number, bent: number): P => V(h).addScaledVector(d, far).addScaledVector(side, along).addScaledVector(palm, -bent).toArray() as P
-    f.bone(on(-0.05, 0, 0), on(0.012, 0, 0), 0.0245, 0.024, 0.02).bone(on(0.03, -0.02, 0), on(0.075, -0.024, 0.004), 0.021, 0.018, 0.02).bone(on(0.03, 0.018, 0), on(0.075, 0.024, 0.004), 0.021, 0.018, 0.02)
-    for (let i = 0; i < 4; i++) { const w = -0.034 + i * 0.022, l = [0.9, 1.06, 1, 0.8][i]; f.bone(on(0.085, w, 0.004), on(0.085 + 0.034 * l, w, 0.016), 0.0118, 0.011, 0.006).bone(on(0.085 + 0.034 * l, w, 0.016), on(0.085 + 0.032 * l, w, 0.046), 0.011, 0.01, 0.006).bone(on(0.085 + 0.032 * l, w, 0.046), on(0.07, w, 0.058), 0.01, 0.0085, 0.006) }
-    f.bone(on(0.02, x * 0.03, 0.006), on(0.062, x * 0.052, 0.03), 0.015, 0.0125, 0.012).bone(on(0.062, x * 0.052, 0.03), on(0.088, x * 0.036, 0.05), 0.012, 0.01, 0.006)
+    const f = new Clay(); hand(f, b, h, x)
     skin(f, plus(h, -0.17, -0.17, -0.17), plus(h, 0.17, 0.17, 0.17), fine)
   }
   // The standing leg carries the higher hip. Preserve the cast silhouette under the patina.
-  body.egg([-0.076, 0.961, -0.065], [0.092, 0.109, 0.072], 0.036)
-    .egg([0.076, 0.944, -0.056], [0.092, 0.105, 0.072], 0.036)
-    .bone([-0.13, 1.034, 0.045], [0, 0.92, 0.086], 0.026, 0.022, 0.028)
-    .bone([0.13, 1.014, 0.05], [0, 0.92, 0.086], 0.026, 0.022, 0.028)
+  hips(body)
   skin(body, [-0.42, -0.02, -0.2], [0.42, 1.62, 0.36], cell)
   // Head.
-  const h = new Clay(); h.bone([0, 1.5, -0.03], [0, 1.64, -0.004], 0.066, 0.054, 0.03).bone([0.055, 1.66, -0.02], [0.012, 1.52, 0.04], 0.013, 0.012, 0.018).bone([-0.055, 1.66, -0.02], [-0.012, 1.52, 0.04], 0.013, 0.012, 0.018)
-  h.egg([0, 1.768, -0.012], [0.076, 0.088, 0.094]).egg([0, 1.712, 0.034], [0.056, 0.084, 0.056], 0.03).egg([0, 1.655, 0.046], [0.036, 0.026, 0.034], 0.025).eggs([0.041, 1.712, 0.062], [0.021, 0.013, 0.02], 0.015)
-  h.eggs([0.0315, 1.736, 0.098], [0.02, 0.0125, 0.017], 0.012, [0, 0, 0], true).eggs([0.0315, 1.735, 0.08], [0.0155, 0.0085, 0.0125], 0.004).bone([0.012, 1.757, 0.092], [0.05, 1.755, 0.072], 0.0075, 0.007, 0.01).bone([-0.012, 1.757, 0.092], [-0.05, 1.755, 0.072], 0.0075, 0.007, 0.01)
-  h.bone([0, 1.762, 0.088], [0, 1.708, 0.112], 0.008, 0.0115, 0.01).eggs([0.0105, 1.704, 0.1], [0.0085, 0.007, 0.01], 0.006).bone([-0.015, 1.682, 0.09], [0.015, 1.682, 0.09], 0.0065, 0.0065, 0.004).bone([-0.013, 1.67, 0.089], [0.013, 1.67, 0.089], 0.0075, 0.0075, 0.004).eggs([0.077, 1.722, -0.006], [0.009, 0.027, 0.016], 0.008, [0, 0.3, 0])
+  const h = new Clay(); head(h)
   // The beard and the hair are locks, each a curl of its own.
-  const lock = (from: P, to: P, w: number) => { const mid = lerp(from, to, 0.5), bend = (r() - 0.5) * 0.018; h.bone(from, plus(mid, bend, 0, 0.004), w, w * 0.95, 0.005).bone(plus(mid, bend, 0, 0.004), to, w * 0.95, w * 0.45, 0.005) }
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 11 - row; i++) { const a = (i / (10 - row) - 0.5) * (2.7 - row * 0.5), y = 1.68 - row * 0.02 - Math.cos(a) * 0.016, w = 0.066 - row * 0.006; lock([Math.sin(a) * w, y, Math.cos(a) * w * 0.8 + 0.035], [Math.sin(a) * (w * 0.92), y - 0.036 - Math.cos(a) * 0.032, Math.cos(a) * w * 0.86 + 0.042], 0.0125) }
+  const lock = locks(h, r)
+  beard(lock)
   lock([-0.004, 1.692, 0.1], [-0.036, 1.675, 0.084], 0.0068); lock([0.004, 1.692, 0.1], [0.036, 1.675, 0.084], 0.0068)
   for (let row = 0; row < (second ? 2 : 6); row++) for (let i = 0; i < 15 - row; i++) { const span = row < 2 ? 3.9 : 5.6, a = Math.PI + (i / (14 - row) - 0.5) * span, t = row * 0.27 - 0.28, w = Math.cos(t), p = (k: number, dy: number): P => [Math.sin(a) * 0.079 * w * k, 1.772 + Math.sin(t) * 0.09 * k + dy, Math.cos(a) * 0.096 * w * k - 0.012]; lock(p(1, 0.012), row < 2 ? p(1.14, -0.05) : p(1.08, -0.026), 0.0125) }
   if (second) {

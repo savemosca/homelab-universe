@@ -1,4 +1,7 @@
 import * as THREE from 'three'
+import { seeded } from '../../../shared/rules/random.ts'
+import { beard, boot, cast, drawn, features, hands, head, lerp, locks, placed, plus, ring, worn } from './figure.ts'
+import { Clay } from './sculpt.ts'
 import { shaded, Solid, type Coat, type P } from './solid.ts'
 
 /** What lies behind whoever looks at the tank. Each looks along +z and stands on 0; `lit` is what shines by itself. */
@@ -7,13 +10,6 @@ const one = <T>(make: () => T) => { let kept: T | undefined; return () => (kept 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), tube = (a: number, b: number, h: number, n = 8) => new THREE.CylinderGeometry(a, b, h, n), ball = (r: number, n = 0) => new THREE.IcosahedronGeometry(r, n), c = (hex: string): Coat => [hex, 0]
 /** A disc that looks to the side. */
 const port = (r: number, d: number, n = 8) => tube(r, r, d, n).rotateZ(Math.PI / 2)
-
-/** A body that stands: rings from the foot up, as height, half width, half depth, and where its middle is. */
-function stand(s: Solid, rings: [y: number, wide: number, deep: number, x?: number, z?: number][], hue: (r: number, i: number) => string, n = 8) {
-  const at = rings.map(([y, w, d, x = 0, z = 0]) => Array.from({ length: n }, (_, i): P => { const a = (i / n) * Math.PI * 2; return [x + Math.sin(a) * w, y, z + Math.cos(a) * d] }))
-  s.fan([...at[0]].reverse(), c(hue(0, 0))).fan(at[at.length - 1], c(hue(at.length - 1, 0)))
-  for (let r = 1; r < at.length; r++) for (let i = 0; i < n; i++) { const j = (i + 1) % n; s.fan([at[r - 1][i], at[r - 1][j], at[r][j], at[r][i]], c(hue(r, i))) }
-}
 
 /** An old boat for under water, which has been here for a long time. Its bow is at +z. */
 export const sunken = one((): Shape => {
@@ -53,20 +49,25 @@ export const treasure = one((): Shape => {
 
 /** A sailor of stone, who still holds his course: a long coat, a hat against the rain, and both hands on the wheel. */
 export const sailor = one((): Shape => {
-  const s = new Solid(), stone = '#9ba8a0', pale = '#a9b5ad', dark = '#7a8983', moss = '#4d7a58', put = (g: THREE.BufferGeometry, hex = stone) => s.add(g, c(hex)), two = (r: number, i: number) => ((r + i) % 3 ? stone : pale)
+  const s = new Solid(), r = seeded(1911), stone = '#9ba8a0', dark = '#7a8983', moss = '#4d7a58', put = (g: THREE.BufferGeometry, hex = stone) => s.add(g, c(hex)), to = placed(2.72, 0, 1.08, -0.1), skin = worn('#a9b5ad', '#59665f', '#bcc6bf', moss), cloth = worn('#8f9c95', '#4c5852', '#a5b1aa', moss)
   put(box(2.6, 0.7, 2.6).translate(0, 0.3, 0), dark); put(box(2.1, 0.45, 2.1).translate(0, 0.86, 0))
-  for (const q of [-1, 1]) { const z = q > 0 ? 0.12 : -0.3; stand(s, [[1.05, 0.25, 0.27, q * 0.46, z], [1.8, 0.24, 0.26, q * 0.42, z], [2.3, 0.33, 0.34, q * 0.38, z * 0.7]], () => dark); put(box(0.42, 0.28, 0.85).translate(q * 0.46, 1.18, z + 0.18), dark) }
-  // The coat, wide at the hem and blown back a little, its collar turned up.
-  stand(s, [[1.95, 1.02, 0.86, 0, -0.14], [2.7, 0.84, 0.68, 0, -0.08], [3.3, 0.64, 0.5], [3.42, 0.68, 0.54], [4.1, 0.74, 0.54, 0, 0.02], [4.55, 0.76, 0.46], [4.85, 0.46, 0.36]], two, 10); stand(s, [[3.26, 0.69, 0.55], [3.44, 0.7, 0.56]], () => dark, 10); stand(s, [[4.7, 0.4, 0.36], [5.12, 0.46, 0.42, 0, -0.06]], () => dark, 9)
-  s.fan([[-0.05, 2, 0.74], [0.07, 2, 0.74], [0.05, 4.6, 0.55], [-0.03, 4.6, 0.55]], c(dark)); for (let i = 0; i < 3; i++) put(new THREE.OctahedronGeometry(0.07).translate(0.2, 3.65 + i * 0.32, 0.56), dark)
+  // The coat, wide at the hem and blown back a little, open below the belt, its collar turned up.
+  const coat = new Clay(), arms = [-1, 1].map((x): [P, P, P, number] => [[x * 0.215, 1.45, -0.01], [x * 0.335, 1.2, 0.08], [x * 0.27, 1.13, 0.34], x])
+  coat.egg([0, 1.33, -0.005], [0.2, 0.21, 0.14]).egg([0, 1.12, 0], [0.168, 0.17, 0.125], 0.06).bone([-0.17, 1.47, -0.02], [0.17, 1.47, -0.02], 0.066, 0.066, 0.05)
+  coat.bone([-0.055, 1, 0], [-0.13, 0.46, -0.04], 0.125, 0.165, 0.06).bone([0.055, 1, 0], [0.13, 0.46, -0.04], 0.125, 0.165, 0.06)
+  for (let i = 0; i < 11; i++) { const a = 0.35 + (i / 10) * (Math.PI * 2 - 0.7), x = Math.sin(a), z = Math.cos(a); coat.bone([x * 0.15, 1, z * 0.115], [x * 0.305, 0.36, z * 0.205 - 0.04], 0.014, 0.03, 0.025) }
+  coat.egg([0, 0.62, 0.16], [0.012, 0.38, 0.07], 0.02, [0, 0, 0], true).egg([0, 0.16, 0], [0.6, 0.18, 0.5], 0.015, [0, 0, 0], true)
+  ring(coat, [0, 1.035, 0], 0.158, 0.118, 0.02, 0.008); ring(coat, [0, 1.555, -0.03], 0.088, 0.088, 0.034, 0.015, 0, 10); coat.bone([0.01, 1.5, 0.1], [0.025, 1.06, 0.14], 0.012, 0.012, 0.012)
+  for (const x of [-1, 1]) for (let i = 0; i < 3; i++) coat.egg([x * 0.06, 1.4 - i * 0.11, 0.135], [0.014, 0.014, 0.014], 0.004)
+  for (const [a, b, h, x] of arms) { coat.egg(plus(a, x * 0.008, -0.02, 0), [0.078, 0.095, 0.08], 0.03).bone(a, b, 0.068, 0.062, 0.03).bone(b, lerp(b, h, 0.8), 0.062, 0.068, 0.025); for (const t of [0.35, 0.6, 0.85]) coat.egg(plus(lerp(a, b, t), 0, 0, 0.07), [0.07, 0.007, 0.02], 0.015, [0, 0, x * 0.5], true) }
+  boot(coat, [-0.12, 0.53, 0.01], [-0.13, 0.1, -0.06], -0.2); boot(coat, [0.12, 0.53, 0.04], [0.14, 0.1, 0.06], 0.25)
+  cast(s, coat, [-0.48, -0.06, -0.36], [0.48, 1.66, 0.48], 0.05, cloth, to); hands(s, arms, skin, to)
   // His face with a full beard, below a hat whose brim is long at the back.
-  stand(s, [[4.95, 0.2, 0.18, 0, 0.12], [5.2, 0.34, 0.34, 0, 0.08], [5.6, 0.37, 0.38, 0, 0.04], [5.85, 0.36, 0.38]], () => pale, 9); stand(s, [[4.72, 0.12, 0.1, 0, 0.36], [5, 0.3, 0.22, 0, 0.26], [5.3, 0.36, 0.24, 0, 0.2]], () => dark, 7)
-  put(new THREE.ConeGeometry(0.09, 0.26, 4).rotateX(-0.25).translate(0, 5.47, 0.44)); for (const q of [-1, 1]) put(box(0.18, 0.06, 0.06).rotateZ(q * -0.15).translate(q * 0.17, 5.62, 0.4), dark)
-  stand(s, [[5.66, 0.72, 0.86, 0, -0.16], [5.78, 0.46, 0.5, 0, -0.02], [6.08, 0.4, 0.43], [6.24, 0.2, 0.22]], (r) => (r === 1 ? dark : stone), 10)
-  // Arms in wide sleeves, and the wheel before him on its post.
-  for (const q of [-1, 1]) { s.link([q * 0.68, 4.52, 0], [q * 0.98, 3.75, 0.42], 0.3, 0.27, stone).link([q * 0.98, 3.8, 0.4], [q * 0.62, 3.42, 1.02], 0.27, 0.23, pale).link([q * 0.64, 3.44, 1], [q * 0.56, 3.36, 1.14], 0.14, 0.13, dark); put(ball(0.31).translate(q * 0.68, 4.5, 0)) }
-  put(new THREE.TorusGeometry(0.72, 0.085, 5, 12).rotateX(-0.12).translate(0, 2.98, 1.16), dark); for (let i = 0; i < 4; i++) put(box(0.08, 2, 0.08).rotateZ((i * Math.PI) / 4 + 0.2).rotateX(-0.12).translate(0, 2.98, 1.16), dark); put(tube(0.17, 0.17, 0.3, 8).rotateX(Math.PI / 2).translate(0, 2.98, 1.1)); put(box(0.3, 1.95, 0.24).translate(0, 1.95, 0.93))
-  for (const [x, y, z, r] of [[0.66, 4.72, -0.05, 0.27], [-0.75, 2.05, 0.35, 0.26], [0.95, 1.1, 0.75, 0.34], [-0.95, 0.72, 0.95, 0.36], [0.1, 6.22, -0.08, 0.2]]) put(ball(r).scale(1.3, 0.45, 1).translate(x, y, z), moss)
+  const h = new Clay(); head(h); features(h); beard(locks(h, r)); cast(s, h, [-0.17, 1.55, -0.2], [0.17, 1.84, 0.2], 0.021, drawn(skin, '#68756e'), to)
+  put(new THREE.LatheGeometry([[0.001, 5.9], [0.52, 5.87], [0.52, 5.93], [0.32, 6], [0.29, 6.2], [0.15, 6.34], [0.001, 6.35]].map(([x, y]) => new THREE.Vector2(x, y)), 11).scale(1, 1, 1.18).translate(0, -5.95, -0.09).rotateX(-0.2).rotateY(-0.1).translate(0, 5.95, 0), '#87948d')
+  // The wheel before him on its post.
+  put(new THREE.TorusGeometry(0.78, 0.075, 6, 16).translate(0, 4.02, 1.1), dark); for (let i = 0; i < 4; i++) put(tube(0.045, 0.045, 2.1, 6).rotateZ((i * Math.PI) / 4 + 0.2).translate(0, 4.02, 1.1), dark); put(tube(0.17, 0.17, 0.3, 10).rotateX(Math.PI / 2).translate(0, 4.02, 1.06)); put(tube(0.13, 0.2, 2.9, 8).translate(0, 2.5, 0.92)); put(tube(0.27, 0.32, 0.2, 8).translate(0, 1.18, 0.92), dark)
+  for (const [x, y, z, q] of [[-0.95, 1.1, 0.75, 0.3], [0.95, 0.72, 0.95, 0.36], [0.9, 1.1, -0.7, 0.26]]) put(ball(q).scale(1.3, 0.45, 1).translate(x, y, z), moss)
   return { body: s.build() }
 })
 
