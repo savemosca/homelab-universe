@@ -117,3 +117,24 @@ export const vending = one((): Shape => {
   for (const [x, y, z, r] of [[-1.25, 0.7, 0.7, 0.4], [1.2, 5.2, 0.2, 0.34], [-1.3, 3.9, -0.2, 0.3]]) s.add(ball(r).scale(1, 0.7, 1).translate(x, y, z), c('#4d7a58'))
   return { body: s.build(), lit: shaded(lit.build()) }
 })
+
+/** A probe that was sent to the outer planets in 1977: a large dish, the ten-sided box behind it, its instruments on one arm and what keeps it warm on the other. The dish looks up. */
+export const probe = one((): Shape => {
+  const s = new Solid(), white = '#f2efe6', grey = '#a9aeb2', dark = '#3a3b3f', gold = '#c79a3c', N = 14
+  const bowl = [[0.12, 0.56], [0.5, 0.65], [0.9, 0.9]].map(([r, y]) => Array.from({ length: N }, (_, i): P => { const a = (i / N) * Math.PI * 2; return [Math.cos(a) * r, y, Math.sin(a) * r] }))
+  for (const [k, hex] of [[1, white], [-1, '#c9c8c0']] as const) for (let r = 0; r < 2; r++) for (let i = 0; i < N; i++) { const j = (i + 1) % N, q = [bowl[r][i], bowl[r][j], bowl[r + 1][j], bowl[r + 1][i]].map(([x, y, z]): P => [x, y + (k > 0 ? 0.012 : 0), z]); s.fan(k > 0 ? q : q.reverse(), c(hex)) }
+  s.add(tube(0.05, 0.13, 0.2, 7).translate(0, 0.67, 0), c(grey)).add(tube(0.15, 0.1, 0.05, 8).translate(0, 1.27, 0), c(white))
+  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4; s.link([Math.cos(a) * 0.52, 0.67, Math.sin(a) * 0.52], [Math.cos(a) * 0.11, 1.26, Math.sin(a) * 0.11], 0.014, 0.012, grey) }
+  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; s.add(box(0.255, 0.26, 0.05).translate(0, 0.4, 0.375).rotateY(a), c(i % 3 ? dark : gold)) }
+  s.add(tube(0.38, 0.38, 0.24, 10).rotateY(Math.PI / 10).translate(0, 0.4, 0), c(dark))
+  // The record that it carries, for whoever finds it.
+  s.add(tube(0.12, 0.12, 0.03, 12).rotateX(Math.PI / 2).translate(0, 0.4, 0.41), c('#ffcf5a')).add(tube(0.03, 0.03, 0.04, 6).rotateX(Math.PI / 2).translate(0, 0.4, 0.415), c('#a87820'))
+  s.link([0.36, 0.42, 0.03], [1.5, 0.5, 0], 0.035, 0.03, grey).link([0.36, 0.3, -0.05], [1.5, 0.44, 0], 0.02, 0.02, grey)
+  s.add(box(0.24, 0.2, 0.2).translate(1.55, 0.5, 0), c(gold)); for (const [x, y, z, r, l] of [[1.72, 0.58, 0.1, 0.075, 0.36], [1.7, 0.4, 0.06, 0.055, 0.28], [1.5, 0.66, -0.08, 0.09, 0.16]]) s.add(tube(r, r, l, 7).rotateX(Math.PI / 2).translate(x, y, z), c(x > 1.6 ? dark : white))
+  s.link([-0.36, 0.38, 0], [-0.95, 0.26, 0], 0.03, 0.03, grey)
+  for (let i = 0; i < 3; i++) { s.add(tube(0.1, 0.1, 0.26, 6).rotateZ(Math.PI / 2 + 0.2).translate(-1.1 - i * 0.31, 0.23 - i * 0.062, 0), c('#55585c')).add(tube(0.125, 0.125, 0.03, 6).rotateZ(Math.PI / 2 + 0.2).translate(-0.96 - i * 0.31, 0.258 - i * 0.062, 0), c(grey)) }
+  // The long arm of the magnetometer broke, and two antennas stand off like feelers.
+  s.link([0.12, 0.36, -0.36], [0.75, 0.42, -2.1], 0.035, 0.025, gold).link([0.75, 0.42, -2.1], [1.15, 0.1, -2.75], 0.025, 0.015, gold)
+  for (const q of [-1, 1]) s.link([q * 0.1, 0.3, 0.36], [q * 1.05, 0.12, 1.75], 0.014, 0.008, grey)
+  return { body: s.build() }
+})

@@ -9,6 +9,7 @@ import { hash } from '../../../shared/rules/random.ts'
 import { panelSize } from '../../core/layout.ts'
 import { reducedMotion, relatedTo, roomLeft, useStore } from '../../core/store.ts'
 import { anchors, Label, slack, useWide } from '../../scene/shared.tsx'
+import { Model } from '../../scene/swap.tsx'
 import { BodyPicture } from '../../ui/Icon.tsx'
 import { glowTexture } from '../planets/materials.ts'
 import { hot, point, setPlated, useHot } from './Animals.tsx'
@@ -89,11 +90,12 @@ function Closed() {
   return <><instancedMesh ref={mesh} args={[buoy(), rocky, 12]} frustumCulled={false} raycast={nothing} /><mesh rotation={[Math.PI / 2, 0, 0]} raycast={nothing}><torusGeometry args={[1.4, 0.008, 3, 36]} /><meshBasicMaterial color="#ffb3a0" /></mesh></>
 }
 
+const PLAIN = { theme: rocky }
 /** An update waits for an app here: one boat circles, however many there are. */
 function Waiting() {
   const all = useRef<THREE.Group>(null)
   useFrame(({ clock }) => { const t = reducedMotion() ? 1 : clock.elapsedTime * 0.14; all.current?.position.set(Math.cos(t) * 1.55, 0.95 + Math.sin(t * 5) * 0.04, Math.sin(t) * 1.55); if (all.current) all.current.rotation.y = -t })
-  return <group ref={all}><mesh geometry={submarine()} material={rocky} scale={0.3} raycast={nothing} /><sprite position={[0, 0, 0.24]} scale={0.3} raycast={nothing}><spriteMaterial map={glowTexture()} color="#fff0b0" opacity={0.8} {...additive} /></sprite></group>
+  return <group ref={all}><Model name="delivery" skins={PLAIN} scale={0.3}><mesh geometry={submarine()} material={rocky} raycast={nothing} /></Model><sprite position={[0, 0, 0.24]} scale={0.3} raycast={nothing}><spriteMaterial map={glowTexture()} color="#fff0b0" opacity={0.8} {...additive} /></sprite></group>
 }
 
 /** Small cleaners go to and fro between the chosen app and those of its shoal that it needs, or that need it: the harder both work, the faster. */
