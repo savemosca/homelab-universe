@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
-## Unreleased
+## 0.49.0
 
 ### Added
 
@@ -17,6 +17,12 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 ### Fixed
 
 - Reports no longer name a file of the scan as the place of a hole, and an image named by digest alone no longer gets an empty tag: it takes the one that another container with the same image has, or none.
+
+## 0.48.3
+
+### Fixed
+
+- In the settings a theme that only had the focus of the keyboard looked chosen, beside the one that was. The focus now has a colour of its own there, and on the buttons for music, detail and the like.
 
 ## 0.48.2
 
