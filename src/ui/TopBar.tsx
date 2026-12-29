@@ -50,13 +50,13 @@ export function TopBar({ board, body }: { board?: Board; body?: Body }) {
   const connection = useStore((s) => s.connection)
   const past = useStore((s) => s.past)
   const music = useStore((s) => s.music)
-  const { travel, set } = useStore.getState()
+  const { travel, set, toPresent } = useStore.getState()
   const broken = sources.filter((s) => !s.ok)
   const atHost = useStore((s) => !!host && s.focus.boardId === host.id)
   return (
     <header className="top">
       <nav className="path" aria-label="Where you are">
-        <button onClick={() => travel({})} aria-current={!board && !atHost}><b>{title}</b>{mode === 'demo' && <em>demo</em>}</button>
+        <button onClick={() => (past && !board && !atHost ? toPresent() : travel({}))} aria-current={!board && !atHost}><b>{title}</b>{mode === 'demo' && <em>demo</em>}</button>
         {past && <span className="then">{day(past.marks[past.index].at)}</span>}
         {/* On a phone this is the arrow back, and goes where the one in the panel goes. */}
         {host && (atHost || board?.inside) && <button onClick={() => travel(matchMedia('(max-width: 759px) and (orientation: portrait)').matches ? {} : { boardId: host.id })} aria-current={atHost}>{host.name}</button>}
