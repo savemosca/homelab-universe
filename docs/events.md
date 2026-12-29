@@ -15,7 +15,7 @@ Something that has just happened, seen between two readings. It passes by itself
 | An app has just gone down | Smoke and fire | Moray, and Red bones | Red building or edge, its windows go dark |
 | An app that was down is healthy again | Nova, amber | Bloom, amber | It gets its colour and its lights back |
 | The last thing that was broken works again | – | Dolphins | – |
-| A machine has just stopped | The planet goes dark, with a red ring | Sea serpent; the leader sinks, with a Red ring | The land goes dark with a red edge, and the cars are gone |
+| A machine has just stopped | The planet goes dark, with a red ring | Sea serpent or kraken, in turns; the leader sinks, with a Red ring | The land goes dark with a red edge, and the cars are gone |
 | A machine is back | The planet lights up again | Dolphins | The land and its cars are back |
 | An app moves to another node | Flight between planets | Swim between shoals | Building in flight |
 | A new app | Nova, blue; then a Crane for a week | Bloom, blue; then Eggs for a week | A new building |
@@ -121,6 +121,7 @@ Add `?sky=` and a name to the address. The demo works too: it has attacks every 
 | `shower` | Shooting stars | Rain of light |
 | `probe` | Probe | Something large |
 | `alignment` | Light through three planets | – |
-| `cat`, `moray`, `serpent`, `dolphins`, `squid`, `crab` | – | Somebody at the glass, and the animals of these names |
+| `cat`, `moray`, `serpent`, `kraken`, `dolphins`, `squid`, `crab` | – | Somebody at the glass, and the animals of these names |
+| `leap` | – | A swordfish, a manta or a pair of dolphins leaps out of the water, for no reason at all |
 
 They only play the scene. Nothing in your homelab is touched.

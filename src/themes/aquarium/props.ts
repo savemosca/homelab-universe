@@ -3,7 +3,7 @@ import { fbm, seeded } from '../../../shared/rules/random.ts'
 import { detail } from '../../core/detail.ts'
 import { bottom, level, type Bay } from './bay.ts'
 import { archOf, grotto, ROWS, type Post } from './course.ts'
-import { ARCH, CAVE, caveWide, grounds, standing } from './solids.ts'
+import { ARCH, CAVE, caveWide, grounds, lampsBehind, standing } from './solids.ts'
 import { shaded, Solid, type Coat, type P } from './solid.ts'
 import { extent, hang, picture, PICTURED, wordsOf, type Sign } from './neon.ts'
 
@@ -43,7 +43,7 @@ export function buildFloor(bay: Bay) {
   const cut = new Solid(), N = 60
   for (let i = 0; i < N; i++) { const x = (k: number) => (k / N) * tank.x * 2 - tank.x, y = (k: number, layer: number) => { const top = bottom(x(k), tank.front, wreck) + 0.6; return top + (tank.floor - top) * layer }; for (const [k, hex] of ['#c9b487', '#a98f68', '#6f6a5c'].entries()) cut.fan([[x(i), y(i, k / 3), tank.front - 0.2], [x(i), y(i, (k + 1) / 3), tank.front - 0.2], [x(i + 1), y(i + 1, (k + 1) / 3), tank.front - 0.2], [x(i + 1), y(i + 1, k / 3), tank.front - 0.2]], c(hex)) }
   // Nothing grows through anything else, nor where the diver walks.
-  const taken: { x: number; z: number; r: number }[] = [...grounds(bay)], { walk, carry } = standing(bay)
+  const taken: { x: number; z: number; r: number }[] = [...grounds(bay), ...lampsBehind(bay).map((p) => ({ ...p, r: 0.6 }))], { walk, carry } = standing(bay)
   const free = (x: number, z: number, need = 0.5) => (!wreck || Math.hypot((x - wreck.x) * 0.7, z - wreck.z) > 11) && taken.every((q) => Math.hypot(q.x - x, q.z - z) > q.r + need) && Math.hypot((x - walk.x) / (walk.rx + 2.4 + need), (z - walk.z) / (walk.rz + 2.2 + need)) > 1 && !(Math.abs(z - carry.z) < 1.4 + need && x < carry.from + 2 && x > carry.to - 2)
   const weeds = new Solid(), stones = new Solid()
   for (let i = 0; i < (detail.light ? 70 : 150); i++) {
@@ -61,7 +61,7 @@ export function buildFloor(bay: Bay) {
   // Reefs along both sides, outside of what one sees from the place of the overview: they frame the way in, and hide nobody.
   for (let i = 0; i < (detail.light ? 14 : 30); i++) {
     const side = i % 2 ? 1 : -1, z = half.z + 8 + (Math.floor(i / 2) / (detail.light ? 7 : 15)) * (tank.front - half.z - 16) + r() * 3, clear = Math.max(half.x * 0.42, (bay.eye * 1.25 - z) * 0.62), x = side * Math.min(tank.x - 4, clear + 2 + r() * (tank.x - clear)), big = 1.6 + r() * 2.2
-    if (!free(x, z, big * 1.5)) continue
+    if (!free(x, z, big * 1.5) || (bay.behind && z > bay.behind - 20 && Math.abs(x) < 34)) continue
     taken.push({ x, z, r: big * 1.5 })
     for (let n = 0; n < 5; n++) { const k = big * (1 - n * 0.13), dx = (r() - 0.5) * big * 1.7, dz = (r() - 0.5) * big * 1.5, y = bottom(x + dx, z + dz, wreck) + n * big * 0.36; put(rock(k, 1).scale(1.15, 0.72, 1), ['#54686c', '#6b7f7d', '#4a5d62', '#5f7e6e'][n % 4], x + dx, y, z + dz, r() * 6.28)
       for (let q = 0; q < 3; q++) { const a = r() * 6.28, cx = x + dx + Math.cos(a) * k * 0.6, cz = z + dz + Math.sin(a) * k * 0.6, cy = y + k * 0.45, hue = hues[Math.floor(r() * hues.length)], h = 0.7 + r() * 1.5
@@ -74,10 +74,12 @@ export function buildFloor(bay: Bay) {
     if (!free(x, z, need)) continue
     taken.push({ x, z, r: need })
     switch (i % 9) {
-      case 0: case 1: for (let b = 0; b < 5; b++) { const h = k * (1.1 + r()), a = (b / 5) * 6.28, lean = 0.2 + r() * 0.5; put(tube(0.07 * k, 0.17 * k, h, 5).translate(0, h / 2, 0).rotateZ(lean).rotateY(a), hue, x, y, z); put(rock(0.13 * k).translate(0, h, 0).rotateZ(lean).rotateY(a), hue, x, y, z) } break
+      case 0: case 1: for (let b = 0; b < 5; b++) { const h = k * (1.1 + r()), a = (b / 5) * 6.28, lean = 0.2 + r() * 0.5; put(tube(0.07 * k, 0.17 * k, h, 5).translate(0, h / 2, 0).rotateZ(lean).rotateY(a), hue, x, y, z); for (const [up, q, long] of [[0.42, 0.8, 0.42], [0.66, -0.75, 0.34]]) put(tube(0.035 * k, 0.085 * k, h * long, 4).translate(0, h * long * 0.5, 0).rotateZ(q).translate(0, h * up, 0).rotateZ(lean).rotateY(a), hue, x, y, z); put(new THREE.ConeGeometry(0.072 * k, 0.2 * k, 5).translate(0, h + 0.09 * k, 0).rotateZ(lean).rotateY(a), '#fff0dc', x, y, z) } break
       case 2: for (let b = 0; b < 4; b++) { const h = k * (0.7 + r() * 1.2); put(new THREE.CylinderGeometry(0.24 * k, 0.15 * k, h, 7, 1, true).translate(0, h / 2, 0), hue, x + (r() - 0.5) * k * 1.1, y, z + (r() - 0.5) * k * 1.1) } break
-      case 3: put(rock(k * 0.75, 1).scale(1, 0.62, 1), hue, x, y, z, turn); break
-      case 4: case 5: put(rock(k * 1.1, 1).scale(1.2, 0.65, 1), i % 2 ? '#54686c' : '#6b7f7d', x, y, z, turn); break
+      case 3: put(brain(k * 0.75).scale(1, 0.68, 1), hue, x, y, z, turn); break
+      case 5: if (i % 2 === 0) { for (const g of seaFan(k * 1.35)) put(g, i % 4 ? '#b68cf0' : '#e8b65c', x, y, z, turn); put(tube(0.07 * k, 0.13 * k, 0.4 * k, 5).translate(0, 0.1 * k, 0), '#7a4f9a', x, y, z); for (let b = 0; b < 5; b++) put(tube(0.012 * k, 0.05 * k, 1.12 * k, 3).translate(0, 0.62 * k, 0).rotateZ((b - 2) * 0.42), '#7a4f9a', x, y, z, turn); break }
+      // falls through: every other one is a stone.
+      case 4: put(rock(k * 1.1, 1).scale(1.2, 0.65, 1), i % 2 ? '#54686c' : '#6b7f7d', x, y, z, turn); break
       case 6: { const h = side > 0.75 ? 7 + r() * 4 : 1.4 + r() * 1.4; if (i % 2) { put(tube(0.62, 0.72, h, 9).translate(0, h / 2, 0), '#b9bfae', x, y, z); put(box(1.9, 0.4, 1.9).translate(0, 0.2, 0), '#a4ab9c', x, y, z); if (side > 0.75) put(box(1.8, 0.45, 1.8).translate(0, h, 0), '#a4ab9c', x, y, z) } else put(tube(0.6, 0.6, 5, 9).rotateZ(Math.PI / 2).translate(0, 0.45, 0), '#b9bfae', x, y, z, turn); break }
       default: { const high = side > 0.8 ? 6 + r() * 9 : 0.8 + r() * 1.6, kelp = ['#2f8f6a', '#3fae72', '#7aa84a', '#a8563f'][Math.floor(r() * 4)]; for (let b = 0; b < 5; b++) { const a = r() * 6.28, w = high * 0.03 + 0.08, bx = x + Math.cos(a) * w * 6, bz = z + Math.sin(a) * w * 6, h = high * (0.7 + r() * 0.4); for (let n = 0; n < 5; n++) { const at = (j: number, q: number): P => [bx + Math.cos(a) * q * w * (1 - j / 5.5) + Math.sin(j * 1.4 + b) * w, (j / 5) * h, bz + Math.sin(a) * q * w * (1 - j / 5.5)]; weeds.lift(Math.min(y, bottom(bx, bz, wreck) - 0.12)).fan([at(n, -1), at(n, 1), at(n + 1, 1), at(n + 1, -1)], c(kelp), ([, q]) => [0.012 * q * q, 0, 0]) } } }
     }
@@ -88,6 +90,19 @@ export function buildFloor(bay: Bay) {
   { let x = tank.x * 0.3, z = tank.front - 13; for (let n = 0; n < 40 && !free(x, z, 2); n++) { x -= 1.1; z -= n % 3 } const y = bottom(x, z, wreck) + 0.4, lean = (g: THREE.BufferGeometry) => put(g.rotateZ(0.5).rotateX(-0.35), '#6d6257', x, y, z, 0.5); lean(tube(0.2, 0.26, 5.4, 7).translate(0, 2.4, 0)); lean(box(2.6, 0.3, 0.3).translate(0, 4.4, 0)); lean(new THREE.TorusGeometry(0.5, 0.12, 5, 12).translate(0, 5.5, 0)); lean(new THREE.TorusGeometry(1.9, 0.26, 5, 12, Math.PI).rotateZ(Math.PI).translate(0, 1.8, 0)) }
   weeds.lift(0)
   return { floor: flat, cut: cut.build(), weeds: weeds.build(), stones: stones.build(), garden: garden.build() }
+}
+
+/** A brain coral: a ball with winding furrows. */
+function brain(k: number) {
+  const g = rock(k, detail.light ? 1 : 2), p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) { const [x, y, z] = [p.getX(i) / k, p.getY(i) / k, p.getZ(i) / k], u = 1 + 0.075 * Math.sin(8 * x + 2.6 * Math.sin(5 * z) + 4 * y); p.setXYZ(i, x * k * u, y * k * u, z * k * u) }
+  return g
+}
+/** A sea fan, seen from both sides: flat, with a ragged edge. */
+function seaFan(k: number) {
+  const g = new THREE.CircleGeometry(k, 11, 0.45, Math.PI - 0.9), p = g.getAttribute('position')
+  for (let i = 1; i < p.count; i++) { const u = [0.86, 1, 0.9, 1.06, 0.96, 1.1][Math.min(i - 1, p.count - 1 - i)]; p.setXY(i, p.getX(i) * u, p.getY(i) * u) }
+  return [g, g.clone().rotateY(Math.PI)]
 }
 
 /** The hull, rib by rib, in its own measures: about one long. */

@@ -11,6 +11,12 @@ export const MODELS = {
   radio: { what: 'The old radio' },
   bronzes: { what: 'The two bronzes in the sand' },
   temple: { what: 'The fallen column and the jars' },
+  submarine: { what: 'The boat that went down, behind whoever looks' },
+  chest: { what: 'The chest beside it' },
+  statue: { what: 'The statue in the ruins' },
+  house: { what: 'The house that somebody lives in' },
+  vending: { what: 'The machine that sold drinks' },
+  computer: { what: 'The old computer with the goldfish' },
   lighthouse: { what: 'What of the lighthouse is above the water' },
 } as const satisfies Record<string, Slot>
 export type ModelName = keyof typeof MODELS

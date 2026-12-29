@@ -5,7 +5,7 @@ import { planetRadius } from '../../core/space.ts'
 
 /** Where a shoal is. `still` lies on the bottom; one that `roams` follows its route. */
 export interface Spot { x: number; y: number; z: number; r: number; still?: boolean; roams?: boolean; /** Its machine is off: it goes no further. */ held?: boolean; yaw?: number; pitch?: number }
-export interface Bay { shoals: Map<string, Spot>; wreck?: Spot; half: { x: number; z: number }; /** How high the shoals reach. */ high: number; /** From how far one sees it all. */ eye: number; routes: Map<string, Course>; /** Inside of the glass. */ tank: { x: number; front: number; back: number; floor: number; top: number } }
+export interface Bay { shoals: Map<string, Spot>; wreck?: Spot; half: { x: number; z: number }; /** How high the shoals reach. */ high: number; /** From how far one sees it all. */ eye: number; routes: Map<string, Course>; /** Inside of the glass. */ tank: { x: number; front: number; back: number; floor: number; top: number }; /** The sand below whoever sees it all, too near for them to see: how far from the middle. Not in the tank at home, at which one looks from outside. */ behind?: number }
 
 const NAME = 7.4, WRECK = 10
 /** A shoal is tipped towards the reader, who would see its rings as lines. */
@@ -45,7 +45,8 @@ export function layoutBay(boards: Board[], host: boolean, aspect: number): Bay {
   for (const b of riders) shoals.set(b.id, { x: 0, y: high / 2, z: 0, r: Math.min(6, radiusOf(b)), roams: true })
   // Wider than one sees at once, so that there is room to swim: the ends of the tank are for whoever goes there.
   const need = Math.max(high * 0.9, (half.x * 2 * (host ? 0.74 : 1)) / aspect) + 1
-  return { shoals, wreck, half, high, eye: need * 1.5, routes: new Map(riders.map((b) => [b.id, routeOf({ half, high, wreck }, hash(b.id) % 9973)])), tank: { x: half.x + 22, front: Math.max(need * 1.6 + 16, (half.x * 3.3) / aspect + 6), back: -76, floor: -10, top: high + need * 0.2 + 7 } }
+  const front = Math.max(need * 1.6 + 16, (half.x * 3.3) / aspect + 6)
+  return { shoals, wreck, half, high, behind: front - 11, eye: need * 1.5, routes: new Map(riders.map((b) => [b.id, routeOf({ half, high, wreck }, hash(b.id) % 9973)])), tank: { x: half.x + 22, front, back: -76, floor: -10, top: high + need * 0.2 + 7 } }
 }
 
 /** The place of one in its shoal: on a ring, at an angle and a height. In radii of the shoal, the length too. */

@@ -53,7 +53,8 @@ export const crab = one(() => {
     s.link([x*0.22, 0.22, 0.12], [x*0.58, 0.36, 0.34], 0.055, 0.044, '#c9502c')
     s.add(rock(0.14).scale(0.9, 0.7, 1.4).translate(x*0.58, 0.36, 0.36), ['#ff7a4c', 0])
     for (const side of [-1, 1]) {
-      s.link([x*0.58, 0.36+side*0.036, 0.44], [x*0.51, 0.36+side*0.075, 0.65], 0.047, 0.008, '#ff9261')
+      // Black at the tips, as if dipped in ink.
+      s.link([x*0.58, 0.36+side*0.036, 0.44], [x*0.548, 0.36+side*0.055, 0.54], 0.047, 0.029, '#ff9261').link([x*0.548, 0.36+side*0.055, 0.54], [x*0.51, 0.36+side*0.066, 0.65], 0.029, 0.006, '#3a2826')
     }
     for (let i = 0; i < 4; i++) {
       const z = 0.095 - i*0.089, knee: P = [x*(0.47-0.012*i), 0.24, z*1.6]
@@ -71,18 +72,17 @@ export const anemone = { foot: one(() => new Solid().add(tube(0.22, 0.3, 0.42, 9
   crown: one(() => { const s = new Solid(); for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 0.08 + (i / 26) * 0.17; s.add(tube(0.012, 0.03, 0.4, 4).translate(0, 0.2, 0).rotateZ(-r * 3.2).rotateY(a).translate(Math.cos(a) * r, 0, -Math.sin(a) * r), ['#ffffff', 1]).add(rock(0.032).translate(0, 0.41, 0).rotateZ(-r * 3.2).rotateY(a).translate(Math.cos(a) * r, 0, -Math.sin(a) * r), ['#ffffff', 0]) } return s.build() }) }
 
 export const morayHead = one(() => {
-  const s = new Solid()
+  const s = new Solid(), skin = (r: number, a: number): [string, number] => [a > 0.58 && a < 0.92 ? '#d9b765' : (r * 5 + Math.floor(a * 10) * 3) % 7 < 2 ? '#6b4a22' : r % 2 ? '#b08a30' : '#9c7827', 0]
+  // A blunt snout, a high brow and a heavy throat; the mouth a little open, as it has to pump water through it.
+  s.loft([[0.55, 0.05, 0.035, 0.08], [0.5, 0.095, 0.075, 0.095], [0.36, 0.13, 0.115, 0.115], [0.18, 0.165, 0.165, 0.135], [-0.02, 0.2, 0.22, 0.11], [-0.24, 0.235, 0.265, 0.05], [-0.5, 0.22, 0.24]], skin).loft([[0.51, 0.045, 0.025, -0.075], [0.42, 0.095, 0.04, -0.085], [0.2, 0.14, 0.07, -0.1], [-0.05, 0.18, 0.12, -0.1], [-0.3, 0.2, 0.14, -0.08]], () => ['#c79f45', 0])
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const z = 0.48 - i * 0.068, x = side * (0.058 + i * 0.012)
-      s.link([x, 0.055, z], [x, -0.035, z - 0.022], 0.016, 0.001, '#fff3ce')
-      s.link([x, -0.116, z - 0.026], [x, -0.044, z - 0.048], 0.013, 0.001, '#fff3ce')
-    }
-    for (const [y,z] of [[0.13,0.07],[0.02,-0.06],[0.17,-0.22],[-0.06,-0.33]]) {
-      s.add(rock(0.038).scale(0.45,1,1.3).translate(side * (z > 0 ? 0.186 : 0.21), y, z), ['#664323', 0])
-    }
+    for (let i = 0; i < 5; i++) { const z = 0.49 - i * 0.062, x = side * (0.055 + i * 0.012); s.link([x, 0.035, z], [x, -0.03, z - 0.018], 0.013, 0.001, '#fff3ce'); if (i < 4) s.link([x, -0.07, z - 0.03], [x, -0.015, z - 0.045], 0.011, 0.001, '#fff3ce') }
+    // The two short tubes it smells with, and the hole of its gills.
+    s.link([side * 0.05, 0.13, 0.5], [side * 0.062, 0.19, 0.55], 0.014, 0.01, '#e2c069'); s.add(rock(0.045).scale(0.3, 1, 0.9).translate(side * 0.226, 0.02, -0.26), ['#2c1c0e', 0])
   }
-  return s.loft([[0.62, 0.05, 0.03, 0.1], [0.45, 0.13, 0.09, 0.1], [0.15, 0.2, 0.15, 0.1], [-0.2, 0.24, 0.24, 0.03], [-0.5, 0.22, 0.24]], (r, a) => [a > 0.55 && a < 0.95 ? '#e2c069' : r % 2 ? '#b8902f' : '#94701f', 0]).loft([[0.55, 0.05, 0.02, -0.12], [0.3, 0.12, 0.05, -0.13], [-0.1, 0.18, 0.08, -0.08]], () => ['#d3ad4e', 0]).eyes(0.15, 0.17, 0.26, 0.055).build()
+  // The fin that runs along its back begins right behind the head.
+  s.pair([[0.004, 0.32, -0.04], [0.004, 0.43, -0.2], [0.004, 0.42, -0.36], [0.004, 0.34, -0.5], [0.004, 0.22, -0.5], [0.004, 0.28, -0.24]], ['#83621f', 0])
+  return s.eyes(0.118, 0.2, 0.36, 0.042).build()
 })
 
 /** Lanternfish keep a row of photophores along each flank. One mesh for the entire school. */

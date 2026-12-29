@@ -13,16 +13,42 @@ export function standing(bay: Bay) {
   const X = bay.half.x, w = bay.wreck?.x ?? 0, g = grotto(X), gate = archOf(X)
   return {
     eel: { x: w - 4.5, z: 3.6, long: 9 }, /** Crabs are at home here and there, and stroll about it. */ disk: (i: number) => { const [x, z] = [[6.9, 3.5], [10.3, 5.4], [13.6, 3.1], [16.2, 6], [8, 6.1]][i % 5]; return { x: w + x, z } }, urchin: (i: number) => { const [x, z] = [[-9.8, 0.3], [-8.5, 1.1], [-10.9, 1.5], [-7.2, 0.4], [-9.3, 2.3], [-6.4, 1.7], [-11.6, 0.1]][i % 7]; return { x: w + x, z } }, /** Two tufts, as anemones grow. */ source: (i: number) => { const [x, z] = [[19.6, 3.4], [21, 4.3], [20.3, 2.1], [25.2, 5.9], [18.5, 4.5], [26.5, 5.1], [24.4, 4.6], [26.1, 6.9]][i % 8]; return { x: w + x, z } },
-    box: { x: w - 8.6, z: 5.8, r: 1.6 }, radio: { x: X * 0.8, z: 8.6, r: 0.8 }, cap: { x: X * 0.7, z: 15.5, r: 0.6 }, mac: { x: -X - 9.5, z: 13, r: 1.6 }, pot: { x: -X - 12, z: 4, r: 1.4 }, probe: { x: X + 9, z: -7, r: 3 },
+    box: { x: w - 8.6, z: 5.8, r: 1.6 }, 
     /** The round of the diver. */
-    walk: { x: w + 2, z: Math.max(14.4, ...[...bay.shoals.values()].map((q) => (q.still ? q.z + q.r + 3.8 : 0))), rx: X * 0.4, rz: 1.7 }, /** Where a backup is carried across. */ /** Two bronzes and what is left of a temple. */ temple: { x: X * 0.36, z: Math.max(14.4, ...[...bay.shoals.values()].map((q) => (q.still ? q.z + q.r + 3.8 : 0))) + 9.2, r: 5.2 }, carry: { z: 9.6, from: X * 1.02, to: w - 5 },
+    walk: { x: w + 2, z: Math.max(14.4, ...[...bay.shoals.values()].map((q) => (q.still ? q.z + q.r + 3.8 : 0))), rx: X * 0.4, rz: 1.7 }, /** Where a backup is carried across. */ carry: { z: 9.6, from: X * 1.02, to: w - 5 },
     grotto: { x: g.x, z: g.z, r: CAVE.inner + CAVE.wall + 1.7 }, legs: [-1, 1].map((q) => ({ x: gate.x + gate.way.z * q * (ARCH.inner + 1.1), z: gate.z - gate.way.x * q * (ARCH.inner + 1.1), r: 1.9 })),
   }
 }
+export interface Place { x: number; z: number; r: number }
+export type Relic = 'submarine' | 'chest' | 'computer' | 'temple' | 'statue' | 'heads' | 'house' | 'vending' | 'radio' | 'probe'
+/** How the boat lies, and where along it, from its middle, it is as thick as `r`. */
+export const LIES = { yaw: -1.32, along: [-7, -2.4, 2.4, 7] }
+/**
+ * What somebody lost, or what was never here. It tells nothing, and one finds it by turning round. There are only three places and a small one, or it
+ * would be as full there as it was in front: whatever shares a place takes turns, and `n` counts them. The tank at home has no room behind anybody, so it holds only what is small.
+ */
+export function relics({ half: { x: X }, behind: b }: Bay, n = 0): Partial<Record<Relic, Place>> {
+  if (b === undefined) return { radio: { x: X * 0.8, z: 8.6, r: 0.8 }, computer: { x: -X - 9.5, z: 13, r: 1.6 }, probe: { x: X + 9, z: -7, r: 3 } }
+  const [left, middle, right] = PLACES.map(({ x, z }) => ({ x, z: b + z }))
+  return {
+    ...(n % 2 ? { temple: { ...left, r: 5.2 } } : { submarine: { ...left, r: 4 }, chest: { x: 9.5, z: b - 6, r: 2.2 } }),
+    ...[{ statue: { ...middle, r: 1.9 } }, { heads: { ...middle, r: 4.4 } }, { computer: { ...middle, r: 2.4 } }][n % 3],
+    ...[{ house: { ...right, r: 4.6 } }, { vending: { x: right.x - 1.8, z: right.z, r: 2 }, radio: { x: right.x + 2.4, z: right.z - 2, r: 1.5 } }, { probe: { ...right, r: 3.4 } }][n % 3],
+  }
+}
+/** After so many turns all of them have been there, in every company. */
+export const TURNS = 6
+/** To the left, right behind, and to the right of whoever has turned round. */
+const PLACES = [{ x: 18.5, z: 1, r: 5.2 }, { x: 1, z: 2, r: 4.4 }, { x: -16.5, z: 1, r: 4.8 }]
+/** The lanterns there. */
+export const lampsBehind = ({ behind: b }: Bay) => (b === undefined ? [] : [[33, -4], [16, -7], [2, -6], [-9, 0], [-17, -7.5], [-30, -3]].map(([x, z]) => ({ x, z: b + z })))
 /** The same as circles, for whatever still looks for a place. */
 export function grounds(bay: Bay): { name: string; x: number; z: number; r: number }[] {
   const s = standing(bay), out = [{ name: 'grotto', ...s.grotto }, { name: 'leg', ...s.legs[0] }, { name: 'leg', ...s.legs[1] }], w = bay.wreck
-  for (const name of ['box', 'radio', 'cap', 'mac', 'pot', 'probe', 'temple'] as const) out.push({ name, ...s[name] })
+  out.push({ name: 'box', ...s.box })
+  if (bay.behind === undefined) for (const [name, at] of Object.entries(relics(bay))) out.push({ name, ...at })
+  // A place is kept free for the largest of those that share it.
+  else { const [left] = PLACES, b = bay.behind; PLACES.forEach((p, i) => out.push({ name: `place ${i}`, ...p, z: b + p.z })); for (const d of LIES.along) out.push({ name: 'place 0', x: left.x + Math.sin(LIES.yaw) * d, z: b + left.z + Math.cos(LIES.yaw) * d, r: 4 }); out.push({ name: 'chest', ...relics(bay).chest! }) }
   if (w) { for (const x of [-9, -6, -2.5, 1, 4.5, 8]) out.push({ name: 'wreck', x: w.x + x, z: w.z, r: 3.4 }); for (let i = 0; i <= 6; i++) out.push({ name: 'eel', x: s.eel.x + (i / 6) * s.eel.long, z: s.eel.z, r: 0.8 }); for (let i = 0; i < 5; i++) out.push({ name: 'disk', ...s.disk(i), r: 1.2 }); for (let i = 0; i < 7; i++) out.push({ name: 'urchin', ...s.urchin(i), r: 0.5 }) }
   for (const [id, b] of bay.shoals) if (b.still) out.push({ name: id, x: b.x, z: b.z, r: b.r })
   return out
@@ -37,12 +63,32 @@ export function graves(bay: Bay) {
 }
 
 /** What lies in the temple, from its middle: the two bronzes, and the stump of the column. */
-export const TEMPLE = [[-2.4, 0.1, 1.8, 1.4], [1.6, 1.9, 1.8, 1.4], [3, -1.8, 1.4, 4]] as const
-/** The hull, its castle and its masts, and the temple, as upright posts. */
+export const TEMPLE = [[-2.4, 0.1], [1.6, 1.9], [3, -1.8]] as const
+/** What of each keeps the eye and the fish out: to the side and to the front from its middle, how thick, and how high. */
+const STANDS: Record<Relic, readonly (readonly [number, number, number, number])[]> = {
+  submarine: LIES.along.map((d) => [Math.sin(LIES.yaw) * d, Math.cos(LIES.yaw) * d, 2.7, Math.abs(d) < 3 ? 7 : 4.5] as const), chest: [[0, 0, 2, 3]], computer: [[0, 0, 2, 4.5]],
+  // They look the other way than they were built.
+  temple: TEMPLE.map(([x, z], i) => [-x, -z, i === 2 ? 1.4 : 1.8, i === 2 ? 4 : 1.4] as const),
+  statue: [[0, 0, 1.6, 7.5]], heads: [[0, 0, 3.6, 6.5]], house: [[0, 0, 3.8, 9.5]], vending: [[0, 0, 1.9, 6.4]], radio: [[0, 0, 1.2, 3]], probe: [[0, 0, 1.8, 3]],
+}
+const stands = new WeakMap<Bay, Post[]>()
+function standsOf(bay: Bay): Post[] {
+  let kept = stands.get(bay)
+  if (!kept) { stands.set(bay, (kept = Array.from({ length: 8 }, () => ({ x: 0, z: 0, r: 0, top: -999 })))); furnish(bay, 0) }
+  return kept
+}
+/** Whoever has asked for the posts of this tank keeps them: they move to where those stand whose turn it is. */
+export function furnish(bay: Bay, n: number): Post[] {
+  const posts = standsOf(bay), now = bay.behind === undefined ? [] : (Object.entries(relics(bay, n)) as [Relic, Place][]).flatMap(([name, at]) => STANDS[name].map(([x, z, r, top]) => ({ x: at.x + x, z: at.z + z, r, top: bottom(at.x + x, at.z + z, bay.wreck) + top })))
+  posts.forEach((p, i) => Object.assign(p, now[i] ?? { x: 0, z: 0, r: 0, top: -999 }))
+  return posts.filter((p) => p.r)
+}
+/** The hull, its castle and its masts, and whatever is large behind the eye, as upright posts. */
 export function hull(bay: Bay): Post[] {
-  const { wreck: w } = bay, { x: tx, z: tz } = standing(bay).temple, foot = bottom(tx, tz, w), temple = TEMPLE.map(([x, z, r, top]) => ({ x: tx + x, z: tz + z, r, top: foot + top }))
-  if (!w) return temple
-  return [...temple, ...[[-9, 1.7, 6.4], [-6, 2.6, 5], [-2.5, 3.3, 4.6], [1, 3.3, 4.6], [4.6, 3.2, 5], [8.2, 3.2, 9.2], [-3, 0.4, 12], [3, 0.4, 16.4]].map(([x, r, top]) => ({ x: w.x + x, z: w.z, r, top: w.y + top }))]
+  const { wreck: w } = bay, out: Post[] = []
+  out.push(...standsOf(bay))
+  if (w) for (const [x, r, top] of [[-9, 1.7, 6.4], [-6, 2.6, 5], [-2.5, 3.3, 4.6], [1, 3.3, 4.6], [4.6, 3.2, 5], [8.2, 3.2, 9.2], [-3, 0.4, 12], [3, 0.4, 16.4]]) out.push({ x: w.x + x, z: w.z, r, top: w.y + top })
+  return out
 }
 
 const rock = new WeakMap<Bay, { cave: ReturnType<typeof grotto>; foot: number; arch: ReturnType<typeof archOf> }>()
