@@ -19,6 +19,9 @@ export const MODELS = {
   vending: { what: 'The machine that sold drinks' },
   computer: { what: 'The old computer with the goldfish' },
   lighthouse: { what: 'What of the lighthouse is above the water' },
+  rooftop: { what: 'What stands on a roof of the city' },
+  giant: { what: 'The giants between the towers' },
+  neon: { what: 'The pictures in neon on the towers', parts: ['one', 'two', 'three', 'four'] },
 } as const satisfies Record<string, Slot>
 export type ModelName = keyof typeof MODELS
 export const isModel = (name: string): name is ModelName => Object.hasOwn(MODELS, name)

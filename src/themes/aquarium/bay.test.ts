@@ -4,7 +4,7 @@ import { arrange } from '../../../shared/rules/arrange.ts'
 import { bottom, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
 import { Box3, Vector3 } from 'three'
 import { afloat, ahead, clear, grotto, inWater, starts, within } from './course.ts'
-import { buildCity, EYE, lineTo, ROW } from './props.ts'
+import { buildCity, EYE, FACES, lineTo, ROW } from './props.ts'
 import { avoid, furnish, graves, grounds, hull, standing, relics, TURNS } from './solids.ts'
 import { arm, ARMS, head, LINKS } from './kraken.ts'
 import { coil, reach } from './serpent.ts'
@@ -67,9 +67,12 @@ it('plays only notes that the chords have, at steps that the bar has', () => {
 })
 it('gives every shoal a route of its own through the whole tank, clear of what stands in it', () => {
   for (const aspect of [0.6, 1.2, 2.4]) {
-    const bay = layoutBay(view.boards, true, aspect), { routes, half, high, wreck, tank } = bay, { posts, windows } = buildCity(bay), at = new Vector3(), way = new Vector3(), lengths = [...routes.values()].map((r) => r.length.toFixed(2)), cave = grotto(half.x)
+    const bay = layoutBay(view.boards, true, aspect), { routes, half, high, wreck, tank } = bay, { posts, windows, walls } = buildCity(bay), at = new Vector3(), way = new Vector3(), lengths = [...routes.values()].map((r) => r.length.toFixed(2)), cave = grotto(half.x)
     expect(new Set(lengths).size).toBe(routes.size); expect(routes.size).toBeGreaterThan(4)
-    expect(windows.length).toBeGreaterThan(60 * ROW); expect(windows.length % ROW).toBe(0); expect(posts.length).toBeGreaterThan(45)
+    expect(windows.length).toBeGreaterThan(60 * ROW); expect(windows.length % ROW).toBe(0); expect(walls.filter((w) => w.side).length).toBeGreaterThan(40);
+    // A row goes round its tower: at one height, with windows further out at both sides than any in front.
+    for (let i = 0; i < windows.length; i += ROW) { const row = windows.slice(i, i + ROW), across = row.slice(0, FACES).map(([x]) => x), sides = row.slice(FACES).map(([x]) => x); expect(new Set(row.map(([, y]) => y)).size).toBe(1); expect(Math.min(...sides)).toBeLessThan(Math.min(...across)); expect(Math.max(...sides)).toBeGreaterThan(Math.max(...across)) }
+    expect(posts.length).toBeGreaterThan(45)
     for (const [id, route] of routes) {
       const box = new Box3()
       for (let s = 0; s < route.length; s += 0.5) {

@@ -2,7 +2,7 @@ import type { Solid } from './solid.ts'
 import * as THREE from 'three'
 
 /** Letters as a glass-blower bends them: strokes on a grid of 2 by 4, from the lower left. */
-const GLYPHS: Record<string, string> = {
+export const GLYPHS: Record<string, string> = {
   A: '00 03 14 23 20|02 22', B: '00 04 14 23 12 02|12 21 10 00', C: '23 14 03 01 10 21', D: '00 04 14 23 21 10 00', E: '24 04 00 20|02 12', F: '24 04 00|02 12',
   G: '23 14 03 01 10 21 22 12', H: '00 04|20 24|02 22', I: '10 14', J: '24 21 10 01', K: '00 04|24 02 20', L: '04 00 20', M: '00 04 12 24 20', N: '00 04 20 24',
   O: '01 03 14 23 21 10 01', P: '00 04 14 23 12 02', Q: '01 03 14 23 21 10 01|11 20', R: '00 04 14 23 12 02|12 20', S: '23 14 03 21 10 01', T: '04 24|14 10', U: '04 01 10 21 24',
@@ -53,14 +53,13 @@ export function hang({ text, color, x, y, z, size, upright }: Sign, back: Solid,
 /** What a tube can draw besides letters, in lines about two across. A second colour begins at `1`. */
 const PICTURES: { color: string; other: string; lines: (1 | [number, number][])[] }[] = (() => {
   const arc = (x: number, y: number, r: number, from = 0, to = 2, n = 10, flat = 1): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const a = (from + ((to - from) * i) / n) * Math.PI; return [x + Math.cos(a) * r, y + Math.sin(a) * r * flat] })
-  const turned = (pts: [number, number][], by: number): [number, number][] => pts.map(([x, y]) => [x * Math.cos(by) - y * Math.sin(by), x * Math.sin(by) + y * Math.cos(by)])
   return [
-    // A glass with an olive.
-    { color: '#6fe8ff', other: '#ff7a5c', lines: [[[-0.8, 0.8], [0, -0.1], [0.8, 0.8], [-0.8, 0.8]], [[0, -0.1], [0, -0.9]], [[-0.45, -0.9], [0.45, -0.9]], 1, arc(0.12, 0.48, 0.16, 0, 2, 6), [[0.2, 0.6], [0.62, 1.12]]] },
+    // The sun as it rises out of the sea.
+    { color: '#ffb84a', other: '#6fe8ff', lines: [arc(0, -0.35, 0.62, 0, 1, 8), ...[0.1, 0.3, 0.5, 0.7, 0.9].map((a): [number, number][] => [[Math.cos(a * Math.PI) * 0.82, -0.35 + Math.sin(a * Math.PI) * 0.82], [Math.cos(a * Math.PI) * 1.25, -0.35 + Math.sin(a * Math.PI) * 1.25]]), 1, [[-1.1, -0.35], [1.1, -0.35]], [[-0.7, -0.62], [0.7, -0.62]], [[-0.35, -0.89], [0.35, -0.89]]] },
     // A shell.
     { color: '#ffc45a', other: '#ff8a4c', lines: [arc(0, -0.75, 1.55, 0.16, 0.84, 9), ...[0.16, 0.33, 0.5, 0.67, 0.84].map((a): [number, number][] => [[0, -0.75], [Math.cos(a * Math.PI) * 1.55, -0.75 + Math.sin(a * Math.PI) * 1.55]]), 1, [[-0.4, -0.95], [0.4, -0.95]]] },
-    // An atom.
-    { color: '#58f0ff', other: '#ffd25a', lines: [0, 1, 2].map((k) => turned(arc(0, 0, 1, 0, 2, 12, 0.36), (k * Math.PI) / 3)) },
+    // Three waves.
+    { color: '#58f0ff', other: '#ffd25a', lines: [0.55, 0, -0.55].map((y, k) => Array.from({ length: 13 }, (_, i): [number, number] => [-1.05 + i * 0.16 + k * 0.09, y + Math.sin(i * 1.05) * 0.2])) },
     // A leaf of clover.
     { color: '#6dffa0', other: '#ff5fa0', lines: [arc(0, 0.5, 0.4, -0.3, 1.3, 7), arc(-0.45, -0.15, 0.4, 0.2, 1.85, 7), arc(0.45, -0.15, 0.4, -0.85, 0.8, 7), [[0, 0.1], [-0.15, -0.95], [0.2, -0.95]]] },
   ]

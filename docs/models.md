@@ -18,6 +18,9 @@ Some models can be replaced without a build: put a file with the right name into
 | `vending.glb` | the machine that sold drinks | |
 | `computer.glb` | the old computer, without its fish | |
 | `lighthouse.glb` | what of the lighthouse is above the water | |
+| `rooftop.glb` | what stands on a roof of the city | |
+| `giant.glb` | the giants between the towers of the city | |
+| `neon.glb` | the pictures in neon on the towers | `one`, `two`, `three`, `four` |
 
 Where there is no file, the model of the project is shown. A file that cannot be used changes nothing either, and the reason is in the log of the server or in the console of the browser.
 The list is in [`shared/models.ts`](../shared/models.ts). The animals are not in it: their colours and strokes say how an app is doing.
@@ -51,6 +54,9 @@ On Kubernetes mount a volume there, read only. A ConfigMap holds 1 MB at most, w
   - `vending`: foot at 0. About 2.8 wide and 5.5 high.
   - `computer`: foot at 0. About 2 wide and 2.5 high. The goldfish swims before its screen, at a height of 1.6 and 1 before the middle.
   - `lighthouse`: the surface is at 0. About 4 wide at its foot and up to 10 high. It should reach a little below 0. An empty object called `glow` says where the shine of its lamp is.
+  - `rooftop`: the roof is at 0, and is up to 1.9 wide. About 4 wide and 5 high; it may reach 2.4 down around the top of its tower.
+  - `giant`: foot at 0, up to 16 high and 7 wide. The lowest 3 are buried.
+  - `neon`: each part has its middle at 0 and is about 2.2 wide and 2 high, flat against a wall behind it. A city shows as many of them as it has room for, beginning with `one`.
 - A few hundred flat faces look best beside the rest.
 
 Two names of materials mean something:
@@ -58,7 +64,7 @@ Two names of materials mean something:
 - `theme`: lit as everything around it, with the net of light and the night. It takes its colours from the corners (`COLOR_0`).
 - `lamp`: shines in the colour of the moment, for the lamps of the diver.
 
-For `bathysphere`, and from `submarine` to `computer`, `lamp` is what shines by itself, such as windows. It takes its colours from the corners too, and goes dark with the host.
+For `bathysphere`, `rooftop`, `giant`, `neon`, and from `submarine` to `computer`, `lamp` is what shines by itself, such as windows. It takes its colours from the corners too, and goes dark with the host.
 
 For `lighthouse`, `theme` takes only the colours of the corners, without light and shade, and `lamp` is its globe.
 
