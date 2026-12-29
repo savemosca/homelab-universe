@@ -25,6 +25,10 @@ const asleep = ({ body }: Tile) => body.kind === 'app' && !body.moons.length
 export const lies = (b: Board) => b.tiles.length > 0 && b.tiles.every(asleep)
 /** Places on the sand, by the eight: jobs come and go all day, and the ground is not to be made anew for each. */
 export const bedsOf = (b: Board) => Math.ceil(b.tiles.length / 8) * 8
+/** Where the bed `n` of so many lies from the middle of a place that is `r` wide: as the seeds of a sunflower, so that all are equally far apart. */
+export const bedAt = (n: number, beds: number, r: number) => { const a = n * 2.39996, d = Math.sqrt((n + 0.6) / Math.max(n + 1, beds)) * r * 0.95; return { x: Math.cos(a) * d, z: Math.sin(a) * d } }
+/** The largest that a shell may be there, so that no two of them touch, whichever way each is turned. */
+export const shellIn = (beds: number, r: number) => (r / Math.sqrt(beds)) * 1.04
 /**
  * How large the tank is, and who stays where. Machines, and what else the host carries, swim through all of it, each on a
  * route of its own: with more than seven of them the tank grows. What stands apart from the host stays close to the bottom, around the wreck.

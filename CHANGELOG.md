@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.52.1
+
+### Fixed
+
+- Shells on the sand touched one another once one was among them. Each has room of its own now, whichever way it is turned.
+- A virtual machine that is switched off no longer swims along with the others. Its turtle sleeps on the sand.
+- Two apps that are down never lie at the same place.
+
 ## 0.52.0
 
 ### Added

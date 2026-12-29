@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest'
 import { demo } from '../../../server/demo.ts'
 import { arrange } from '../../../shared/rules/arrange.ts'
-import { bottom, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, lies, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
+import { shapeOf } from './animals.ts'
+import { bedAt, bottom, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, lies, placeAt, radiusOf, shellIn, shoalOf, speciesOf } from './bay.ts'
 import { Box3, Vector3 } from 'three'
 import { afloat, ahead, clear, grotto, inWater, starts, within } from './course.ts'
 import { buildCity, EYE, FACES, lineTo, ROW } from './props.ts'
@@ -135,6 +136,14 @@ it('leaves on the sand whatever does not run, and the ground as it is when a job
   const idle = view.boards.find((b) => b.id === 'idle')!, job = idle.tiles.find((t) => t.body.status === 'healthy')!, off = idle.tiles.find((t) => t.body.status === 'dormant')!
   const of = (n: number) => layoutBay([...view.boards.filter((b) => b !== idle), { ...idle, tiles: [off, ...Array.from({ length: n }, () => job)] }], true, 1.4)
   expect(of(6).shoals.get('idle')!.still).toBe(true); expect(groundOf(of(2))).toBe(groundOf(of(6)))
+})
+it('gives every shell a bed that no other one touches, however they are turned', () => {
+  const p = shapeOf('oyster').getAttribute('position'); let reach = 0; for (let i = 0; i < p.count; i++) reach = Math.max(reach, Math.hypot(p.getX(i), p.getZ(i)))
+  for (const beds of [8, 16, 24, 40, 80]) {
+    const r = 3 + beds / 10, all = Array.from({ length: beds }, (_, n) => bedAt(n, beds, r)); let near = Infinity
+    all.forEach((a, i) => { for (const b of all.slice(i + 1)) near = Math.min(near, Math.hypot(a.x - b.x, a.z - b.z)) })
+    expect(near, `${beds}`).toBeGreaterThan(shellIn(beds, r) * reach * 2)
+  }
 })
 it('puts large groups beside the wreck, not before it', () => {
   const group = view.boards.find((b) => b.kind === 'group' && !b.inside && !lies(b))!, tiles = Array.from({ length: 25 }, () => group.tiles[0])

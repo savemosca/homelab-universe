@@ -92,7 +92,7 @@ What is so now, for as long as it is so.
 | Volumes, up to three | Silo | Chest | – |
 | Less than a week old | Crane | Eggs | – |
 | One of the oldest apps | Monument | – | – |
-| Virtual machine | Country on *Virtual machines* | Turtle | Building on *Virtual machines* |
+| Virtual machine | Country on *Virtual machines* | Turtle, asleep on the sand when it is switched off | Building on *Virtual machines* |
 | Device, such as a switch | Country on *Hardware* | Nautilus | Building on *Hardware* |
 | Network | Country, and Bands around Networks | Jellyfish | Low building on *Networks* |
 | Clients: white on a cable, blue without | Small lights | Small lights around it | – |
