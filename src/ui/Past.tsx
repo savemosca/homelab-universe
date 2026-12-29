@@ -89,7 +89,7 @@ export function PastBar() {
             onPointerMove={(e) => { if (e.pointerType === 'mouse') setOver(at(e, e.currentTarget.getBoundingClientRect())) }} onPointerLeave={() => setOver(undefined)} />
           {pointed && <output style={{ left: `${Math.min(88, Math.max(12, part(pointed.at)))}%` }}>{day(pointed.at)}, {hour(pointed.at)}{pointed.changes && <small>{pointed.changes.slice(0, 2).join(', ')}{pointed.changes.length > 2 && ` and ${pointed.changes.length - 2} more`}</small>}</output>}
         </div>
-        <div className="ticks" aria-hidden="true">{ticks.map((t) => part(t.at) < 94 && <small key={t.at} style={{ left: `${part(t.at)}%` }}>{t.text}</small>)}<small className="last">Now</small></div>
+        <div className="ticks" aria-hidden="true">{ticks.map((t) => part(t.at) < 93 && <small key={t.at} data-late={part(t.at) > 80 || undefined} style={{ left: `${part(t.at)}%` }}>{t.text}</small>)}<small className="last">Now</small></div>
       </div>
     </section>
   )

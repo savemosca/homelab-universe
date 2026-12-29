@@ -189,16 +189,16 @@ const managed: Partial<Record<Section, (p: Part) => ReactNode>> = { general: Com
 
 export function Settings() {
   const list = groups(), all = list.flatMap(([, s]) => s), first = all.some(([id]) => id === last) ? last! : all[0][0]
-  const [at, setAt] = useState<Section>(first), [both, setBoth] = useState<Pick<Part, 'set' | 'now'>>(), [trouble, setTrouble] = useState<string>(), gone = useRef(false), may = mayManage()
+  const [at, setAt] = useState<Section>(first), [both, setBoth] = useState<Pick<Part, 'set' | 'now'>>(), [trouble, setTrouble] = useState<string>(), gone = useRef(false), top = useRef<HTMLDivElement>(null), may = mayManage()
   const read = () => void Promise.all(['/api/settings', '/api/manage'].map((url) => fetch(url, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<unknown> }))).then(([set, now]) => { if (!gone.current) { setBoth({ set: set as SettingsState, now: now as Management }) } },
     (e: Error) => { if (!gone.current) setTrouble(e.message === '401' ? 'Your session has ended. Reload the page and log in again.' : 'The server is not answering.') })
   useEffect(() => { gone.current = false; if (!may) return; read(); const t = setInterval(read, 10000); return () => { gone.current = true; clearInterval(t) } }, [may])
   const act: Act = (path, body) => void order(path, body).then(({ trouble }) => { setTrouble(trouble); if (trouble) return; if (path === 'manage/close') location.reload(); else read() })
-  const go = (id: Section) => { last = id; setAt(id); setTrouble(undefined) }
+  const go = (id: Section) => { last = id; setAt(id); setTrouble(undefined); if (top.current?.parentElement) top.current.parentElement.scrollTop = 0 }
   const Own = own[at], Managed = managed[at], alarm = !!both && (!!both.now.config.trouble || both.now.advice.length > 0)
   return (
     <Sheet title="Settings" wide>
-      <div className="settings">
+      <div className="settings" ref={top}>
         <nav aria-label="Sections">{list.map(([name, sections]) => <section key={name}><h3>{name}</h3>{sections.map(([id, label]) => <button key={id} aria-current={at === id ? 'page' : undefined} onClick={() => go(id)}>{label}{id === 'status' && alarm && <i className="dot" data-status="degraded" />}</button>)}</section>)}</nav>
         <label className="section-choice">Section<select value={at} onChange={(e) => go(e.target.value as Section)}>{list.map(([name, sections]) => <optgroup key={name} label={name}>{sections.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</optgroup>)}</select></label>
         <div className="section" key={at}>

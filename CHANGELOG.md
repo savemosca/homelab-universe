@@ -18,6 +18,26 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor ve
 
 - Reports no longer name a file of the scan as the place of a hole, and an image named by digest alone no longer gets an empty tag: it takes the one that another container with the same image has, or none.
 
+## 0.48.2
+
+### Changed
+
+- On a phone the timeline stands on the lower edge, as wide as the screen, with the name of the place above it. It was a card that let half words of the panel show round it.
+- Where the bar at the top has no room for the whole way, it shows an arrow back and the name of the place. All steps used to be cut to a few letters. On a phone it shows the arrow alone.
+- On a phone held sideways the sections of the settings are chosen from a list, as upright.
+- Small buttons with the names of apps and machines are higher on touch screens.
+
+### Fixed
+
+- In the settings and the legend the scroll bar ran past the title and was cut off by the round corner. Only what is below the title scrolls now.
+- In the list of settings the entry under the pointer looked like the chosen one and ran into it.
+- The line round a button chosen with the keyboard was cut off in lists, or lay over the buttons beside it.
+- Another section of the settings opened scrolled down as far as the one before, sometimes on an empty page.
+- Notices in the settings were split into columns, and the names in them into pieces.
+- On a phone the words of a setting with several choices were squeezed into a narrow column. The choices now stand below them.
+- On a phone the last hour of the timeline was printed over "Now", and the arrow at the top did nothing. It now goes back to the present.
+- Names of two lines in the list of groups touched the lines above and below.
+
 ## 0.48.1
 
 ### Changed
