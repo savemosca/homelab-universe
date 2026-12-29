@@ -19,36 +19,44 @@ export function standing(bay: Bay) {
     grotto: { x: g.x, z: g.z, r: CAVE.inner + CAVE.wall + 1.7 }, legs: [-1, 1].map((q) => ({ x: gate.x + gate.way.z * q * (ARCH.inner + 1.1), z: gate.z - gate.way.x * q * (ARCH.inner + 1.1), r: 1.9 })),
   }
 }
-export interface Place { x: number; z: number; r: number }
+/** `turn` is how it is turned: whoever built it had it look along +z. */
+export interface Place { x: number; z: number; r: number; turn: number }
 export type Relic = 'submarine' | 'chest' | 'computer' | 'temple' | 'statue' | 'heads' | 'house' | 'vending' | 'radio' | 'probe'
-/** How the boat lies, and where along it, from its middle, it is as thick as `r`. */
-export const LIES = { yaw: -1.32, along: [-7, -2.4, 2.4, 7] }
+/** How the boat lies to who looks at it, and where along it, from its middle, it is as thick as `r`. */
+export const LIES = { yaw: 1.82, along: [-7, -2.4, 2.4, 7] }
 /**
- * What somebody lost, or what was never here. It tells nothing, and one finds it by turning round. There are only three places and a small one, or it
- * would be as full there as it was in front: whatever shares a place takes turns, and `n` counts them. The tank at home has no room behind anybody, so it holds only what is small.
+ * What somebody lost, or what was never here. It tells nothing, and one finds it by turning round: a place to the left, one to the right, one right behind, and a
+ * small one. More would make it as full there as it was in front: whatever shares a place takes turns, and `n` counts them. The tank at home has no room behind
+ * anybody, so it holds only what is small.
  */
-export function relics({ half: { x: X }, behind: b }: Bay, n = 0): Partial<Record<Relic, Place>> {
-  if (b === undefined) return { radio: { x: X * 0.8, z: 8.6, r: 0.8 }, computer: { x: -X - 9.5, z: 13, r: 1.6 }, probe: { x: X + 9, z: -7, r: 3 } }
-  const [left, middle, right] = PLACES.map(({ x, z }) => ({ x, z: b + z }))
+export function relics(bay: Bay, n = 0): Partial<Record<Relic, Place>> {
+  const { half: { x: X }, behind: b } = bay
+  if (b === undefined) return { radio: { x: X * 0.8, z: 8.6, r: 0.8, turn: 0 }, computer: { x: -X - 9.5, z: 13, r: 1.6, turn: 0 }, probe: { x: X + 9, z: -7, r: 3, turn: 0 } }
+  const { left, back, right, chest } = places(bay)
   return {
-    ...(n % 2 ? { temple: { ...left, r: 5.2 } } : { submarine: { ...left, r: 4 }, chest: { x: 9.5, z: b - 6, r: 2.2 } }),
-    ...[{ statue: { ...middle, r: 1.9 } }, { heads: { ...middle, r: 4.4 } }, { computer: { ...middle, r: 2.4 } }][n % 3],
-    ...[{ house: { ...right, r: 4.6 } }, { vending: { x: right.x - 1.8, z: right.z, r: 2 }, radio: { x: right.x + 2.4, z: right.z - 2, r: 1.5 } }, { probe: { ...right, r: 3.4 } }][n % 3],
+    ...(n % 2 ? { temple: right } : { submarine: { ...right, r: 4 }, chest }),
+    ...[{ statue: { ...back, r: 1.9 } }, { heads: back }, { computer: { ...back, r: 2.4 } }][n % 3],
+    ...[{ house: { ...left, r: 4.6 } }, { vending: { ...left, z: left.z - 1.8, r: 2 }, radio: { ...left, x: left.x + 2, z: left.z + 2.4, r: 1.5 } }, { probe: { ...left, r: 3.4 } }][n % 3],
   }
 }
 /** After so many turns all of them have been there, in every company. */
 export const TURNS = 6
-/** To the left, right behind, and to the right of whoever has turned round. */
-const PLACES = [{ x: 18.5, z: 1, r: 5.2 }, { x: 1, z: 2, r: 4.4 }, { x: -16.5, z: 1, r: 4.8 }]
+/** Where the eye is by the time it looks to the side: it goes into the tank and down while it turns, see `Look`. */
+export const beside = ({ behind = 0 }: Bay) => behind - 21
+/** To the left and to the right of whoever looks at the tank, and behind them. All look at the eye. */
+const places = (bay: Bay) => {
+  const b = bay.behind!, z = beside(bay)
+  return { right: { x: 40, z, r: 5.2, turn: -Math.PI / 2 }, left: { x: -40, z, r: 4.8, turn: Math.PI / 2 }, back: { x: 1, z: b + 2, r: 4.4, turn: Math.PI }, chest: { x: -14, z: b - 5, r: 2.2, turn: Math.PI } }
+}
 /** The lanterns there. */
-export const lampsBehind = ({ behind: b }: Bay) => (b === undefined ? [] : [[33, -4], [16, -7], [2, -6], [-9, 0], [-17, -7.5], [-30, -3]].map(([x, z]) => ({ x, z: b + z })))
+export const lampsBehind = (bay: Bay) => (bay.behind === undefined ? [] : [[8, bay.behind - 7], [-8, bay.behind - 3], ...[-1, 1].flatMap((q) => [[q * 29, beside(bay) - 6], [q * 31, beside(bay) + 8.5]])].map(([x, z]) => ({ x, z })))
 /** The same as circles, for whatever still looks for a place. */
 export function grounds(bay: Bay): { name: string; x: number; z: number; r: number }[] {
   const s = standing(bay), out = [{ name: 'grotto', ...s.grotto }, { name: 'leg', ...s.legs[0] }, { name: 'leg', ...s.legs[1] }], w = bay.wreck
   out.push({ name: 'box', ...s.box })
   if (bay.behind === undefined) for (const [name, at] of Object.entries(relics(bay))) out.push({ name, ...at })
   // A place is kept free for the largest of those that share it.
-  else { const [left] = PLACES, b = bay.behind; PLACES.forEach((p, i) => out.push({ name: `place ${i}`, ...p, z: b + p.z })); for (const d of LIES.along) out.push({ name: 'place 0', x: left.x + Math.sin(LIES.yaw) * d, z: b + left.z + Math.cos(LIES.yaw) * d, r: 4 }); out.push({ name: 'chest', ...relics(bay).chest! }) }
+  else { const { left, right, back, chest } = places(bay), yaw = right.turn + LIES.yaw; for (const [name, at] of Object.entries({ left, right, back, chest })) out.push({ name, ...at }); for (const d of LIES.along) out.push({ name: 'right', x: right.x + Math.sin(yaw) * d, z: right.z + Math.cos(yaw) * d, r: 4 }) }
   if (w) { for (const x of [-9, -6, -2.5, 1, 4.5, 8]) out.push({ name: 'wreck', x: w.x + x, z: w.z, r: 3.4 }); for (let i = 0; i <= 6; i++) out.push({ name: 'eel', x: s.eel.x + (i / 6) * s.eel.long, z: s.eel.z, r: 0.8 }); for (let i = 0; i < 5; i++) out.push({ name: 'disk', ...s.disk(i), r: 1.2 }); for (let i = 0; i < 7; i++) out.push({ name: 'urchin', ...s.urchin(i), r: 0.5 }) }
   for (const [id, b] of bay.shoals) if (b.still) out.push({ name: id, x: b.x, z: b.z, r: b.r })
   return out
@@ -67,8 +75,7 @@ export const TEMPLE = [[-2.4, 0.1], [1.6, 1.9], [3, -1.8]] as const
 /** What of each keeps the eye and the fish out: to the side and to the front from its middle, how thick, and how high. */
 const STANDS: Record<Relic, readonly (readonly [number, number, number, number])[]> = {
   submarine: LIES.along.map((d) => [Math.sin(LIES.yaw) * d, Math.cos(LIES.yaw) * d, 2.7, Math.abs(d) < 3 ? 7 : 4.5] as const), chest: [[0, 0, 2, 3]], computer: [[0, 0, 2, 4.5]],
-  // They look the other way than they were built.
-  temple: TEMPLE.map(([x, z], i) => [-x, -z, i === 2 ? 1.4 : 1.8, i === 2 ? 4 : 1.4] as const),
+  temple: TEMPLE.map(([x, z], i) => [x, z, i === 2 ? 1.4 : 1.8, i === 2 ? 4 : 1.4] as const),
   statue: [[0, 0, 1.6, 7.5]], heads: [[0, 0, 3.6, 6.5]], house: [[0, 0, 3.8, 9.5]], vending: [[0, 0, 1.9, 6.4]], radio: [[0, 0, 1.2, 3]], probe: [[0, 0, 1.8, 3]],
 }
 const stands = new WeakMap<Bay, Post[]>()
@@ -79,7 +86,7 @@ function standsOf(bay: Bay): Post[] {
 }
 /** Whoever has asked for the posts of this tank keeps them: they move to where those stand whose turn it is. */
 export function furnish(bay: Bay, n: number): Post[] {
-  const posts = standsOf(bay), now = bay.behind === undefined ? [] : (Object.entries(relics(bay, n)) as [Relic, Place][]).flatMap(([name, at]) => STANDS[name].map(([x, z, r, top]) => ({ x: at.x + x, z: at.z + z, r, top: bottom(at.x + x, at.z + z, bay.wreck) + top })))
+  const posts = standsOf(bay), now = bay.behind === undefined ? [] : (Object.entries(relics(bay, n)) as [Relic, Place][]).flatMap(([name, at]) => STANDS[name].map(([side, fore, r, top]) => { const s = Math.sin(at.turn), c = Math.cos(at.turn), x = at.x + side * c + fore * s, z = at.z - side * s + fore * c; return { x, z, r, top: bottom(x, z, bay.wreck) + top } }))
   posts.forEach((p, i) => Object.assign(p, now[i] ?? { x: 0, z: 0, r: 0, top: -999 }))
   return posts.filter((p) => p.r)
 }

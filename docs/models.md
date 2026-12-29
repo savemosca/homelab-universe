@@ -10,8 +10,9 @@ Some models can be replaced without a build: put a file with the right name into
 | `radio.glb` | the old radio | |
 | `bronzes.glb` | the two bronzes in the sand | |
 | `temple.glb` | the fallen column and the jars | |
+| `delivery.glb` | the small boat that brings a new version | |
 | `submarine.glb` | the boat that went down | |
-| `chest.glb` | the chest beside it | |
+| `chest.glb` | the chest | |
 | `statue.glb` | the statue | |
 | `house.glb` | the house that somebody lives in | |
 | `vending.glb` | the machine that sold drinks | |
@@ -42,6 +43,7 @@ On Kubernetes mount a volume there, read only. A ConfigMap holds 1 MB at most, w
   - `bathysphere`: feet at 0, 3.4 high, with the window at a height of 1.55.
   - `radio`: foot at 0, 1.6 high.
   - `bronzes` and `temple`: the sand is at 0. They share an origin and lie up to 5 away from it.
+  - `delivery`: the middle of its hull is at 0. About 1.3 long with the bow at `+z`, and 0.5 wide. It carries a crate below it, from -0.25 down.
   - `submarine`: the sand is at 0. About 21 long with the bow at `+z`, 5 wide and up to 9 high. The lowest 0.75 is buried.
   - `chest`: foot at 0. About 3 wide, 2 deep and 3 high.
   - `statue`: foot at 0, about 6.3 high.
@@ -56,7 +58,7 @@ Two names of materials mean something:
 - `theme`: lit as everything around it, with the net of light and the night. It takes its colours from the corners (`COLOR_0`).
 - `lamp`: shines in the colour of the moment, for the lamps of the diver.
 
-From `submarine` to `computer`, `lamp` is what shines by itself, such as windows. It takes its colours from the corners too, and goes dark with the host.
+For `bathysphere`, and from `submarine` to `computer`, `lamp` is what shines by itself, such as windows. It takes its colours from the corners too, and goes dark with the host.
 
 For `lighthouse`, `theme` takes only the colours of the corners, without light and shade, and `lamp` is its globe.
 

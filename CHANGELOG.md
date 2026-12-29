@@ -2,6 +2,21 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.48.0
+
+### Added
+
+- One more [model that can be replaced](docs/models.md): `delivery`, the small boat that brings a new version. In a `bathysphere` of your own, `lamp` now shines.
+
+### Changed
+
+- What somebody lost in the aquarium no longer lies all in one strip behind you: there is a place to the left, one to the right and one behind. The view comes down earlier while you turn, so that you look at them and not over them.
+- The things on the sand were compared with real ones. The ship has castles, rails, shrouds, look-outs and a third mast, the bathysphere stands on skids and has a hatch and a shackle, the anchor has flukes and a stock across its arms, the jars are amphorae, the probe has its instruments and its long arms, and the radio, the computer and the starfish were built again.
+
+### Fixed
+
+- On a narrow screen, who turned to the side in the aquarium saw only empty water.
+
 ## 0.47.0
 
 ### Added

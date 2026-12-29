@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { fbm, seeded } from '../../../shared/rules/random.ts'
+import { amphora } from './jar.ts'
 import { Clay } from './sculpt.ts'
 import { still, Solid, type P } from './solid.ts'
 import { TEMPLE } from './solids.ts'
@@ -120,7 +121,7 @@ export const temple = one(() => {
   const fallen = (g: THREE.BufferGeometry) => stone(g.rotateZ(1.15).rotateY(0.9).translate(-3.3, 0.2, 3.2))
   fallen(new THREE.LatheGeometry([[0.001, -0.3], [0.74, -0.3], [0.78, -0.1], [1.05, 0.2], [1.05, 0.3], [0.001, 0.3]].map(([x, y]) => new THREE.Vector2(x, y)), 18)); fallen(new THREE.BoxGeometry(2.1, 0.38, 2.1, 3, 1, 3).translate(0, 0.49, 0))
   // Jars of the cargo, up to their shoulders in the sand.
-  for (const [x, z, a, b] of [[4.5, 1.3, 1.2, 0.5], [3.8, 2.5, 0.5, 2.3], [4.4, 2.6, 1.45, 4]]) { const jar = (g: THREE.BufferGeometry) => stone(g.rotateZ(a).rotateY(b).translate(x, 0.12, z), '#b0785a'); jar(new THREE.LatheGeometry([[0.02, -0.75], [0.16, -0.5], [0.34, 0], [0.36, 0.3], [0.16, 0.58], [0.11, 0.9], [0.16, 0.95], [0.1, 0.94]].map(([x, y]) => new THREE.Vector2(x, y)), 12)); for (const q of [-1, 1]) jar(new THREE.TorusGeometry(0.17, 0.035, 4, 8, Math.PI).rotateZ(-q * Math.PI / 2).translate(q * 0.12, 0.62, 0)) }
+  for (const [x, z, a, b] of [[4.5, 1.3, 1.2, 0.5], [3.8, 2.5, 0.5, 2.3], [4.4, 2.6, 1.45, 4]]) { const jar = (g: THREE.BufferGeometry) => stone(g.rotateZ(a).rotateY(b).translate(x, 0.12, z), '#b0785a'); amphora().forEach(jar) }
   // Sand has drifted against all of it.
   for (const [x, z, w, d, turn] of [[-3, 0.75, 1.5, 0.5, 0.25], [1, 2.9, 1.3, 0.45, 0.8], [3.3, -1, 1.4, 0.8, 0.2], [-1.2, -2.1, 2, 0.6, 0.2]]) { const g = new THREE.SphereGeometry(1, 12, 6).scale(w, 0.2 + r() * 0.1, d).rotateY(turn).translate(x, -0.02, z); s.add(g, ['#58737c', 0]) }
   return s.build()

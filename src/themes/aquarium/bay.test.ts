@@ -180,6 +180,8 @@ it('keeps what is lost below the eye of the overview, and lets all of it take a 
     expect(new Set(sets.flatMap((s) => Object.keys(s))).size).toBe(10); expect(new Set(sets.map((s) => Object.keys(s).join())).size).toBe(TURNS)
     for (const set of sets) for (const p of Object.values(set)) { expect(p.z + p.r).toBeLessThan(bay.tank.front); expect(p.z - p.r).toBeGreaterThan(24); expect(all.some((q) => Math.hypot(q.x - p.x, q.z - p.z) + p.r <= q.r + 1.2)).toBe(true) }
   }
+  // One place to the left of the eye, one to the right, and one behind it.
+  for (let n = 0; n < TURNS; n++) { const bay = layoutBay(view.boards, true, 1.4), all = Object.values(relics(bay, n)); for (const there of [all.some((p) => p.x > 30), all.some((p) => p.x < -30), all.some((p) => Math.abs(p.x) < 15 && p.z > bay.behind!)]) expect(there).toBe(true) }
   // Whoever holds the posts sees them move, and there are enough of them.
   const bay = layoutBay(view.boards, true, 1.4), posts = hull(bay)
   for (let n = 0; n < TURNS; n++) { const now = furnish(bay, n); for (const p of now) expect(posts).toContain(p); for (const p of Object.values(relics(bay, n))) expect(now.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < p.r)).toBe(true) }

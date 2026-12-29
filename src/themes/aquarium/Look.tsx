@@ -19,7 +19,7 @@ const NEAREST = 20
  */
 const BOW = 0.3, LOW = 17
 /** How much of that is done, from 0 to 1. */
-const bowed = (theta: number) => THREE.MathUtils.smoothstep(Math.cos(theta), -0.2, 0.8)
+const bowed = (theta: number) => THREE.MathUtils.smoothstep(Math.cos(theta), -0.6, 0.3)
 
 /**
  * In the overview one swims. Dragging turns the head and leaves the eye where it is: turning about the middle of the tank, a hundred units
@@ -70,9 +70,10 @@ export function Look({ bay, posts }: { bay: Bay; posts: Post[] }) {
       const f = from.current
       if (f) {
         // The narrower the picture, the further away one has to be.
-        const low = bowed(round.theta), z = bay.behind! - 32 / Math.min(1, Math.max(0.6, camera.aspect))
-        f.phi = THREE.MathUtils.clamp(f.phi - turn.y * k, 0.35, 2.75); round.phi = Math.min(2.75, f.phi + low * BOW)
-        eye.y = f.y + (Math.min(f.y, LOW) - f.y) * low; eye.z = f.z + (Math.min(f.z, z) - f.z) * low
+        const low = bowed(round.theta), down = 1 - (1 - low) ** 2, z = bay.behind! - 32 / Math.min(1, Math.max(0.6, camera.aspect))
+        f.phi = THREE.MathUtils.clamp(f.phi - turn.y * k, 0.35, 2.75); round.phi = Math.min(2.75, f.phi + down * BOW)
+        eye.y = f.y + (Math.min(f.y, LOW) - f.y) * down; // Whoever stood before the glass is inside before they look to the side.
+        const inside = Math.min(f.z, bay.behind!), least = Math.min(f.z, z); eye.z = least + (inside - least) * (1 - low) + (f.z - inside) * (1 - low) ** 4
       } else round.phi = THREE.MathUtils.clamp(round.phi - turn.y * k, 0.35, 2.75)
       turn.multiplyScalar(1 - k); way.setFromSpherical(round)
     }

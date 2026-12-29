@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { fbm, seeded } from '../../../shared/rules/random.ts'
 import { detail } from '../../core/detail.ts'
+import { amphora } from './jar.ts'
 import { bottom, level, type Bay } from './bay.ts'
 import { archOf, grotto, ROWS, type Post } from './course.ts'
-import { ARCH, CAVE, caveWide, grounds, lampsBehind, standing } from './solids.ts'
+import { ARCH, beside, CAVE, caveWide, grounds, lampsBehind, standing } from './solids.ts'
 import { shaded, Solid, type Coat, type P } from './solid.ts'
 import { extent, hang, picture, PICTURED, wordsOf, type Sign } from './neon.ts'
 
@@ -56,12 +57,14 @@ export function buildFloor(bay: Bay) {
     const blades = 3 + Math.floor(r() * 4), high = edge ? 4 + r() * 8 : 0.5 + r() * 0.7, hue = ['#2f8f6a', '#3fae72', '#7aa84a', '#a8563f'][Math.floor(r() * 4)]
     for (let b = 0; b < blades; b++) { const a = r() * 6.28, w = high * 0.035 + 0.07, bx = x + Math.cos(a) * w * 5, bz = z + Math.sin(a) * w * 5, h = high * (0.7 + r() * 0.4), n = 5; for (let k = 0; k < n; k++) { const at = (j: number, side: number): P => [bx + Math.cos(a) * side * w * (1 - j / (n + 0.5)) + Math.sin(j * 1.4 + b) * w, (j / n) * h, bz + Math.sin(a) * side * w * (1 - j / (n + 0.5))]; weeds.lift(Math.min(y, bottom(bx, bz, wreck)) - 0.12).fan([at(k, -1), at(k, 1), at(k + 1, 1), at(k + 1, -1)], c(hue), ([, q]) => [0.012 * q * q, 0, 0]) } }
   }
+  /** Between the eye, when it looks to a side, and what stands there. */
+  const before = (x: number, z: number) => bay.behind !== undefined && Math.abs(x) < 47 && Math.abs(z - beside(bay)) < 14
   // From here to the front glass one looks over it, and passes it on the way in: a garden, with what is left of a temple.
   const garden = new Solid(), put = (g: THREE.BufferGeometry, hex: string, x: number, y: number, z: number, turn = 0) => garden.add(g.rotateY(turn).translate(x, y, z), c(hex)), hues = ['#ff8f6b', '#e86f8f', '#b68cf0', '#ffc65c', '#5fd0c0']
   // Reefs along both sides, outside of what one sees from the place of the overview: they frame the way in, and hide nobody.
   for (let i = 0; i < (detail.light ? 14 : 30); i++) {
     const side = i % 2 ? 1 : -1, z = half.z + 8 + (Math.floor(i / 2) / (detail.light ? 7 : 15)) * (tank.front - half.z - 16) + r() * 3, clear = Math.max(half.x * 0.42, (bay.eye * 1.25 - z) * 0.62), x = side * Math.min(tank.x - 4, clear + 2 + r() * (tank.x - clear)), big = 1.6 + r() * 2.2
-    if (!free(x, z, big * 1.5) || (bay.behind && z > bay.behind - 20 && Math.abs(x) < 34)) continue
+    if (!free(x, z, big * 1.5) || before(x, z) || (bay.behind && z > bay.behind - 20 && Math.abs(x) < 34)) continue
     taken.push({ x, z, r: big * 1.5 })
     for (let n = 0; n < 5; n++) { const k = big * (1 - n * 0.13), dx = (r() - 0.5) * big * 1.7, dz = (r() - 0.5) * big * 1.5, y = bottom(x + dx, z + dz, wreck) + n * big * 0.36; put(rock(k, 1).scale(1.15, 0.72, 1), ['#54686c', '#6b7f7d', '#4a5d62', '#5f7e6e'][n % 4], x + dx, y, z + dz, r() * 6.28)
       for (let q = 0; q < 3; q++) { const a = r() * 6.28, cx = x + dx + Math.cos(a) * k * 0.6, cz = z + dz + Math.sin(a) * k * 0.6, cy = y + k * 0.45, hue = hues[Math.floor(r() * hues.length)], h = 0.7 + r() * 1.5
@@ -70,7 +73,7 @@ export function buildFloor(bay: Bay) {
         else { put(new THREE.CylinderGeometry(0.9 + r() * 0.5, 0.15, 0.22, 8), hue, cx, cy + 0.6, cz); put(tube(0.12, 0.2, 0.7, 5), hue, cx, cy + 0.25, cz) } } }
   }
   for (let i = 0; i < (detail.light ? 70 : 190); i++) {
-    const x = (r() * 2 - 1) * (tank.x - 4), z = half.z + 6 + r() * Math.max(4, tank.front - half.z - 11), side = Math.min(1, Math.abs(x) / half.x), y = bottom(x, z, wreck) - 0.1, k = 0.7 + r() * 0.8 + side * 0.9, hue = hues[Math.floor(r() * hues.length)], turn = r() * 6.28, need = [k * 0.8, k * 0.8, k * 0.8, k * 0.75, k * 1.2, k * 1.2, i % 2 ? 1.3 : 2.4][i % 9] ?? 0.7
+    const x = (r() * 2 - 1) * (tank.x - 4), z = half.z + 6 + r() * Math.max(4, tank.front - half.z - 11), side = before(x, z) ? 0.4 : Math.min(1, Math.abs(x) / half.x), y = bottom(x, z, wreck) - 0.1, k = 0.7 + r() * 0.8 + side * 0.9, hue = hues[Math.floor(r() * hues.length)], turn = r() * 6.28, need = [k * 0.8, k * 0.8, k * 0.8, k * 0.75, k * 1.2, k * 1.2, i % 2 ? 1.3 : 2.4][i % 9] ?? 0.7
     if (!free(x, z, need)) continue
     taken.push({ x, z, r: need })
     switch (i % 9) {
@@ -86,8 +89,13 @@ export function buildFloor(bay: Bay) {
   }
   // Meadows of low grass, and a few things that somebody lost: jars and an anchor.
   for (let i = 0; i < (detail.light ? 50 : 150); i++) { const x = (r() * 2 - 1) * (tank.x - 3), z = half.z + 5 + r() * (tank.front - half.z - 7), hue = ['#3f9a5c', '#2f8f6a', '#6fae58'][i % 3]; for (let b = 0; b < 7; b++) { const bx = x + (r() - 0.5) * 2.2, bz = z + (r() - 0.5) * 2.2, h = 0.5 + r() * 0.9, a = r() * 6.28, y = bottom(bx, bz, wreck) - 0.05; garden.tri([bx - Math.cos(a) * 0.09, y, bz - Math.sin(a) * 0.09], [bx + Math.cos(a) * 0.09, y, bz + Math.sin(a) * 0.09], [bx + (r() - 0.5) * 0.6, y + h, bz + (r() - 0.5) * 0.6], c(hue)) } }
-  for (let i = 0; i < 9; i++) { const x = [-0.3, 0.22, -0.12, 0.36, 0.05, -0.2, 0.28, -0.36, 0.12][i] * tank.x, z = tank.front - 6 - i * 3.4, y = bottom(x, z, wreck), a = r() * 6.28; if (!free(x, z, 1)) continue; taken.push({ x, z, r: 1.6 }); const lie = 1.25 + r() * 0.3; for (const [ra, rb, h, up] of [[0.42, 0.12, 0.9, 0.45], [0.42, 0.42, 0.35, 1.07], [0.14, 0.42, 0.45, 1.47], [0.2, 0.14, 0.3, 1.84]]) put(tube(ra, rb, h, 9).translate(0, up, 0).rotateZ(lie), '#c47a4e', x, y + 0.42, z, a) }
-  { let x = tank.x * 0.3, z = tank.front - 13; for (let n = 0; n < 40 && !free(x, z, 2); n++) { x -= 1.1; z -= n % 3 } const y = bottom(x, z, wreck) + 0.4, lean = (g: THREE.BufferGeometry) => put(g.rotateZ(0.5).rotateX(-0.35), '#6d6257', x, y, z, 0.5); lean(tube(0.2, 0.26, 5.4, 7).translate(0, 2.4, 0)); lean(box(2.6, 0.3, 0.3).translate(0, 4.4, 0)); lean(new THREE.TorusGeometry(0.5, 0.12, 5, 12).translate(0, 5.5, 0)); lean(new THREE.TorusGeometry(1.9, 0.26, 5, 12, Math.PI).rotateZ(Math.PI).translate(0, 1.8, 0)) }
+  for (let i = 0; i < 9; i++) { const x = [-0.3, 0.22, -0.12, 0.36, 0.05, -0.2, 0.28, -0.36, 0.12][i] * tank.x, z = tank.front - 6 - i * 3.4, y = bottom(x, z, wreck), a = r() * 6.28; if (!free(x, z, 1)) continue; taken.push({ x, z, r: 1.6 }); const lie = 1.25 + r() * 0.3; for (const g of amphora()) put(g.scale(1.15, 1.05, 1.15).translate(0, 1, 0).rotateZ(lie), '#c47a4e', x, y + 0.36, z, a) }
+  { let x = tank.x * 0.3, z = tank.front - 13; for (let n = 0; n < 40 && !free(x, z, 2); n++) { x -= 1.1; z -= n % 3 } const y = bottom(x, z, wreck) + 0.4, lean = (g: THREE.BufferGeometry) => put(g.rotateZ(0.5).rotateX(-0.35), '#6d6257', x, y, z, 0.5); lean(tube(0.17, 0.28, 5.4, 6).translate(0, 2.4, 0))
+    // Its stock stands across its arms, so that one of the two always digs in.
+    lean(tube(0.12, 0.12, 3.8, 6).rotateX(Math.PI / 2).translate(0, 4.5, 0)); for (const q of [-1, 1]) { lean(rock(0.24).translate(0, 4.5, q * 1.9)); lean(new THREE.ConeGeometry(0.62, 1.35, 4).scale(0.3, 1, 1).rotateZ(-q * 0.42).translate(q * 1.86, 1.35, 0)) }
+    lean(new THREE.TorusGeometry(2.1, 0.22, 5, 8, 2.3).rotateZ(-Math.PI / 2 - 1.15).translate(0, 1.95, 0)); lean(new THREE.TorusGeometry(0.46, 0.1, 4, 9).translate(0, 5.5, 0))
+    // What is left of its chain.
+    for (let i = 0; i < 5; i++) put(new THREE.TorusGeometry(0.24, 0.07, 3, 6).scale(0.75, 1.1, 1).rotateY(i % 2 ? 1.57 : 0), '#6d6257', x - 3.1, y + 3.85 - i * 0.42, z - 0.2) }
   weeds.lift(0)
   return { floor: flat, cut: cut.build(), weeds: weeds.build(), stones: stones.build(), garden: garden.build() }
 }
@@ -133,9 +141,25 @@ export function buildWreck() {
   for (const z of [-0.163, -0.073]) { const [x] = onHull(0.12, z); s.add(box(0.012, 0.12, 0.009).rotateZ(-0.3).translate(x - 0.014, 0.115, z), c('#3a281c')) }
   for (let k = 1; k < K; k++) s.tri(at(0, 0), at(0, k), at(0, k + 1), c(W[k % 3]))
   for (let i = 0; i < 10; i++) { const z = -0.24 + i * 0.056; if (i === 4 || i === 7) continue; s.add(box(0.31 - Math.max(0, i - 6) * 0.03, 0.01, 0.046).rotateZ((i % 3) * 0.015).translate(0, 0.165, z), c(W[i % 3])) }
+  // Bands of thicker planks along her sides, which stop where she is broken open.
+  for (const [t, w] of [[0.52, 0.035], [0.95, 0.045]]) for (const side of [-1, 1]) for (let i = 0; i + 1 < RIBS.length; i++) { if (side > 0 && t > 0.6 && (i === 2 || i === 3)) continue; const on = (k: number, u: number): P => { const [x, y, z] = rib(k, side * u); return [x + side * 0.005, y, z] }; s.fan([on(i, t - w), on(i + 1, t - w), on(i + 1, t + w), on(i, t + w)], c('#4b3020')) }
+  // Before the mast a low deck, and rails around both castles.
+  s.add(box(0.17, 0.05, 0.13).translate(0, 0.25, 0.345), c('#7a5038')).add(box(0.19, 0.012, 0.15).translate(0, 0.28, 0.345), c('#94694a'))
+  const rail = (x: number, y: number, from: number, to: number, n: number) => { for (const q of [-1, 1]) { s.add(box(0.008, 0.008, to - from).translate(q * x, y + 0.035, (from + to) / 2), c('#c79a5a')); for (let i = 0; i < n; i++) s.add(box(0.007, 0.035, 0.007).translate(q * x, y + 0.017, from + ((to - from) * i) / (n - 1)), c('#6b4a35')) } }
+  rail(0.09, 0.286, 0.28, 0.41, 4); rail(0.132, 0.382, -0.395, -0.31, 3)
+  // The highest deck, right at the stern, with its windows and a lantern.
+  s.add(box(0.23, 0.075, 0.11).translate(0, 0.418, -0.452), c('#6b4630')).add(box(0.26, 0.013, 0.13).translate(0, 0.46, -0.452), c('#94694a')); rail(0.122, 0.466, -0.51, -0.395, 3)
+  for (const [y, n, w] of [[0.42, 3, 0.05], [0.318, 4, 0.045]]) for (let i = 0; i < n; i++) s.add(box(w - 0.012, 0.042, 0.008).translate((i - (n - 1) / 2) * w * 1.1, y, y > 0.4 ? -0.509 : -0.487), c('#d8a94e'))
+  s.add(tube(0.004, 0.005, 0.05, 4).translate(0, 0.49, -0.512), c('#56361e')).add(tube(0.016, 0.011, 0.032, 6).translate(0, 0.53, -0.512), c('#d8a94e'))
   // The castle at the stern, masts, torn sails, a bowsprit and a wheel.
   s.add(box(0.25, 0.12, 0.17).translate(0, 0.31, -0.4), c('#7a5038')).add(box(0.28, 0.015, 0.2).translate(0, 0.375, -0.4), c('#94694a')).add(tube(0.008, 0.013, 0.26, 5).rotateX(1.15).translate(0, 0.33, 0.6), c('#5e3f2c'))
   for (const [z, h, lean] of [[-0.14, 0.62, 0.06], [0.14, 0.42, -0.12]]) { s.add(tube(0.009, 0.015, h, 6).translate(0, h / 2, 0).rotateZ(lean).translate(0, 0.15, z), c('#5e3f2c')); for (const q of [0.55, 0.85]) s.add(tube(0.005, 0.006, 0.34 - q * 0.12, 4).rotateZ(Math.PI / 2).translate(0, h * q, 0).rotateZ(lean).translate(0, 0.15, z), c('#6b4a35')) }
+  // A look-out on each mast, the ropes that hold them, and a third, small mast that broke off.
+  for (const [z, h, lean, wide] of [[-0.14, 0.62, 0.06, 0.165], [0.14, 0.42, -0.12, 0.15]]) {
+    const at = (u: number): P => [-Math.sin(lean) * h * u, 0.15 + Math.cos(lean) * h * u, z]; s.add(tube(0.034, 0.022, 0.022, 7).rotateZ(lean).translate(...at(0.7)), c('#7a5038'))
+    for (const q of [-1, 1]) for (const k of q > 0 && z < 0 ? [0.05, 0.09] : [-0.05, 0, 0.05]) s.link([q * wide, 0.175, z + k], at(0.68), 0.0022, 0.0018, '#4b3a2c')
+  }
+  s.add(tube(0.008, 0.012, 0.2, 5).rotateZ(-0.08).translate(0.008, 0.56, -0.45), c('#5e3f2c')).add(tube(0.004, 0.005, 0.24, 4).rotateX(0.9).translate(0.01, 0.6, -0.44), c('#6b4a35'))
   s.fan([[-0.13, 0.62, -0.13], [0.1, 0.64, -0.13], [0.13, 0.5, -0.1], [0.05, 0.53, -0.08], [0.01, 0.42, -0.07], [-0.07, 0.5, -0.09]], c('#cfc7ad')).fan([[-0.1, 0.45, 0.15], [0.08, 0.47, 0.15], [0.03, 0.36, 0.19], [-0.06, 0.38, 0.19]], c('#bfb79d'))
   s.add(tube(0.005, 0.008, 0.065).translate(0, 0.395, -0.34), c('#56361e'))
   for (let i = 0; i < 4; i++) s.add(box(0.004, 0.078, 0.004).rotateZ(i * Math.PI / 4).translate(0, 0.42, -0.33), c('#dba668'))
@@ -175,7 +199,10 @@ export const crate = one(() => {
   }
   return s.build()
 })
-export const starfish = one(() => { const s = new Solid(); for (let i = 0; i < 5; i++) { const at = (a: number, r: number, z: number): P => [Math.sin(a) * r, Math.cos(a) * r, z], a = (i / 5) * Math.PI * 2; s.fan([[0, 0, 0.24], at(a - Math.PI / 5, 0.38, 0), at(a, 1, 0)], c('#ff9d5c')).fan([[0, 0, 0.24], at(a, 1, 0), at(a + Math.PI / 5, 0.38, 0)], c('#ff7d4a')) } return s.build() })
+export const starfish = one(() => { const s = new Solid(); for (let i = 0; i < 5; i++) {
+  // Blunt arms with a ridge along each, as a common starfish has them.
+  const a = (i / 5) * Math.PI * 2, at = (far: number, side: number, z: number): P => [Math.sin(a) * far + Math.cos(a) * side, Math.cos(a) * far - Math.sin(a) * side, z], top: P = [0, 0, 0.26], mid = at(0.6, 0, 0.18), end = at(0.95, 0, 0.09)
+  for (const q of [-1, 1]) { const hex = q < 0 ? '#ff9d5c' : '#ff7d4a', root = at(0.27, q * 0.196, 0.02), wide = at(0.6, q * 0.15, 0), tip = at(0.94, q * 0.085, 0), nose = at(1.02, 0, 0); for (const f of [[top, mid, wide, root], [mid, end, tip, wide], [end, nose, tip]]) s.fan(q < 0 ? [...f].reverse() : f, c(hex)) } } return s.build() })
 export const buoy = one(() => new Solid().add(rock(0.075, 1), c('#ff5238')).add(tube(0.079, 0.079, 0.03, 12), c('#ffffff')).build())
 
 /** A giant of a hall that no longer stands, who holds up a ring. */
@@ -414,18 +441,31 @@ export function buildRocks({ wreck, half }: Bay) {
   return { rocks: s.build(), hill: hill.build(), weeds: curtain(wreck, { x: g, z: gz, way }, foot), den: den.build(), shade: shadeOf(wreck, { x: g, z: gz, way }), posts: [cave, arch], grotto: { ...cave, y: foot + CAVE.up, way } }
 }
 
-export const bathysphere = one(() => { const s = new Solid(), brass = '#b5853f'
+/** After the steel ball in which two people went half a mile down in 1932: skids of wood, stubby windows at its sides, a shackle for the cable. The large window is ours. */
+export const bathysphere = one(() => { const s = new Solid(), brass = '#b5853f', steel = '#4f7f9e', dark = '#35596f', wood = '#6b4a35'
   // Leave the forward cap open under the brass rim.
   const opening = Math.asin(0.66 / 1.25)
-  s.add(new THREE.SphereGeometry(1.25, 12, 7, 0, Math.PI * 2, opening, Math.PI - opening).rotateX(Math.PI / 2).translate(0, 1.55, 0), c('#8f6630')).add(new THREE.TorusGeometry(1.26, 0.1, 4, 12, Math.PI * 2 - 1.2).rotateZ(Math.PI / 2 + 0.6).rotateX(Math.PI / 2).translate(0, 1.55, 0), c(brass)).add(new THREE.TorusGeometry(0.66, 0.12, 5, 12).translate(0, 1.55, 1.08), c('#d0a052')).add(tube(0.32, 0.5, 0.4, 8).translate(0, 2.9, 0), c(brass)).add(new THREE.TorusGeometry(0.2, 0.05, 4, 8).translate(0, 3.25, 0), c('#59615f'))
+  s.add(new THREE.SphereGeometry(1.25, 12, 7, 0, Math.PI * 2, opening, Math.PI - opening).rotateX(Math.PI / 2).translate(0, 1.55, 0), c(steel)).add(new THREE.TorusGeometry(1.26, 0.07, 4, 12, Math.PI * 2 - 1.2).rotateZ(Math.PI / 2 + 0.6).rotateX(Math.PI / 2).translate(0, 1.55, 0), c(dark)).add(new THREE.TorusGeometry(0.66, 0.12, 5, 12).translate(0, 1.55, 1.08), c('#d0a052'))
   for (let i = 0; i < 12; i++) {
     const a = i * Math.PI / 6
     s.add(tube(0.036, 0.044, 0.045, 4).rotateX(Math.PI / 2).translate(Math.cos(a) * 0.66, 1.55 + Math.sin(a) * 0.66, 1.18), c('#82592f'))
   }
-  for (let i = 0; i < 4; i++) { const a = i * 1.571 + 0.785; s.add(tube(0.08, 0.11, 0.9, 6).translate(Math.cos(a) * 0.85, 0.35, Math.sin(a) * 0.85), c('#59615f')).add(tube(0.24, 0.26, 0.1, 7).translate(Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85), c('#59615f')) }
+  // A window like a gun barrel at one side, and at the other the hatch, which is bolted from outside.
+  const out = (g: THREE.BufferGeometry, side: number, far: number, hex: string) => s.add(g.rotateZ(-side * Math.PI / 2).translate(side * far, 1.6, 0.1), c(hex))
+  out(tube(0.27, 0.36, 0.42, 9), -1, 1.36, dark); out(tube(0.2, 0.2, 0.03, 9), -1, 1.58, '#cfeaf0'); out(tube(0.31, 0.31, 0.08, 9), -1, 1.54, brass)
+  out(tube(0.55, 0.62, 0.22, 10), 1, 1.2, dark); out(tube(0.42, 0.5, 0.1, 10), 1, 1.35, steel)
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; s.add(tube(0.05, 0.05, 0.1, 4).rotateZ(Math.PI / 2).translate(1.33, 1.6 + Math.sin(a) * 0.52, 0.1 + Math.cos(a) * 0.52), c(brass)) }
+  // Where the cable holds it, and what is left of the cable.
+  s.add(tube(0.3, 0.42, 0.24, 8).translate(0, 2.82, 0), c(dark)); for (const q of [-1, 1]) s.add(box(0.09, 0.34, 0.24).translate(q * 0.15, 3.05, 0), c(steel))
+  s.add(tube(0.05, 0.05, 0.46, 6).rotateZ(Math.PI / 2).translate(0, 3.12, 0), c(brass)).add(new THREE.TorusGeometry(0.17, 0.045, 4, 8).rotateY(Math.PI / 2).translate(0, 3.24, 0), c('#59615f')); s.link([0, 3.36, 0], [0.12, 3.5, -0.1], 0.04, 0.03, '#59615f')
+  for (const q of [-1, 1]) { s.add(box(0.3, 0.24, 2.7).translate(q * 0.72, 0.12, 0), c(wood)); for (const z of [-0.6, 0.6]) s.add(box(0.16, 0.5, 0.2).rotateZ(q * 0.25).translate(q * 0.72, 0.42, z), c(dark)) }
+  for (const z of [-0.85, 0.85]) s.add(box(1.9, 0.12, 0.2).translate(0, 0.28, z), c(wood))
   return s.build() })
-export const radio = one(() => { const s = new Solid().add(box(1, 1.1, 0.5).translate(0, 0.55, 0), c('#6b3f24')).add(tube(0.5, 0.5, 0.49, 12).rotateX(Math.PI / 2).translate(0, 1.1, 0), c('#7c4b2b')).add(box(0.8, 0.07, 0.54).translate(0, 0.45, 0), c('#c79a5a'))
-  s.add(box(0.68, 0.58, 0.018).translate(0, 0.96, 0.25), c('#402923'))
-    .add(box(0.29, 0.105, 0.02).translate(0, 0.22, 0.25), c('#ffc66c'))
-    .add(box(0.017, 0.09, 0.018).translate(0.045, 0.22, 0.265), c('#9e3929'))
-  for (let i = -2; i < 3; i++) s.add(box(0.05, 0.6, 0.54).translate(i * 0.15, 0.98, 0), c('#c79a5a')); for (const x of [-0.24, 0.24]) s.add(tube(0.08, 0.08, 0.12, 8).rotateX(Math.PI / 2).translate(x, 0.22, 0.27), c('#e8cf96')); return s.build() })
+export const radio = one(() => { const s = new Solid().add(box(1, 1.1, 0.5).translate(0, 0.55, 0), c('#7a4526')).add(tube(0.5, 0.5, 0.49, 18).rotateX(Math.PI / 2).translate(0, 1.1, 0), c('#8a5230')).add(box(1.1, 0.1, 0.58).translate(0, 0.05, 0), c('#54301b')).add(box(0.9, 0.05, 0.54).translate(0, 0.55, 0), c('#c79a5a'))
+  // Cloth over the loudspeaker, in an arched opening, with a few bars before it.
+  s.add(box(0.72, 0.46, 0.018).translate(0, 0.85, 0.25), c('#b39a6a')).add(tube(0.36, 0.36, 0.018, 14, ).rotateX(Math.PI / 2).translate(0, 1.08, 0.249), c('#b39a6a'))
+  for (const [x, h] of [[-0.24, 0.72], [-0.08, 0.82], [0.08, 0.82], [0.24, 0.72]]) s.add(box(0.045, h, 0.03).translate(x, 0.62 + h / 2, 0.262), c('#5e351d'))
+  s.add(box(0.76, 0.045, 0.03).translate(0, 1, 0.264), c('#5e351d'))
+  // A round dial that is still lit, its needle, and two knobs.
+  s.add(tube(0.15, 0.15, 0.03, 12).rotateX(Math.PI / 2).translate(0, 0.32, 0.25), c('#c79a5a')).add(tube(0.12, 0.12, 0.03, 12).rotateX(Math.PI / 2).translate(0, 0.32, 0.262), c('#ffd98a')).add(box(0.014, 0.1, 0.012).translate(0, 0.05, 0).rotateZ(-0.6).translate(0, 0.32, 0.282), c('#9e3929'))
+  for (const x of [-0.32, 0.32]) s.add(tube(0.065, 0.08, 0.1, 8).rotateX(Math.PI / 2).translate(x, 0.3, 0.29), c('#e8cf96')); return s.build() })

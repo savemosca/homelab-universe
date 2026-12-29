@@ -27,7 +27,7 @@ export function Night({ bay, indoors }: { bay: Bay; indoors: boolean }) {
   useDispose(parts.posts); useDispose(parts.panes)
   useFrame(({ clock, camera }, dt) => {
     // Whoever turns round among the lanterns has none of the front ones before them: the same few lights then stand behind, and the light from above comes over their shoulder there too.
-    const round = back.length && camera.position.z > Math.max(18, bay.behind! - 56) && camera.getWorldDirection(facing).z > 0.2 ? 1 : 0
+    const round = back.length && camera.position.z > Math.max(18, bay.behind! - 56) && camera.getWorldDirection(facing).z > -0.25 ? 1 : 0
     turned.current = begun.current ? THREE.MathUtils.clamp(turned.current + Math.sign(round - turned.current) * Math.min(Math.abs(round - turned.current), dt * 3), 0, 1) : round
     const t = turned.current, set = t > 0.5 ? back : front, side = 1 - 2 * THREE.MathUtils.smoothstep(t, 0, 1)
     sea.lamps.value.forEach((v, i) => { const p = set[i]; if (p && !indoors) v.set(p.x, p.y + 2.6, p.z, Math.abs(side)); else v.set(0, -999, 0, 0) })
