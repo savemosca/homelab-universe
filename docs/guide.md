@@ -103,7 +103,10 @@ eye next to the controls, the key `H`, or `&clean` in the address. For a tablet 
 Controls and pointer hide, the screen stays awake, and the page finds its way back after a server restart, an update, or two minutes after somebody
 used it. With `?intro=on&tour=wall&clean` it begins at the computer, and `&night=22-7` makes it dark between these hours. `?tour=` takes `themes`, `mine`, `story`, `grand`, `worlds`, `apps`, `links` and `watch` too.
 
-**Tablets.** A tablet keeps its screen on while it shows the page. Safari allows that only after a touch, and forgets it when the page loads again, as it
+**Keep the screen on.** During a tour the screen always stays on, also while the tour is paused. Outside of a tour the device keeps its own rules, unless you turn on
+*Keep the screen on* under *Appearance*, or add `awake` to the address: `?awake`. A wall screen has the same choice in its settings. It needs HTTPS.
+
+**Tablets.** Safari allows the screen to be kept on only after a touch, and forgets it when the page loads again, as it
 does after an update of the server. For an iPad on a wall also set *Settings > Display & Brightness > Auto-Lock* to *Never*.
 
 **Tours by theme.** `nodes`, `doors` (apps with an address), `data` (largest volumes), `jobs` (what ran last), `busy` (most CPU), `new` (youngest apps),

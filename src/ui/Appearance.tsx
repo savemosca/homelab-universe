@@ -1,3 +1,4 @@
+import { canStayAwake } from '../core/awake.ts'
 import { useHeadset } from '../core/headset.ts'
 import { useStore } from '../core/store.ts'
 import { themeById, themes } from '../themes/index.ts'
@@ -5,7 +6,7 @@ import { Arrow, Switch } from './bits.tsx'
 
 /** How the map is drawn, on this browser. */
 export function Appearance() {
-  const { crt, cruise, themeId, daylight, placed, quality, light, rays, raysGaveUp, upscale, fps, set } = useStore(), inside = useHeadset((s) => !!s.on), headset = useHeadset((s) => !!s.on || s.able.vr || s.able.ar), { place } = themeById(themeId)
+  const { crt, cruise, themeId, daylight, placed, quality, light, rays, raysGaveUp, upscale, fps, awake, set } = useStore(), inside = useHeadset((s) => !!s.on), headset = useHeadset((s) => !!s.on || s.able.vr || s.able.ar), { place } = themeById(themeId)
   return (
     <>
       {inside && <p className="fine">Another theme or another detail takes you out of the headset. Put it on again to go on.</p>}
@@ -33,6 +34,10 @@ export function Appearance() {
           <span className="tracks" role="group" aria-label="Upscaling">{([['off', 'Off'], ['quality', 'Quality'], ['performance', 'Performance']] as const).map(([id, name]) => <button key={id} aria-pressed={upscale === id} onClick={() => set({ upscale: id })}>{name}</button>)}</span>
         </div>}
         <Switch label="Frame rate" note="Pictures a second, in the corner" on={fps} set={(on) => set({ fps: on })} />
+      </div>
+      <h3>Screen</h3>
+      <div className="options">
+        <Switch label="Keep the screen on" note={canStayAwake ? 'Outside of a tour too. During a tour it always stays on' : 'This browser allows it only over HTTPS, or not at all'} on={awake} set={(on) => set({ awake: on })} />
       </div>
       {!light && !inside && <><h3>Photo</h3>
       <div className="options">

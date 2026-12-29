@@ -19,7 +19,7 @@ function Code({ text }: { text: string }) {
 const HOURS = Array.from({ length: 24 }, (_, h) => h)
 const shown = (form: FormData) => form.get('shows') as string
 /** What a screen opens on, put together from the form and taken apart for it. */
-const viewOf = (form: FormData) => { const from = String(form.get('from')), to = String(form.get('to')); return [form.get('desk') ? 'intro=on' : 'intro=off', shown(form) && (String(shown(form)).startsWith('view=') ? shown(form) : `tour=${shown(form)}&clean`), form.get('shows') && !form.get('repeat') && 'repeat=off', form.get('shows') && form.get('pace') !== 'normal' && `pace=${form.get('pace') as string}`, form.get('theme') && `theme=${form.get('theme') as string}`, form.get('light') && 'quality=light', form.get('music') && `music=${form.get('music') as string}`, from && to && from !== to && `night=${from}-${to}`].filter(Boolean).join('&') }
+const viewOf = (form: FormData) => { const from = String(form.get('from')), to = String(form.get('to')); return [form.get('desk') ? 'intro=on' : 'intro=off', shown(form) && (String(shown(form)).startsWith('view=') ? shown(form) : `tour=${shown(form)}&clean`), form.get('shows') && !form.get('repeat') && 'repeat=off', form.get('shows') && form.get('pace') !== 'normal' && `pace=${form.get('pace') as string}`, form.get('theme') && `theme=${form.get('theme') as string}`, form.get('light') && 'quality=light', form.get('awake') && 'awake', form.get('music') && `music=${form.get('music') as string}`, from && to && from !== to && `night=${from}-${to}`].filter(Boolean).join('&') }
 function Fields({ name, view }: { name?: string; view?: string }) {
   const { stations, playlists } = useRadio((s) => s.known), views = useViews((s) => s.shared), now = new URLSearchParams(view ?? 'intro=on&tour=wall'), [from, to] = now.get('night')?.split('-') ?? ['', '']
   const hour = (field: string, value: string, none: string) => <select name={field} defaultValue={value} aria-label={field === 'from' ? 'Dark from' : 'Dark until'}><option value="">{none}</option>{HOURS.map((h) => <option key={h} value={h}>{`${h}:00`}</option>)}</select>
@@ -32,6 +32,7 @@ function Fields({ name, view }: { name?: string; view?: string }) {
     <label className="tick"><input type="checkbox" name="desk" defaultChecked={startsAtDesk(now)} /><span>Start at the computer<small>A touch switches it on and allows sound. Without one, the tour starts after 90 seconds</small></span></label>
     <label className="tick"><input type="checkbox" name="repeat" defaultChecked={repeats(now)} /><span>Repeat the tour<small>Otherwise once, then the whole map</small></span></label>
     <label className="tick"><input type="checkbox" name="light" defaultChecked={now.get('quality') === 'light'} /><span>Light detail<small>For a slow tablet</small></span></label>
+    <label className="tick"><input type="checkbox" name="awake" defaultChecked={now.has('awake')} /><span>Keep the screen on<small>Outside of a tour too. During a tour it always stays on</small></span></label>
     <div className="pair"><span>Dark at night</span>{hour('from', from, 'Never')}{hour('to', to, 'Until')}</div>
   </>
 }
@@ -67,7 +68,7 @@ function NewScreen({ added, close }: { added: () => void; close: () => void }) {
   )
 }
 
-const inWords = (view: string) => { const v = new URLSearchParams(view), night = hoursOf(v.get('night')); return [startsAtDesk(v) && 'starts at the computer', v.has('tour') ? v.get('tour') === 'themes' ? 'tour through all themes' : 'tour of everything' : 'whole map', v.has('tour') && !repeats(v) && 'once', v.has('tour') && paceOf(v.get('pace')) !== 'normal' && paceOf(v.get('pace')), themes.find((t) => t.id === v.get('theme'))?.name, v.get('quality') === 'light' && 'light detail', night && `dark ${night[0]}:00 to ${night[1]}:00`].filter(Boolean).join(', ') }
+const inWords = (view: string) => { const v = new URLSearchParams(view), night = hoursOf(v.get('night')); return [startsAtDesk(v) && 'starts at the computer', v.has('tour') ? v.get('tour') === 'themes' ? 'tour through all themes' : 'tour of everything' : 'whole map', v.has('tour') && !repeats(v) && 'once', v.has('tour') && paceOf(v.get('pace')) !== 'normal' && paceOf(v.get('pace')), themes.find((t) => t.id === v.get('theme'))?.name, v.get('quality') === 'light' && 'light detail', v.has('awake') && 'always on', night && `dark ${night[0]}:00 to ${night[1]}:00`].filter(Boolean).join(', ') }
 const about = (s: Screen) => [s.open ? 'online' : s.seen ? `last seen ${ago(s.seen)}` : 'never opened', inWords(s.view), s.fixed ? 'configuration file' : s.by && `added by ${s.by}`].filter(Boolean).join(' · ')
 
 function Change({ screen, done }: { screen: Screen; done: () => void }) {

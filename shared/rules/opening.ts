@@ -1,7 +1,7 @@
 /** What the address of the page says about how it opens. */
 
 /** `?intro=on` puts the desk before a tour too. */
-export const startsAtDesk = (query: URLSearchParams) => (query.get('intro') === 'on' ? true : query.get('intro') !== 'off' && !['tour', 'sky'].some((k) => query.has(k)))
+export const startsAtDesk = (query: URLSearchParams) => (query.get('intro') === 'on' ? true : query.get('intro') !== 'off' && !['tour', 'sky', 'awake'].some((k) => query.has(k)))
 
 /** `?repeat=off` decides for one page, and so for one screen. Otherwise it is as it was last set. */
 export const repeats = (query: URLSearchParams, kept?: string | null) => (query.get('repeat') ?? kept) !== 'off'
