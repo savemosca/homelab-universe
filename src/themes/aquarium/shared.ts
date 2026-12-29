@@ -36,5 +36,7 @@ export const air = new THREE.ShaderMaterial({
 export const aimed = new Set<string>()
 /** How far along its route each shoal is, and how close it keeps together, from 0 to 1. Those that one looks at gather. */
 export const heads = new Map<string, number>(), gathered = new Map<string, number>()
+/** The shoals that keep out of the city, see `before` in `course.ts`. */
+export const outside = new Set<string>()
 /** How much room the way of each shoal has where it is, and everybody who swims, as spheres, so that nobody goes through anybody. */
 export const rooms = new Map<string, number>(), bodies = new Map<string, { at: Vector3; r: number }>()

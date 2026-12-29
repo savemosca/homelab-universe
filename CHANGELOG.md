@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.52.2
+
+### Fixed
+
+- A tour through the aquarium showed the windows of the city while a shoal swam behind its towers. Shoals keep before the city during a tour, and the view comes closer to each app.
+- Lines of light ran down the front of nearly every tower of the city, across its windows. One tower in seven has one now, as a stairwell between them.
+- When nobody touches anything, the view goes to shoals in open water only.
+
 ## 0.52.1
 
 ### Fixed

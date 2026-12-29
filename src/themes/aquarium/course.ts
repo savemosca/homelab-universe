@@ -122,6 +122,20 @@ export function starts(routes: Map<string, Course>): Map<string, number> {
   }
   return out
 }
+/** The open water before the city, where shoals swim during a tour. Behind the towers one would see windows only. */
+export const BEFORE = -25
+const SOFT = 2
+/** Whether the way before the city is the same as its own there, so that a shoal can change from one to the other without a jump. */
+export const apart = (z: number) => z > BEFORE + SOFT * 4
+/** Whether a whole shoal is there, with everybody before and behind its leader. */
+export const allApart = (route: Course, head: number) => { for (let d = -32; d <= 12; d += 4) { route.at(head + d, probe); if (!apart(probe.z)) return false } return true }
+const probe = new THREE.Vector3()
+/** Leads a way that goes into the city along its front instead, and turns whoever swims it. */
+export function before(place: THREE.Vector3, dir: THREE.Vector3) {
+  const k = (place.z - BEFORE) / SOFT
+  place.z = BEFORE + SOFT * (k > 20 ? k : Math.log1p(Math.exp(k))); dir.z /= 1 + Math.exp(-k)
+  if (dir.lengthSq() > 1e-6) dir.normalize()
+}
 /** Free line of sight, as a share of the way from `from` to `to`. */
 export function clear(from: THREE.Vector3, to: THREE.Vector3, posts: Post[]): number {
   for (let i = 1; i <= 14; i++) { const t = i / 14, x = from.x + (to.x - from.x) * t, y = from.y + (to.y - from.y) * t, z = from.z + (to.z - from.z) * t; if (posts.some((p) => y < p.top && Math.hypot(p.x - x, p.z - z) < p.r + 0.7)) return (i - 1) / 14 }
