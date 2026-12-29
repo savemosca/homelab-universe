@@ -119,6 +119,6 @@ const HOME = { x: 0.75, deep: 1.36, high: 0.86, bottom: 0.8 }
 export function onTable(bay: Bay) {
   const { tank, half } = bay, x = half.x + 12, front = half.z + 12
   const metre = Math.max(x / HOME.x, (front - tank.back) / HOME.deep, (tank.top - tank.floor) / HOME.high)
-  const home: Bay = { ...bay, tank: { ...tank, x: HOME.x * metre, front: tank.back + HOME.deep * metre, top: tank.floor + HOME.high * metre } }
+  const home: Bay = { ...bay, behind: undefined, tank: { ...tank, x: HOME.x * metre, front: tank.back + HOME.deep * metre, top: tank.floor + HOME.high * metre } }
   return { ...home, metre, ground: tank.floor - HOME.bottom * metre }
 }

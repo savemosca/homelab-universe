@@ -52,8 +52,8 @@ export function Swim({ bay, posts }: { bay: Bay; posts: Post[] }) {
       }
       // Not in front of the groups on the bottom either: over them, or beside them.
       for (const [other, q] of bay.shoals) { if (bay.routes.has(other)) continue; const dx = s.x - q.x, dy = s.y - q.y, far = Math.hypot(dx, dy * 1.2, (s.z - q.z) * 0.4), reach = q.r + 9; if (far < reach) { const k = 1 - far / reach; step.x += Math.sign(dx) * k * 5; step.y += k * 12 } }
-      // Nor near the serpent.
-      for (const [key, q] of bodies) if (key.startsWith('serpent')) { const dx = s.x - q.at.x, dz = s.z - q.at.z, d = Math.hypot(dx, s.y - q.at.y, dz); if (d < 14) { const k = (1 - d / 14) * 4; step.x += (dx / d) * k; step.y += k; step.z += (dz / d) * k } }
+      // Nor near who comes out of the grotto.
+      for (const [key, q] of bodies) if (key.startsWith('den/')) { const dx = s.x - q.at.x, dz = s.z - q.at.z, d = Math.hypot(dx, s.y - q.at.y, dz); if (d < 14) { const k = (1 - d / 14) * 4; step.x += (dx / d) * k; step.y += k; step.z += (dz / d) * k } }
       if (!calm && !s.held) { o.pace += (Math.max(0.05, want) - o.pace) * ease(want < 0.3 ? 2 : 0.7, dt); o.aside.lerp(step, ease(0.6, dt)); heads.set(id, (heads.get(id)! + Math.min(dt, 0.1) * PACE * o.pace * pace.current) % route.length) }
       put(id)
     })

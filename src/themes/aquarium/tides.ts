@@ -1,7 +1,7 @@
 import type { Body, Universe } from '../../../shared/universe.ts'
 
 /** What comes out of hiding, and why. Every visit follows something that has just happened in the cluster. */
-export type Visitor = 'moray' | 'serpent' | 'squid' | 'crab' | 'dolphins'
+export type Visitor = 'moray' | 'serpent' | 'kraken' | 'squid' | 'crab' | 'dolphins'
 export interface Visit { kind: Visitor; text: string; bodyId?: string }
 
 const bodies = (u: Universe) => u.systems.flatMap((s) => s.bodies), worse = (b: Body) => (b.status === 'down' ? 2 : b.status === 'degraded' ? 1 : 0)

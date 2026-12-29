@@ -157,7 +157,7 @@ The camera follows the one that you choose. When you touch nothing for a while i
 Apps are its fish, larger with more memory. An octopus is a
 database, a pufferfish has scheduled jobs, a jellyfish is a network. Ink means degraded, bones mean down, a hook is a security hole.
 A bottle goes up when a job finishes, a submarine brings a new version, sharks are attacks that were turned away. [What stands for what](events.md) lists it all, and [Aquarium](aquarium.md) tells more. There are rare
-sights as well: add `?sky=comet` (or `nova`, `ward`, `cargo`, `shower`, `probe`, `cat`, `moray`, `serpent`, `dolphins`, `squid`, `crab`) to the address to see one now. It has music
+sights as well: add `?sky=comet` (or `nova`, `ward`, `cargo`, `shower`, `probe`, `cat`, `moray`, `serpent`, `kraken`, `dolphins`, `squid`, `crab`, `leap`) to the address to see one now. It has music
 of its own, and more instruments join in when you look at one machine.
 
 ![The aquarium by day](aquarium.jpg)

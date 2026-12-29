@@ -5,7 +5,8 @@ import { bottom, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, placeAt, r
 import { Box3, Vector3 } from 'three'
 import { afloat, ahead, clear, grotto, inWater, starts, within } from './course.ts'
 import { buildCity, EYE, lineTo, ROW } from './props.ts'
-import { avoid, graves, grounds, hull, standing } from './solids.ts'
+import { avoid, furnish, graves, grounds, hull, standing, relics, TURNS } from './solids.ts'
+import { arm, ARMS, head, LINKS } from './kraken.ts'
 import { coil, reach } from './serpent.ts'
 import { pieces } from './music.ts'
 import shared from '../../core/music.ts?raw'
@@ -163,6 +164,27 @@ it('lets the serpent out through the mouth of the grotto, and takes it back', ()
     if (at[2] < 11) { expect(Math.abs(at[0])).toBeLessThan(1.5); expect(Math.abs(at[1])).toBeLessThan(1.5) }
     expect(at[1]).toBeGreaterThan(-2.6)
   }
+})
+it('lets the kraken out the same way, its arms first, and takes all of it back', () => {
+  expect(head(0)[2]).toBeLessThan(-6); expect(head(1)[2]).toBeLessThan(-6); expect(head(0.6)[2]).toBeGreaterThan(17); expect(arm(0, 1, 0.19, 0)[2]).toBeGreaterThan(head(0.19)[2] + 8)
+  for (let p = 0; p <= 1; p += 0.02) for (let i = 0; i < ARMS; i++) for (let k = 0, was = arm(i, 0, p, p * 27); k <= LINKS; k++) {
+    const at = arm(i, k / LINKS, p, p * 27); expect(Math.hypot(at[0] - was[0], at[1] - was[1], at[2] - was[2])).toBeLessThan(2.2); was = at
+    // Neither through the rock at the sides of the mouth, nor into the sand.
+    if (at[2] < 10.5) expect(Math.abs(at[0])).toBeLessThan(3.4)
+    expect(at[1]).toBeGreaterThan(-3.9)
+  }
+})
+it('keeps what is lost below the eye of the overview, and lets all of it take a turn', () => {
+  for (const aspect of [0.5, 1.2, 2.4]) {
+    const bay = layoutBay(view.boards, true, aspect), sets = Array.from({ length: TURNS }, (_, n) => relics(bay, n)), all = grounds(bay)
+    expect(new Set(sets.flatMap((s) => Object.keys(s))).size).toBe(10); expect(new Set(sets.map((s) => Object.keys(s).join())).size).toBe(TURNS)
+    for (const set of sets) for (const p of Object.values(set)) { expect(p.z + p.r).toBeLessThan(bay.tank.front); expect(p.z - p.r).toBeGreaterThan(24); expect(all.some((q) => Math.hypot(q.x - p.x, q.z - p.z) + p.r <= q.r + 1.2)).toBe(true) }
+  }
+  // Whoever holds the posts sees them move, and there are enough of them.
+  const bay = layoutBay(view.boards, true, 1.4), posts = hull(bay)
+  for (let n = 0; n < TURNS; n++) { const now = furnish(bay, n); for (const p of now) expect(posts).toContain(p); for (const p of Object.values(relics(bay, n))) expect(now.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < p.r)).toBe(true) }
+  // At home there is room for the small ones only.
+  expect(Object.keys(relics(onTable(layoutBay(view.boards, true, 1.4))))).toEqual(['radio', 'computer', 'probe'])
 })
 it('lets crabs stroll near their home, without jumps', () => {
   for (let who = 0; who < 5; who++) for (let t = 0, was = stroll(0, who); t < 90; t += 0.05) {

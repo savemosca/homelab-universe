@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { useStore } from '../../core/store.ts'
+import { reducedMotion, useStore } from '../../core/store.ts'
 import { voyage } from '../../scene/voyage.ts'
 import type { Bay } from './bay.ts'
 import { hand, hands, idle } from './hands.ts'
@@ -14,13 +14,21 @@ const eye = new THREE.Vector3(), look = new THREE.Vector3(), way = new THREE.Vec
 const NEAREST = 20
 
 /**
+ * The eye of the overview is right at the glass, and what it cannot see lies on the sand below it. So whoever turns round there goes down and a few steps
+ * into the tank, and looks down a little; turning on, they are where they were. Not so once they have swum anywhere by themselves: then only they move.
+ */
+const BOW = 0.3, LOW = 17
+/** How much of that is done, from 0 to 1. */
+const bowed = (theta: number) => THREE.MathUtils.smoothstep(Math.cos(theta), -0.2, 0.8)
+
+/**
  * In the overview one swims. Dragging turns the head and leaves the eye where it is: turning about the middle of the tank, a hundred units
  * away, would swing the eye through the glass. The wheel swims to where the pointer is and never comes to an end before something.
  * With a shoal in focus the controls turn about it, see `Walls`.
  */
 export function Look({ bay, posts }: { bay: Bay; posts: Post[] }) {
   const controls = useThree((s) => s.controls) as unknown as Controls | null, camera = useThree((s) => s.camera) as THREE.PerspectiveCamera, gl = useThree((s) => s.gl), size = useThree((s) => s.size)
-  const free = useRef(false), turn = useMemo(() => new THREE.Vector2(), []), push = useMemo(() => new THREE.Vector3(), []), front = useRef(0)
+  const free = useRef(false), turn = useMemo(() => new THREE.Vector2(), []), push = useMemo(() => new THREE.Vector3(), []), front = useRef(0), /** Where the overview is, for as long as nobody has left it but by turning. */ from = useRef<{ y: number; z: number; phi: number; at: THREE.Vector3 }>(undefined)
   useEffect(() => { front.current = bay.tank.front - 3 }, [bay])
   useEffect(() => {
     const el = gl.domElement, down = new Map<number, { x: number; y: number }>()
@@ -53,17 +61,26 @@ export function Look({ bay, posts }: { bay: Bay; posts: Post[] }) {
     if (!on) { free.current = false; turn.set(0, 0); push.set(0, 0, 0); c.infinityDolly = false; return }
     c.getPosition(eye); c.getTarget(look)
     // On a narrow screen all of the tank is only seen from before the glass: as far as the overview itself goes, one may go.
-    if (!free.current) { free.current = true; if (!hands.moved) front.current = Math.max(bay.tank.front - 3, eye.z) }
+    if (!free.current) { free.current = true; from.current = undefined; if (!hands.moved) front.current = Math.max(bay.tank.front - 3, eye.z) }
     c.infinityDolly = true; c.minDistance = Math.min(NEAREST, c.distance)
-    way.subVectors(look, eye); let d = way.length(); was.copy(eye); const k = ease(16, dt), glide = ease(7, dt), turns = turn.lengthSq() > 1e-9
+    way.subVectors(look, eye); let d = way.length(); was.copy(eye); if (from.current && from.current.at.distanceToSquared(eye) > 1e-4) from.current = undefined; const k = ease(16, dt), glide = ease(7, dt), turns = turn.lengthSq() > 1e-9
     if (turns) {
-      round.setFromVector3(way); round.theta += turn.x * k; round.phi = THREE.MathUtils.clamp(round.phi - turn.y * k, 0.35, 2.75); turn.multiplyScalar(1 - k); way.setFromSpherical(round)
+      round.setFromVector3(way); round.theta += turn.x * k; // The overview may still have been on its way when it was first there: what counts is where they begin to turn.
+      if (!from.current && bay.behind && eye.z > bay.behind - 14 && bowed(round.theta - turn.x * k) === 0 && !reducedMotion()) from.current = { y: eye.y, z: eye.z, phi: round.phi, at: eye.clone() }
+      const f = from.current
+      if (f) {
+        // The narrower the picture, the further away one has to be.
+        const low = bowed(round.theta), z = bay.behind! - 32 / Math.min(1, Math.max(0.6, camera.aspect))
+        f.phi = THREE.MathUtils.clamp(f.phi - turn.y * k, 0.35, 2.75); round.phi = Math.min(2.75, f.phi + low * BOW)
+        eye.y = f.y + (Math.min(f.y, LOW) - f.y) * low; eye.z = f.z + (Math.min(f.z, z) - f.z) * low
+      } else round.phi = THREE.MathUtils.clamp(round.phi - turn.y * k, 0.35, 2.75)
+      turn.multiplyScalar(1 - k); way.setFromSpherical(round)
     }
-    way.normalize(); if (push.lengthSq() > 1e-6) { eye.addScaledVector(push, glide); push.multiplyScalar(1 - glide) }
+    way.normalize(); if (push.lengthSq() > 1e-6) { from.current = undefined; eye.addScaledVector(push, glide); push.multiplyScalar(1 - glide) }
     afloat(bay, posts, eye, front.current)
     if (!turns && eye.distanceToSquared(was) < 1e-8) return
     if (turns) d = THREE.MathUtils.clamp(ahead(bay.tank, eye, way), NEAREST, Math.max(NEAREST, d))
-    look.copy(eye).addScaledVector(way, d); void c.setLookAt(eye.x, eye.y, eye.z, look.x, look.y, look.z, false)
+    from.current?.at.copy(eye); look.copy(eye).addScaledVector(way, d); void c.setLookAt(eye.x, eye.y, eye.z, look.x, look.y, look.z, false)
   })
   return null
 }

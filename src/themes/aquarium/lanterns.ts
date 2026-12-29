@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { seeded } from '../../../shared/rules/random.ts'
 import { bottom, type Bay } from './bay.ts'
 import { Solid, type Coat } from './solid.ts'
-import { graves, grounds, standing } from './solids.ts'
+import { graves, grounds, lampsBehind, standing } from './solids.ts'
 import { LAMPS } from './water.ts'
 
 const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d), tube = (a: number, b: number, h: number, n: number) => new THREE.CylinderGeometry(a, b, h, n), c = (hex: string): Coat => [hex, 0]
@@ -18,6 +18,8 @@ export function lanterns(bay: Bay) {
   }
   return out
 }
+/** Those behind the eye, by which one finds what lies there. */
+export const lanternsBehind = (bay: Bay) => lampsBehind(bay).map(({ x, z }) => ({ x, y: bottom(x, z, bay.wreck), z }))
 export function buildLanterns(at: ReturnType<typeof lanterns>) {
   const posts = new Solid(), panes = new Solid(), iron = c('#3f4a4c')
   for (const { x, y, z } of at) {

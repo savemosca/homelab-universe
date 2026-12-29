@@ -7,8 +7,10 @@ import { reducedMotion, useStore } from '../../core/store.ts'
 import { slack } from '../../scene/shared.tsx'
 import { glowTexture } from '../planets/materials.ts'
 import { bottom, type Bay } from './bay.ts'
+import { Leaps } from './Leaps.tsx'
 import { grotto } from './course.ts'
 import { anemone, crab, dolphin, morayHead, squid, urchin } from './creatures.ts'
+import { arm, ARMS, GAZE, head as headOf, LINKS, link, mantle, spread, thick } from './kraken.ts'
 import { coil, girth, joint, JOINTS, jaw, reach, roar, skull, SPACE } from './serpent.ts'
 import { CAVE, standing } from './solids.ts'
 import { chest, GASH } from './props.ts'
@@ -19,7 +21,7 @@ import { skin } from './water.ts'
 
 const smooth = THREE.MathUtils.smoothstep, dummy = new THREE.Object3D(), tint = new THREE.Color(), ball = new THREE.IcosahedronGeometry(1, 1), fleck = new THREE.OctahedronGeometry(1)
 /** How long each stays, in seconds. */
-const STAY: Record<Visitor, number> = { moray: 14, serpent: 27, squid: 15, crab: 20, dolphins: 15 }
+const STAY: Record<Visitor, number> = { moray: 14, serpent: 27, kraken: 27, squid: 15, crab: 20, dolphins: 15 }
 const say = (text: string) => (e: { stopPropagation(): void; delta: number }) => { if (e.delta < slack()) { e.stopPropagation(); useSky.getState().say(text) } }
 const hand = { onPointerOver: () => { document.body.style.cursor = 'pointer' }, onPointerOut: () => { document.body.style.cursor = '' } }
 
@@ -31,7 +33,7 @@ let dolphins = 0
 const POD = 3
 export function call({ kind, text }: Visit) { out.set(kind, { text, at: performance.now(), nth: dolphins }); if (kind === 'dolphins') dolphins += POD; useSky.getState().say(text) }
 const since = (kind: Visitor) => { const v = out.get(kind), p = v ? (performance.now() - v.at) / 1000 / STAY[kind] : 2; return p < 1 && !reducedMotion() ? p : undefined }
-const texts: Record<Visitor, string> = { moray: 'Something has just broken', serpent: 'A machine has stopped', squid: 'The images were looked at for holes', crab: 'A backup is done', dolphins: 'All is well again' }
+const texts: Record<Visitor, string> = { moray: 'Something has just broken', serpent: 'A machine has stopped', kraken: 'A machine has stopped', squid: 'The images were looked at for holes', crab: 'A backup is done', dolphins: 'All is well again' }
 
 /** Somebody looks out of the dark every `every` seconds for `stay`, first after `first`, and blinks. `nth` counts the times, `p` goes from 0 to 1. */
 export function peek(t: number, every: number, stay: number, first: number) {
@@ -139,15 +141,15 @@ function Dolphins({ bay }: { bay: Bay }) {
 }
 
 /** A machine has stopped, and it comes out of the grotto: first its lamp in the dark, then all of it. It looks at whoever watches, roars, and goes back. */
-export const serpentOut = () => since('serpent') !== undefined
+export const grottoOut = () => since('serpent') !== undefined || since('kraken') !== undefined
 function Serpent({ bay }: { bay: Bay }) {
   const spot = useMemo(() => new THREE.Object3D(), [])
   const all = useRef<THREE.Group>(null), head = useRef<THREE.Group>(null), mouth = useRef<THREE.Mesh>(null), body = useRef<THREE.InstancedMesh>(null), spots = useRef<THREE.InstancedMesh>(null), glow = useRef<THREE.SpriteMaterial>(null)
   const { x, z, way } = grotto(bay.half.x), y = bottom(x, 0, bay.wreck) + CAVE.up, here = useMemo(() => new THREE.Vector3(), []), eye = useMemo(() => new THREE.Vector3(), []), at = useMemo(() => Array.from({ length: 6 }, () => ({ at: new THREE.Vector3(), r: 3 })), [])
-  useEffect(() => () => at.forEach((_, i) => bodies.delete(`serpent/${i}`)), [at])
+  useEffect(() => () => at.forEach((_, i) => bodies.delete(`den/s${i}`)), [at])
   useFrame(({ clock, camera }) => {
     const g = all.current, p = since('serpent'); if (!g || !head.current || !mouth.current || !body.current || !spots.current) return
-    g.visible = p !== undefined; if (p === undefined) { at.forEach((_, i) => bodies.delete(`serpent/${i}`)); return }
+    g.visible = p !== undefined; if (p === undefined) { at.forEach((_, i) => bodies.delete(`den/s${i}`)); return }
     const t = clock.elapsedTime, far = reach(p), loud = roar(p)
     for (let i = 0; i < JOINTS; i++) {
       const q = far - 1.4 - i * SPACE, r = q < 0 ? 0 : girth(i)
@@ -169,7 +171,7 @@ function Serpent({ bay }: { bay: Bay }) {
         spot.updateMatrix()
         spots.current.setMatrixAt(i * 2 + side, spot.matrix)
       }
-      if (i % 7 === 0 && i / 7 < at.length) { const b = at[i / 7]; if (q > 11) { g.localToWorld(b.at.copy(here)); bodies.set(`serpent/${i / 7}`, b) } else bodies.delete(`serpent/${i / 7}`) }
+      if (i % 7 === 0 && i / 7 < at.length) { const b = at[i / 7]; if (q > 11) { g.localToWorld(b.at.copy(here)); bodies.set(`den/s${i / 7}`, b) } else bodies.delete(`den/s${i / 7}`) }
     }
     body.current.instanceMatrix.needsUpdate = spots.current.instanceMatrix.needsUpdate = true; if (body.current.instanceColor) body.current.instanceColor.needsUpdate = true
     // Pivot at the neck. The head can follow the viewer without turning back through the body.
@@ -194,10 +196,42 @@ function Serpent({ bay }: { bay: Bay }) {
   </group>
 }
 
+/** It shares the grotto with the serpent, and they take turns. */
+function Kraken({ bay }: { bay: Bay }) {
+  const all = useRef<THREE.Group>(null), arms = useRef<THREE.InstancedMesh>(null), body = useRef<THREE.InstancedMesh>(null), eyes = useRef<THREE.Group>(null), light = useRef<THREE.SpriteMaterial[]>([])
+  const { x, z, way } = grotto(bay.half.x), y = bottom(x, 0, bay.wreck) + CAVE.up, here = useMemo(() => new THREE.Vector3(), []), next = useMemo(() => new THREE.Vector3(), []), at = useMemo(() => Array.from({ length: 5 }, (_, i) => ({ at: new THREE.Vector3(), r: i ? 2.5 : 5 })), [])
+  const clear = () => at.forEach((b, i) => { if (bodies.get(`den/k${i}`) === b) bodies.delete(`den/k${i}`) })
+  useEffect(() => clear, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame(({ clock }) => {
+    const g = all.current, p = since('kraken'); if (!g || !arms.current || !body.current || !eyes.current) return
+    g.visible = p !== undefined; if (p === undefined) { clear(); return }
+    const t = clock.elapsedTime, open = spread(p)
+    // Black as the grotto itself until it is out of it, as the serpent is.
+    const shade = (z: number) => tint.setScalar(0.04 + 0.96 * smooth(z, 7, 14))
+    for (let i = 0; i < ARMS; i++) for (let k = 0; k < LINKS; k++) {
+      here.set(...arm(i, k / LINKS, p, t)); next.set(...arm(i, (k + 1) / LINKS, p, t)); const long = here.distanceTo(next), r = thick(k / LINKS)
+      dummy.position.lerpVectors(here, next, 0.5); dummy.lookAt(next); dummy.scale.set(r, r, long < 0.02 ? 0 : long * 0.95); dummy.updateMatrix()
+      arms.current.setMatrixAt(i * LINKS + k, dummy.matrix); arms.current.setColorAt(i * LINKS + k, shade(here.z))
+    }
+    // Its body stands up behind its eyes once there is room above it.
+    here.set(...headOf(p)); dummy.position.copy(here); dummy.rotation.set(open * 0.62 + Math.sin(t * 0.8) * 0.05, Math.sin(t * 0.5) * 0.16 * open, Math.sin(t * 0.6) * 0.07); const swell = 1 + Math.sin(t * 1.9) * 0.035; dummy.scale.set(1.18 * swell, 1.18 * swell, 1.18); dummy.updateMatrix()
+    body.current.setMatrixAt(0, dummy.matrix); body.current.setColorAt(0, shade(here.z)); dummy.matrix.decompose(eyes.current.position, eyes.current.quaternion, eyes.current.scale)
+    for (const m of [arms.current, body.current]) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true }
+    for (const m of light.current) m.opacity = smooth(p, 0, 0.06) * (0.4 + 0.08 * Math.sin(t * 3.1))
+    at.forEach((b, i) => { const far = i ? next.set(...arm(i * 2 - 1, 0.6, p, t)) : here; if (far.z > 11) { g.localToWorld(b.at.copy(far)); bodies.set(`den/k${i}`, b) } else if (bodies.get(`den/k${i}`) === b) bodies.delete(`den/k${i}`) })
+    dummy.rotation.set(0, 0, 0); dummy.scale.setScalar(1)
+  })
+  return <group ref={all} visible={false} position={[x, y, z]} rotation={[0, Math.atan2(way.x, way.z), 0]} onClick={say(texts.kraken)}>
+    <instancedMesh ref={arms} args={[link(), rocky, ARMS * LINKS]} frustumCulled={false} /><instancedMesh ref={body} args={[mantle(), rocky, 1]} frustumCulled={false} />
+    <group ref={eyes}>{[-1, 1].map((q, i) => <group key={q} position={[q * GAZE[0], GAZE[1], GAZE[2]]} rotation={[-0.35, q * 0.5, 0]}><mesh geometry={ball} scale={[0.52, 0.5, 0.3]} raycast={nothing}><meshBasicMaterial color="#ffd34d" fog={false} toneMapped={false} /></mesh><mesh geometry={ball} position={[0, 0, 0.2]} scale={[0.36, 0.1, 0.14]} raycast={nothing}><meshBasicMaterial color="#160508" fog={false} /></mesh><sprite scale={3.4} raycast={nothing}><spriteMaterial ref={(m) => { if (m) light.current[i] = m }} map={glowTexture()} color="#ffb43a" opacity={0} fog={false} {...additive} /></sprite></group>)}</group>
+  </group>
+}
+/** Whose turn it is changes with every visit, and with the day: a machine stops so seldom that one would only ever meet the first of them. */
+let turns = Math.floor(Date.now() / 864e5)
 const asked = new URLSearchParams(location.search).get('sky')
 /** Animals that are no fish. Those that stay show a state; those that come and go follow an event, see `tides`. */
 export function Residents({ bay }: { bay: Bay }) {
-  useEffect(() => useStore.subscribe((now, was) => { if (now.universe !== was.universe && now.universe && was.universe && !now.past && !was.past && !now.impact && !was.impact && now.phase !== 'intro') tides(was.universe, now.universe).forEach(call) }), [])
+  useEffect(() => useStore.subscribe((now, was) => { if (now.universe !== was.universe && now.universe && was.universe && !now.past && !was.past && !now.impact && !was.impact && now.phase !== 'intro') tides(was.universe, now.universe).forEach((v) => call(v.kind === 'serpent' ? { ...v, kind: turns++ % 2 ? 'kraken' : 'serpent' } : v)) }), [])
   useEffect(() => { if (!asked || !(asked in STAY)) return; const id = setTimeout(() => call({ kind: asked as Visitor, text: texts[asked as Visitor] }), 5000); return () => clearTimeout(id) }, [])
-  return <>{bay.wreck && <><Eel bay={bay} /><Bottom bay={bay} /></>}<Squid bay={bay} /><Porter bay={bay} /><Dolphins bay={bay} /><Serpent bay={bay} /></>
+  return <>{bay.wreck && <><Eel bay={bay} /><Bottom bay={bay} /></>}<Squid bay={bay} /><Porter bay={bay} /><Dolphins bay={bay} /><Serpent bay={bay} /><Kraken bay={bay} /><Leaps bay={bay} /></>
 }

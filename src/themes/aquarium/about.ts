@@ -45,7 +45,8 @@ export default {
       { name: 'Lines of light', text: 'What the chosen app needs, and what needs it.', art: [['M5 20q15-32 30 0', coral, 1.8], [disc(5, 20, 2.4), coral], [disc(35, 20, 2.4), coral]] },
     ] },
     { title: 'Not fish, and not apps', signs: [
-      { name: 'Sea serpent', text: 'Rare. It comes out of the grotto, its lamp first, when a machine has stopped.', art: [['M3 20q5-16 12-8t12-3', '#23525a', 5], [disc(29, 9, 3.6), '#23525a'], [disc(30, 8, 1.2), amber], ['M31 5q3-4 5-2', '#23525a', 1.2], [disc(36, 4, 1.8), '#7dffe2']] },
+      { name: 'Sea serpent', text: 'Rare. It comes out of the grotto, its lamp first, when a machine has stopped: every other time, see the kraken.', art: [['M3 20q5-16 12-8t12-3', '#23525a', 5], [disc(29, 9, 3.6), '#23525a'], [disc(30, 8, 1.2), amber], ['M31 5q3-4 5-2', '#23525a', 1.2], [disc(36, 4, 1.8), '#7dffe2']] },
+      { name: 'Kraken', text: 'It shares the grotto with the serpent, and they take turns: a machine has stopped. Its arms feel their way out first.', art: [['M14 9q0-8 6-8t6 8v4H14z', '#8a3245'], ['M15 13q-2 8-9 7M18 13q0 8-5 9M22 13q0 8 5 9M25 13q2 8 9 7', '#8a3245', 2.4], [disc(17, 9, 1.3), amber], [disc(23, 9, 1.3), amber]] },
       { name: 'Moray', text: 'It shoots out of the broken hull of the wreck when something has just broken. As long as anything is down it keeps its head out.', art: [['M3 20q8-14 16-6t15-6', '#b8902f', 5], [disc(33, 7, 1.4), white]] },
       { name: 'Dolphins', text: 'A machine is back, or the last thing that was broken works again.', art: [['M4 17q8-13 21-9l8-1-6 5q-10-1-15 5l-6 5zM18 8l1-6 5 6z', '#8fb6d0']] },
       { name: 'Eel', text: 'The battery of the UPS: as much of it shines as there is charge. When the mains are out it rises from the sand and sparks.', art: [['M3 15q6-8 12 0t12 0', '#35c9f2', 4], ['M27 15q5-7 10-2', '#24424c', 4]] },

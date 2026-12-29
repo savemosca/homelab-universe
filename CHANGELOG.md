@@ -2,6 +2,20 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## 0.47.0
+
+### Added
+
+- Turn round in the overview of the aquarium: what somebody lost lies on the sand below you, and other things lie there every time you look. New are a sunken boat, a chest, a statue, three heads of stone, a house in a shell and a machine that sold drinks.
+- A kraken shares the grotto with the sea serpent. They take turns, in what comes out when a machine stops and in whose eyes look out of the dark.
+- Every few minutes a swordfish, a manta or a pair of dolphins leaps out of the water, far off, as they do at sea.
+- Six more [models that can be replaced](docs/models.md): `submarine`, `chest`, `statue`, `house`, `vending` and `computer`.
+
+### Changed
+
+- Fewer things lie about before the aquarium in the overview: the temple, the bronzes, the radio, the computer and the probe are now behind you. The teapot and the cap are gone.
+- The animals were compared with photographs of real ones. The nautilus has a closed shell and a hood, the moray a blunt head, the octopus arms with some strength in them, the whale is a beluga, the plesiosaur has long paddles, its colours are seen when it passes, and now and then it puts its head out of the water; the sunfish, manta, swordfish, angelfish, clownfish, turtle, jellyfish and crab are closer to life. Corals branch, furrow and fan out.
+
 ## 0.46.6
 
 ### Added
