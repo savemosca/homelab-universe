@@ -15,7 +15,7 @@ import { breathe } from './Breath.tsx'
 import { cloudTexture, glowTexture } from '../planets/materials.ts'
 import { Curtain } from '../planets/Visitors.tsx'
 import { bones, HINGE, lid, shapeOf } from './animals.ts'
-import { bottom, lengthOf, load, placeAt, speciesOf, TIP, type Bay, type Slot, type Species, type Spot } from './bay.ts'
+import { bedAt, bottom, lengthOf, load, placeAt, shellIn, speciesOf, TIP, type Bay, type Slot, type Species, type Spot } from './bay.ts'
 import type { Post } from './course.ts'
 import { avoid, graves } from './solids.ts'
 import { BRIM, chest, EYE, HOOK, hook, line, lineTo, thread } from './props.ts'
@@ -93,10 +93,21 @@ function bedOf(board: string, key: string) {
   return n
 }
 const leave = (board: string, key: string) => { const all = beds.get(board), n = all?.indexOf(key) ?? -1; if (n >= 0) all![n] = undefined }
+/** Who has gone down to the garden, and to which of its places: always the same one, unless somebody else lies there. */
+const plots = new Map<number, string>()
+function plotOf(key: string, seed: number, many: number) {
+  for (const [n, who] of plots) if (who === key && n < many) return n
+  let n = seed % many; for (let i = 0; i < many && plots.has(n); i++) n = (n + 1) % many
+  if (!plots.has(n)) plots.set(n, key)
+  return n
+}
+const rise = (key: string) => { for (const [n, who] of plots) if (who === key) plots.delete(n) }
 /** A shell with a pearl opens now and then, and stays wide open for ten minutes when its job has run. From 0 to 1. */
 const round = (now: number, seed: number) => (now + (seed % 97)) / (17 + (seed % 11))
 const opened = (now: number, seed: number, ran: boolean) => { if (ran) return 1; const q = round(now, seed) % 1; return 0.12 + 0.6 * THREE.MathUtils.smoothstep(q, 0.45, 0.58) * (1 - THREE.MathUtils.smoothstep(q, 0.86, 0.92)) }
 const hinge = new THREE.Matrix4(), corner = new THREE.Vector3()
+/** How far an animal reaches below its middle. */
+const lowest = (g: THREE.BufferGeometry) => { if (!g.boundingBox) g.computeBoundingBox(); return -g.boundingBox!.min.y }
 /** They go by jet, tail end first, and look back at where they were. */
 const BACKWARDS = new Set<Species>(['octopus', 'nautilus'])
 /** Points an animal where it goes, each in its own way. `off`: it is on its way somewhere, and does not only hold its place. */
@@ -121,16 +132,17 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     if (s.focus.bodyId) return s.focus.bodyId === body.id || relatedTo(s.universe, s.focus.bodyId).has(body.id) ? 0 : 0.6
     return 0
   })
-  const down = body.status === 'down' && !dead, asleep = lying || body.status === 'dormant', lost = board === 'stranded', resting = down || dead || asleep
+  const down = body.status === 'down' && !dead, asleep = lying || body.status === 'dormant', lost = board === 'stranded', /** A machine that is switched off: a turtle, which sleeps on the sand. */ drowsy = body.kind === 'vm' && body.status === 'dormant' && !!spot.roams && !dead, resting = down || dead || asleep
   const color = down || lost ? RED : dead ? '#66777a' : body.status === 'degraded' ? AMBER : tile.color
   const busy = body.kind === 'app' ? load(tile.pods) : body.traffic ? flowing(body) : 0.2, copies = Math.min(4, tile.pods.length - 1), restarted = useMemo(() => restartedToday(body), [body]), full = Math.max(0, ...body.volumes.map(fullness)), blown = species === 'puffer' && working(body)
   // A whole bay with every sign at once is a mess: afar only the animals and what is wrong, and all about one when it is pointed at.
   const close = here && (pointed || chosen), related = useStore((s) => (s.filter ? matches(body, s.filter) : !!s.focus.bodyId && (s.focus.bodyId === body.id || relatedTo(s.universe, s.focus.bodyId).has(body.id)))), elsewhere = useStore((s) => !!s.focus.boardId && s.focus.boardId !== s.view.host?.id && s.focus.boardId !== board), seen = here || related || !elsewhere
-  const size = lying && spot.still && !down ? Math.min(slot.length * spot.r, (spot.r / Math.sqrt(Math.ceil(many0 / 8) * 8)) * 1.16) : spot.roams ? (down ? 2.6 : lengthOf(tile)) : (down ? Math.max(slot.length, 0.5) : slot.length) * spot.r
+  const size = lying && spot.still && !down ? Math.min(slot.length * spot.r, shellIn(Math.ceil(many0 / 8) * 8, spot.r)) : spot.roams ? (down ? 2.6 : lengthOf(tile)) : (down ? Math.max(slot.length, 0.5) : slot.length) * spot.r
   const swim = useRef({ a: slot.a, ring: slot.ring, y: slot.y, room: 3, was: new THREE.Vector3(), side: new THREE.Vector2(), push: new THREE.Vector3(), body: undefined as { at: THREE.Vector3; r: number } | undefined, dart: seed % 6, yaw: 0, pitch: 0, sunk: 0, heel: 0, dim: 0, size: 0.001, puff: 1, turn: seed % 3 , wait: 0}), flight = useRef({ board, start: -10, from: new THREE.Vector3() }), change = useRef({ status: body.status, at: -10 }), rest = useRef({ frame: seed, since: 0 })
   const [act, setAct] = useState<{ kind: Pulse; at: number }>()
   const anchor = `${body.id}@${board}`
   useEffect(() => () => leave(board, tile.key), [board, tile.key])
+  useEffect(() => () => rise(tile.key), [tile.key])
   useEffect(() => () => { bodies.delete(tile.key); anchors.delete(anchor); if (hot.key === tile.key) point() }, [anchor, tile.key])
   const upper = useMemo(() => (batched && species === 'oyster' && !down ? swimmer(lid()) : undefined), [batched, species, down])
   useEffect(() => { if (upper) herd.add(upper); return () => { if (upper) herd.delete(upper) } }, [upper])
@@ -163,11 +175,13 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     let shift = (slot.a - s.a) % (Math.PI * 2)
     if (shift > Math.PI) shift -= Math.PI * 2; else if (shift < -Math.PI) shift += Math.PI * 2
     s.a += shift * ease(1.2, dt); s.ring += (slot.ring - s.ring) * ease(1.2, dt); s.y += (slot.y - s.y) * ease(1.2, dt)
-    uniforms.uPhase.value += step * (asleep ? 0.45 : resting ? 0 : (species === 'jelly' ? 1.5 : 2.6) + pace * 28)
+    uniforms.uPhase.value += step * (asleep && !drowsy ? 0.45 : resting ? 0 : (species === 'jelly' ? 1.5 : 2.6) + pace * 28)
+    // Its flippers hang when it sleeps.
+    if (drowsy && s.sunk > 0.8) uniforms.uPhase.value = -0.6
     // Who is down has fallen out of the shoal; who sleeps lies where it is.
-    s.sunk += (Number(down || (dead && !!spot.roams)) - s.sunk) * ease(1.6, dt)
+    s.sunk += (Number(down || drowsy || (dead && !!spot.roams)) - s.sunk) * ease(drowsy ? 0.5 : 1.6, dt)
     s.heel += ((down ? 0.4 : dead ? 1.9 : 0) - s.heel) * ease(2.2, dt)
-    const afar = spot.roams && !down ? THREE.MathUtils.lerp(small, 1, gathered.get(board) ?? 0) : spot.roams || here ? 1 : (1 + small) / 2
+    const afar = spot.roams && !down && !drowsy ? THREE.MathUtils.lerp(small, 1, gathered.get(board) ?? 0) : spot.roams || here ? 1 : (1 + small) / 2
     s.size += (size * afar - s.size) * ease(2.4, dt)
     s.dim += (muted * Number(!pointed) - s.dim) * ease(6, dt)
     s.puff += ((species !== 'puffer' ? 1 : blown ? 1.3 + (calm ? 0 : Math.sin(now * 1.3 + seed) * 0.05) : 0.8) - s.puff) * ease(3, dt)
@@ -196,7 +210,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
       if (looks) { from.copy(fallen); wish.copy(goal).add(s.push); near.sort(bodies, now)
       shove.set(0, 0, 0); near.each(wish, (key, b) => { if (key === tile.key) return; const far = b.r + r * 1.25; dummy.position.subVectors(wish, b.at); const d = dummy.position.length(); if (d < far && d > 1e-3) shove.addScaledVector(dummy.position, ((far - d) / d) * 0.6); /* And in open water some room besides. */ if (d < APART && d > 1e-3) shove.addScaledVector(dummy.position, ((1 - d / APART) / d) * 0.5 * loose) })
       wish.add(shove); avoid(bay, posts, wish, r, from); s.push.lerp(wish.sub(goal).multiplyScalar(0.97).clampLength(0, 9), ease(3, light ? s.wait : dt)); s.turn = s.wait = 0 } goal.add(s.push)
-      if (!s.body) s.body = { at: new THREE.Vector3(), r }; s.body.at.copy(goal); s.body.r = r * 1.25; if (down || dead) bodies.delete(tile.key); else bodies.set(tile.key, s.body)
+      if (!s.body) s.body = { at: new THREE.Vector3(), r }; s.body.at.copy(goal); s.body.r = r * 1.25; if (down || dead || drowsy) bodies.delete(tile.key); else bodies.set(tile.key, s.body)
       // Its nose goes where it really goes, not where the shoal does.
       const drift = fallen.subVectors(goal, s.was), sped = drift.length() / Math.max(1e-3, dt); if (sped > 0.25 && sped < 30) ahead.lerp(drift.normalize(), 0.75); s.was.copy(goal)
       let turnBy = (Math.atan2(ahead.x, ahead.z) - s.yaw) % (Math.PI * 2); if (turnBy > Math.PI) turnBy -= Math.PI * 2; else if (turnBy < -Math.PI) turnBy += Math.PI * 2
@@ -204,8 +218,8 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     } else {
       if (spot.still) {
         // Shells: they lie where they came to rest, a little sunk in, and do not stir.
-        const bed = bedOf(board, tile.key), a = bed * 2.4 + (seed % 10) * 0.03, r = Math.sqrt((bed + 0.6) / Math.max(bed + 1, Math.ceil(many0 / 8) * 8)) * spot.r * 0.95
-        goal.set(spot.x + Math.cos(a) * r, 0, spot.z + Math.sin(a) * r); goal.y = bottom(goal.x, goal.z, bay.wreck) + s.size * 0.15
+        const { x, z } = bedAt(bedOf(board, tile.key), Math.ceil(many0 / 8) * 8, spot.r)
+        goal.set(spot.x + x, 0, spot.z + z); goal.y = bottom(goal.x, goal.z, bay.wreck) + s.size * 0.15
         // Its open side to the glass, more or less, so that one sees the pearl.
         s.yaw = ((seed % 200) / 100 - 1) * (species === 'oyster' ? 0.8 : 2.6); s.pitch = 0
       } else {
@@ -217,9 +231,9 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     }
     if (s.sunk > 0.001) {
       // Always at the same place, in the garden before everything, where one finds it.
-      if (dead || !spot.roams) fallen.copy(goal); else { const list = graves(bay), q = list[seed % Math.max(1, list.length)]; fallen.set(q?.x ?? 0, 0, q?.z ?? 7) }
-      fallen.y = bottom(fallen.x, fallen.z, bay.wreck) + 0.7; goal.lerp(fallen, s.sunk)
-    }
+      if (dead || !spot.roams) fallen.copy(goal); else { const list = graves(bay), q = list[plotOf(tile.key, seed, Math.max(1, list.length))]; fallen.set(q?.x ?? 0, 0, q?.z ?? 7) }
+      fallen.y = bottom(fallen.x, fallen.z, bay.wreck) + (drowsy ? lowest(shape) * s.size : 0.7); goal.lerp(fallen, s.sunk)
+    } else rise(tile.key)
     let flip = 0
     if (k < 1) {
       // Out over the open water to the other shoal.
@@ -234,7 +248,7 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
       // After a restart it turns head over heels, now and then, all day.
       const q = restarted && !resting && !calm ? ((now + (seed % 90) / 10) % 9) / 1.3 : 2
       if (q < 1) flip = -THREE.MathUtils.smootherstep(q, 0, 1) * Math.PI * 2
-      head(t, down ? 'shell' : species, (species === 'jelly' || resting ? 0 : s.pitch) + flip, species === 'jelly' ? now * 0.1 : down ? 1.3 : s.yaw, s.heel + (lying && !down ? Math.sin(seed) * 0.12 : 0), !!spot.roams && !resting)
+      head(t, down ? 'shell' : species, (species === 'jelly' || resting ? 0 : s.pitch) + flip, species === 'jelly' ? now * 0.1 : down ? 1.3 : drowsy ? s.yaw + (((seed % 200) / 100 - 1) * 1.2 - s.yaw) * s.sunk : s.yaw, s.heel + (lying && !down ? Math.sin(seed) * 0.12 : 0), !!spot.roams && !resting)
     }
     if (wave.current) {
       if (change.current.status !== body.status) change.current = { status: body.status, at: now }

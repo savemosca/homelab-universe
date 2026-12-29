@@ -24,7 +24,7 @@ export default {
       { name: 'Fish, seahorse', text: 'An app, larger with more memory. Its kind only sets one apart from another. Its colour is its group in the list on the main page.', art: [[fish(21, 12, 1.2), gold]] },
       { name: 'Octopus', text: 'A database.', art: [['M12 11a8 9 0 0 1 16 0v3H12z', coral], ['M13 14q-5 3-7 8M17 14q-2 4-3 8M23 14q2 4 3 8M27 14q5 3 7 8', coral, 2.2]] },
       { name: 'Pufferfish', text: 'It runs, and has scheduled jobs. Blown up: one of them has run in the last ten minutes.', art: [[disc(20, 12, 7), gold], ['M20 1v4M20 19v4M9 12H5M31 12h4M12 4l3 3M28 4l-3 3M12 20l3-3M28 20l-3-3', white, 1.6]] },
-      { name: 'Turtle', text: 'A virtual machine: it carries its house.', art: [['M9 15a11 9 0 0 1 22 0z', green], [disc(34, 13, 3), '#8fc98a'], ['M12 15l-4 6 8-6zM27 15l4 6-8-6z', '#8fc98a']] },
+      { name: 'Turtle', text: 'A virtual machine: it carries its house. Asleep on the sand: it is switched off.', art: [['M9 15a11 9 0 0 1 22 0z', green], [disc(34, 13, 3), '#8fc98a'], ['M12 15l-4 6 8-6zM27 15l4 6-8-6z', '#8fc98a']] },
       { name: 'Nautilus', text: 'A device, such as a switch or an access point.', art: [[disc(18, 11, 9), coral], ['M18 11a4 4 0 1 0 4-4M9 11h6M18 20v-6', white, 1.6], ['M26 15l9 2M26 17l8 4', '#ffd9c0', 1.8]] },
       { name: 'Jellyfish', text: 'A network.', art: [['M11 12a9 9 0 0 1 18 0z', violet], ['M14 12q-2 5 0 10M20 12q2 5 0 11M26 12q2 5 0 10', white, 1.4]] },
       { name: 'Small lights around it', text: 'On networks and their devices, one for each client: white on a cable, blue and flickering without one. They circle faster with more traffic.', art: [[disc(9, 14, 3), '#fff0c2'], [disc(20, 8, 3), '#7cc8ff'], [disc(31, 15, 3), '#fff0c2']] },
