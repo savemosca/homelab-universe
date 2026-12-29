@@ -11,7 +11,7 @@ const API = { group: 'aquasecurity.github.io', version: 'v1alpha1', plural: 'vul
 const MINE = 'app.kubernetes.io/managed-by', ME = 'homelab-universe', HASH = 'homelab-universe/content'
 const LEVELS = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'UNKNOWN']
 /** The reports live in etcd, which the whole cluster depends on: hard limits for one report and for all, and a pause after each write. */
-const MOST = 250_000, ALL = 20_000_000, PAUSE = 200
+const MOST = 500_000, ALL = 20_000_000, PAUSE = 200
 /** Counted in the summary, but not listed: many, and of little use. */
 const COUNTED = ['LOW', 'UNKNOWN']
 
@@ -50,24 +50,27 @@ export function placesOf(pods: V1Pod[]) {
   })
 }
 
-/** The body of one report, worst holes first; what does not fit is left out, but still counted. */
+/** The body of one report, worst holes first and of those the ones with a fix; what does not fit is left out, but still counted. */
 export function reportOf({ namespace, name, image, digest }: Place, report: Report, trivy: string, room = MOST) {
   const holes = new Map<string, ReturnType<typeof one>>()
   const one = (v: NonNullable<NonNullable<Report['Results']>[number]['Vulnerabilities']>[number], target = '') => ({
     vulnerabilityID: v.VulnerabilityID, resource: v.PkgName, installedVersion: v.InstalledVersion ?? '', fixedVersion: v.FixedVersion ?? '',
-    severity: LEVELS.includes(v.Severity) ? v.Severity : 'UNKNOWN', title: v.Title?.slice(0, 160) ?? '', primaryLink: v.PrimaryURL ?? '', publishedDate: v.PublishedDate ?? '', lastModifiedDate: '', target: target.slice(0, 160),
+    severity: LEVELS.includes(v.Severity) ? v.Severity : 'UNKNOWN', title: v.Title?.slice(0, 160) ?? '', primaryLink: v.PrimaryURL ?? '', publishedDate: v.PublishedDate ?? '', lastModifiedDate: '',
+    // Trivy reads a contents list, not the image, and names the file: only the system in brackets says something.
+    target: target.replace(/^\/\S+\.json \((.+)\)$/, '$1').slice(0, 160),
   })
   for (const r of report.Results ?? []) for (const v of r.Vulnerabilities ?? []) {
     if (/^linux-(?:libc-dev|headers)/.test(v.PkgName)) continue
     holes.set(`${v.VulnerabilityID} ${v.PkgName} ${v.InstalledVersion}`, one(v, r.Target))
   }
-  const all = [...holes.values()].sort((a, b) => LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity) || a.vulnerabilityID.localeCompare(b.vulnerabilityID) || a.resource.localeCompare(b.resource))
+  const all = [...holes.values()].sort((a, b) => LEVELS.indexOf(a.severity) - LEVELS.indexOf(b.severity) || Number(!a.fixedVersion) - Number(!b.fixedVersion) || a.vulnerabilityID.localeCompare(b.vulnerabilityID) || a.resource.localeCompare(b.resource))
   const count = (level: string) => all.filter(h => h.severity === level).length
   let size = 0
   const vulnerabilities = all.filter(h => !COUNTED.includes(h.severity) && (size += Buffer.byteLength(JSON.stringify(h)) + 1) < Math.min(room, MOST))
-  const [, server = 'docker.io', path] = image.replace(/@.*$/, '').match(/^(?:([^/]*[.:][^/]*|localhost)\/)?(.+)$/)!, [, repository, tag = ''] = path.match(/^(.+?)(?::([^:/]+))?$/)!
+  const [, server = 'docker.io', path] = image.replace(/@.*$/, '').match(/^(?:([^/]*[.:][^/]*|localhost)\/)?(.+)$/)!, [, repository, tag] = path.match(/^(.+?)(?::([^:/]+))?$/)!
   const content = {
-    artifact: { repository, tag, digest: `sha256:${digest}` }, registry: { server }, os: { family: report.Metadata?.OS?.Family ?? '', name: report.Metadata?.OS?.Name ?? '' },
+    // Without a tag when the image is named by digest alone: an empty one shows as `name:`.
+    artifact: { repository, ...tag && { tag }, digest: `sha256:${digest}` }, registry: { server }, os: { family: report.Metadata?.OS?.Family ?? '', name: report.Metadata?.OS?.Name ?? '' },
     scanner: { name: 'Trivy', vendor: 'Aqua Security', version: trivy },
     summary: { criticalCount: count('CRITICAL'), highCount: count('HIGH'), mediumCount: count('MEDIUM'), lowCount: count('LOW'), unknownCount: count('UNKNOWN') }, vulnerabilities,
   }

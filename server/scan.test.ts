@@ -72,7 +72,10 @@ it('writes one report for each image in a namespace, small, and only when it cha
   expect([report.registry.server, report.artifact.repository, report.artifact.tag]).toEqual(['r.io:5000', 'z', '2'])
   expect(report.summary).toMatchObject({ criticalCount: 1, highCount: 3000, lowCount: 1 })
   expect([report.vulnerabilities[0].vulnerabilityID, report.vulnerabilities.some(h => h.severity === 'LOW')]).toEqual(['CVE-9002', false])
-  expect(JSON.stringify(report).length).toBeLessThan(260_000)
+  expect(JSON.stringify(report).length).toBeLessThan(510_000)
+  const fixes = reportOf({ ...places[0], image: `x/y@${D('1')}` }, { Results: [{ Target: '/scan/sbom/1.json (debian 13.7)', Vulnerabilities: [v(1, 'HIGH'), { ...v(2, 'HIGH'), FixedVersion: '2' }, v(3, 'CRITICAL')] }] }, '1').report
+  expect(fixes.vulnerabilities.map(h => [h.vulnerabilityID, h.target])).toEqual([['CVE-3', 'debian 13.7'], ['CVE-2', 'debian 13.7'], ['CVE-1', 'debian 13.7']])
+  expect(fixes.artifact).toEqual({ repository: 'x/y', digest: D('1') })
   const calls: string[] = [], call = (what: string, reply = {}) => async (o: { name?: string }) => { calls.push(`${what} ${o.name ?? ''}`.trim()); return reply }
   const kc = { makeApiClient: () => ({
     listCustomObjectForAllNamespaces: call('list', { items: [{ metadata: { name: 'cronjob-scan-c', namespace: 'n', annotations: metadata.annotations } }, { metadata: { name: 'gone', namespace: 'n' } }] }),

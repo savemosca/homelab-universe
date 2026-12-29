@@ -2,6 +2,16 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0 a minor version may change the config.
 
+## Unreleased
+
+### Changed
+
+- With `REPORTS=true` a report may be 500 KB instead of 250, so that far fewer holes are counted but not listed. Of the same severity, those with a fix come first.
+
+### Fixed
+
+- Reports no longer name a file of the scan as the place of a hole, and an image named by digest alone no longer gets an empty tag.
+
 ## 0.48.1
 
 ### Changed
