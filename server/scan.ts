@@ -84,7 +84,7 @@ async function main() {
   if (REPORTS) {
     const version = (JSON.parse(await trivy('version', '--format', 'json')) as { Version: string }).Version
     // An extra: the map has its result already.
-    await publish(kc, placesOf(pods), async d => JSON.parse(await readFile(join(full, d), 'utf8').catch(() => 'null')) as Report ?? undefined, version)
+    await publish(kc, placesOf(pods), async d => JSON.parse(await readFile(join(full, d), 'utf8').catch(() => 'null')) as Report ?? undefined, version, known)
       .then(d => console.log(`Reports: ${d.written} written, ${d.same} unchanged, ${d.removed} removed, ${d.failed} not possible, ${Math.round(d.bytes / 1024)} KB in all`), error => console.warn(`The reports were not written: ${(error as { code?: number }).code ?? (error as Error).message}`))
   }
   await rm(full, { recursive: true, force: true })
