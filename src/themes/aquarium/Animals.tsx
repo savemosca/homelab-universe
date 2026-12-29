@@ -11,10 +11,11 @@ import { matches, reducedMotion, relatedTo, restartedToday, useStore } from '../
 import { anchors, Label, slack } from '../../scene/shared.tsx'
 import { dotScale } from '../../scene/Headset.tsx'
 import { useBatched } from '../../scene/Crowd.tsx'
+import { breathe } from './Breath.tsx'
 import { cloudTexture, glowTexture } from '../planets/materials.ts'
 import { Curtain } from '../planets/Visitors.tsx'
-import { bones, shapeOf } from './animals.ts'
-import { bottom, lengthOf, load, placeAt, speciesOf, TIP, type Bay, type Slot, type Spot } from './bay.ts'
+import { bones, HINGE, lid, shapeOf } from './animals.ts'
+import { bottom, lengthOf, load, placeAt, speciesOf, TIP, type Bay, type Slot, type Species, type Spot } from './bay.ts'
 import type { Post } from './course.ts'
 import { avoid, graves } from './solids.ts'
 import { BRIM, chest, EYE, HOOK, hook, line, lineTo, thread } from './props.ts'
@@ -84,10 +85,32 @@ function Band({ good }: { good: boolean }) {
   return <mesh geometry={band(good)} rotation={[Math.PI / 2, 0, 0]} raycast={nothing}><meshBasicMaterial color={good ? '#6fe6ff' : '#ff4a32'} toneMapped={false} /></mesh>
 }
 
+/** Who lies where on the sand. Whoever comes takes a free place, and nobody else has to move. */
+const beds = new Map<string, (string | undefined)[]>()
+function bedOf(board: string, key: string) {
+  let all = beds.get(board); if (!all) beds.set(board, (all = []))
+  let n = all.indexOf(key); if (n < 0) { n = all.indexOf(undefined); if (n < 0) n = all.length; all[n] = key }
+  return n
+}
+const leave = (board: string, key: string) => { const all = beds.get(board), n = all?.indexOf(key) ?? -1; if (n >= 0) all![n] = undefined }
+/** A shell with a pearl opens now and then, and stays wide open for ten minutes when its job has run. From 0 to 1. */
+const round = (now: number, seed: number) => (now + (seed % 97)) / (17 + (seed % 11))
+const opened = (now: number, seed: number, ran: boolean) => { if (ran) return 1; const q = round(now, seed) % 1; return 0.12 + 0.6 * THREE.MathUtils.smoothstep(q, 0.45, 0.58) * (1 - THREE.MathUtils.smoothstep(q, 0.86, 0.92)) }
+const hinge = new THREE.Matrix4(), corner = new THREE.Vector3()
+/** They go by jet, tail end first, and look back at where they were. */
+const BACKWARDS = new Set<Species>(['octopus', 'nautilus'])
+/** Points an animal where it goes, each in its own way. `off`: it is on its way somewhere, and does not only hold its place. */
+function head(t: THREE.Object3D, who: Species, pitch: number, yaw: number, heel: number, off: boolean) {
+  if (BACKWARDS.has(who)) t.rotation.set(-pitch - (who === 'octopus' ? (off ? 0.85 : 0.2) : 0), yaw + Math.PI, heel, 'YXZ')
+  // A seahorse stands upright, wherever it goes.
+  else t.rotation.set(who === 'seahorse' ? pitch * 0.15 : pitch, yaw, heel, 'YXZ')
+}
+
 export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, board, dead }: { tile: Tile; nth: number; /** How many there are in its shoal. */ of: number; /** How much smaller it is from afar. */ small: number; slot: Slot; spot: Spot; bay: Bay; posts: Post[]; board: string; dead: boolean }) {
   const { body } = tile, { travel } = useStore.getState(), light = useStore((s) => s.light)
   const sights = useMemo(() => landmarksOf(tile), [tile]), has = (k: string) => sights.some((s) => s.kind === k)
-  const species = speciesOf(tile, has('database')), seed = hash(tile.key)
+  // On its way to the sand it still swims. It closes up when it is there.
+  const [afloat, setAfloat] = useState(false), species = speciesOf(tile, has('database'), afloat), seed = hash(tile.key), lying = species === 'shell' || species === 'oyster', ran = lying && working(tile.body), upperHalf = useRef<THREE.Mesh>(null), ajar = useRef(0), breath = useRef(-1)
   const { material, uniforms } = useMemo(skin, [])
   useDispose(material)
   const batched = useBatched()
@@ -98,16 +121,19 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     if (s.focus.bodyId) return s.focus.bodyId === body.id || relatedTo(s.universe, s.focus.bodyId).has(body.id) ? 0 : 0.6
     return 0
   })
-  const down = body.status === 'down' && !dead, asleep = body.status === 'dormant', lost = board === 'stranded', resting = down || dead || asleep
+  const down = body.status === 'down' && !dead, asleep = lying || body.status === 'dormant', lost = board === 'stranded', resting = down || dead || asleep
   const color = down || lost ? RED : dead ? '#66777a' : body.status === 'degraded' ? AMBER : tile.color
   const busy = body.kind === 'app' ? load(tile.pods) : body.traffic ? flowing(body) : 0.2, copies = Math.min(4, tile.pods.length - 1), restarted = useMemo(() => restartedToday(body), [body]), full = Math.max(0, ...body.volumes.map(fullness)), blown = species === 'puffer' && working(body)
   // A whole bay with every sign at once is a mess: afar only the animals and what is wrong, and all about one when it is pointed at.
   const close = here && (pointed || chosen), related = useStore((s) => (s.filter ? matches(body, s.filter) : !!s.focus.bodyId && (s.focus.bodyId === body.id || relatedTo(s.universe, s.focus.bodyId).has(body.id)))), elsewhere = useStore((s) => !!s.focus.boardId && s.focus.boardId !== s.view.host?.id && s.focus.boardId !== board), seen = here || related || !elsewhere
-  const size = spot.roams ? (down ? 2.6 : lengthOf(tile)) : (down ? Math.max(slot.length, 0.5) : slot.length) * spot.r
+  const size = lying && spot.still && !down ? Math.min(slot.length * spot.r, (spot.r / Math.sqrt(Math.ceil(many0 / 8) * 8)) * 1.16) : spot.roams ? (down ? 2.6 : lengthOf(tile)) : (down ? Math.max(slot.length, 0.5) : slot.length) * spot.r
   const swim = useRef({ a: slot.a, ring: slot.ring, y: slot.y, room: 3, was: new THREE.Vector3(), side: new THREE.Vector2(), push: new THREE.Vector3(), body: undefined as { at: THREE.Vector3; r: number } | undefined, dart: seed % 6, yaw: 0, pitch: 0, sunk: 0, heel: 0, dim: 0, size: 0.001, puff: 1, turn: seed % 3 , wait: 0}), flight = useRef({ board, start: -10, from: new THREE.Vector3() }), change = useRef({ status: body.status, at: -10 }), rest = useRef({ frame: seed, since: 0 })
   const [act, setAct] = useState<{ kind: Pulse; at: number }>()
   const anchor = `${body.id}@${board}`
+  useEffect(() => () => leave(board, tile.key), [board, tile.key])
   useEffect(() => () => { bodies.delete(tile.key); anchors.delete(anchor); if (hot.key === tile.key) point() }, [anchor, tile.key])
+  const upper = useMemo(() => (batched && species === 'oyster' && !down ? swimmer(lid()) : undefined), [batched, species, down])
+  useEffect(() => { if (upper) herd.add(upper); return () => { if (upper) herd.delete(upper) } }, [upper])
   const shape = down ? bones() : shapeOf(species), self = useMemo(() => (batched ? swimmer(shape) : undefined), [batched, shape])
   useEffect(() => { if (self) herd.add(self); return () => { if (self) herd.delete(self) } }, [self])
   // With light detail most of its figures stand still between two of its moves, and so do the places of all that hangs on it.
@@ -129,7 +155,8 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     const dt = still.since
     still.since = 0
     const now = clock.elapsedTime, calm = reducedMotion(), step = calm ? 0 : Math.min(dt, 0.1), s = swim.current, f = flight.current
-    if (f.board !== board) { f.board = board; f.from.copy(g.position); /* One after another, as a scheduler would place them. */ f.start = calm ? -10 : now + 0.9 + (seed % 100) / 40 }
+    if (f.board !== board) { f.board = board; f.from.copy(g.position); /* One after another, as a scheduler would place them. */ f.start = calm ? -10 : now + 0.9 + (seed % 100) / 40; if (lying && !calm) setAfloat(true) }
+    if (afloat && k0(now, f.start) >= 1) { setAfloat(false); s.size *= 0.45 }
     g.visible = seen || k0(now, f.start) < 1
     const pace = resting ? 0 : 0.05 + busy * 0.3
     // A group turns; within it one only changes place when others come or go.
@@ -176,10 +203,11 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
       s.yaw += turnBy * ease(2.6, dt); s.pitch += (-Math.asin(THREE.MathUtils.clamp(ahead.y, -1, 1)) * 0.8 - s.pitch) * ease(2.6, dt)
     } else {
       if (spot.still) {
-        // Asleep on the sand wherever each came to rest, and nobody the same way round. They breathe, and turn in their sleep.
-        const a = nth * 2.4 + (seed % 10) * 0.05, r = Math.sqrt((nth + 0.6) / Math.max(1, many0)) * spot.r * 0.95, t = calm ? 0 : now
-        goal.set(spot.x + Math.cos(a) * r, 0, spot.z + Math.sin(a) * r); goal.y = bottom(goal.x, goal.z, bay.wreck) + s.size * 0.32 + 0.12 + Math.sin(t * 0.7 + seed) * 0.05
-        s.yaw = (seed % 628) / 100 + Math.sin(t * 0.06 + seed) * 0.5; s.pitch = 0
+        // Shells: they lie where they came to rest, a little sunk in, and do not stir.
+        const bed = bedOf(board, tile.key), a = bed * 2.4 + (seed % 10) * 0.03, r = Math.sqrt((bed + 0.6) / Math.max(bed + 1, Math.ceil(many0 / 8) * 8)) * spot.r * 0.95
+        goal.set(spot.x + Math.cos(a) * r, 0, spot.z + Math.sin(a) * r); goal.y = bottom(goal.x, goal.z, bay.wreck) + s.size * 0.15
+        // Its open side to the glass, more or less, so that one sees the pearl.
+        s.yaw = ((seed % 200) / 100 - 1) * (species === 'oyster' ? 0.8 : 2.6); s.pitch = 0
       } else {
       const p = placeAt({ ...slot, a: s.a, ring: s.ring, y: s.y }, turned.get(board) ?? 0, TIP)
       // Each drifts about its place by itself: on the ring alone they would hang in rows.
@@ -199,14 +227,14 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
       dummy.position.copy(g.position)
       g.position.lerpVectors(f.from, goal, q); g.position.y += Math.sin(q * Math.PI) * (2.5 + far * 0.16)
       dummy.position.sub(g.position).negate()
-      if (dummy.position.lengthSq() > 1e-6) t.rotation.set(-Math.atan2(dummy.position.y, Math.hypot(dummy.position.x, dummy.position.z)), Math.atan2(dummy.position.x, dummy.position.z), 0, 'YXZ')
+      if (dummy.position.lengthSq() > 1e-6) head(t, species, -Math.atan2(dummy.position.y, Math.hypot(dummy.position.x, dummy.position.z)), Math.atan2(dummy.position.x, dummy.position.z), 0, true)
       uniforms.uPhase.value += step * 9
     } else {
       g.position.copy(goal)
       // After a restart it turns head over heels, now and then, all day.
       const q = restarted && !resting && !calm ? ((now + (seed % 90) / 10) % 9) / 1.3 : 2
       if (q < 1) flip = -THREE.MathUtils.smootherstep(q, 0, 1) * Math.PI * 2
-      t.rotation.set((species === 'jelly' || resting ? 0 : s.pitch) + flip, species === 'jelly' ? now * 0.1 : down ? 1.3 : s.yaw, s.heel + (spot.still ? Math.sin(seed) * 0.35 : 0), 'YXZ')
+      head(t, down ? 'shell' : species, (species === 'jelly' || resting ? 0 : s.pitch) + flip, species === 'jelly' ? now * 0.1 : down ? 1.3 : s.yaw, s.heel + (lying && !down ? Math.sin(seed) * 0.12 : 0), !!spot.roams && !resting)
     }
     if (wave.current) {
       if (change.current.status !== body.status) change.current = { status: body.status, at: now }
@@ -216,12 +244,16 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     g.scale.setScalar(Math.max(0.001, s.size))
     if (cord.current) cord.current.scale.y = lineTo(bay.tank.top - BRIM, g.position.y, g.scale.y)
     figure.current?.scale.setScalar(s.puff)
+    if (species === 'oyster') { ajar.current += (-0.95 * (calm && !ran ? 0.5 : opened(now, seed, ran)) - ajar.current) * ease(3, dt); if (upperHalf.current) upperHalf.current.rotation.x = ajar.current
+      // About every fifth time that it opens it lets go of some air. Not for the times before one looked.
+      const nth = Math.floor(round(now, seed) - 0.5); if (nth !== breath.current) { const h = hash(`${seed}/${nth}`); if (breath.current >= 0 && !calm && g.visible && k >= 1 && h % 5 === 0) breathe(g.position, s.size, 1 + ((h >>> 4) % 4), now); breath.current = nth } }
     ground.current?.position.set(g.position.x, g.position.y - s.size * 0.72, g.position.z)
     material.color.lerp(paint(color), ease(5, dt))
     const alarm = body.status === 'degraded' || down
     material.emissive.setScalar(chosen || pointed ? 0.75 : alarm ? (calm ? 0.5 : 0.45 + Math.sin(now * 4) * 0.25) : species === 'jelly' ? 0.55 : 0.2)
     uniforms.uDim.value = s.dim
-    if (self) { self.seen = g.visible; self.plain = !down && !(seen && calmly && holed(body)); follow(self, g.position, uniforms.uPhase.value, now); self.matrix.compose(g.position, t.quaternion, dummy.scale.setScalar(g.scale.x * s.puff)); dummy.scale.setScalar(1); self.color.copy(material.color); self.shine = material.emissive.r; self.dim = s.dim }
+    if (self) { self.seen = g.visible; self.plain = !down && !ran && !(seen && calmly && holed(body)); follow(self, g.position, uniforms.uPhase.value, now); self.matrix.compose(g.position, t.quaternion, dummy.scale.setScalar(g.scale.x * s.puff)); dummy.scale.setScalar(1); self.color.copy(material.color); self.shine = material.emissive.r; self.dim = s.dim
+      if (upper) { upper.matrix.copy(self.matrix).multiply(hinge.makeRotationX(ajar.current).setPosition(0, 0, HINGE)); follow(upper, corner.setFromMatrixPosition(upper.matrix), 0, now); upper.seen = self.seen; upper.color.copy(self.color); upper.shine = self.shine; upper.dim = self.dim } }
     if (lamp.current) { lamp.current.material.opacity = (1 - s.dim) * (0.55 + (calm ? 0.2 : 0.45 * Math.sin(now * (1.1 + (seed % 7) * 0.1) + seed) ** 6)); lamp.current.position.set(0, 0.42, 0.62 + (calm ? 0 : Math.sin(now * 1.7 + seed) * 0.03)) }
     ink.current?.children.forEach((m, i) => { const q = calm ? 0.5 : (now * 0.16 + i / 7) % 1; m.position.set(Math.sin(i * 2.4 + now * 0.2) * 0.42, Math.cos(i * 1.9) * 0.3 + q * 0.25, Math.cos(i * 2.4) * 0.42); m.scale.setScalar(0.8 + q * 0.9); (m as THREE.Sprite).material.opacity = Math.sin(q * Math.PI) * 0.85 * (1 - s.dim) })
     young.current?.children.forEach((m, i) => m.position.set(0.34 * (i % 2 ? 1 : -1), -0.16 + Math.sin(now * 1.3 + i * 2) * 0.05 * Number(!calm), -0.3 - i * 0.17))
@@ -235,7 +267,9 @@ export function Animal({ tile, nth, of: many0, small, slot, spot, bay, posts, bo
     <>
       <group ref={group}>
         <group ref={turn}>
-          {!batched && <mesh ref={figure} geometry={shape} material={material} raycast={nothing} />}
+          {!batched && <mesh ref={figure} name={species} geometry={shape} material={material} raycast={nothing} />}
+          {species === 'oyster' && !down && !batched && <mesh ref={upperHalf} name="lid" geometry={lid()} material={material} position={[0, 0, HINGE]} raycast={nothing} />}
+          {species === 'oyster' && !down && ran && <sprite position={[0, 0.08, 0.04]} scale={0.95} raycast={nothing}><spriteMaterial map={glowTexture()} color="#a9e4ff" opacity={muted ? 0.12 : 0.6} {...additive} /></sprite>}
           {has('lighthouse') && !resting && (close || (here && expiring(body))) && <>
             <mesh position={[0, 0.3, 0.44]} rotation={[0.95, 0, 0]} raycast={nothing}><cylinderGeometry args={[0.008, 0.012, 0.42, 4]} /><meshBasicMaterial color="#ffe9b0" /></mesh>
             <sprite ref={lamp} scale={0.42} raycast={nothing}><spriteMaterial map={glowTexture()} color={expiring(body) ? '#ff3a1a' : '#ffe9a0'} {...additive} /></sprite>

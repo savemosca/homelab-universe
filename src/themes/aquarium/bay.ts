@@ -20,13 +20,18 @@ export function bottom(x: number, z: number, wreck?: Spot) {
   return y + (wreck.y - 0.2 - y) * w
 }
 
+/** An app of which nothing runs: switched off, or a job that waits for its time. It lies on the sand. */
+const asleep = ({ body }: Tile) => body.kind === 'app' && !body.moons.length
+export const lies = (b: Board) => b.tiles.length > 0 && b.tiles.every(asleep)
+/** Places on the sand, by the eight: jobs come and go all day, and the ground is not to be made anew for each. */
+export const bedsOf = (b: Board) => Math.ceil(b.tiles.length / 8) * 8
 /**
  * How large the tank is, and who stays where. Machines, and what else the host carries, swim through all of it, each on a
  * route of its own: with more than seven of them the tank grows. What stands apart from the host stays close to the bottom, around the wreck.
  */
 export function layoutBay(boards: Board[], host: boolean, aspect: number): Bay {
-  const rides = (b: Board) => b.inside || b.kind === 'node', still = (b: Board) => b.tiles.length > 0 && b.tiles.every((t) => t.body.status === 'dormant')
-  const riders = boards.filter((b) => rides(b) && !still(b)), rest = boards.filter((b) => !riders.includes(b)).map((b) => ({ id: b.id, r: still(b) ? Math.min(radiusOf(b), 1.6 + Math.sqrt(b.tiles.length) * 0.7) : radiusOf(b), still: still(b), w: Math.max(radiusOf(b) * 2.3, NAME) + 1.2 }))
+  const rides = (b: Board) => b.inside || b.kind === 'node', still = lies, wide = (b: Board) => (still(b) ? 1.3 + Math.sqrt(bedsOf(b)) * 0.68 : radiusOf(b))
+  const riders = boards.filter((b) => rides(b) && !still(b)), rest = boards.filter((b) => !riders.includes(b)).map((b) => ({ id: b.id, r: wide(b), still: still(b), w: Math.max(wide(b) * 2.3, NAME) + 1.2 }))
   const high = 31 * Math.min(1.8, Math.max(1, Math.sqrt(riders.length / 7)))
   let half = { x: 0, z: 10 }, wreck: Spot | undefined, shoals: Bay['shoals'] = new Map()
   // Large groups on the bottom get a wider tank, or they would float before the wreck. Not on a narrow screen, where all would become too small.
@@ -39,7 +44,7 @@ export function layoutBay(boards: Board[], host: boolean, aspect: number): Bay {
   rows.forEach(({ list, w }, n) => {
     const hole = n === 0 && host ? 11.5 : 0; let right = hole
     if (hole) list.forEach((i) => { const x = (right += i.w) - i.w / 2; shoals.set(i.id, { x, y: 0, z: -3, r: i.r, still: i.still || undefined }) })
-    else { let x = host ? Math.min(half.x - w, Math.max(15 - half.x, 6 - w / 2)) : -w / 2; for (const i of list) { shoals.set(i.id, { x: x + i.w / 2, y: 0, z: i.still ? 9 : n * 7 - 2, r: i.r, still: i.still || undefined }); x += i.w } }
+    else { let x = host ? Math.min(half.x - w, Math.max(15 - half.x, 6 - w / 2)) : -w / 2; for (const i of list) { shoals.set(i.id, { x: x + i.w / 2, y: 0, z: i.still ? Math.max(9, 7.5 + i.r) : n * 7 - 2, r: i.r, still: i.still || undefined }); x += i.w } }
   })
   for (const s of shoals.values()) { half.x = Math.max(half.x, Math.abs(s.x) + 4); s.y = bottom(s.x, s.z, wreck) + (s.still ? 1 : 3.4 + s.r * 0.5) }
   for (const b of riders) shoals.set(b.id, { x: 0, y: high / 2, z: 0, r: Math.min(6, radiusOf(b)), roams: true })
@@ -78,15 +83,17 @@ export const freePlaces = (b: Board) => (b.capacity && b.machine?.status !== 'do
 /** CPU between 0 and 1, by orders of magnitude: 1 millicore, 10, 100, a full core. */
 export const load = (pods: Tile['pods']) => Math.min(1, Math.max(0, Math.log10(Math.max(pods.reduce((n, m) => n + (m.cpuCores ?? 0), 0), 0.001) / 0.001) / 3))
 
-export type Species = 'clown' | 'angel' | 'sword' | 'manta' | 'seahorse' | 'lungfish' | 'whale' | 'narwhal' | 'sunfish' | 'plesiosaur' | 'octopus' | 'puffer' | 'turtle' | 'nautilus' | 'jelly' | 'shell'
+export type Species = 'clown' | 'angel' | 'sword' | 'manta' | 'seahorse' | 'lungfish' | 'whale' | 'narwhal' | 'sunfish' | 'plesiosaur' | 'octopus' | 'puffer' | 'turtle' | 'nautilus' | 'jelly' | 'shell' | 'oyster'
 const small: Species[] = ['clown', 'angel', 'sword', 'seahorse'], leaders: Species[] = ['sunfish', 'whale', 'lungfish', 'manta']
-/** What it does decides. The rest only sets one app apart from another. */
-export function speciesOf({ key, body }: Tile, database: boolean): Species {
+/** What it does decides. The rest only sets one app apart from another. `awake`: what it is while it swims, though nothing of it runs. */
+export function speciesOf(tile: Tile, database: boolean, awake = false): Species {
+  const { key, body } = tile
   if (body.kind === 'network') return 'jelly'
   // It carries its house with it: a machine within a machine. A device is all shell and chambers.
   if (body.kind === 'vm') return 'turtle'
   if (body.kind !== 'app') return 'nautilus'
-  if (body.status === 'dormant') return 'shell'
+  // Neither can swim. A job that waits keeps a pearl.
+  if (asleep(tile) && !awake) return body.schedules.some((s) => !s.suspended) ? 'oyster' : 'shell'
   if (database) return 'octopus'
   if (body.schedules.some((s) => !s.suspended)) return 'puffer'
   return small[hash(key) % small.length]

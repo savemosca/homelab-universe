@@ -12,9 +12,10 @@ import { Effects } from '../crt/Effects.tsx'
 import type { ThemeScene } from '../types.ts'
 import { Animal } from './Animals.tsx'
 import { isControlPlane } from '../../../shared/rules/impact.ts'
-import { bottom, crowded, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, shoalOf, type Bay } from './bay.ts'
+import { bottom, crowded, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, lies, shoalOf, type Bay } from './bay.ts'
 import { City, Water, Wonders, Wreck } from './Deep.tsx'
 import { dive } from './dive.ts'
+import { Breath } from './Breath.tsx'
 import { LID, SAND } from './course.ts'
 import { Cruise, Swim, Walls } from './Cruise.tsx'
 import { Look } from './Look.tsx'
@@ -192,7 +193,7 @@ function Lanternfish({ bay, posts }: { bay: Bay; posts: ReturnType<typeof hull> 
 
 function World() {
   const view = useStore((s) => s.view), layout = useStore((s) => s.layout), focus = useStore(boardInFocus), room = useStore(roomLeft), { width, height } = useThree((s) => s.size)
-  const shape = `${view.boards.map((b) => `${b.id}:${b.capacity ?? ''}:${b.kind === 'node' ? '' : b.tiles.length}:${b.tiles.every((t) => t.body.status === 'dormant')}:${b.inside}`).join()}/${!!view.host}/${spaceRoom(width, height).aspect}`
+  const shape = `${view.boards.map((b) => `${b.id}:${b.capacity ?? ''}:${b.kind === 'node' ? '' : b.tiles.length}:${lies(b)}:${b.inside}`).join()}/${!!view.host}/${spaceRoom(width, height).aspect}`
   // The same bay for every reading that changes no shoal.
   const place = usePlace(), wild = useMemo(() => layoutBay(view.boards, !!view.host, spaceRoom(width, height).aspect * 1.25), [shape, room]) // eslint-disable-line react-hooks/exhaustive-deps
   // Whether one is at home changes the tank, and nothing else of it.
@@ -220,6 +221,7 @@ function World() {
       {/* In one list, so that an animal that moves to another shoal stays the same one. */}
       {view.boards.flatMap((b) => { const spot = bay.shoals.get(b.id); return spot ? b.tiles.map((t, i) => <Animal key={t.key} tile={t} nth={i} of={b.tiles.length} small={small} bay={bay} posts={solid} slot={shoals.get(b.id)!.taken[i]} spot={spot} board={b.id} dead={b.machine?.status === 'down'} />) : [] })}
       {batched && <Herd />}
+      <Breath bay={bay} />
       <Residents bay={ground} />
       <Wonders bay={ground} />
       <Cables color={CORAL} />

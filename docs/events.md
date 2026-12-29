@@ -46,7 +46,8 @@ What is so now, for as long as it is so.
 | Degraded | Storm | Ink | Amber building |
 | Down | Smoke and fire | Red bones, in the garden before the wreck | Red building or edge |
 | Something, anywhere, is down | – | Moray, its head out of the hull | – |
-| Scaled to zero, or a job that waits | On the planet *Not running* | Closed shell | A low, dark building |
+| Scaled to zero | On the planet *Not running* | Closed shell on the sand | A low, dark building |
+| A job that waits for its time | On the planet *Not running* | Shell with a pearl, on the sand: it opens now and then | A low, dark building |
 | Machine off | Dark planet, red ring | Red ring, its leader on the bottom | Dark land, red edge |
 | Machine that takes no new apps | Barrier tape | Buoys | – |
 | Memory of a machine over 85% | Ring, amber | Ring of light, amber | Its percentage is amber |
@@ -59,7 +60,7 @@ What is so now, for as long as it is so.
 | Volume more than four fifths full | Water: the sea rises, and covers the coast above nine tenths | Chest that shines | – |
 | Disk of the hypervisor over 85% full | – | Crab with a chest, amber | – |
 | A newer version waits | Freighter in orbit | Submarine that circles | – |
-| A job runs, or ran in the last ten minutes | Turning windmill | Pufferfish, blown up | – |
+| A job runs, or ran in the last ten minutes | Turning windmill | Pufferfish, blown up, or a shell wide open with a pearl that shines | – |
 | Sending more than 1 MB a second | Curtain of light | Curtain of light | – |
 | Running on the battery of the UPS | Red, slow star | Red lamps on the wreck, and little light | – |
 | Charge of the UPS | – | Eel: as much of it shines | – |

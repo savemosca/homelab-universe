@@ -153,13 +153,28 @@ const nautilus = () => { const s = new Solid(), n = 20, from = -1.3, C: P = [0, 
   s.pair([[0, 0.12, 0.02], [0.15, 0.03, 0.02], [0.165, -0.09, 0.12], [0.08, -0.06, 0.3], [0, -0.03, 0.33]], ['#c9824f', 0.45]).pair([[0, -0.03, 0.33], [0.08, -0.06, 0.3], [0.165, -0.09, 0.12], [0, -0.12, 0.2]], ['#f3cfae', 0.15])
   for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2, x = Math.cos(a) * 0.1, y = -0.17 + Math.sin(a) * 0.075, tip: P = [x * 1.9, y - 0.05 + Math.sin(a) * 0.06, 0.42 + (i % 3) * 0.05]; for (const [dx, dy] of [[0.02, 0], [-0.01, 0.017], [-0.01, -0.017]]) { const [ex, ey] = dx > 0 ? [-0.01, 0.017] : dy > 0 ? [-0.01, -0.017] : [0.02, 0]; s.tri([x + dx, y + dy, 0.19], [x + ex, y + ey, 0.19], tip, ['#ffe2cc', 0.2], reach) } }
   return s.eyes(0.165, -0.13, 0.12, 0.038).build() }
-const shell = () => { const s = new Solid()
-  for (const k of [1, -1]) for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI - Math.PI / 2, b = ((i + 1) / 9) * Math.PI - Math.PI / 2, m = (a + b) / 2, edge = (t: number, r: number, y: number): P => [Math.sin(t) * r, y * k, Math.cos(t) * r - 0.2]
-    const c: Coat = i % 2 ? ['#ffffff', 0.75] : ['#cfcfcf', 0.9]
-    s.fan([[0, 0.05 * k, -0.2], edge(a, 0.24, 0.16), edge(m, 0.27, 0.19), edge(b, 0.24, 0.16)], c).fan([edge(a, 0.24, 0.16), edge(a, 0.44, 0.01), edge(m, 0.48, 0.015), edge(m, 0.27, 0.19)], c).fan([edge(m, 0.27, 0.19), edge(m, 0.48, 0.015), edge(b, 0.44, 0.01), edge(b, 0.24, 0.16)], c) }
-  return s.build() }
+/** Where its two halves hang together. */
+export const HINGE = -0.4
+/** One half of a scallop: ribs that run out from the hinge, over a dome that comes down to nothing all along the rim, so that two of them close. */
+const valve = (s: Solid, up: 1 | -1, high: number) => {
+  const N = 7, wide = 1.32, steps = [0.06, 0.3, 0.66, 1]
+  const at = (i: number, t: number, inner: number): P => {
+    const a = (i / N - 1) * wide, rib = i % 2 ? 1 : 0, R = 0.86 * (1 - 0.2 * (a / wide) ** 2) * (rib ? 1.045 : 1)
+    const dome = Math.sin(Math.PI * t ** 0.62) * Math.sqrt(Math.max(0, Math.cos((a / wide) * (Math.PI / 2)))) * (t === 1 ? 0 : 1)
+    return [Math.sin(a) * R * t, up * dome * (high + rib * 0.035) * inner, HINGE + Math.cos(a) * R * t]
+  }
+  for (let i = 0; i < N * 2; i++) for (let k = 0; k + 1 < steps.length; k++) for (const [inner, c] of [[1, i % 2 ? ['#d2d2d2', 0.95] : ['#ffffff', 0.85]], [0.8, ['#ffeee8', 0.12]]] as [number, Coat][]) s.fan([at(i, steps[k], inner), at(i + 1, steps[k], inner), at(i + 1, steps[k + 1], inner), at(i, steps[k + 1], inner)], c)
+  // Its two ears.
+  s.pair([[0.02, up * 0.035, HINGE - 0.05], [0.24, 0, HINGE - 0.03], [0.2, 0, HINGE + 0.14], [0.03, up * 0.05, HINGE + 0.08]], ['#bdbdbd', 0.95])
+  return s
+}
+const shell = () => valve(valve(new Solid(), -1, 0.13), 1, 0.2).build()
+/** The lower half, who lives in it, and its pearl. The upper one is `lid`, which opens. */
+const oyster = () => valve(new Solid(), -1, 0.13).add(new THREE.IcosahedronGeometry(0.115, 2).translate(0, 0.055, 0.04), ['#fbf8ff', 0]).add(new THREE.IcosahedronGeometry(0.27, 1).scale(1.05, 0.2, 0.85).translate(0, -0.045, -0.02), ['#f0a090', 0.15]).build()
+let upper: THREE.BufferGeometry | undefined
+export const lid = () => (upper ??= valve(new Solid(), 1, 0.2).build().translate(0, 0, -HINGE))
 
-const make: Record<Species, () => THREE.BufferGeometry> = { clown, angel, sword, manta, seahorse, lungfish, nautilus, shell, sunfish, whale: () => whale(false), narwhal: () => whale(true), plesiosaur, octopus, puffer, turtle, jelly }
+const make: Record<Species, () => THREE.BufferGeometry> = { clown, angel, sword, manta, seahorse, lungfish, nautilus, shell, oyster, sunfish, whale: () => whale(false), narwhal: () => whale(true), plesiosaur, octopus, puffer, turtle, jelly }
 const made = new Map<Species, THREE.BufferGeometry>()
 /** Drawn once, when first needed. They live as long as the page. */
 export const shapeOf = (s: Species) => { let g = made.get(s); if (!g) made.set(s, (g = make[s]())); return g }

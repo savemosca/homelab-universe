@@ -41,10 +41,11 @@ export function demo(now = Date.now()): Universe {
       body.namespace = id
       body.url = `https://${slug}.example.lan`
       const busy = slug === 'transcoder'
-      const desired = slug === 'preview' ? 0 : busy ? 4 : i % 4 === 0 ? 3 : 1
+      const waits = slug === 'nightly-backup', desired = slug === 'preview' || waits ? 0 : busy ? 4 : i % 4 === 0 ? 3 : 1
       const ready = slug === 'greenhouse' ? 0 : slug === 'forge' ? 2 : desired
-      body.replicas = { desired, ready }
-      if (!desired) {
+      // A job that waits for its time has no replicas, and is not asleep either.
+      if (!waits) body.replicas = { desired, ready }
+      if (!desired && !waits) {
         body.status = 'dormant'
         body.statusReason = 'Preview environments are scaled to zero.'
       } else if (ready < desired) {

@@ -23,7 +23,7 @@ export default {
     { title: 'Animals', signs: [
       { name: 'Fish, seahorse', text: 'An app, larger with more memory. Its kind only sets one apart from another. Its colour is its group in the list on the main page.', art: [[fish(21, 12, 1.2), gold]] },
       { name: 'Octopus', text: 'A database.', art: [['M12 11a8 9 0 0 1 16 0v3H12z', coral], ['M13 14q-5 3-7 8M17 14q-2 4-3 8M23 14q2 4 3 8M27 14q5 3 7 8', coral, 2.2]] },
-      { name: 'Pufferfish', text: 'It has scheduled jobs. Blown up: one of them has run in the last ten minutes.', art: [[disc(20, 12, 7), gold], ['M20 1v4M20 19v4M9 12H5M31 12h4M12 4l3 3M28 4l-3 3M12 20l3-3M28 20l-3-3', white, 1.6]] },
+      { name: 'Pufferfish', text: 'It runs, and has scheduled jobs. Blown up: one of them has run in the last ten minutes.', art: [[disc(20, 12, 7), gold], ['M20 1v4M20 19v4M9 12H5M31 12h4M12 4l3 3M28 4l-3 3M12 20l3-3M28 20l-3-3', white, 1.6]] },
       { name: 'Turtle', text: 'A virtual machine: it carries its house.', art: [['M9 15a11 9 0 0 1 22 0z', green], [disc(34, 13, 3), '#8fc98a'], ['M12 15l-4 6 8-6zM27 15l4 6-8-6z', '#8fc98a']] },
       { name: 'Nautilus', text: 'A device, such as a switch or an access point.', art: [[disc(18, 11, 9), coral], ['M18 11a4 4 0 1 0 4-4M9 11h6M18 20v-6', white, 1.6], ['M26 15l9 2M26 17l8 4', '#ffd9c0', 1.8]] },
       { name: 'Jellyfish', text: 'A network.', art: [['M11 12a9 9 0 0 1 18 0z', violet], ['M14 12q-2 5 0 10M20 12q2 5 0 11M26 12q2 5 0 10', white, 1.4]] },
@@ -60,7 +60,8 @@ export default {
     { title: 'State', signs: [
       { name: 'Ink', text: 'The app is degraded: amber, in a dark cloud.', art: [[disc(13, 11, 7), '#2a3150'], [disc(25, 13, 8), '#2a3150'], [fish(21, 12), amber]] },
       { name: 'Red bones', text: 'The app is down: it has left the shoal and lies in the garden before the wreck, with its name.', art: [['M6 12h24M12 7v10M17 6v12M22 7v10M6 12L1 7M6 12l-5 5', red, 2], [disc(32, 12, 4), red]] },
-      { name: 'Closed shell', text: 'Scaled to zero on purpose, or a job that waits for its time.', art: [['M6 13q14-17 28 0q-14 12-28 0z', '#c9d6dc'], ['M6 13h28M20 4v17M13 7l-2 12M27 7l2 12', '#7f939c', 1.2]] },
+      { name: 'Closed shell', text: 'Scaled to zero on purpose. It lies on the sand.', art: [['M6 13q14-17 28 0q-14 12-28 0z', '#c9d6dc'], ['M6 13h28M20 4v17M13 7l-2 12M27 7l2 12', '#7f939c', 1.2]] },
+      { name: 'Shell with a pearl', text: 'A job that waits for its time. It opens now and then. Wide open, and its pearl shines: it has run in the last ten minutes.', art: [['M6 14Q14-6 34 5L8 15z', '#c9d6dc'], ['M6 15h28q-14 12-28 0z', '#c9d6dc'], [disc(20, 14, 3.4), '#bdf0ff']] },
       { name: 'Hook', text: 'A security hole that attackers use, or a critical one with a fix in an app open to the internet.', art: [['M24 1v13a5 5 0 0 1-10 0v-3l-2 3', red, 2.2]] },
       { name: 'Somersault', text: 'It turns head over heels now and then: restarted in the last 24 hours.', art: [['M12 17a9 9 0 1 1 13 2', white, 1.8], ['M28 15l-3 5-4-4z', white], [fish(21, 12, 0.5), blue]] },
       { name: 'Band round the shell', text: 'A machine with a recent backup. Red and in pieces when the copy is old, or the latest run failed.', art: [['M11 14a9 7 0 0 1 18 0z', green], ['M4 14a16 5 0 1 0 32 0a16 5 0 1 0-32 0z', '#6fe6ff', 1.8]] },
@@ -81,7 +82,7 @@ export default {
   sky: true,
   words: {
     down: 'Red bones', degraded: 'Ink', ring: 'Ring of light', cpu: 'Breath', gpu: 'Light organs', card: 'pearl', closed: 'Buoys', waiting: 'Submarine that circles', full: 'Shining chest',
-    database: 'Octopus', volume: 'Chest', volumes: 'Chests', copies: 'Small ones behind it', young: 'Eggs', jobs: 'Pufferfish, unless it is a database', turns: 'it is blown up', still: 'it is small', page: 'Lure', lamp: 'its lamp is red',
+    database: 'Octopus', volume: 'Chest', volumes: 'Chests', copies: 'Small ones behind it', young: 'Eggs', jobs: 'Pufferfish, unless it is a database, or a shell with a pearl while nothing of it runs', turns: 'it is blown up, or its shell wide open', still: 'it is small, or its shell nearly closed', page: 'Lure', lamp: 'its lamp is red',
     hole: 'Hook', restarted: 'Somersault', restartedMany: 'Somersaults', turning: 'Blown up pufferfish', backup: 'Band round the shell', noBackup: 'Red band in pieces', noBackupMany: 'Red band', sending: 'Curtain of light', clients: 'Small lights around it', flow: 'They circle',
     certificate: 'Red lure', ringHigh: 'Amber ring', gpuNow: 'Light organs', battery: 'Red lamps on the wreck', streak: 'Starfish on the wreck', streakOne: 'starfish', shower: 'Many drops of light tonight', birthday: 'Pink bloom today',
     ward: 'Sharks', cargo: 'Submarine with a crate', nova: 'Bloom', comet: 'Dragon of light', note: 'Word on the screen', job: 'Message in a bottle', burst: 'Burst of bubbles', moved: 'Swim between shoals',

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { demo } from '../../../server/demo.ts'
 import { arrange } from '../../../shared/rules/arrange.ts'
-import { bottom, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
+import { bottom, freePlaces, groundOf, layoutBay, leaderOf, lengthOf, lies, placeAt, radiusOf, shoalOf, speciesOf } from './bay.ts'
 import { Box3, Vector3 } from 'three'
 import { afloat, ahead, clear, grotto, inWater, starts, within } from './course.ts'
 import { buildCity, EYE, FACES, lineTo, ROW } from './props.ts'
@@ -50,7 +50,10 @@ it('has more free places with more free memory', () => {
 it('lets the work of an app choose its animal', () => {
   const tiles = view.boards.flatMap((b) => b.tiles), app = tiles.find((t) => t.body.kind === 'app' && !t.body.schedules.length)!
   expect(speciesOf(app, true)).toBe('octopus')
-  expect(speciesOf({ ...app, body: { ...app.body, status: 'dormant' } }, true)).toBe('shell')
+  // Of these nothing runs, and they lie on the sand. While its last copy still goes, an app swims.
+  const off = { ...app, body: { ...app.body, status: 'dormant' as const, moons: [] } }, schedules = [{ name: 'x', cron: '@daily', suspended: false }]
+  expect(speciesOf(off, true)).toBe('shell'); expect(speciesOf({ ...app, body: { ...app.body, status: 'dormant' } }, true)).toBe('octopus')
+  expect(speciesOf({ ...off, body: { ...off.body, schedules } }, false)).toBe('oyster'); expect(speciesOf({ ...off, body: { ...off.body, schedules } }, false, true)).toBe('puffer')
   expect(new Set(tiles.filter((t) => t.body.kind !== 'app').map((t) => `${t.body.kind} ${speciesOf(t, false)}`))).toEqual(new Set(['vm turtle', 'network jelly', 'device nautilus']))
   expect(speciesOf({ ...app, body: { ...app.body, schedules: [{ name: 'x', cron: '@daily', suspended: false }] } }, false)).toBe('puffer')
   const lead = [0, 1, 2, 3].map((n) => leaderOf(n, false)); expect(new Set(lead).size).toBe(4)
@@ -128,8 +131,13 @@ it('leads every shoal through all of the water, not only the middle, where the s
     for (const part of [left, right, up]) expect(part / n, id).toBeGreaterThan(0.15)
   }
 })
+it('leaves on the sand whatever does not run, and the ground as it is when a job comes or goes', () => {
+  const idle = view.boards.find((b) => b.id === 'idle')!, job = idle.tiles.find((t) => t.body.status === 'healthy')!, off = idle.tiles.find((t) => t.body.status === 'dormant')!
+  const of = (n: number) => layoutBay([...view.boards.filter((b) => b !== idle), { ...idle, tiles: [off, ...Array.from({ length: n }, () => job)] }], true, 1.4)
+  expect(of(6).shoals.get('idle')!.still).toBe(true); expect(groundOf(of(2))).toBe(groundOf(of(6)))
+})
 it('puts large groups beside the wreck, not before it', () => {
-  const group = view.boards.find((b) => b.kind === 'group' && !b.inside && b.tiles.some((t) => t.body.status !== 'dormant'))!, tiles = Array.from({ length: 25 }, () => group.tiles[0])
+  const group = view.boards.find((b) => b.kind === 'group' && !b.inside && !lies(b))!, tiles = Array.from({ length: 25 }, () => group.tiles[0])
   const bay = layoutBay([{ ...group, id: 'a', tiles }, { ...group, id: 'b', tiles: tiles.slice(0, 17) }], true, 1.5)
   for (const id of ['a', 'b']) expect(bay.shoals.get(id)!.x).toBeGreaterThan(10)
 })
