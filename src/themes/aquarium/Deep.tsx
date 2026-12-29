@@ -330,12 +330,14 @@ const throughWaves = <T extends THREE.Material>(m: T, pale: number): T => {
 /** Drawn right after the surface, so that it is seen through it and yet behind rings and bubbles, and lit by no lamp of the sea: its light and shade are in its colours. */
 const skins = { theme: throughWaves(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, color: '#b4d8da', fog: false }), 0.24), lamp: throughWaves(new THREE.MeshBasicMaterial({ transparent: true, color: '#c4fbf6', fog: false, toneMapped: false }), 0.1) }
 const slits = throughWaves(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, fog: false, toneMapped: false }), 0.3)
+/** What its lamp sheds on the shaft below the water: strongest at the surface, and gone a dozen metres down. As wide as 1, its upper end at 0. */
+const shed = (() => { const g = new THREE.CylinderGeometry(0.82, 0.85, 13, 8, 6, true).rotateY(Math.PI / 8).translate(0, -6.5, 0), p = g.getAttribute('position'), color = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) color.fill((1 + p.getY(i) / 13) ** 2, i * 3, i * 3 + 3); return g.setAttribute('color', new THREE.BufferAttribute(color, 3)) })()
 /** What shines on the tower that goes through the surface, the water around it, and its globe. When the host has stopped it stands there, dark. */
 function Lighthouse({ at: { x, z, r }, tank, beacon, on }: { on: boolean; at: Stack; tank: Bay['tank']; beacon: ReturnType<typeof buildCity>['beacon'] }) {
   const top = tank.top
   useDispose(beacon.stone); useDispose(beacon.glow)
   const found = useSwap('lighthouse'), swap = useMemo(() => { found?.whole.traverse((o) => { if (o instanceof THREE.Mesh) o.renderOrder = -1; o.raycast = nothing }); return found }, [found])
-  const line = useRef<THREE.Mesh>(null), shine = useRef<THREE.Group>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.MeshBasicMaterial>(null)
+  const line = useRef<THREE.Mesh>(null), shine = useRef<THREE.Group>(null), halo = useRef<THREE.SpriteMaterial>(null), pool = useRef<THREE.MeshBasicMaterial>(null), sheen = useRef<THREE.MeshBasicMaterial>(null)
   useFrame(({ clock, camera }) => {
     skins.lamp.color.set(on ? '#c4fbf6' : '#1c363b'); skins.theme.color.set(on ? '#b4d8da' : '#4a6468')
     // Its shine goes with the globe, which sways for an eye under the water.
@@ -344,6 +346,7 @@ function Lighthouse({ at: { x, z, r }, tank, beacon, on }: { on: boolean; at: St
     if (line.current) { const swell = r * (1 + Math.sin(t * 0.7) * 0.012); line.current.rotation.y = t * 0.03; line.current.scale.set(swell, 1, swell) }
     if (halo.current) halo.current.opacity = 0.3 + night * 0.15 + Math.sin(t * 0.5) * 0.05
     if (pool.current) pool.current.opacity = 0.6 + night * 0.3
+    if (sheen.current) sheen.current.opacity = 0.05 + night * 0.4
   })
   return <>
     <group position={[x, top, z]}>
@@ -358,6 +361,7 @@ function Lighthouse({ at: { x, z, r }, tank, beacon, on }: { on: boolean; at: St
       </group>
     </group>
     <mesh ref={line} geometry={waterline} position={[x, top - BRIM + 0.05, z]} scale={[r, 1, r]} renderOrder={2} raycast={nothing}><meshBasicMaterial vertexColors side={THREE.DoubleSide} color={on ? '#bfeee6' : '#34504f'} fog={false} {...additive} /></mesh>
+    <mesh geometry={shed} position={[x, top - BRIM, z]} scale={[r, 1, r]} visible={on} renderOrder={2} raycast={nothing}><meshBasicMaterial ref={sheen} vertexColors color="#5fb8b0" fog={false} {...additive} /></mesh>
     {/* Its light, spread out on the water: flat, so that it is right from every side. */}
     <mesh position={[x, top - BRIM - 0.06, z]} rotation={[Math.PI / 2, 0, 0]} scale={26} geometry={plane} visible={on} renderOrder={-1} raycast={nothing}><meshBasicMaterial ref={pool} map={glowTexture()} color="#9dffd8" side={THREE.DoubleSide} fog={false} {...additive} /></mesh>
   </>
